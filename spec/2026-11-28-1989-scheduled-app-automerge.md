@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 1989
 intent: intent/2026-11-28-1989-scheduled-app-automerge.md
 ---

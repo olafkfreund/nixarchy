@@ -68,11 +68,18 @@ pkgs.testers.runNixOSTest {
     machine = {
       imports = [ common ];
       programs.nixarchy.displayManagerBackend = "greetd";
+      users.users.without-password = {
+        isNormalUser = true;
+        hashedPassword = "";
+      };
     };
 
     autologin = {
       imports = [ common ];
-      programs.nixarchy.displayManagerBackend = "greetd";
+      programs.nixarchy = {
+        displayManagerBackend = "greetd";
+        greeterThemeUser = pkgs.lib.mkForce null;
+      };
       # Fail once after the service launcher selects its TOML, before starting greetd itself.
       services.greetd.package = pkgs.writeShellScriptBin "greetd" ''
         if [ -e /var/lib/nixarchy-greetd-interrupt ]; then
@@ -131,17 +138,20 @@ pkgs.testers.runNixOSTest {
           node.wait_for_unit("display-manager.service", timeout=timeout)
           node.wait_until_succeeds("loginctl list-sessions --no-legend | grep greeter >/dev/null", timeout=timeout)
 
-      def assert_greeter_color(node, label, expected):
+      def assert_greeter_color(node, label, expected, region="1x1+20+20"):
           shot = os.path.join(os.environ["out"], f"{label}.png")
           for _ in range(15):
               node.screenshot(label)
-              pixel = subprocess.check_output([
-                  "${pkgs.imagemagick}/bin/magick", shot, "-crop", "1x1+20+20", "-depth", "8", "rgb:-"
+              colors = subprocess.check_output([
+                  "${pkgs.imagemagick}/bin/magick", shot, "-crop", region, "-depth", "8", "rgb:-"
               ])
-              if all(abs(actual - want) <= 5 for actual, want in zip(pixel, expected, strict=True)):
+              if any(
+                  all(abs(actual - want) <= 5 for actual, want in zip(colors[offset:offset + 3], expected, strict=True))
+                  for offset in range(0, len(colors), 3)
+              ):
                   return
               node.sleep(2)
-          raise AssertionError(f"{label}: background pixel {list(pixel)} differs from {expected}")
+          raise AssertionError(f"{label}: {expected} was not found in {region}")
 
       def assert_desktop_ready(node, label):
           node.wait_until_succeeds("systemctl is-active user@1000.service", timeout=60)
@@ -273,28 +283,31 @@ pkgs.testers.runNixOSTest {
       machine.succeed(f"runuser -u greeter -- test -r {OUT}/current")
       assert_greeter_color(machine, "greetd-published-palette", (17, 34, 51))
 
-      # Empty password rejection
+      # Prove the account has an empty password field before testing the actual PAM policy.
+      machine.succeed("getent shadow without-password | grep -q '^without-password::'")
+      machine.fail("printf '\\n' | ${pkgs.pamtester}/bin/pamtester nixarchy-greetd without-password authenticate")
+
+      # The QML greeter cancels empty input during the PAM conversation, so
+      # wait for its error color to prove the Return key actually reached it.
       machine.send_chars("\n")
-      machine.sleep(3)
+      assert_greeter_color(machine, "greetd-empty-password", (255, 51, 68), "400x200+440+412")
       assert not has_user_session(machine, "omarchy"), "empty password opened a session"
       wait_for_greeter_seat(machine)
 
-      # Wrong password rejection
-      for _ in range(16):
-          machine.send_key("backspace")
-      machine.send_chars("wrongpass\n")
-      machine.sleep(3)
-      assert not has_user_session(machine, "omarchy"), "wrong password opened a session"
-      wait_for_greeter_seat(machine)
+      def reject_password(node, password, reason):
+          cursor = read_cursor(node, "greetd.service")
+          node.send_chars(password + "\n")
+          node.wait_until_succeeds(
+              f"journalctl -u greetd.service --after-cursor='{cursor}' --no-pager "
+              "| grep -F 'pam_unix(nixarchy-greetd:auth): authentication failure' | grep -F 'user=omarchy'",
+              timeout=30,
+          )
+          assert_greeter_color(node, f"greetd-{reason.replace(' ', '-')}", (255, 51, 68), "400x200+440+412")
+          assert not has_user_session(node, "omarchy"), f"{reason} opened a session"
 
-      # Locked-account password rejection
+      reject_password(machine, "wrongpass", "wrong password")
       machine.succeed("passwd -l omarchy")
-      for _ in range(16):
-          machine.send_key("backspace")
-      machine.send_chars("omarchy\n")
-      machine.sleep(3)
-      assert not has_user_session(machine, "omarchy"), "locked account opened a session"
-      wait_for_greeter_seat(machine)
+      reject_password(machine, "omarchy", "locked account")
       machine.succeed("passwd -u omarchy")
 
       # Successful graphical password login
@@ -361,6 +374,7 @@ pkgs.testers.runNixOSTest {
       # Logout must not autologin again
       logout_session(autologin)
       wait_for_greeter_seat(autologin)
+      assert_greeter_color(autologin, "greetd-no-theme-publisher", (26, 27, 38))
       assert not has_user_session(autologin, "omarchy"), "autologin replayed after logout"
 
       # Same-boot service restart must require password
@@ -402,7 +416,7 @@ pkgs.testers.runNixOSTest {
       # =========================================================================
       rollback.start()
       wait_for_multi_user(rollback)
-      rollback.succeed("systemctl is-active --quiet sddm.service || systemctl is-active --quiet display-manager.service")
+      rollback.wait_until_succeeds("pgrep -x sddm", timeout=60)
       wait_for_greeter_seat(rollback)
       greeter_login(rollback, "omarchy")
       logout_session(rollback)
@@ -428,10 +442,10 @@ pkgs.testers.runNixOSTest {
       logout_session(rollback)
 
       # Inject greeter failure and recover to previous SDDM generation
-      rollback.succeed("mkdir -p /etc/systemd/system/greetd.service.d")
+      rollback.succeed("mkdir -p /run/systemd/system/greetd.service.d")
       rollback.succeed(
           "printf '%s\\n' '[Service]' 'ExecStart=' 'ExecStart=${pkgs.coreutils}/bin/false' "
-          "> /etc/systemd/system/greetd.service.d/broken.conf"
+          "> /run/systemd/system/greetd.service.d/broken.conf"
       )
       rollback.succeed("systemctl daemon-reload")
       rollback.succeed("systemctl reset-failed display-manager")
@@ -447,6 +461,7 @@ pkgs.testers.runNixOSTest {
       rollback.start()
       wait_for_multi_user(rollback)
       rollback.fail("systemctl is-active --quiet greetd.service")
+      rollback.wait_until_succeeds("pgrep -x sddm", timeout=60)
       wait_for_greeter_seat(rollback)
       greeter_login(rollback, "omarchy")
       rollback.shutdown()

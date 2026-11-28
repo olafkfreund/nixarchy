@@ -1,10 +1,13 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 # Quattro's after-sleep SDDM recovery, as shipped here (#1905): our unit-name
 # patch and the restart decision, against stub systemctl and loginctl with the
 # real awk (or one stubbed to fail). Upstream's own test covers its logic against sddm.service; this
 # covers the script NixOS actually runs.
 let
   shipped = pkgs.nixarchy-omarchy or pkgs.omarchy;
+  hasRecovery =
+    builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+    || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
 in
 pkgs.runCommand "nixarchy-sddm-recover"
   {
@@ -18,6 +21,11 @@ pkgs.runCommand "nixarchy-sddm-recover"
   ''
     set -euo pipefail
     script=${shipped}/libexec/nixarchy-sddm-recover
+    if [ "${pkgs.lib.boolToString hasRecovery}" = false ]; then
+      test ! -e "$script"
+      touch "$out"
+      exit 0
+    fi
     test -x "$script"
 
     mkdir fake-bin

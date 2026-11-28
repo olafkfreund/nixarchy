@@ -1175,7 +1175,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     for replacement in ${./nix-bin}/*; do
                       name=$(basename "$replacement")
                       target=$out/share/omarchy/bin/$name
-                      if [ ! -e "$target" ] && ! grep -q '^# nixarchy:new' "$replacement"; then
+                      if [ ! -e "$target" ] && ! grep -q '^# nixarchy:new' "$replacement" ${lib.optionalString hasSplashGreeter ''&& ! grep -qx '# nixarchy:keep-after-greetd' "$replacement"''}; then
                         echo "nix-bin/$name replaces nothing in this Omarchy version" >&2
                         exit 1
                       fi
@@ -2360,7 +2360,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           ln -s ../share/omarchy/bin/omarchy-system-sddm-recover "$out/libexec/nixarchy-sddm-recover"
         ''
       else
-        ''
+        lib.optionalString hasSplashGreeter ''
           install -m755 ${sddmRecoverSrc}/bin/omarchy-system-sddm-recover "$out/libexec/nixarchy-sddm-recover"
           patchSddmRecover "$out/libexec/nixarchy-sddm-recover"
           patchShebangs "$out/libexec/nixarchy-sddm-recover"

@@ -46,6 +46,7 @@ On `feat/1991-greetd-migration` in `/mnt/data/vmtest/codex-1991-greetd`, keep SD
 
 - The SDDM service uses `libexec/nixarchy-sddm-recover`. It links to the patched upstream script when available and contains the patched fallback when the selected source removed it. This keeps the fallback out of the upstream command inventory.
 - The interrupted-start VM fixture replaces the greetd executable for one launch. It lets the production start wrapper select its configuration and then exits before upstream greetd can record its own first run.
+- Use a Git flake reference such as `builtins.getFlake ("git+file://" + toString ./.)` for the installer fixture imports. Their generated configuration requires the committed flake revision.
 
 ## Rollback
 

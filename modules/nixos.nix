@@ -40,6 +40,9 @@ let
 
   # Quattro's after-sleep SDDM recovery (#1905). The wrapper sets its own PATH: an unresolved awk
   # reads as "no seat" and the script would restart SDDM, ending the session.
+  hasSddmRecover =
+    builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+    || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
   sddmRecover = pkgs.writeShellApplication {
     name = "omarchy-sddm-recover";
     runtimeInputs = [
@@ -2097,7 +2100,7 @@ in
       }
       # Quattro's systemd/system/<unit>.service.d/10-omarchy-sddm-recover.conf: runs
       # after each sleep, even a failed one. No unit PATH, so systemd-sleep's is untouched.
-      // lib.optionalAttrs (sddmOn && config.services.displayManager.sddm.enable) (
+      // lib.optionalAttrs (sddmOn && config.services.displayManager.sddm.enable && hasSddmRecover) (
         lib.genAttrs
           [
             "systemd-suspend"

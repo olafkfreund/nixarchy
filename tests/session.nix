@@ -612,21 +612,27 @@ pkgs.testers.runNixOSTest {
     with subtest("sleep units recover a stranded greeter (#1905)"):
         recover_units = ["systemd-suspend", "systemd-hibernate",
                          "systemd-hybrid-sleep", "systemd-suspend-then-hibernate"]
-        recover_shipped = machine.succeed(
-            "test -x ${pkgs.omarchy}/libexec/nixarchy-sddm-recover"
-            " && echo yes || echo no").strip() == "yes"
+        expect_recovery = ${
+          if
+            builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+            || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml"
+          then
+            "True"
+          else
+            "False"
+        }
         recover_paths = set()
         for u in recover_units:
             show = machine.succeed(f"systemctl show -p ExecStopPost --value {u}.service")
             entries = [e for e in show.split("}") if "omarchy-sddm-recover" in e]
-            if not recover_shipped:
+            if not expect_recovery:
                 assert not entries, f"{u} runs the SDDM recovery on a pin without the script: {show}"
                 continue
             assert entries, f"{u} does not run the SDDM recovery after sleep: {show!r}"
             assert "ignore_errors=yes" in entries[0], (
                 f"{u}'s SDDM recovery lost its '-' prefix, so its failure fails the sleep unit: {entries[0]}")
             recover_paths.add(entries[0].split("path=", 1)[1].split()[0])
-        if recover_shipped:
+        if expect_recovery:
             assert len(recover_paths) == 1, f"the sleep units run different hooks: {recover_paths}"
             hook = recover_paths.pop()
             # Reach the seat decision, not one of the script's early exits.

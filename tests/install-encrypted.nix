@@ -436,6 +436,7 @@ pkgs.testers.runNixOSTest {
     # switch-off riding in the same module.
     # Assert the installer default stays SDDM and the generated autologin policy
     # is enabled before applying test-instrumentation.nix.
+    installer.succeed("test -r /mnt/etc/nixos/hosts/installed/configuration.nix")
     installer.fail("grep 'displayManagerBackend = \"greetd\"' /mnt/etc/nixos/hosts/installed/configuration.nix >/dev/null")
     installer.succeed(
         "grep -A2 'autoLogin' /mnt/etc/nixos/hosts/installed/configuration.nix"

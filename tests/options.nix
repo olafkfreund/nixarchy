@@ -2222,6 +2222,9 @@ let
         invalidAuto = autoLoginConfig true "root";
         missingAuto = autoLoginConfig true null;
         pam = greetd.security.pam.services.nixarchy-greetd;
+        unixAuth = builtins.filter (
+          line: pkgs.lib.hasPrefix "auth " line && pkgs.lib.hasInfix "/pam_unix.so" line
+        ) (pkgs.lib.splitString "\n" pam.text);
         marker = c: c.systemd.services.greetd.environment.NIXARCHY_GREETD_AUTOLOGIN_MARKER or null;
       in
       {
@@ -2236,11 +2239,14 @@ let
           && greetd.services.greetd.settings.general.service == "nixarchy-greetd"
           && greetd.services.greetd.settings.default_session.service == "nixarchy-greetd-greeter"
           && !pam.allowNullPassword
+          && builtins.length unixAuth == 1
+          && !(pkgs.lib.hasInfix " nullok" (builtins.head unixAuth))
           && !pam.fprintAuth
           && pam.startSession
           && pam.enableGnomeKeyring
           && pam.rules.session.nixarchy-wayland.order < pam.rules.session.systemd.order
           && marker auto == "/run/nixarchy-greetd-autologin"
+          && !(mentions "Nixarchy greetd" (failedAssertions auto))
           && pkgs.lib.hasSuffix "-nixarchy-greetd-start" auto.systemd.services.greetd.serviceConfig.ExecStart
           && marker noAuto == null
           && pkgs.lib.hasSuffix "-greetd.toml" noAuto.systemd.services.greetd.serviceConfig.ExecStart
@@ -2266,6 +2272,9 @@ let
     # in lockstep: a user's own SDDM, and nixarchy's option with SDDM forced off.
     sddmRecover =
       let
+        hasRecovery =
+          builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+          || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
         units = [
           "systemd-suspend"
           "systemd-hibernate"
@@ -2285,7 +2294,7 @@ let
         on =
           hooked (configWith {
             displayManager = true;
-          }) == units
+          }) == (if hasRecovery then units else [ ])
           &&
             hooked (configBeside {
               programs.nixarchy.displayManager = false;

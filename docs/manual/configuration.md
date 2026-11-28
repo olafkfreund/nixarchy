@@ -469,7 +469,9 @@ programs.nixarchy = {
 };
 ```
 
-The greetd screen accepts one password prompt. If you set
+The greetd screen accepts one password prompt for the account named by
+`programs.nixarchy.user`. Keep SDDM if multiple users need graphical login.
+If you set
 `programs.nixarchy.greeterThemeUser`, it also follows that user's theme
 colors. SDDM supports both colors and wallpaper. Plymouth still handles boot
 and encrypted disk unlock. When installer autologin is enabled, greetd tries
@@ -477,7 +479,7 @@ the automatic session once after boot and shows the password screen on
 subsequent launches during that boot.
 
 If graphical login fails, boot the previous SDDM generation from the
-systemd-boot menu. You can also log in on a console with
+systemd-boot menu if it is still available. You can also log in on a console with
 **Ctrl+Alt+F2**, restore `displayManagerBackend = "sddm"` in your configuration,
 and rebuild for the next boot.
 

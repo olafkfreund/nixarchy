@@ -581,6 +581,7 @@ pkgs.testers.runNixOSTest {
     # that path.
     # The installer default stays SDDM even when the test exercises the opt-in
     # greetd backend via test-instrumentation.nix.
+    installer.succeed("test -r /mnt/etc/nixos/hosts/installed/configuration.nix")
     installer.fail("grep 'displayManagerBackend = \"greetd\"' /mnt/etc/nixos/hosts/installed/configuration.nix >/dev/null")
 
     ${instrumentScript}

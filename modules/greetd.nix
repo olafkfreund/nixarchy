@@ -63,6 +63,10 @@ in
         assertion = !(greetd.settings ? initial_session);
         message = "Nixarchy greetd requires configuring autologin through services.displayManager.autoLogin.";
       }
+      {
+        assertion = !config.services.displayManager.sddm.enable;
+        message = "Nixarchy greetd and SDDM cannot both manage login. Disable SDDM or set programs.nixarchy.displayManager = false to manage login yourself.";
+      }
     ];
 
     # Let the account assertion report a typo before the theme engine's Home Manager
@@ -114,6 +118,7 @@ in
       environment.NIXARCHY_GREETD_AUTOLOGIN_MARKER = "/run/nixarchy-greetd-autologin";
       serviceConfig = {
         ExecStart = lib.mkForce (toString startGreetd);
+        # Even a failed initial launch must recover to the password greeter.
         Restart = lib.mkForce "always";
       };
     };

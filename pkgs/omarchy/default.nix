@@ -2333,7 +2333,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     ln -s /var/lib/nixarchy-greeter/out/current/theme.conf "$out/share/sddm/themes/omarchy/theme.conf.user"
 
     # Package the quattro greetd greeter assets and entry point (#1991).
-    ${lib.optionalString hasSplashGreeter "source ${./greetd-script-ports.sh}"}
+    ${lib.optionalString hasSplashGreeter ''source ${./greetd-script-ports.sh} "$out/share/omarchy/bin"''}
     install -d "$out/share/omarchy/default/splash/ui"
     install -m644 ${greeterSrc}/default/splash/greeter.lua "$out/share/omarchy/default/splash/greeter.lua"
     for f in Eye.qml Keyboard.qml Layouts.qml Lock.qml Logo.qml Password.qml Splash.qml SplashColors.qml greeter.qml; do

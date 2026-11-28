@@ -24,8 +24,8 @@ on:
         default: false
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
 
 concurrency:
   group: update-pinned-packages
@@ -36,17 +36,20 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     outputs:
-      pr: ${{ steps.pr.outputs.pull-request-number }}
-      sha: ${{ steps.pr.outputs.pull-request-head-sha }}
-      clean: ${{ steps.bump.outputs.update_failed != 'true' && steps.build.outputs.failed == '' && steps.build.outputs.changed == 'true' }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      rollout: ${{ vars.PINNED_APP_AUTO_MERGE == 'true' }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Hold an already open pinned-package PR on its tested head
         id: hold
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pr=$(gh pr list --head update/pinned-packages --state open --json number --jq '.[0].number // empty')
+          pr=$(gh pr list --head update/pinned-packages --state open --json number,isCrossRepository \
+            --jq 'map(select(.isCrossRepository == false))[0].number // empty')
           if [ -n "$pr" ]; then
             echo "held=true" >> "$GITHUB_OUTPUT"
             echo "Holding open pinned-package PR #$pr; its tested head must not move" >> "$GITHUB_STEP_SUMMARY"
@@ -64,7 +67,6 @@ jobs:
           # Why: .github/actions/setup-nix/action.yml -- `cachix use` would replace its substituters.
           skipAddingSubstituter: true
           name: nixarchy
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: Bump pinned packages
         id: bump
@@ -97,17 +99,15 @@ jobs:
           # package with an updateScript rather than only what changed is
           # deliberate -- it avoids trusting a filename-to-attribute convention
           # nothing enforces.
-          mapfile -t attrs < <(nix eval --json .#update.pinned | jq -r '.[] | ".#" + .')
+          set -o pipefail
+          attrs_text=$(nix eval --json .#update.pinned | jq -r '.[] | ".#" + .')
+          mapfile -t attrs <<< "$attrs_text"
 
-          # mapfile returns 0 whatever the process substitution did -- a failed
-          # eval, a renamed output, a jq that is not there -- and an empty
-          # array would then build nothing and report every bump as built.
-          #
           # The set is every package with an updateScript (ten today). The
           # floor is 1 so removing a package from the set is an ordinary edit
           # and not a CI break, while "the list came back empty" still stops
           # the job.
-          if [ "${#attrs[@]}" -eq 0 ]; then
+          if [ -z "$attrs_text" ]; then
             echo "::error::.#update.pinned produced no attributes, so this step" \
                  "would pass without checking the packages the bump just" \
                  "rewrote" >&2
@@ -148,36 +148,30 @@ jobs:
           fi
           echo "failed=${failed[*]}" >> "$GITHUB_OUTPUT"
 
-      - name: Open a pull request
-        id: pr
+      - name: Record the surviving patch and build outcome
         if: steps.build.outputs.changed == 'true'
-        uses: peter-evans/create-pull-request@v8
+        env:
+          UPDATE_FAILED: ${{ steps.bump.outputs.update_failed }}
+          BUILD_FAILED: ${{ steps.build.outputs.failed }}
+        run: |
+          mkdir "$RUNNER_TEMP/update-candidate"
+          git diff --no-ext-diff --binary "$GITHUB_SHA" > "$RUNNER_TEMP/update-candidate/candidate.patch"
+          jq -n --arg base "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg updater "$UPDATE_FAILED" --arg failed "$BUILD_FAILED" \
+            '{base:$base, run:$run, attempt:$attempt, update_failed:($updater == "true"),
+              build_failed:($failed | split(" ") | map(select(length > 0)))}' \
+            > "$RUNNER_TEMP/update-candidate/outcome.json"
+      - uses: actions/upload-artifact@v4
+        id: upload
+        if: steps.build.outputs.changed == 'true'
         with:
-          # Opened under BUMP_TOKEN so build.yml actually runs on it. With the
-          # default GITHUB_TOKEN a pull request triggers no workflows at all,
-          # which made the claim in the body below -- "Every package here built
-          # successfully in CI" -- mean only "built in this same job".
-          # Measured 2026-09-05: a PR opened with BUMP_TOKEN started six check
-          # runs within fifteen seconds; the same query against a
-          # GITHUB_TOKEN-opened PR returned zero. Arming remains gated below.
-          token: ${{ secrets.BUMP_TOKEN || github.token }}
-          branch: update/pinned-packages
-          draft: true
-          title: "Bump pinned packages"
-          commit-message: |
-            Bump pinned packages
+          name: pinned-app-candidate-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/update-candidate/candidate.patch
+            ${{ runner.temp }}/update-candidate/outcome.json
+          if-no-files-found: error
 
-            Generated by .github/workflows/update.yml.
-          body: |
-            This PR updates versions and hashes for packages pinned in nixarchy. CI runs each changed CLI's help or version command and checks that each changed desktop app opens a window and stays alive. A complete, passing version-and-hash-only bump is eligible for auto-merge once the required repository checks pass. Failed, incomplete, or manual-only probes leave this PR in draft. See the linked run for each app's result and any reverted bump.
-
-            Run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
-            Updater failed: ${{ steps.bump.outputs.update_failed == 'true' }}
-            Reverted, did not build: ${{ steps.build.outputs.failed }}
-          labels: dependencies
-          delete-branch: true
-
-      # The pull request above carries what built; this keeps the run red so
+      # The publication job can use the patch even when this job fails, so
       # review.yml's row still shows the night something broke (#1537).
       - name: Fail when anything did not update or build
         if: always() && (steps.bump.outputs.update_failed == 'true' || steps.build.outputs.failed != '')
@@ -191,9 +185,101 @@ jobs:
             echo "::error::reverted, did not build: $BUILD_FAILED"
           exit 1
 
-  launch:
+  publish:
     needs: bump
-    if: ${{ always() && needs.bump.outputs.pr != '' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.bump.outputs.artifact != '' }}
+    environment: pinned-app-updater-main
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      pr: ${{ steps.pr.outputs.pr }}
+      sha: ${{ steps.pr.outputs.sha }}
+      bot: ${{ steps.pr.outputs.bot }}
+      clean: ${{ steps.validate.outputs.clean == 'true' && needs.bump.result == 'success' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: pinned-app-candidate-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/update-candidate
+      - name: Verify the artifact against the trusted base
+        id: validate
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/update-candidate"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          [[ -f "$dir/candidate.patch" && ! -L "$dir/candidate.patch" ]]
+          [[ -f "$dir/outcome.json" && ! -L "$dir/outcome.json" ]]
+          jq -se --arg base "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            'length == 1 and (.[0] | .base == $base and .run == $run and .attempt == $attempt and
+             (.update_failed | type == "boolean") and
+             (.build_failed | type == "array" and all(.[]; type == "string" and test("^[a-z0-9-]+$"))))' \
+            "$dir/outcome.json" >/dev/null
+          # Apply to the index so the artifact cannot replace the checker or its inputs.
+          git apply --cached --whitespace=nowarn "$dir/candidate.patch"
+          tree=$(git write-tree)
+          python3 .github/scripts/update-launch.py scope --base "$GITHUB_SHA" --head "$tree"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "clean=$(jq -c '.update_failed == false and .build_failed == []' "$dir/outcome.json")" >> "$GITHUB_OUTPUT"
+      - uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf # v2.2.1
+        id: writer
+        with:
+          app-id: ${{ vars.PINNED_APP_UPDATER_ID }}
+          private-key: ${{ secrets.PINNED_APP_UPDATER_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Publish one App-authored draft
+        id: pr
+        env:
+          GH_TOKEN: ${{ steps.writer.outputs.token }}
+          READ_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BOT: ${{ steps.writer.outputs.app-slug }}[bot]
+          TREE: ${{ steps.validate.outputs.tree }}
+        run: |
+          set -euo pipefail
+          branch=update/pinned-packages
+          ref="refs/heads/$branch"
+          gh auth setup-git --hostname github.com
+          previous=$(git ls-remote --refs origin "$ref" | cut -f1)
+          pr=$(gh pr list --head "$branch" --state open --json number,isCrossRepository \
+            --jq 'map(select(.isCrossRepository == false))[0].number // empty')
+          if [ -n "$pr" ]; then
+            echo "Holding open pinned-package PR #$pr; its tested head must not move" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          bot_id=$(GH_TOKEN="$READ_TOKEN" gh api "users/$BOT" --jq '.id')
+          [[ $bot_id =~ ^[0-9]+$ ]]
+          email="$bot_id+$BOT@users.noreply.github.com"
+          sha=$(git -c user.name="$BOT" -c user.email="$email" commit-tree "$TREE" -p "$GITHUB_SHA" \
+            -m 'Bump pinned packages' -m 'Generated by .github/workflows/update.yml.' \
+            -m "Updater run: $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT")
+          git push --force-with-lease="$ref:$previous" origin "$sha:$ref"
+
+          outcome="$RUNNER_TEMP/update-candidate/outcome.json"
+          {
+            printf '%s\n\n' 'This PR updates versions and hashes for packages pinned in nixarchy. CI probes each changed app. Passing candidates may be armed after the required checks start. Incomplete updates and manual-only probes stay in draft.'
+            printf 'Run: %s/%s/actions/runs/%s/attempts/%s\n' "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            jq -r '"Updater failed: \(.update_failed)\nReverted, did not build: \(.build_failed | join(" "))"' "$outcome"
+          } > "$RUNNER_TEMP/body.md"
+          pr=$(gh api "repos/$GH_REPO/pulls" -f title='Bump pinned packages' \
+            -f "head=$branch" -f base=main -F draft=true -F "body=@$RUNNER_TEMP/body.md" --jq .number)
+          PR="$pr" python3 .github/scripts/update-launch.py candidate --base "$GITHUB_SHA" --head "$sha"
+          gh api "repos/$GH_REPO/issues/$pr/labels" -f 'labels[]=dependencies' >/dev/null ||
+            echo "::warning::Could not label pinned-package PR #$pr"
+          {
+            echo "pr=$pr"
+            echo "sha=$sha"
+            echo "bot=$BOT"
+          } >> "$GITHUB_OUTPUT"
+
+  launch:
+    needs: publish
+    if: ${{ needs.publish.outputs.pr != '' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     permissions:
@@ -202,11 +288,26 @@ jobs:
       checks: read
     outputs:
       verdict: ${{ steps.probe.outputs.verdict }}
-      base: ${{ steps.scope.outputs.base }}
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify publication and scope on the exact head
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ needs.publish.outputs.pr }}
+          SHA: ${{ needs.publish.outputs.sha }}
+          BOT: ${{ needs.publish.outputs.bot }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/update-launch.py candidate --base "$GITHUB_SHA" --head "$SHA"
+          git fetch --no-tags origin "$SHA"
+          apps=$(python3 .github/scripts/update-launch.py scope --base "$GITHUB_SHA" --head "$SHA")
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          echo "Changed apps: $apps" >> "$GITHUB_STEP_SUMMARY"
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
@@ -219,23 +320,10 @@ jobs:
           skipPush: true
           skipAddingSubstituter: true
           name: nixarchy
-      - name: Check the complete PR diff on the exact head
-        id: scope
-        env:
-          SHA: ${{ needs.bump.outputs.sha }}
-        run: |
-          set -euo pipefail
-          git fetch --no-tags origin "$SHA"
-          test "$(git rev-parse "$SHA^{commit}")" = "$SHA"
-          base=$(git merge-base "$SHA" origin/main)
-          apps=$(python3 .github/scripts/update-launch.py scope --base "$base" --head "$SHA")
-          echo "base=$base" >> "$GITHUB_OUTPUT"
-          echo "apps=$apps" >> "$GITHUB_OUTPUT"
-          echo "Changed apps: $apps" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v5
         with:
-          ref: ${{ needs.bump.outputs.sha }}
-          fetch-depth: 0
+          ref: ${{ needs.publish.outputs.sha }}
+          persist-credentials: false
       - name: Resolve each app and select its probe
         id: prepare
         env:
@@ -271,8 +359,9 @@ jobs:
         env:
           APPS: ${{ steps.scope.outputs.apps }}
           GUI: ${{ steps.prepare.outputs.gui }}
-          SHA: ${{ needs.bump.outputs.sha }}
-          CLEAN: ${{ needs.bump.outputs.clean }}
+          PR: ${{ needs.publish.outputs.pr }}
+          SHA: ${{ needs.publish.outputs.sha }}
+          CLEAN: ${{ needs.publish.outputs.clean }}
           NIXPKGS_ALLOW_UNFREE: "1"
         run: |
           set -euo pipefail
@@ -335,84 +424,124 @@ jobs:
           build=partial
           if [ "$CLEAN" = true ]; then updater=clean; build=clean; fi
           verdict=$(jq -cn --arg sha "$SHA" --arg updater "$updater" --arg build "$build" \
-            --argjson results "$results" '{sha:$sha,updater:$updater,build:$build,results:$results}')
+            --arg pr "$PR" --arg base "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --argjson results "$results" \
+            '{sha:$sha,base:$base,pr:$pr,run:$run,attempt:$attempt,updater:$updater,build:$build,results:$results}')
           echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
           [ "$failed" -eq 0 ]
 
   arm:
-    needs: [bump, launch]
-    if: ${{ always() && needs.bump.outputs.pr != '' }}
+    needs: [bump, publish, launch]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.publish.outputs.pr != '' }}
+    environment: pinned-app-updater-main
     runs-on: ubuntu-26.04
     timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-      checks: read
+    env:
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ needs.publish.outputs.pr }}
+      SHA: ${{ needs.publish.outputs.sha }}
+      BOT: ${{ needs.publish.outputs.bot }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          fetch-depth: 0
-      - name: Report the tested head and arm only complete evidence
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf # v2.2.1
+        id: writer
+        with:
+          app-id: ${{ vars.PINNED_APP_UPDATER_ID }}
+          private-key: ${{ secrets.PINNED_APP_UPDATER_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Report launch evidence and check eligibility
+        id: evidence
         env:
-          GH_TOKEN: ${{ secrets.BUMP_TOKEN || github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR: ${{ needs.bump.outputs.pr }}
-          SHA: ${{ needs.bump.outputs.sha }}
-          BASE: ${{ needs.launch.outputs.base }}
+          GH_TOKEN: ${{ steps.writer.outputs.token }}
+          APP_SLUG: ${{ steps.writer.outputs.app-slug }}
           VERDICT: ${{ needs.launch.outputs.verdict }}
-          BUMP_RESULT: ${{ needs.bump.result }}
+          CLEAN: ${{ needs.publish.outputs.clean }}
           LAUNCH_RESULT: ${{ needs.launch.result }}
           ARM_AUTO_MERGE: ${{ inputs.arm_auto_merge || false }}
+          AUTO_MERGE_ROLLOUT: ${{ needs.bump.outputs.rollout }}
         run: |
           set -euo pipefail
-          pr_json=$(gh api "repos/$GH_REPO/pulls/$PR")
-          login=$(gh api user --jq .login)
-          jq -e --arg repo "$GH_REPO" --arg sha "$SHA" --arg login "$login" \
-            '.state == "open" and .draft == true and .base.ref == "main" and
-             .head.ref == "update/pinned-packages" and .head.repo.full_name == $repo and
-             .head.sha == $sha and .user.login == $login and .commits == 1' \
-            <<< "$pr_json" >/dev/null || { echo "::error::PR identity or head changed"; exit 1; }
-          gh api "repos/$GH_REPO/pulls/$PR/commits" --jq '.[0].commit.message' \
-            | grep -Fx 'Generated by .github/workflows/update.yml.' >/dev/null \
-            || { echo "::error::PR commit is not owned by this updater"; exit 1; }
+          test "$BOT" = "${APP_SLUG}[bot]"
+          python3 .github/scripts/update-launch.py candidate --base "$GITHUB_SHA" --head "$SHA"
           if [ -n "$VERDICT" ]; then
-            body=$(gh pr view "$PR" --json body --jq .body)
+            jq -e --arg sha "$SHA" --arg base "$GITHUB_SHA" --arg pr "$PR" \
+              --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+              '.sha == $sha and .base == $base and .pr == $pr and .run == $run and .attempt == $attempt and
+               (.results | type == "object" and all(to_entries[];
+                 (.key | test("^pkgs/apps/[a-z0-9-]+\\.nix$")) and (.value | IN("PASS", "FAIL", "MANUAL", "MISSING"))))' \
+              <<< "$VERDICT" >/dev/null
+            body=$(gh api "repos/$GH_REPO/pulls/$PR" --jq .body)
             {
               printf '%s\n\n' "$body"
-              printf 'Tested head: `%s`  \nRun: https://github.com/%s/actions/runs/%s\n\n' "$SHA" "$GH_REPO" '${{ github.run_id }}'
-              printf '%s\n' "$VERDICT" | jq -r '.results | to_entries[] | "- `\(.key)`: \(.value)"'
+              printf 'Tested head: %s  \nRun: %s/%s/actions/runs/%s/attempts/%s\n\n' \
+                "$SHA" "$GITHUB_SERVER_URL" "$GH_REPO" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+              jq -r '.results | to_entries[] | "- `\(.key)`: \(.value)"' <<< "$VERDICT"
             } > "$RUNNER_TEMP/body.md"
-            gh pr edit "$PR" --body-file "$RUNNER_TEMP/body.md"
+            gh api --method PATCH "repos/$GH_REPO/pulls/$PR" -F "body=@$RUNNER_TEMP/body.md" >/dev/null
           fi
-          if [ "$BUMP_RESULT" != success ] || [ "$LAUNCH_RESULT" != success ]; then
+          if [ "$CLEAN" != true ] || [ "$LAUNCH_RESULT" != success ]; then
             echo "::error::updater/build or launch result is incomplete; PR stays draft"
             exit 1
           fi
           git fetch --no-tags origin "$SHA"
           rc=0
-          python3 .github/scripts/update-launch.py eligible --base "$BASE" --head "$SHA" \
+          python3 .github/scripts/update-launch.py eligible --base "$GITHUB_SHA" --head "$SHA" \
             --verdict <(printf '%s' "$VERDICT") || rc=$?
-          # 3: not every changed app has a passing launch (a manual-only app, a
-          # failed probe): the PR stays a draft for a person, and that is no failure.
           if [ "$rc" = 3 ]; then
-            echo "PR stays draft: not every changed app has a passing launch result; see the launch job" >> "$GITHUB_STEP_SUMMARY"
+            echo "PR stays draft: launch evidence is incomplete, stale or manual-only" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           [ "$rc" = 0 ] || exit "$rc"
-          if [ "$ARM_AUTO_MERGE" != true ]; then
-            echo "Launch passed; auto-merge arming flag is OFF pending warm and cold hosted runs" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          if [[ "$AUTO_MERGE_ROLLOUT" == true ]] &&
+             [[ "$GITHUB_EVENT_NAME" == schedule || "$ARM_AUTO_MERGE" == true ]]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Launch passed; auto-merge arming is off" >> "$GITHUB_STEP_SUMMARY"
           fi
-          checks='[]'
-          for _ in 1 2 3 4 5 6; do
-            checks=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs" --jq '[.check_runs[].name]')
-            if jq -e '(["lint", "system", "devenv-presets", "install"] - . | length) == 0' \
-                <<< "$checks" >/dev/null; then break; fi
-            sleep 20
+      - uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf # v2.2.1
+        id: reader
+        if: steps.evidence.outputs.eligible == 'true'
+        with:
+          app-id: ${{ vars.PINNED_APP_UPDATER_ID }}
+          private-key: ${{ secrets.PINNED_APP_UPDATER_KEY }}
+          permission-administration: read
+          permission-checks: read
+          permission-statuses: read
+      - name: Verify live writer protection and required checks
+        if: steps.evidence.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ steps.reader.outputs.token }}
+          APP_ID: ${{ vars.PINNED_APP_UPDATER_ID }}
+          WRITER_POLICY: ${{ vars.PINNED_APP_WRITER_POLICY }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            if python3 .github/scripts/update-launch.py policy --head "$SHA"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 6 ]; then sleep 20; fi
           done
-          jq -e '(["lint", "system", "devenv-presets", "install"] - . | length) == 0' \
-            <<< "$checks" >/dev/null || { echo "::error::required PR checks did not start; PR stays draft"; exit 1; }
-          gh pr ready "$PR"
-          gh pr merge "$PR" --auto --squash --match-head-commit "$SHA"
-          state=$(gh pr view "$PR" --json mergeStateStatus --jq .mergeStateStatus)
-          echo "Auto-merge armed for $SHA; required checks started; mergeability: $state" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::live policy or required checks could not be verified; PR stays draft"
+          exit 1
+      - name: Arm auto-merge for the verified head
+        if: steps.evidence.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ steps.writer.outputs.token }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/update-launch.py candidate --base "$GITHUB_SHA" --head "$SHA"
+          if ! { gh pr ready "$PR" && gh pr merge "$PR" --auto --squash --match-head-commit "$SHA"; }; then
+            current=$(gh api "repos/$GH_REPO/pulls/$PR") || current=''
+            if [ -z "$current" ] || jq -e '.state == "open" and .auto_merge != null' <<< "$current" >/dev/null; then
+              gh pr merge "$PR" --disable-auto || echo "::error::could not disarm PR #$PR"
+            fi
+            if [ -z "$current" ] || jq -e '.state == "open" and .draft == false' <<< "$current" >/dev/null; then
+              gh pr ready "$PR" --undo || echo "::error::could not return PR #$PR to draft"
+            fi
+            exit 1
+          fi
+          echo "Auto-merge requested for $SHA after required checks started" >> "$GITHUB_STEP_SUMMARY"

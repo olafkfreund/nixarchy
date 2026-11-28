@@ -65,14 +65,21 @@ pkgs.testers.runNixOSTest {
   globalTimeout = 60 * 60;
 
   nodes = {
-    machine = {
-      imports = [ common ];
-      programs.nixarchy.displayManagerBackend = "greetd";
-      users.users.without-password = {
-        isNormalUser = true;
-        hashedPassword = "";
+    machine =
+      { lib, ... }:
+      {
+        imports = [ common ];
+        programs.nixarchy.displayManagerBackend = "greetd";
+        users.users.without-password = {
+          isNormalUser = true;
+          hashedPassword = "";
+        };
+        # The kernel rejects suspend when any virtio-fs devices are attached.
+        virtualisation = {
+          useNixStoreImage = true;
+          sharedDirectories = lib.mkForce { };
+        };
       };
-    };
 
     autologin = {
       imports = [ common ];
@@ -236,7 +243,7 @@ pkgs.testers.runNixOSTest {
       def suspend_and_resume(node):
           success = "/sys/power/suspend_stats/success"
           before = int(node.succeed(f"cat {success}"))
-          node.succeed("rtcwake -m no -s 5 && systemctl suspend")
+          node.succeed("rtcwake -m no -s 25 && systemctl suspend")
           node.wait_until_succeeds(f'test "$(cat {success})" -gt {before}', timeout=60)
 
       # =========================================================================

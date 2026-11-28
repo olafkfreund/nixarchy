@@ -12,6 +12,8 @@ The launch gate from #1943 can verify exact-head app startup and arm auto-merge 
 
 The current updater draft, #1983, has three manual-only app results. The run that opened it also reverted Folio and Plain after build failures. #1986 subsequently shipped the fixes for those two builds.
 
+The arming step checks that four named PR contexts have started. The live main branch rules require six, including `omarchy` and `box`, which the arming step does not currently look for.
+
 ## Proposed outcome
 
 The ordinary schedule and watchdog catch-up can arm a complete, version-and-hash-only bump once each changed app passes its launch probe on the exact PR head and the repository's required checks cover that candidate. Changing the head invalidates its eligibility until that head is verified. A manual-only, failed, missing, or incomplete result keeps the PR in draft.

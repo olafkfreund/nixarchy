@@ -77,6 +77,7 @@ pkgs.testers.runNixOSTest {
         # The kernel rejects suspend when any virtio-fs devices are attached.
         virtualisation = {
           useNixStoreImage = true;
+          writableStore = true;
           sharedDirectories = lib.mkForce { };
         };
       };
@@ -243,7 +244,12 @@ pkgs.testers.runNixOSTest {
       def suspend_and_resume(node):
           success = "/sys/power/suspend_stats/success"
           before = int(node.succeed(f"cat {success}"))
-          node.succeed("rtcwake -m no -s 25 && systemctl suspend")
+          node.succeed("systemctl --no-block suspend")
+          deadline = time.monotonic() + 45
+          while not re.search(r"VM status: .*suspended", node.send_monitor_command("info status")):
+              assert time.monotonic() < deadline, "guest never entered suspend"
+              time.sleep(0.5)
+          node.send_monitor_command("system_wakeup")
           node.wait_until_succeeds(f'test "$(cat {success})" -gt {before}', timeout=60)
 
       # =========================================================================

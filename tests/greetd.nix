@@ -294,7 +294,7 @@ pkgs.testers.runNixOSTest {
       assert_greeter_color(machine, "greetd-published-palette", (17, 34, 51))
 
       # Prove the account has an empty password field before testing the actual PAM policy.
-      machine.succeed("getent shadow without-password | grep -q '^without-password::'")
+      assert machine.succeed("getent shadow without-password").startswith("without-password::"), "expected an empty password field"
       machine.fail("printf '\\n' | ${pkgs.pamtester}/bin/pamtester nixarchy-greetd without-password authenticate")
 
       # The QML greeter cancels empty input during the PAM conversation, so

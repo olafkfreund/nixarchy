@@ -463,10 +463,8 @@ Nixarchy uses SDDM and its branded login theme by default. Omarchy's
 graphical greetd login is available as an opt-in for an existing local user.
 
 ```nix
-programs.nixarchy = {
-  displayManagerBackend = "greetd";
-  user = "alice"; # Your existing local desktop user.
-};
+programs.nixarchy.displayManagerBackend = "greetd";
+programs.nixarchy.user = "alice"; # Your existing local desktop user.
 ```
 
 The greetd screen accepts one password prompt for the account named by

@@ -2239,8 +2239,8 @@ let
           && greetd.services.greetd.settings.general.service == "nixarchy-greetd"
           && greetd.services.greetd.settings.default_session.service == "nixarchy-greetd-greeter"
           && !pam.allowNullPassword
-          && builtins.length unixAuth == 1
-          && !(pkgs.lib.hasInfix " nullok" (builtins.head unixAuth))
+          && unixAuth != [ ]
+          && pkgs.lib.all (line: !(pkgs.lib.hasInfix " nullok" line)) unixAuth
           && !pam.fprintAuth
           && pam.startSession
           && pam.enableGnomeKeyring

@@ -2119,6 +2119,11 @@
             inherit inputs;
             pkgs = pkgsFor.${system};
           };
+          # Boot the opt-in greetd backend and log in through its real graphical greeter (#1991).
+          greetd = import ./tests/greetd.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
           # A real login and mapped app window; the update job selects the bumped GUI apps (#1943).
           update-launch-vm = import ./tests/update-launch-vm.nix {
             inherit inputs;
@@ -2879,7 +2884,10 @@
           # file here (and modules/nixos.nix installs the rows it classes
           # `installed`), and this fails when upstream adds or drops one. See
           # tests/etc-overlay.nix and #642.
-          etc-overlay = import ./tests/etc-overlay.nix { pkgs = pkgsFor.${system}; };
+          etc-overlay = import ./tests/etc-overlay.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
 
           # Upstream's sysctl values against the rendered file, and a user's
           # own mkDefault against every key. See tests/etc-sysctl.nix and #1615.

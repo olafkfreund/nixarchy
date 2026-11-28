@@ -42,6 +42,11 @@ On `feat/1991-greetd-migration` in `/mnt/data/vmtest/codex-1991-greetd`, keep SD
 - Use linked worktrees with separate indexes and a committed baseline for break proofs. Follow AGENTS.md §6 build tiers and the local pre-push gate. Cheap checks take the shared lock. Recheck package and VM capacity before starting a build, and keep build execution with the manager. Document any install variant that requires a hosted runner and where it passed.
 - The manager reviews and commits the approved changes, links the intent, spec and plan in the PR, and records team roles and any deviations. The fresh Claude review receives the plan path and implementation diff. Merge only after the current PR head and required checks pass. Close #1991 through the implementation PR. #1985 keeps its own promotion evidence and lifecycle.
 
+## Implementation notes
+
+- The SDDM service uses `libexec/nixarchy-sddm-recover`. It links to the patched upstream script when available and contains the patched fallback when the selected source removed it. This keeps the fallback out of the upstream command inventory.
+- The interrupted-start VM fixture replaces the greetd executable for one launch. It lets the production start wrapper select its configuration and then exits before upstream greetd can record its own first run.
+
 ## Rollback
 
 Boot the previous SDDM generation from systemd-boot if graphical login is unavailable. The separate console VT can be used to restore the SDDM backend for the next boot. Preserve the current disk, LUKS credentials, password hash, and user file ownership throughout. Hold the failing candidate if a package, VM, or canary check fails and keep the SDDM default while fixing it.

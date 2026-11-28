@@ -613,7 +613,7 @@ pkgs.testers.runNixOSTest {
         recover_units = ["systemd-suspend", "systemd-hibernate",
                          "systemd-hybrid-sleep", "systemd-suspend-then-hibernate"]
         recover_shipped = machine.succeed(
-            "test -e /run/current-system/sw/share/omarchy/bin/omarchy-system-sddm-recover"
+            "test -x ${pkgs.omarchy}/libexec/nixarchy-sddm-recover"
             " && echo yes || echo no").strip() == "yes"
         recover_paths = set()
         for u in recover_units:

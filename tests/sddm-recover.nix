@@ -17,12 +17,8 @@ pkgs.runCommand "nixarchy-sddm-recover"
   }
   ''
     set -euo pipefail
-    script=${shipped}/share/omarchy/bin/omarchy-system-sddm-recover
-    if [ ! -e "$script" ]; then
-      echo "sddm-recover: skipped, this pin ships no omarchy-system-sddm-recover"
-      touch $out
-      exit 0
-    fi
+    script=${shipped}/libexec/nixarchy-sddm-recover
+    test -x "$script"
 
     mkdir fake-bin
     printf '%s\n' '#!${pkgs.bash}/bin/bash' \

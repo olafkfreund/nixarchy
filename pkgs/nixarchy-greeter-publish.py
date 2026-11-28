@@ -1,4 +1,4 @@
-"""Validate a user's theme inbox and atomically publish an SDDM generation."""
+"""Validate a user's theme inbox and atomically publish a greeter generation."""
 
 import os
 import pwd
@@ -90,6 +90,11 @@ def publish(uid):
         request = generation / "request"
         request.write_bytes(ready or b"")
         request.chmod(0o644)
+        palette = generation / "greetd-colors.conf"
+        with palette.open("w", encoding="utf-8") as stream:
+            for key, value in values.items():
+                stream.write(f"{'error' if key == 'failed' else key}={value}\n")
+        palette.chmod(0o644)
         if image is not None:
             coder = None
             for magic, name_of_coder in (

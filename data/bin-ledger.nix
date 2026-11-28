@@ -925,6 +925,31 @@
     reason = "Vendored unchanged, and unreachable here: it is run by a sleep-unit drop-in that upstream's fix-facetimehd.sh installs from install/hardware, which this port never runs. Where hardware.facetimehd.enable is set, nixpkgs unloads and reloads the driver around sleep itself (powerManagement.powerDownCommands and resumeCommands), so the modprobe in this script is not carried by anything here (#1896).";
     allow = "modprobe";
   };
+  "omarchy-system-login" = {
+    edge = "only";
+    class = "patch";
+    reason = "NixOS owns the login user and autologin settings. Refuse the imperative writer for the Arch greetd configuration.";
+  };
+  "omarchy-system-login-recover" = {
+    edge = "only";
+    class = "patch";
+    reason = "NixOS owns the display-manager unit and its recovery. Do not run Arch's seatless restart handler.";
+  };
+  "omarchy-theme-set-login" = {
+    edge = "only";
+    class = "patch";
+    reason = "Use the bounded greeter publisher when enabled. The upstream privileged writer changes the machine-wide palette and the ESP.";
+  };
+  "omarchy-theme-set-login-colors" = {
+    edge = "only";
+    class = "patch";
+    reason = "Nixarchy publishes validated greeter colors through the theme inbox. Refuse the privileged writer for upstream's ESP credentials.";
+  };
+  "omarchy-update-boot-splash" = {
+    edge = "only";
+    class = "patch";
+    reason = "NixOS owns the initrd and its Plymouth theme. Refuse the Arch mkinitcpio and boot rebuild entry point.";
+  };
   "omarchy-system-sddm-recover" = {
     edge = "only";
     class = "patch";

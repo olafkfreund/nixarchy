@@ -1,4 +1,9 @@
-{ inputs, pkgs }:
+{
+  inputs,
+  pkgs,
+  displayManagerBackend ? "sddm",
+  autoLoginEnable ? null,
+}:
 # Does an ENCRYPTED install produce a machine that can unlock its root?
 #
 # checks.install proves the install flow on an unencrypted disk, and its header
@@ -111,7 +116,10 @@ let
   # arguments are named; checks.install-seed-shape reads the same case.
   installedTarget = (import ./lib/installed-target.nix { inherit inputs pkgs; }) (
     let
-      case = (import ./lib/installed-target-cases.nix { inherit inputs; })."install-encrypted";
+      case =
+        (import ./lib/installed-target-cases.nix {
+          inherit inputs displayManagerBackend autoLoginEnable;
+        })."install-encrypted";
     in
     {
       inherit (case)
@@ -426,6 +434,13 @@ pkgs.testers.runNixOSTest {
     # ---- make the result observable ------------------------------------
     # As in tests/install.nix, plus this file's serial console and plymouth
     # switch-off riding in the same module.
+    # Assert the installer default stays SDDM and the generated autologin policy
+    # is enabled before applying test-instrumentation.nix.
+    installer.fail("grep 'displayManagerBackend = \"greetd\"' /mnt/etc/nixos/hosts/installed/configuration.nix >/dev/null")
+    installer.succeed(
+        "grep -A2 'autoLogin' /mnt/etc/nixos/hosts/installed/configuration.nix"
+        " | grep 'enable = true' >/dev/null")
+
     ${instrumentScript}
     installer.succeed("git -C /mnt/etc/nixos add -A")
     # The whole log to a file, the tail to the console.
@@ -641,16 +656,45 @@ pkgs.testers.runNixOSTest {
         f"/ is mounted from {src}, not from a dm-crypt mapping -- the boot "
         "did not go through LUKS")
 
-    # ---- autologin reaches a session -----------------------------------
-    #
-    # Nothing is typed. install.sh sets @autologin@ from the encrypt answer,
-    # so this configuration exists only on encrypted installs -- and reaching
-    # Hyprland without a keystroke is the assertion. A greeter sitting there
-    # waiting for a password fails this by timeout.
+    # ---- autologin reaches a session (or explicit opt-out waits at greeter) ----
     target.wait_for_unit("display-manager.service")
-    target.wait_until_succeeds("systemctl is-active user@1000.service")
-    target.wait_until_succeeds("pgrep -u 1000 -f Hyprland")
-    print("autologin reached a Hyprland session with no keystrokes")
+    ${pkgs.lib.optionalString (displayManagerBackend == "greetd") ''
+      target.succeed("systemctl is-active --quiet greetd.service")
+    ''}
+    ${
+      if autoLoginEnable == false then
+        ''
+          target.wait_until_succeeds("loginctl list-sessions --no-legend | grep greeter >/dev/null")
+          target.sleep(3)
+          target.fail("pgrep -u 1000 -f Hyprland >/dev/null")
+          for _ in range(12):
+              for _ in range(12):
+                  target.send_key("backspace")
+              target.send_chars("omarchy\n")
+              for _ in range(10):
+                  if target.execute("loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" { found = 1 } END { exit !found }'")[0] == 0:
+                      break
+                  target.sleep(1)
+              else:
+                  continue
+              break
+          else:
+              raise AssertionError("greeter never accepted the password with autoLogin disabled")
+          target.wait_until_succeeds("systemctl is-active user@1000.service")
+          target.wait_until_succeeds("pgrep -u 1000 -f Hyprland")
+          print("explicit autoLogin=false waited at greeter and reached Hyprland after password")
+        ''
+      else
+        ''
+          # Nothing is typed. install.sh sets @autologin@ from the encrypt answer,
+          # so this configuration exists only on encrypted installs -- and reaching
+          # Hyprland without a keystroke is the assertion. A greeter sitting there
+          # waiting for a password fails this by timeout.
+          target.wait_until_succeeds("systemctl is-active user@1000.service")
+          target.wait_until_succeeds("pgrep -u 1000 -f Hyprland")
+          print("autologin reached a Hyprland session with no keystrokes")
+        ''
+    }
 
     # And it is configuration, not coincidence: the flake the installer wrote
     # says so, in the block the @autologin@ token was substituted into.

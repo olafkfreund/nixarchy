@@ -2194,6 +2194,73 @@ let
       off = (configWith { displayManager = false; }).services.displayManager.sddm.enable;
     };
 
+    displayManagerBackend =
+      let
+        greetdConfig = settings: configWith ({ displayManagerBackend = "greetd"; } // settings);
+        sddm = configWith { };
+        greetd = greetdConfig { user = "someone"; };
+        off = greetdConfig { displayManager = false; };
+        invalid = configBeside {
+          programs.nixarchy = {
+            displayManagerBackend = "greetd";
+            user = "missing";
+          };
+          home-manager.useUserPackages = true;
+        };
+        missing = greetdConfig { };
+        autoLoginConfig =
+          enable: user:
+          configBeside {
+            programs.nixarchy = {
+              displayManagerBackend = "greetd";
+              user = "someone";
+            };
+            services.displayManager.autoLogin = { inherit enable user; };
+          };
+        auto = autoLoginConfig true "someone";
+        noAuto = autoLoginConfig false "someone";
+        invalidAuto = autoLoginConfig true "root";
+        missingAuto = autoLoginConfig true null;
+        pam = greetd.security.pam.services.nixarchy-greetd;
+        marker = c: c.systemd.services.greetd.environment.NIXARCHY_GREETD_AUTOLOGIN_MARKER or null;
+      in
+      {
+        on =
+          sddm.programs.nixarchy.displayManagerBackend == "sddm"
+          && sddm.services.displayManager.sddm.enable
+          && !sddm.services.greetd.enable
+          && greetd.services.greetd.enable
+          && !greetd.services.displayManager.sddm.enable
+          && greetd.services.greetd.settings.default_session.user == "greeter"
+          && greetd.services.greetd.settings.terminal.vt == 1
+          && greetd.services.greetd.settings.general.service == "nixarchy-greetd"
+          && greetd.services.greetd.settings.default_session.service == "nixarchy-greetd-greeter"
+          && !pam.allowNullPassword
+          && !pam.fprintAuth
+          && pam.startSession
+          && pam.enableGnomeKeyring
+          && pam.rules.session.nixarchy-wayland.order < pam.rules.session.systemd.order
+          && marker auto == "/run/nixarchy-greetd-autologin"
+          && pkgs.lib.hasSuffix "-nixarchy-greetd-start" auto.systemd.services.greetd.serviceConfig.ExecStart
+          && marker noAuto == null
+          && pkgs.lib.hasSuffix "-greetd.toml" noAuto.systemd.services.greetd.serviceConfig.ExecStart
+          && !(noAuto.services.greetd.settings ? initial_session)
+          && mentions "programs.nixarchy.user to name a declared normal local account" (
+            failedAssertions invalid
+          )
+          && mentions "programs.nixarchy.user to name a declared normal local account" (
+            failedAssertions missing
+          )
+          && mentions "autoLogin.user to name a declared normal local account" (failedAssertions invalidAuto)
+          && mentions "autoLogin.user to name a declared normal local account" (failedAssertions missingAuto);
+        off =
+          off.services.greetd.enable
+          || off.services.displayManager.sddm.enable
+          || off.security.pam.services ? nixarchy-greetd
+          || off.security.pam.services ? nixarchy-greetd-greeter
+          || mentions "Nixarchy greetd requires" (failedAssertions off);
+      };
+
     # Quattro's after-sleep SDDM recovery on the four sleep units (#1905). The
     # two configBeside fixtures decouple the gates, which displayManager moves
     # in lockstep: a user's own SDDM, and nixarchy's option with SDDM forced off.
@@ -2205,7 +2272,6 @@ let
           "systemd-hybrid-sleep"
           "systemd-suspend-then-hibernate"
         ];
-        hasScript = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover";
         hooked =
           c:
           builtins.filter (
@@ -2219,7 +2285,7 @@ let
         on =
           hooked (configWith {
             displayManager = true;
-          }) == (if hasScript then units else [ ])
+          }) == units
           &&
             hooked (configBeside {
               programs.nixarchy.displayManager = false;
@@ -2228,6 +2294,11 @@ let
           &&
             hooked (configBeside {
               services.displayManager.sddm.enable = pkgs.lib.mkForce false;
+            }) == [ ]
+          &&
+            hooked (configWith {
+              displayManagerBackend = "greetd";
+              user = "someone";
             }) == [ ];
         off =
           hooked (configWith {

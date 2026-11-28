@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 1991
 intent: intent/2026-11-28-1991-greetd-migration.md
 ---

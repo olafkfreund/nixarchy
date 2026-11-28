@@ -111,6 +111,7 @@ pkgs.testers.runNixOSTest {
     { nodes, ... }:
     builtins.readFile ./vm-cleanup.py
     + ''
+      import json
       import shlex
       import subprocess
 
@@ -153,7 +154,6 @@ pkgs.testers.runNixOSTest {
 
       def assert_desktop_ready(node, label):
           node.wait_until_succeeds("systemctl is-active user@1000.service", timeout=60)
-          node.wait_until_succeeds("pgrep -u 1000 -x Hyprland >/dev/null", timeout=60)
           node.wait_until_succeeds(session_cmd("hyprctl monitors >/dev/null"), timeout=60)
           sid = node.succeed(
               "loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" && $4 == \"seat0\" { print $1; exit }'"
@@ -162,6 +162,11 @@ pkgs.testers.runNixOSTest {
           props = node.succeed(f"loginctl show-session {sid} -p Type -p Seat -p Active -p State")
           for want in ("Type=wayland", "Seat=seat0", "Active=yes", "State=active"):
               assert want in props, f"{label}: session {sid} missing {want}: {props!r}"
+
+      def compositor_identity(node):
+          instances = json.loads(node.succeed(session_cmd("hyprctl -j instances")))
+          assert len(instances) == 1, f"expected one user compositor, got {instances!r}"
+          return instances[0]["pid"], instances[0]["instance"]
 
       def greeter_login(node, password="omarchy"):
           for attempt in range(12):
@@ -327,12 +332,12 @@ pkgs.testers.runNixOSTest {
 
       # Live-session suspend/resume preserves session and display-manager
       dm_before = machine.succeed("systemctl show -p InvocationID --value display-manager.service").strip()
-      hypr_before = machine.succeed("pgrep -u 1000 -o Hyprland").strip()
+      hypr_before = compositor_identity(machine)
       suspend_and_resume(machine)
       dm_after = machine.succeed("systemctl show -p InvocationID --value display-manager.service").strip()
       assert dm_before == dm_after, f"display-manager restarted during live-session suspend ({dm_before} -> {dm_after})"
-      assert machine.succeed("pgrep -u 1000 -o Hyprland").strip() == hypr_before, "Hyprland restarted on resume"
       assert_desktop_ready(machine, "post-live-resume")
+      assert compositor_identity(machine) == hypr_before, "Hyprland restarted on resume"
 
       # Logout and re-login
       logout_session(machine)

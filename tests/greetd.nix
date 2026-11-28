@@ -111,10 +111,8 @@ pkgs.testers.runNixOSTest {
     { nodes, ... }:
     builtins.readFile ./vm-cleanup.py
     + ''
-      import os
       import shlex
       import subprocess
-      import time
 
       PUBLISH_UNIT = "nixarchy-greeter-publish.service"
       INBOX = "/var/lib/nixarchy-greeter/inbox"

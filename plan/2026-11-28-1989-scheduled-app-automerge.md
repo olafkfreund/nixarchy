@@ -33,7 +33,7 @@ Work on `ci/1989-scheduled-app-automerge` in `/mnt/data/vmtest/codex-1989-autome
 
 ## Tests and rollback
 
-The unprotected build job reads the repository rollout variable for both scheduled and explicit arming requests, so environment variables cannot override the default-off decision. The publisher validates a pin-only diff before writing it. The current `update.pinned` set consists of 20 app packages with launch probe mappings.
+The unprotected build job reads the repository rollout variable for both scheduled and explicit arming requests, so environment variables cannot override the default-off decision. The publisher validates a pin-only diff before writing it. The current `update.pinned` set consists of 20 app packages with launch probe mappings. The `box` check is created after gate, carry and the VM matrix. Read the live requirements before waiting, poll the exact head with the read-only workflow token, then mint fresh App tokens to recheck policy and arm.
 
 Run the cheap fixtures and red-to-green mutations first under the repo's build lock. Follow the repo's load tiers and pre-push validation, with a separate owner exception if hosted validation is needed before local checks. The maintainer merges CI-gate changes per AGENTS.md §11. Keep production arming off until all evidence above is recorded.
 

@@ -435,7 +435,12 @@ jobs:
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.publish.outputs.pr != '' }}
     environment: pinned-app-updater-main
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 160
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
     env:
       GH_REPO: ${{ github.repository }}
       PR: ${{ needs.publish.outputs.pr }}
@@ -503,6 +508,38 @@ jobs:
             echo "Launch passed; auto-merge arming is off" >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf # v2.2.1
+        id: initial-policy-token
+        if: steps.evidence.outputs.eligible == 'true'
+        with:
+          app-id: ${{ vars.PINNED_APP_UPDATER_ID }}
+          private-key: ${{ secrets.PINNED_APP_UPDATER_KEY }}
+          permission-administration: read
+      - name: Read the effective required checks and verify the writer rule
+        id: requirements
+        if: steps.evidence.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ steps.initial-policy-token.outputs.token }}
+          APP_ID: ${{ vars.PINNED_APP_UPDATER_ID }}
+          WRITER_POLICY: ${{ vars.PINNED_APP_WRITER_POLICY }}
+        run: |
+          required=$(python3 .github/scripts/update-launch.py requirements --head "$SHA")
+          echo "Required checks: $required"
+          echo "checks=$required" >> "$GITHUB_OUTPUT"
+      - name: Wait for every required check to start on the candidate
+        if: steps.evidence.outputs.eligible == 'true'
+        timeout-minutes: 150 # Gate and carry precede the 75-minute VM matrix and box aggregate.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRED_CHECKS: ${{ steps.requirements.outputs.checks }}
+        run: |
+          set -euo pipefail
+          while true; do
+            rc=0
+            python3 .github/scripts/update-launch.py started --head "$SHA" || rc=$?
+            if [ "$rc" -ne 3 ]; then exit "$rc"; fi
+            sleep 30
+          done
+      - uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf # v2.2.1
         id: reader
         if: steps.evidence.outputs.eligible == 'true'
         with:
@@ -511,26 +548,25 @@ jobs:
           permission-administration: read
           permission-checks: read
           permission-statuses: read
-      - name: Verify live writer protection and required checks
+      - name: Recheck live protection and every required check
         if: steps.evidence.outputs.eligible == 'true'
         env:
           GH_TOKEN: ${{ steps.reader.outputs.token }}
           APP_ID: ${{ vars.PINNED_APP_UPDATER_ID }}
           WRITER_POLICY: ${{ vars.PINNED_APP_WRITER_POLICY }}
-        run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5 6; do
-            if python3 .github/scripts/update-launch.py policy --head "$SHA"; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 6 ]; then sleep 20; fi
-          done
-          echo "::error::live policy or required checks could not be verified; PR stays draft"
-          exit 1
+        run: python3 .github/scripts/update-launch.py policy --head "$SHA"
+      - uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf # v2.2.1
+        id: merge-writer
+        if: steps.evidence.outputs.eligible == 'true'
+        with:
+          app-id: ${{ vars.PINNED_APP_UPDATER_ID }}
+          private-key: ${{ secrets.PINNED_APP_UPDATER_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Arm auto-merge for the verified head
         if: steps.evidence.outputs.eligible == 'true'
         env:
-          GH_TOKEN: ${{ steps.writer.outputs.token }}
+          GH_TOKEN: ${{ steps.merge-writer.outputs.token }}
         run: |
           set -euo pipefail
           python3 .github/scripts/update-launch.py candidate --base "$GITHUB_SHA" --head "$SHA"

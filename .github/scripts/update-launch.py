@@ -21,6 +21,10 @@ BRANCH = "update/pinned-packages"
 WRITER_RULES = {"creation", "update", "deletion"}
 
 
+class ChecksPending(ValueError):
+    pass
+
+
 def git(*args):
     return subprocess.check_output(["git", *args])
 
@@ -203,7 +207,7 @@ def verify_started(required, pages, head, statuses):
         seen.update((status["context"], None) for status in page["statuses"])
     missing = [(name, producer) for name, producer in sorted(required.items()) if (name, producer) not in seen]
     if missing:
-        raise ValueError(f"required checks have not started on the candidate from the expected producer: {missing}")
+        raise ChecksPending(f"required checks have not started on the candidate from the expected producer: {missing}")
 
 
 def verify_writer(record, live, effective, repo, app_id):
@@ -234,7 +238,7 @@ def verify_writer(record, live, effective, repo, app_id):
         raise ValueError("verified writer rules are not active on the updater branch")
 
 
-def verify_policy(repo, head, record, app_id):
+def required_policy(repo, record, app_id):
     def active_rules(branch):
         pages = api(repo, f"rules/branches/{quote(branch, safe='')}?per_page=100", pages=True)
         if not pages or not all(isinstance(page, list) for page in pages):
@@ -250,11 +254,14 @@ def verify_policy(repo, head, record, app_id):
     if any(app["id"] == app_id for app in allowances.get("apps", [])):
         raise ValueError("updater app bypasses classic pull request requirements on main")
     required = required_checks(classic, main_rules)
-    print(f"Required checks: {json.dumps(required, sort_keys=True)}", flush=True)
+    verify_writer(record, api(repo, f"rulesets/{rule_id}"), active_rules(BRANCH), repo, app_id)
+    return required
+
+
+def verify_head_checks(repo, head, required):
     verify_started(required, api(repo, f"commits/{head}/check-runs?per_page=100&filter=all", pages=True),
                    head, api(repo, f"commits/{head}/status?per_page=100", pages=True)
                    if None in required.values() else [])
-    verify_writer(record, api(repo, f"rulesets/{rule_id}"), active_rules(BRANCH), repo, app_id)
 
 
 NOT_ELIGIBLE = 3  # stays a draft; distinct from 1, a real failure
@@ -262,7 +269,7 @@ NOT_ELIGIBLE = 3  # stays a draft; distinct from 1, a real failure
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("scope", "eligible", "candidate", "policy"))
+    parser.add_argument("command", choices=("scope", "eligible", "candidate", "requirements", "started", "policy"))
     parser.add_argument("--base")
     parser.add_argument("--head")
     parser.add_argument("--verdict")
@@ -272,18 +279,24 @@ def main():
             if not args.base or not args.head:
                 raise ValueError("base and head are required")
             print(json.dumps(scope_git(args.base, args.head)))
-        elif args.command in ("candidate", "policy"):
+        elif args.command in ("candidate", "requirements", "started", "policy"):
             repo, head = os.environ["GH_REPO"], args.head or ""
             if not SHA.fullmatch(head):
                 raise ValueError("invalid candidate SHA")
-            if args.command == "policy":
-                verify_policy(repo, head, json.loads(os.environ["WRITER_POLICY"]), int(os.environ["APP_ID"]))
-            else:
+            if args.command == "candidate":
                 pr, bot = os.environ["PR"], os.environ["BOT"]
                 if not pr.isdecimal() or not bot or not SHA.fullmatch(args.base or ""):
                     raise ValueError("invalid published candidate metadata")
                 verify_candidate(api(repo, f"pulls/{pr}"), api(repo, f"commits/{head}"), repo, bot,
                                  head, args.base, os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"])
+            elif args.command == "started":
+                verify_head_checks(repo, head, json.loads(os.environ["REQUIRED_CHECKS"]))
+            else:
+                required = required_policy(repo, json.loads(os.environ["WRITER_POLICY"]), int(os.environ["APP_ID"]))
+                if args.command == "requirements":
+                    print(json.dumps(required, sort_keys=True))
+                else:
+                    verify_head_checks(repo, head, required)
         else:
             if not args.base or not args.head or not args.verdict:
                 raise ValueError("base, head and verdict are required")
@@ -298,6 +311,9 @@ def main():
                 print("update launch: not eligible: incomplete or stale launch verdict", file=sys.stderr)
                 return NOT_ELIGIBLE
             print("eligible")
+    except ChecksPending as exc:
+        print(f"update launch: {exc}", file=sys.stderr)
+        return NOT_ELIGIBLE
     except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as exc:
         print(f"update launch: {exc}", file=sys.stderr)
         return 1

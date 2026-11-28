@@ -4,6 +4,7 @@
 import atexit
 from copy import deepcopy
 import importlib.util
+import json
 import os
 from pathlib import Path
 import re
@@ -28,6 +29,7 @@ if len(sys.argv) > 2:
         "queued": ('if run["status"] in {"in_progress", "completed"} and run.get("conclusion") not in {"neutral", "skipped"}:',
                    'if run.get("conclusion") not in {"neutral", "skipped"}:'),
         "skipped": (' and run.get("conclusion") not in {"neutral", "skipped"}', ''),
+        "pending-wait": ('raise ChecksPending(', 'raise ValueError('),
         "verdict-head": ('verdict.get("sha") != sha or ', ''),
         "manual": ('results[app] == "PASS" for app in apps', 'results[app] in {"PASS", "MANUAL"} for app in apps'),
         "complete": ('set(results) == set(apps) and all(\n        results[app] == "PASS" for app in apps',
@@ -168,6 +170,18 @@ class Fixture(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stale commit"):
             launch.verify_started(required, pages, "head", [statuses[0] | {"sha": "stale"}])
 
+    def test_check_wait_distinguishes_pending_from_invalid_data(self):
+        head = "a" * 40
+        run = {"id": 2, "name": "box", "app": {"id": 42}, "head_sha": head, "status": "in_progress"}
+        env = {"GH_REPO": "owner/repo", "REQUIRED_CHECKS": json.dumps({"box": 42})}
+        argv = ["update-launch.py", "started", "--head", head]
+        cases = [([], launch.NOT_ELIGIBLE), ([run], 0), ([run | {"head_sha": "stale"}], 1)]
+        for runs, expected in cases:
+            pages = [{"total_count": len(runs), "check_runs": runs}]
+            with self.subTest(runs=runs), patch.dict(os.environ, env), patch.object(sys, "argv", argv):
+                with patch.object(launch, "api", return_value=pages):
+                    self.assertEqual(launch.main(), expected)
+
     def test_writer_rules_match_the_verified_revision_and_exact_branch(self):
         repo = "owner/repo"
         live = {"id": 12, "updated_at": "2026-11-28T12:00:00Z", "source_type": "Repository",
@@ -225,7 +239,6 @@ class Fixture(unittest.TestCase):
         verdict = {"sha": "head", "updater": "clean", "build": "clean",
                    "base": "b", "pr": "17", "run": "40", "attempt": "2", "results": {apps[0]: "MANUAL"}}
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
-            import json
             json.dump(verdict, handle)
         original_scope, original_argv = launch.scope_git, sys.argv
         launch.scope_git = lambda base, head: apps

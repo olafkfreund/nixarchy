@@ -74,6 +74,13 @@ pkgs.testers.runNixOSTest {
           isNormalUser = true;
           hashedPassword = "";
         };
+        boot.consoleLogLevel = lib.mkForce 8;
+        boot.kernelParams = [
+          "mem_sleep_default=s2idle"
+          "no_console_suspend"
+          "pm_debug_messages"
+        ];
+        services.logind.settings.Login.HandlePowerKey = "ignore";
         # The kernel rejects suspend when any virtio-fs devices are attached.
         virtualisation = {
           useNixStoreImage = true;
@@ -244,12 +251,18 @@ pkgs.testers.runNixOSTest {
       def suspend_and_resume(node):
           success = "/sys/power/suspend_stats/success"
           before = int(node.succeed(f"cat {success}"))
+          console_start = len(node.full_console_log)
           node.succeed("systemctl --no-block suspend")
           deadline = time.monotonic() + 45
-          while not re.search(r"VM status: .*suspended", node.send_monitor_command("info status")):
-              assert time.monotonic() < deadline, "guest never entered suspend"
+          while time.monotonic() < deadline:
+              console = "\n".join(node.full_console_log[console_start:])
+              if "PM: suspend-to-idle" in console:
+                  if "PM: suspend exit" in console:
+                      break
+                  node.send_monitor_command("system_powerdown")
               time.sleep(0.5)
-          node.send_monitor_command("system_wakeup")
+          else:
+              raise AssertionError("guest did not finish suspend-to-idle")
           node.wait_until_succeeds(f'test "$(cat {success})" -gt {before}', timeout=60)
 
       # =========================================================================

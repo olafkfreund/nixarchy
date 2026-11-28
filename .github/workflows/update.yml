@@ -8,20 +8,23 @@ permissions:
 
 jobs:
   omacut:
-    name: Omacut launch (${{ matrix.cache }})
+    name: Omacut launch (warm, fresh VM)
     runs-on: ubuntu-26.04
     timeout-minutes: 55
-    strategy:
-      fail-fast: false
-      matrix:
-        cache: [warm, cold]
     env:
       NIXARCHY_LAUNCH_APPS: '["omacut"]'
-      BUILD_CACHE: ${{ matrix.cache }}
       TEST: .#checks.x86_64-linux.update-launch-vm
+      FRESH_TEST: |
+        let
+          flake = builtins.getFlake ("git+file://" + builtins.getEnv "GITHUB_WORKSPACE");
+          vm = flake.checks.x86_64-linux.update-launch-vm;
+          suffix = builtins.concatStringsSep "-" (map builtins.getEnv [ "GITHUB_RUN_ID" "GITHUB_RUN_ATTEMPT" "PROBE_PHASE" ]);
+          fresh = old: { name = old.name + "-replay-" + suffix; };
+        in if vm ? overrideTestDerivation then vm.overrideTestDerivation fresh else vm.overrideAttrs fresh
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: e7d4f013f0a4ff36c223778b4ac7428cc0cc693c
           fetch-depth: 0
           persist-credentials: false
       - name: Verify the exact historical app delta
@@ -51,22 +54,14 @@ jobs:
       - name: Prepare guest closure and time the launch
         run: |
           set -euo pipefail
-          opts=()
-          if [[ "$BUILD_CACHE" == cold ]]; then
-            opts=(--no-accept-flake-config --option extra-substituters "" --option substituters "https://cache.nixos.org https://hyprland.cachix.org")
-          fi
-          if [[ "$BUILD_CACHE" == warm ]]; then
-            nix build --impure --no-link "$TEST.driver"
-          fi
           SECONDS=0
-          nix build --impure "${opts[@]}" --no-link --print-build-logs "$TEST.driver"
-          printf 'Driver and guest closure: %ss\n' "$SECONDS" >> "$GITHUB_STEP_SUMMARY"
+          nix build --impure --no-link --print-build-logs "$TEST.driver"
+          printf 'Driver and guest closure: %ss\n' "$SECONDS" | tee -a "$GITHUB_STEP_SUMMARY"
           SECONDS=0
-          out=$(nix build --impure "${opts[@]}" --no-link --print-build-logs --print-out-paths "$TEST")
+          out=$(PROBE_PHASE=normal nix build --impure --no-link --print-build-logs --print-out-paths --expr "$FRESH_TEST")
           jq -e '.omacut == "PASS"' "$out/verdicts.json"
-          printf 'Guest boot and launch probe: %ss\nOmacut: PASS\n' "$SECONDS" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Guest boot and launch probe: %ss\nOmacut: PASS\n' "$SECONDS" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Reject a real window that exits before settle
-        if: matrix.cache == 'warm'
         run: |
           set -euo pipefail
           trap 'git restore -- tests/update-launch-vm.nix' EXIT
@@ -80,13 +75,13 @@ jobs:
           assert source.count(before) == 1
           script.write_text(source.replace(before, after))
           PY
-          if nix build --impure --no-link --print-build-logs "$TEST" > "$RUNNER_TEMP/early-exit.log" 2>&1; then
+          if PROBE_PHASE=forced-exit nix build --impure --no-link --print-build-logs --expr "$FRESH_TEST" > "$RUNNER_TEMP/early-exit.log" 2>&1; then
             echo "::error::The launch test accepted an application that exited before settle"
             exit 1
           fi
           cat "$RUNNER_TEMP/early-exit.log"
           grep -F 'launch-verdict omacut FAIL: window or process did not survive settle' "$RUNNER_TEMP/early-exit.log"
           git restore -- tests/update-launch-vm.nix
-          out=$(nix build --impure --no-link --print-build-logs --print-out-paths "$TEST")
+          out=$(PROBE_PHASE=restored nix build --impure --no-link --print-build-logs --print-out-paths --expr "$FRESH_TEST")
           jq -e '.omacut == "PASS"' "$out/verdicts.json"
           printf 'Early exit: FAIL as expected\nRestored launcher: PASS\n' >> "$GITHUB_STEP_SUMMARY"

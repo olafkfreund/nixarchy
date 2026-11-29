@@ -8,6 +8,9 @@
 }:
 mkHyprlandPlugin (finalAttrs: {
   pluginName = "omarchy-hyprland-titlebars";
+  # mkHyprlandPlugin sets pname in nixpkgs' file, so meta.position would point there;
+  # update.yml's launch job and nix-update find this file by it (#1943).
+  pos = __curPos;
   version = "0.5.0";
 
   src = fetchFromGitHub {

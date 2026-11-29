@@ -270,6 +270,7 @@ pkgs.testers.runNixOSTest {
           node.wait_until_succeeds(f'test "$(cat {success})" -gt {before}', timeout=60)
 
       def trace_greeter_input(node, phase):
+          print(f"{phase}: {node.succeed('loginctl show-seat seat0 -p ActiveSession; pgrep -a -u greeter')}")
           event = node.succeed("basename -a /sys/devices/platform/i8042/serio0/input/input*/event*").strip()
           assert re.fullmatch(r"event[0-9]+", event), f"unexpected keyboard event device: {event!r}"
           keyboard = f"/dev/input/{event}"
@@ -286,6 +287,9 @@ pkgs.testers.runNixOSTest {
                   f"hyprctl -i 0 -j {query}", timeout=10
               )
               print(f"{phase}: hyprctl {query}: status {status}: {output}")
+          if phase == "after-greeter-resume":
+              status, output = node.execute("tail -n 100 /run/user/$(id -u greeter)/hypr/*/hyprland.log", timeout=10)
+              print(f"{phase}: Hyprland log: status {status}: {output}")
 
       # =========================================================================
       # 1. Machine: greeter identity, palettes, auth rejections, login, UWSM,

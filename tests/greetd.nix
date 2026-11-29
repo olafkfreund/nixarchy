@@ -86,6 +86,7 @@ pkgs.testers.runNixOSTest {
           useNixStoreImage = true;
           writableStore = true;
           sharedDirectories = lib.mkForce { };
+          qemu.virtioKeyboard = false;
         };
       };
 
@@ -194,6 +195,8 @@ pkgs.testers.runNixOSTest {
                       assert_desktop_ready(node, f"login-attempt-{attempt}")
                       return
                   node.sleep(1)
+          node.screenshot("greeter-login-failed")
+          print(node.succeed("cat /sys/class/tty/tty0/active; loginctl seat-status seat0; journalctl -u display-manager.service -n 60 --no-pager"))
           raise AssertionError("the greeter never accepted the password in 12 tries")
 
       def logout_session(node):
@@ -368,8 +371,11 @@ pkgs.testers.runNixOSTest {
       # Logout and re-login
       logout_session(machine)
       wait_for_greeter_seat(machine)
+      greeter_login(machine)
 
       # Greeter suspend/resume keeps greeter usable
+      logout_session(machine)
+      wait_for_greeter_seat(machine)
       suspend_and_resume(machine)
       wait_for_greeter_seat(machine)
       greeter_login(machine, "omarchy")

@@ -70,6 +70,7 @@ pkgs.testers.runNixOSTest {
       {
         imports = [ common ];
         programs.nixarchy.displayManagerBackend = "greetd";
+        environment.systemPackages = [ pkgs.evtest ];
         users.users.without-password = {
           isNormalUser = true;
           hashedPassword = "";
@@ -268,6 +269,24 @@ pkgs.testers.runNixOSTest {
               raise AssertionError("guest did not finish suspend-to-idle")
           node.wait_until_succeeds(f'test "$(cat {success})" -gt {before}', timeout=60)
 
+      def trace_greeter_input(node, phase):
+          event = node.succeed("basename -a /sys/devices/platform/i8042/serio0/input/input*/event*").strip()
+          assert re.fullmatch(r"event[0-9]+", event), f"unexpected keyboard event device: {event!r}"
+          keyboard = f"/dev/input/{event}"
+          query_key = f"evtest --query {keyboard} EV_KEY KEY_F9"
+          node.send_monitor_command("sendkey f9 2000")
+          time.sleep(0.2)
+          status, output = node.execute(query_key, timeout=5)
+          print(f"{phase}: F9 on {keyboard}: evtest status {status}: {output}")
+          if status == 10:
+              node.wait_until_succeeds(query_key, timeout=5)
+          for query in ("instances", "monitors", "devices", "layers"):
+              status, output = node.execute(
+                  'runuser -u greeter -- env XDG_RUNTIME_DIR=/run/user/$(id -u greeter) '
+                  f"hyprctl -i 0 -j {query}", timeout=10
+              )
+              print(f"{phase}: hyprctl {query}: status {status}: {output}")
+
       # =========================================================================
       # 1. Machine: greeter identity, palettes, auth rejections, login, UWSM,
       #    keyring, first-run, logout/re-login, suspend/resume, alternate VT
@@ -376,8 +395,10 @@ pkgs.testers.runNixOSTest {
       # Greeter suspend/resume keeps greeter usable
       logout_session(machine)
       wait_for_greeter_seat(machine)
+      trace_greeter_input(machine, "before-greeter-suspend")
       suspend_and_resume(machine)
       wait_for_greeter_seat(machine)
+      trace_greeter_input(machine, "after-greeter-resume")
       greeter_login(machine, "omarchy")
 
       # Alternate-VT login

@@ -88,6 +88,7 @@ pkgs.testers.runNixOSTest {
           writableStore = true;
           sharedDirectories = lib.mkForce { };
           qemu.virtioKeyboard = false;
+          qemu.options = lib.optional pkgs.stdenv.hostPlatform.isx86 "-device usb-kbd,bus=usb-bus.0";
         };
       };
 
@@ -271,7 +272,9 @@ pkgs.testers.runNixOSTest {
 
       def trace_greeter_input(node, phase):
           print(f"{phase}: {node.succeed('loginctl show-seat seat0 -p ActiveSession; pgrep -a -u greeter')}")
-          event = node.succeed("basename -a /sys/devices/platform/i8042/serio0/input/input*/event*").strip()
+          event = node.succeed(
+              "set -o pipefail; grep -il 'QEMU USB Keyboard' /sys/class/input/event*/device/name | cut -d/ -f5"
+          ).strip()
           assert re.fullmatch(r"event[0-9]+", event), f"unexpected keyboard event device: {event!r}"
           keyboard = f"/dev/input/{event}"
           query_key = f"evtest --query {keyboard} EV_KEY KEY_F9"

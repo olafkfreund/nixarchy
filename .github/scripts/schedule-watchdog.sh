@@ -159,10 +159,15 @@ while IFS='|' read -r workflow cron input extra waits; do
   fi
   if (( blocked )); then echo "$label: waiting"; continue; fi
   if [[ $workflow == nightly.yml ]]; then
-    if ! install_state=$(bash "$vm_host_free" install) || [[ $install_state != free ]] ||
-       ! edge_state=$(bash "$vm_host_free" edge) || [[ $edge_state != free ]]; then
-      echo "$label: VM host busy"; continue
-    fi
+    # Exit 1 is busy. Anything else (2, or 127 for a missing bash) is not an answer, so it is an error.
+    host=free
+    for side in install edge; do
+      rc=0; side_state=$(bash "$vm_host_free" "$side") || rc=$?
+      if (( rc > 1 )); then host=unknown; break; fi
+      [[ $rc == 0 && $side_state == free ]] || host=busy
+    done
+    if [[ $host == unknown ]]; then echo "$label: VM host unknown" >&2; error=1; continue; fi
+    if [[ $host == busy ]]; then echo "$label: VM host busy"; continue; fi
   fi
   marker="$state/schedule-watchdog/${workflow}-${input}-${slot}"
   if [[ -e $marker ]]; then echo "$label: already dispatched"; continue; fi

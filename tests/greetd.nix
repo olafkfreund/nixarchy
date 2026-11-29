@@ -88,7 +88,10 @@ pkgs.testers.runNixOSTest {
           writableStore = true;
           sharedDirectories = lib.mkForce { };
           qemu.virtioKeyboard = false;
-          qemu.options = lib.optional pkgs.stdenv.hostPlatform.isx86 "-device usb-kbd,bus=usb-bus.0";
+          qemu.options = lib.optionals pkgs.stdenv.hostPlatform.isx86 [
+            "-device usb-kbd,bus=usb-bus.0"
+            "-vga virtio"
+          ];
         };
       };
 

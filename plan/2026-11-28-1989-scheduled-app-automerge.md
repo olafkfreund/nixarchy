@@ -38,6 +38,8 @@ Both runs checked the exact Omacut 0.8.3 to 0.8.4 delta on replay tree `e7d4f013
 - The cold run built Omacut from source and had zero project-cache downloads. Its closure preparation took about 28m15s and its VM probe about 1m50s. Omacut passed. [Cold job](https://github.com/olafkfreund/nixarchy/actions/runs/46179273318/job/141084929944)
 - The warm run used cached dependencies and forced a fresh VM derivation for each verdict. Closure preparation took 169s and the first VM probe took 68s. The real window that exited before settling failed the probe, and the restored launcher passed a fresh VM run. [Warm job](https://github.com/olafkfreund/nixarchy/actions/runs/46182391672/job/141094647695)
 
+The maintainer authorized merging the legacy updater draft #1983. Its original launch record classified Checkmate, Omaview, and Omarchy Local AI as manual. The updated head `abc16c42` passed the package, build, and installer checks against the newer nixpkgs pin. The resulting squash commit `eb2f1b59` has the same tree. [Legacy launch record](https://github.com/olafkfreund/nixarchy/actions/runs/46110471855) · [Merged PR](https://github.com/olafkfreund/nixarchy/pull/1983)
+
 ## Tests and rollback
 
 The unprotected build job reads the repository rollout variable for both scheduled and explicit arming requests, so environment variables cannot override the default-off decision. The publisher validates a pin-only diff before writing it. The current `update.pinned` set consists of 20 app packages with launch probe mappings. The `box` check is created after gate, carry and the VM matrix. Read the live requirements before waiting, poll the exact head with the read-only workflow token, then mint fresh App tokens to recheck policy and arm.

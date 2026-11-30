@@ -27,6 +27,10 @@ After 20 consecutive minutes without build output, log one diagnostic with the c
 
 5. **Validate and submit.** Follow AGENTS.md §6 for p620 load, build lock and local validation. Obtain the fresh read-only Claude diff review and include the deliberate red and restored pass in the PR. Link the intent, spec and plan, and use `Closes #1998`. Record the controlled real Nix contention evidence and verify a hosted run on the exact PR head under the normal required checks. Use fixtures for the quiet interval and a controlled dry run for edge workflow coverage if needed. Check the edge and nightly concurrency groups before starting manual runs. Use any owner-approved hosted exception only within its scope. No host permissions, process isolation, or branch protection changes are needed.
 
+## Logging proof
+
+The manager started Nix 2.35.6 with an isolated local store and a private daemon socket. The proof held the build's output lock with `flock` in the isolated store, then submitted the derivation through that daemon. This provided an explicitly controlled release point. The default noninteractive client printed the planned derivation and then stayed quiet while the lock was held. With `--log-format raw`, a second probe printed `waiting for lock on '…-nix-wait-proof-raw'` before release. Both builds succeeded after release, and uncontended lookups emitted no wait. A raw-mode build that deliberately exited 37 was reported as failed by Nix and identified as `nix-wait-proof-failure` by the existing failure digest.
+
 ## Tests
 
 Run `bash -n .github/scripts/vm-host-sample.sh`, `actionlint` for the affected workflows, `nix fmt -- --ci`, `git diff --check`, and `nix build --no-link .#checks.x86_64-linux.vm-host-sample` under the shared lock. The isolated real lock test must show a visible path before release. The fixture must go red with detection disabled and green with it restored. Normal CI must keep its original required checks and real build outcomes.

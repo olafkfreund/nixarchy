@@ -509,12 +509,13 @@ jobs:
           # did not build. The key is public; pulling needs no token, which is
           # also why this works on a runner whose secrets we would rather not
           # widen.
-          nix build --print-build-logs --max-jobs 3 \
-            --extra-substituters https://nixarchy.cachix.org \
-            --extra-trusted-public-keys nixarchy.cachix.org-1:05JOuIlsQOWY2/5DQMq7JEA1hwlhgvmMWowMfka8mMM= \
-            .#checks.x86_64-linux.install \
-            .#checks.x86_64-linux.free-space \
-            .#checks.x86_64-linux.installer-refusal
+          .github/scripts/vm-host-sample.sh --quiet 1200 --label install-check -- \
+            nix build --print-build-logs --log-format raw --max-jobs 3 \
+              --extra-substituters https://nixarchy.cachix.org \
+              --extra-trusted-public-keys nixarchy.cachix.org-1:05JOuIlsQOWY2/5DQMq7JEA1hwlhgvmMWowMfka8mMM= \
+              .#checks.x86_64-linux.install \
+              .#checks.x86_64-linux.free-space \
+              .#checks.x86_64-linux.installer-refusal
 
       # The proof that this passed, made durable and queryable.
       #

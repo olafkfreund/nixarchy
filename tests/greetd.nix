@@ -291,8 +291,8 @@ pkgs.testers.runNixOSTest {
           )
 
       # =========================================================================
-      # 1. Machine: greeter identity, palettes, auth rejections, login, UWSM,
-      #    keyring, first-run, logout/re-login, suspend/resume, alternate VT
+      # 1. Machine: greeter identity, alternate VT, palettes, auth rejections,
+      #    login, UWSM, keyring, first-run, logout/re-login, suspend/resume
       # =========================================================================
       machine.start()
       wait_for_multi_user(machine)
@@ -309,6 +309,27 @@ pkgs.testers.runNixOSTest {
       machine.fail("runuser -u greeter -- test -r /home/omarchy")
       machine.fail(f"runuser -u greeter -- test -r {INBOX}")
       assert_greeter_color(machine, "greetd-default-palette", (26, 27, 38))
+
+      # Verify the recovery console from the greeter, before any graphical login.
+      machine.succeed("chvt 2")
+      machine.wait_for_unit("getty@tty2.service", timeout=30)
+      machine.wait_until_succeeds(
+          "test \"$(cat /sys/class/tty/tty0/active)\" = tty2 && grep -Fq 'login:' /dev/vcs2",
+          timeout=30,
+      )
+      machine.send_chars("omarchy\n")
+      machine.wait_until_succeeds("grep -Fq 'Password:' /dev/vcs2", timeout=30)
+      machine.send_chars("omarchy\n")
+      tty2_session = (
+          "for sid in $(loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" { print $1 }'); do "
+          'if [ "$(loginctl show-session "$sid" -p TTY --value)" = tty2 ]; then echo "$sid"; exit 0; fi; '
+          "done; exit 1"
+      )
+      machine.wait_until_succeeds(tty2_session, timeout=30)
+      tty2_sid = machine.succeed(tty2_session).strip()
+      machine.succeed(f"loginctl terminate-session {tty2_sid}")
+      machine.succeed("chvt 1")
+      wait_for_greeter_seat(machine)
 
       # Published palette and malformed input rejection
       machine.succeed(
@@ -400,22 +421,6 @@ pkgs.testers.runNixOSTest {
       resume_greeter(machine)
       greeter_login(machine, "omarchy")
 
-      # Alternate-VT login
-      machine.succeed("chvt 2")
-      machine.wait_for_unit("getty@tty2.service", timeout=30)
-      machine.sleep(2)
-      machine.send_chars("omarchy\n")
-      machine.sleep(2)
-      machine.send_chars("omarchy\n")
-      tty2_session = (
-          "for sid in $(loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" { print $1 }'); do "
-          'if [ "$(loginctl show-session "$sid" -p TTY --value)" = tty2 ]; then echo "$sid"; exit 0; fi; '
-          "done; exit 1"
-      )
-      machine.wait_until_succeeds(tty2_session, timeout=30)
-      tty2_sid = machine.succeed(tty2_session).strip()
-      machine.succeed(f"loginctl terminate-session {tty2_sid}")
-      machine.succeed("chvt 1")
       machine.shutdown()
 
       # =========================================================================

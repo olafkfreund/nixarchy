@@ -1264,7 +1264,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         --replace-fail $'\nif [[ $inline == "true" ]]; then' $'\ncommand=(env "PATH=@omarchyDispatch@:$PATH" "''${command[@]}")\nif [[ $inline == "true" ]]; then'
                     ''}
                     # Why: pkgs/AGENTS.md#power-actions-authorise-before-closing-windows-1659
-                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${
+                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
                       if hasExitCover then
                         ./1659-system-authorise-first-cover.patch
                       else if isEdge then

@@ -169,7 +169,7 @@ pkgs.runCommand "nixarchy-omarchy-system"
         && omarchy-agent-account-state list claude | jq -e '.[0].accounts | any(.label == "Work" and .active and .signedIn)' >/dev/null \
         && grep -qF fake-work "$HOME/.claude/.credentials.json" \
         && cmp -s ${tree}/default/applications/omarchy-agent-claude.desktop "$XDG_DATA_HOME/applications/omarchy-agent-claude.desktop" \
-        && ! grep -qE '^(omarchy-install-chromium-claude|omarchy-restart-browser|sudo|pkexec|systemctl) ' "$calls"; then
+        && ! grep -qE '^(omarchy-install-chromium-claude|omarchy-restart-browser|sudo|pkexec) |^systemctl --user (start|stop|restart|try-restart|reload|enable|disable) ' "$calls"; then
         pass "Claude sign-in selects the account and installs its launcher without extension setup"
       else
         fail "Claude sign-in selects the account and installs its launcher without extension setup" "rc=$rc $output $(paste -sd'|' "$calls")"

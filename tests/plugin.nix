@@ -358,6 +358,7 @@ pkgs.testers.runNixOSTest rec {
         f"plugins directory, which reloads every plugin (#710):\n{events}")
     print("an activation that changes no plugin leaves its link alone")
 
+    wait_for_shell()
     seen = json.loads(user("omarchy-plugin-list --json"))
     assert any(q["id"] == decl_id for q in seen), (
         f"the shell did not discover the declaratively installed {decl_id}. "

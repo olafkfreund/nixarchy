@@ -678,7 +678,7 @@ jobs:
               continue
             fi
             echo "::group::$c"
-            if .github/scripts/vm-host-sample.sh --quiet 1200 --label "$c" -- nix build ".#checks.x86_64-linux.$c" --print-build-logs --log-format raw; then echo "::endgroup::"; else
+            if .github/scripts/vm-host-sample.sh --quiet 1200 --label "$c" -- nix build ".#checks.x86_64-linux.$c" --print-build-logs --log-format raw-with-logs; then echo "::endgroup::"; else
               echo "::endgroup::"
               echo "::error::$c failed"
               failed="$failed $c"

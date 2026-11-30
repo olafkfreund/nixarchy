@@ -59,44 +59,48 @@ let
       '';
     };
 
+  suspendGuest = { lib, ... }: {
+    boot.consoleLogLevel = lib.mkForce 8;
+    boot.kernelParams = [
+      "mem_sleep_default=s2idle"
+      "no_console_suspend"
+      "pm_debug_messages"
+    ];
+    services.logind.settings.Login.HandlePowerKey = "ignore";
+    # The kernel rejects suspend when any virtio-fs devices are attached.
+    virtualisation = {
+      useNixStoreImage = true;
+      writableStore = true;
+      sharedDirectories = lib.mkForce { };
+      qemu.virtioKeyboard = false;
+      qemu.options = lib.optionals pkgs.stdenv.hostPlatform.isx86 [
+        "-device usb-kbd,bus=usb-bus.0"
+      ];
+    };
+  };
 in
 pkgs.testers.runNixOSTest {
   name = "nixarchy-greetd";
   globalTimeout = 60 * 60;
 
   nodes = {
-    machine =
-      { lib, ... }:
-      {
-        imports = [ common ];
-        programs.nixarchy.displayManagerBackend = "greetd";
-        environment.systemPackages = [ pkgs.evtest ];
-        users.users.without-password = {
-          isNormalUser = true;
-          hashedPassword = "";
-        };
-        boot.consoleLogLevel = lib.mkForce 8;
-        boot.kernelParams = [
-          "mem_sleep_default=s2idle"
-          "no_console_suspend"
-          "pm_debug_messages"
-        ];
-        services.logind.settings.Login.HandlePowerKey = "ignore";
-        # The kernel rejects suspend when any virtio-fs devices are attached.
-        virtualisation = {
-          useNixStoreImage = true;
-          writableStore = true;
-          sharedDirectories = lib.mkForce { };
-          qemu.virtioKeyboard = false;
-          qemu.options = lib.optionals pkgs.stdenv.hostPlatform.isx86 [
-            "-device usb-kbd,bus=usb-bus.0"
-            "-vga virtio"
-          ];
-        };
+    machine = {
+      imports = [
+        common
+        suspendGuest
+      ];
+      programs.nixarchy.displayManagerBackend = "greetd";
+      users.users.without-password = {
+        isNormalUser = true;
+        hashedPassword = "";
       };
+    };
 
     autologin = {
-      imports = [ common ];
+      imports = [
+        common
+        suspendGuest
+      ];
       programs.nixarchy = {
         displayManagerBackend = "greetd";
         greeterThemeUser = pkgs.lib.mkForce null;
@@ -273,29 +277,18 @@ pkgs.testers.runNixOSTest {
               raise AssertionError("guest did not finish suspend-to-idle")
           node.wait_until_succeeds(f'test "$(cat {success})" -gt {before}', timeout=60)
 
-      def trace_greeter_input(node, phase):
-          print(f"{phase}: {node.succeed('loginctl show-seat seat0 -p ActiveSession; pgrep -a -u greeter')}")
-          event = node.succeed(
-              "set -o pipefail; grep -il 'QEMU USB Keyboard' /sys/class/input/event*/device/name | cut -d/ -f5"
-          ).strip()
-          assert re.fullmatch(r"event[0-9]+", event), f"unexpected keyboard event device: {event!r}"
-          keyboard = f"/dev/input/{event}"
-          query_key = f"evtest --query {keyboard} EV_KEY KEY_F9"
-          node.send_monitor_command("sendkey f9 2000")
-          time.sleep(0.2)
-          status, output = node.execute(query_key, timeout=5)
-          print(f"{phase}: F9 on {keyboard}: evtest status {status}: {output}")
-          if status == 10:
-              node.wait_until_succeeds(query_key, timeout=5)
-          for query in ("instances", "monitors", "devices", "layers"):
-              status, output = node.execute(
-                  'runuser -u greeter -- env XDG_RUNTIME_DIR=/run/user/$(id -u greeter) '
-                  f"hyprctl -i 0 -j {query}", timeout=10
-              )
-              print(f"{phase}: hyprctl {query}: status {status}: {output}")
-          if phase == "after-greeter-resume":
-              status, output = node.execute("tail -n 100 /run/user/$(id -u greeter)/hypr/*/hyprland.log", timeout=10)
-              print(f"{phase}: Hyprland log: status {status}: {output}")
+      def resume_greeter(node):
+          wait_for_greeter_seat(node)
+          old = node.succeed("loginctl show-seat seat0 -p ActiveSession --value").strip()
+          assert re.fullmatch(r"[A-Za-z0-9]+", old), f"unexpected greeter session {old!r}"
+          assert node.succeed(f"loginctl show-session {old} -p Class --value").strip() == "greeter"
+          suspend_and_resume(node)
+          node.wait_until_succeeds(
+              "new=$(loginctl show-seat seat0 -p ActiveSession --value); "
+              f"test -n \"$new\" && test \"$new\" != {old} && "
+              "loginctl show-session \"$new\" -p Class --value | grep -x greeter",
+              timeout=30,
+          )
 
       # =========================================================================
       # 1. Machine: greeter identity, palettes, auth rejections, login, UWSM,
@@ -402,13 +395,9 @@ pkgs.testers.runNixOSTest {
       wait_for_greeter_seat(machine)
       greeter_login(machine)
 
-      # Greeter suspend/resume keeps greeter usable
+      # Refresh the greeter that was already sitting on the seat before sleep.
       logout_session(machine)
-      wait_for_greeter_seat(machine)
-      trace_greeter_input(machine, "before-greeter-suspend")
-      suspend_and_resume(machine)
-      wait_for_greeter_seat(machine)
-      trace_greeter_input(machine, "after-greeter-resume")
+      resume_greeter(machine)
       greeter_login(machine, "omarchy")
 
       # Alternate-VT login
@@ -442,6 +431,11 @@ pkgs.testers.runNixOSTest {
       wait_for_greeter_seat(autologin)
       assert_greeter_color(autologin, "greetd-no-theme-publisher", (26, 27, 38))
       assert not has_user_session(autologin, "omarchy"), "autologin replayed after logout"
+
+      # The resume-triggered greetd restart must not replay consumed autologin.
+      resume_greeter(autologin)
+      autologin.sleep(3)
+      assert not has_user_session(autologin, "omarchy"), "autologin replayed after greeter resume"
 
       # Same-boot service restart must require password
       autologin.succeed("systemctl reset-failed display-manager")

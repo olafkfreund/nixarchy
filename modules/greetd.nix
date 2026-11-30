@@ -30,6 +30,49 @@ let
     fi
     exec ${lib.getExe greetd.package} --config ${regularConfig}
   '';
+  # Save only the local greeter. Terminate that session, not the display manager
+  # or a desktop that may have replaced it while the machine was waking.
+  resumeGreeter = pkgs.writeShellScript "nixarchy-greetd-resume" ''
+    set -eu
+    umask 077
+    state="/run/nixarchy-greetd-resume-$2"
+
+    loginctl() {
+      ${lib.getExe' pkgs.coreutils "timeout"} 5s ${lib.getExe' config.systemd.package "loginctl"} "$@"
+    }
+
+    greeter() {
+      local session details expected
+      session=$(loginctl show-seat seat0 -p ActiveSession --value) || return 1
+      [[ $session =~ ^[[:alnum:]]+$ ]] || return 1
+      details=$(loginctl show-session "$session" -p Name -p Class -p Service -p Seat -p Remote -p Active -p Leader -p TimestampMonotonic) || return 1
+      for expected in Name=greeter Class=greeter Service=nixarchy-greetd-greeter Seat=seat0 Remote=no Active=yes; do
+        ${lib.getExe' pkgs.gnugrep "grep"} -qxF "$expected" <<< "$details" || return 1
+      done
+      printf '%s\n%s\n' "$session" "$details"
+    }
+
+    case "$1" in
+      before)
+        if recorded=$(greeter); then
+          printf '%s\n' "$recorded" > "$state"
+        else
+          ${lib.getExe' pkgs.coreutils "rm"} -f -- "$state"
+        fi
+        ;;
+      after)
+        [[ -f $state ]] || exit 0
+        recorded=$(<"$state")
+        ${lib.getExe' pkgs.coreutils "rm"} -f -- "$state"
+        [[ "''${SERVICE_RESULT:-}" == success ]] || exit 0
+        current=$(greeter) || exit 0
+        [[ "$current" == "$recorded" ]] || exit 0
+        read -r session <<< "$recorded"
+        loginctl terminate-session "$session"
+        ;;
+    esac
+  '';
+
   waylandSession = {
     startSession = true;
     rules.session.nixarchy-wayland = {
@@ -114,13 +157,33 @@ in
       };
     };
 
-    systemd.services.greetd = lib.mkIf (greetd.enable && autoLogin.enable) {
-      environment.NIXARCHY_GREETD_AUTOLOGIN_MARKER = "/run/nixarchy-greetd-autologin";
-      serviceConfig = {
-        ExecStart = lib.mkForce (toString startGreetd);
-        # Even a failed initial launch must recover to the password greeter.
-        Restart = lib.mkForce "always";
-      };
-    };
+    systemd.services = lib.mkMerge [
+      (lib.mkIf greetd.enable (
+        lib.genAttrs
+          [
+            "systemd-suspend"
+            "systemd-hibernate"
+            "systemd-hybrid-sleep"
+            "systemd-suspend-then-hibernate"
+          ]
+          (unit: {
+            serviceConfig = {
+              ExecStartPre = [ "-${resumeGreeter} before ${unit}" ];
+              # systemd-sleep has thawed user.slice by the time this runs.
+              ExecStopPost = [ "-${resumeGreeter} after ${unit}" ];
+            };
+          })
+      ))
+      {
+        greetd = lib.mkIf (greetd.enable && autoLogin.enable) {
+          environment.NIXARCHY_GREETD_AUTOLOGIN_MARKER = "/run/nixarchy-greetd-autologin";
+          serviceConfig = {
+            ExecStart = lib.mkForce (toString startGreetd);
+            # Even a failed initial launch must recover to the password greeter.
+            Restart = lib.mkForce "always";
+          };
+        };
+      }
+    ];
   };
 }

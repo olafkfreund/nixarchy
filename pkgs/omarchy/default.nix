@@ -1201,8 +1201,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         ./1625-no-mise.patch
                     }
                     ${lib.optionalString (isEdge && hasAccountDispatch) ''
+                      # Menu and uwsm launches do not source the shell rc; the column-0 branch is the final launch.
                       substituteInPlace "$out/share/omarchy/bin/omarchy-agent" \
-                        --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !'
+                        --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
+                        --replace-fail "
+                      if [[ \$inline == \"true\" ]]; then" "
+                      command=(env \"PATH=@omarchyDispatch@:\$PATH\" \"\''${command[@]}\")
+                      if [[ \$inline == \"true\" ]]; then"
                     ''}
                     # Why: pkgs/AGENTS.md#power-actions-authorise-before-closing-windows-1659
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${
@@ -1739,32 +1744,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       magick -background none nixarchy-logo.svg -resize 800x       -fill '#a8cd76' -colorize 100       $out/share/sddm/themes/omarchy/logo.png
                     ''}
 
-                    # The same wordmark on the boot splash. Plymouth is what draws the
-                    # screen you type a LUKS passphrase into, so leaving it upstream's
-                    # means the first thing a person sees on their own machine, before
-                    # they have logged in once, is another project's name.
-                    #
-                    # Overwritten in place rather than shipped as a second theme, which
-                    # is what the greeter above already does: boot.plymouth.theme and
-                    # themePackages have to move together or NixOS asserts on a theme
-                    # that is not in the package list, and one asset swap avoids the
-                    # whole dance.
-                    #
-                    # logos/oma.png is left alone deliberately -- omarchy.script does not
-                    # draw it, and replacing files nothing reads is how a build starts
-                    # carrying artwork no one can account for.
+                    # The wordmark on the boot splash, and the theme's own name.
+                    # Why: pkgs/AGENTS.md#the-boot-splash-wears-the-nixarchy-wordmark
                     magick -background none nixarchy-logo.svg -resize 800x       -fill '#a8cd76' -colorize 100       $out/share/plymouth/themes/omarchy/logo.png
 
-                    # And the name the theme calls itself. Not drawn at boot -- the script
-                    # renders logo.png and whatever message plymouth passes it -- but it is
-                    # what `plymouth-set-default-theme --list` and omarchy-plymouth-current
-                    # report, and a machine describing its own splash as another project's
-                    # is wrong in the one place someone would go to check.
-                    #
-                    # The DIRECTORY stays `omarchy`. Renaming it means moving
-                    # boot.plymouth.theme and themePackages together or NixOS asserts on a
-                    # theme missing from the package list, which is the trap the bootSplash
-                    # option's own comment already documents.
                     substituteInPlace $out/share/plymouth/themes/omarchy/omarchy.plymouth                   --replace-fail 'Name=Omarchy' 'Name=nixarchy'                   --replace-fail 'Description=Omarchy splash screen.' 'Description=nixarchy splash screen.'
 
                     # Why: pkgs/AGENTS.md#the-rest-of-the-lock-screen-theme-track-bar-passphrase-field-and-dots

@@ -1343,6 +1343,25 @@ OMARCHY_PATH that is already set still wins, which is what makes
 `omarchy dev link` work.
 
 <a id="boot-splash-animation-is-played-at-build-time"></a>
+## The boot splash wears the nixarchy wordmark
+
+Plymouth draws the screen you type a LUKS passphrase into, so leaving it upstream's means the first
+thing a person sees on their own machine, before they have logged in once, is another project's name.
+The build renders the nixarchy wordmark over the theme's `logo.png`.
+
+It is overwritten in place rather than shipped as a second theme, as the greeter is:
+`boot.plymouth.theme` and `themePackages` have to move together or NixOS asserts on a theme that is not
+in the package list, and one asset swap avoids that. `logos/oma.png` is left alone on purpose:
+`omarchy.script` does not draw it, and replacing files nothing reads is how a build starts carrying
+artwork no one can account for.
+
+The theme's `Name=` and `Description=` are renamed too. They are not drawn at boot (the script renders
+`logo.png` and whatever message plymouth passes it), but `plymouth-set-default-theme --list` and
+`omarchy-plymouth-current` report them, and a machine describing its own splash as another project's
+is wrong in the one place someone would go to check. The directory stays `omarchy`: renaming it means
+moving `boot.plymouth.theme` and `themePackages` together, the trap the bootSplash option's own comment
+documents. (Moved here from the install phase, which has a byte budget, #1985.)
+
 ## The boot splash animation is played at build time (#1398)
 
 And the animation. The wordmark arrives by way of ttfx, the same

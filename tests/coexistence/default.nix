@@ -247,6 +247,17 @@ let
   sddmScripts = [
     (sddmOptOutCheck "sddm-own-plasma" (stock: stock.theme == "breeze"))
     (sddmOptOutCheck "sddm-own-plain" (stock: !stock.wayland))
+    (sddmCheck "sddm-own-omarchy-theme" (
+      let
+        warned =
+          (configOf {
+            imports = [ fixtures.sddm-own-omarchy-theme ];
+            programs.nixarchy.displayManager = false;
+          }).warnings;
+      in
+      lib.any (lib.hasInfix ''sddm.theme = "omarchy" needs the login screen nixarchy manages'') warned
+      && !lib.any (lib.hasInfix "needs the login screen nixarchy manages") reference.config.warnings
+    ) "expected a warning for the Omarchy theme on an unmanaged SDDM, and none on the managed one")
     (sddmCheck "sddm-managed" (
       let
         managed = sddmChoices reference.config;

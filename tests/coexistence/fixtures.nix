@@ -419,4 +419,10 @@ in
     imports = [ ownSddm ];
     services.desktopManager.plasma6.enable = true;
   };
+
+  # #2000's workaround: the Omarchy theme picked on an SDDM nixarchy does not manage.
+  sddm-own-omarchy-theme = {
+    imports = [ ownSddm ];
+    services.displayManager.sddm.theme = "omarchy";
+  };
 }

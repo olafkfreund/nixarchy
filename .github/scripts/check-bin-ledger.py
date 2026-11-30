@@ -478,7 +478,7 @@ def main():
                         break
                     die(f"{name}: invalid field syntax near {row_body[position:].strip()[:60]!r}; fields must be quoted strings")
                 key, value = match.groups()
-                if key not in {"class", "reason", "allow", "pacman", "stub", "edge", "edge_allow", "tag_allow", "adopted"}:
+                if key not in {"class", "reason", "allow", "pacman", "stub", "edge", "edge_allow", "tag_allow", "adopted", "upstreamFile"}:
                     die(f"{name}: unknown field {key!r}")
                 if key in row:
                     die(f"{name}: duplicate field {key!r}")
@@ -493,6 +493,10 @@ def main():
             die(f"{name}: class {row.get('class')!r} is not one of {CLASSES}")
         if "edge" in row and row["edge"] not in ("only", "absent"):
             die(f"{name}: edge must be 'only' or 'absent'")
+        if "upstreamFile" in row and any(
+            part in ("", ".", "..") for part in row["upstreamFile"].split("/")
+        ):
+            die(f"{name}: upstreamFile must be a relative source path")
         groups = set()
         for key in ("allow", "edge_allow", "tag_allow"):
             current = set((row.get(key) or "").split())
@@ -509,6 +513,10 @@ def main():
     ledger = {
         name: row for name, row in ledger.items()
         if row.get("edge") not in (("absent",) if args.edge else ("only",))
+        and (
+            "upstreamFile" not in row
+            or os.path.isfile(os.path.join(args.upstream, row["upstreamFile"]))
+        )
     }
 
     upstream_bin = os.path.join(args.upstream, "bin")

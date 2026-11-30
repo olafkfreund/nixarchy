@@ -198,6 +198,46 @@ runCommand "nixarchy-user-migrations"
                   '[[ -f $installed ]] || continue' '[[ -f $installed && ! -L $installed ]] || continue'
               fi
               ;;
+            1796064502)
+              substituteInPlace "$script" \
+                --replace-fail 'applications="$HOME/.local/share/applications"' '. ${tree}/lib/nixarchy-store-owned.sh
+              applications="$HOME/.local/share/applications"' \
+                --replace-fail '[[ -f $launcher && ! -L $launcher ]] || continue' \
+                  '[[ -f $launcher && -O $launcher && ! -L $launcher ]] && ! store_owned "$launcher" || continue' \
+                --replace-fail 'omarchy-default-agent --installed "$agent" 2>/dev/null && continue' \
+                  'if omarchy-default-agent --installed "$agent" 2>/dev/null; then
+                continue
+              else
+                [[ $? == 1 ]] || continue
+              fi'
+              ;;
+            1796068910|1796068911)
+              # Use the shell writer without the dock CLI's normalization of unrelated keys.
+              sed -i '2,$d' "$script"
+              printf '%s\n' ${lib.escapeShellArg ''
+                . ${tree}/bin/omarchy-shell-config
+                . ${tree}/lib/nixarchy-store-owned.sh
+                CONFIG_FILE="''${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json"
+                [[ -f $CONFIG_FILE && -r $CONFIG_FILE && -w $CONFIG_FILE && -O $CONFIG_FILE && ! -L $CONFIG_FILE ]] || exit 0
+                ! store_owned "$CONFIG_FILE" && [[ -w $(dirname "$CONFIG_FILE") ]] || exit 0
+                jq -es 'length == 1 and (.[0] | type == "object" and ((has("dock") | not) or (.dock | type == "object")))' "$CONFIG_FILE" >/dev/null 2>&1 || exit 0
+              ''} >> "$script"
+              if [[ $id == 1796068910 ]]; then
+                printf '%s\n' ${lib.escapeShellArg ''
+                  jq -e '.bar.position == "bottom" and (.dock // {} | has("position") | not)' "$CONFIG_FILE" >/dev/null 2>&1 || exit 0
+                  commit '.dock.position = "right"'
+                ''} >> "$script"
+              else
+                printf '%s\n' ${lib.escapeShellArg ''
+                  jq -e '.dock // {} | (has("visibility") or has("autohide")) | not' "$CONFIG_FILE" >/dev/null || exit 0
+                  if [[ $(omarchy-hyprland-workspace-layout-default) == floating ]]; then
+                    commit '.dock.visibility = "first-app"'
+                  else
+                    commit '.dock.visibility = "hidden"'
+                  fi
+                ''} >> "$script"
+              fi
+              ;;
             *) echo "no edit defined for $id" >&2; exit 1 ;;
           esac
           ;;

@@ -141,6 +141,9 @@ let
   hasSddm = builtins.pathExists "${src}/default/sddm";
   # Quattro 5f40bae rewrote exit_session around a cover; 745271c, the rc1 tag, did not (#1985).
   hasExitCover = lib.hasInfix "cover_shown" (builtins.readFile "${src}/bin/omarchy-system");
+  hasBrowserPrewarm = builtins.pathExists "${src}/default/systemd/user/omarchy-browser-prewarm.service";
+  hasClaudeExtensionGrant = builtins.pathExists "${src}/etc/sudoers.d/omarchy-chromium-claude";
+  hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
   # Derived from the pinned source, so one line holds under both Omarchy pins
   # (v4.5.0 ships Evince and no qtengine). `src` is a flake input path: no IFD.
   basePackages = builtins.filter (l: l != "" && !(lib.hasPrefix "#" l)) (
@@ -2319,6 +2322,59 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       patch -d "$out/share/sddm/themes/omarchy" -p1 --forward --fuzz=0 < ${./1927-greeter-theme.patch}
       install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"
       ln -s /var/lib/nixarchy-greeter/out/current/theme.conf "$out/share/sddm/themes/omarchy/theme.conf.user"
+    ''
+    + lib.optionalString hasRegionSwitch ''
+      printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why Omarchy edition switching is unavailable' \
+        'echo "The Arch mirror and provisioning switch is unavailable on NixOS." >&2' 'exit 1' \
+        > "$out/share/omarchy/bin/omarchy-region-set"
+    ''
+    + lib.optionalString hasClaudeExtensionGrant ''
+      bin=$out/share/omarchy/bin
+      substituteInPlace "$bin/omarchy-agent-account-add" \
+        --replace-fail "$(printf '%s\n' \
+          '  # A Claude subscription brings the Claude browser extension with it. The' \
+          '  # installer is passwordless through etc/sudoers.d/omarchy-chromium-claude' \
+          '  # and does nothing once the extension is seeded.' \
+          '  if [[ $provider == "claude" ]]; then' \
+          '    interruptible omarchy-install-chromium-claude </dev/null >/dev/null 2>&1 || true' \
+          '  fi')" ""
+      printf '%s\n' '#!/bin/bash' '# omarchy:summary=Show the declarative Chromium extension configuration for Claude' \
+        'echo "Add the Claude extension to your NixOS configuration, then rebuild:" >&2' \
+        'echo "  programs.chromium.enable = true;" >&2' \
+        'echo "  programs.chromium.extensions = [ \"fcoeoabgfenejglbffodgkkbkcdhcgfn\" ];" >&2' \
+        > "$bin/omarchy-install-chromium-claude"
+    ''
+    + lib.optionalString hasBrowserPrewarm ''
+      tree=$out/share/omarchy
+      rm "$tree/default/systemd/user/omarchy-browser-prewarm.service"
+      autostart=$tree/default/hypr/autostart.lua
+      system=$tree/bin/omarchy-system
+      substituteInPlace "$autostart" \
+        --replace-fail "$(grep 'omarchy-browser-prewarm.service' "$autostart")" \
+        '  hl.exec_cmd("dbus-update-activation-environment --systemd --all; omarchy-provision-next-boot")'
+      substituteInPlace "$autostart" \
+        --replace-fail "$(printf '%s\n' \
+          '  -- The hidden browser keeps the environment it starts with all session, and a' \
+          '  -- queued command may need the browser closed, so it starts after both and' \
+          '  -- out of the way of the first frame.')" ""
+      substituteInPlace "$system" \
+        --replace-fail "$(grep 'omarchy-browser-prewarm.service' "$system")" "" \
+        --replace-fail "$(printf '%s\n' \
+          '  # Proceed as soon as apps exit, with a bound for unresponsive windows. The' \
+          '  # hidden browser outlives its windows, so it is stopped alongside them.')" \
+        '  # Proceed as soon as apps exit, with a bound for unresponsive windows.'
+      substituteInPlace "$tree/bin/omarchy-install-service-1password" \
+        --replace-fail "$(printf '%s\n' \
+          '# The browser only picks up the extension when it starts.' \
+          'if ! omarchy-runs-browser; then' \
+          '  omarchy-restart-browser --quiet && exit 0' \
+          'elif gum confirm "Restart your browser now to load the 1Password extension?"; then' \
+          '  omarchy-restart-browser --force && exit 0' \
+          'fi' "" 'echo "Restart your browser to load the extension."')" ""
+      printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why browser prewarming is disabled' \
+        'echo "Browser prewarming is disabled on NixOS." >&2' \
+        > "$tree/bin/omarchy-restart-browser"
+      cp "$tree/bin/omarchy-restart-browser" "$tree/bin/omarchy-launch-browser-prewarm"
     ''
     + ''
       # Package the quattro greetd greeter assets and entry point (#1991).

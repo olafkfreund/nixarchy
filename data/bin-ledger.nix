@@ -26,6 +26,7 @@
 #             pkgs/omarchy/default.nix
 #   replace   a file in pkgs/omarchy/nix-bin with an upstream name
 #   new       a file in pkgs/omarchy/nix-bin with no upstream counterpart
+#   drop      an upstream command omitted from the deployed bin tree
 #   shim      pacman, from pacman-shim.sh
 #
 # The diff-based derivation is strictly stronger than grepping for
@@ -55,6 +56,7 @@
 # is filtered; unknown fields and non-string values are errors. `adopted` names
 # the quattro commit that ships the file unchanged: on an edge pin where it
 # derives `vendor` the row is dropped, and older pins still check it.
+# `upstreamFile` limits a row to pins that carry the specified source file.
 #
 # The patterns over-match on purpose -- `cp /etc/skel/. ~/` reads /etc and
 # still counts -- because a false positive costs one row saying so, and a false
@@ -142,7 +144,7 @@
   };
   "omarchy-agent-account-add" = {
     class = "patch";
-    reason = "Checks for the real CLI without dispatch on PATH and refuses with the Nix install route instead of running mise (#1896).";
+    reason = "Checks for the real CLI without dispatch on PATH and names the Nix install route instead of running mise. Current quattro still selects the signed-in Claude account and installs its launcher, while extension installation is declarative (#1896, #1985).";
   };
   "omarchy-agent-usage-codex" = {
     class = "patch";
@@ -192,6 +194,21 @@
     class = "patch";
     edge = "only";
     reason = "Repairs Chromium-family browsers' bundled extensions. Chrome's policy is declared by environment.etc, so its repair refuses instead of writing /etc (#1793).";
+  };
+  "omarchy-install-chromium-claude" = {
+    class = "patch";
+    upstreamFile = "etc/sudoers.d/omarchy-chromium-claude";
+    reason = "On the pin that grants passwordless installation, direct invocation gives programs.chromium.extensions guidance before escalation, and Claude sign-in no longer invokes it (#1985).";
+  };
+  "omarchy-launch-browser-prewarm" = {
+    class = "patch";
+    edge = "only";
+    reason = "The hidden-browser user service is inactive on NixOS. Its launcher reports that browser prewarming is disabled without invoking Arch browser executable paths (#1985).";
+  };
+  "omarchy-restart-browser" = {
+    class = "patch";
+    edge = "only";
+    reason = "Reports that browser prewarming is disabled and leaves browser processes and user services alone, even when invoked directly with --force (#1985).";
   };
   "omarchy-install-service-signal" = {
     class = "patch";
@@ -402,7 +419,7 @@
   };
   "omarchy-install-service-1password" = {
     class = "patch";
-    reason = "It drops a JSON stub into /usr/share/chromium/extensions with sudo; that is a store path here, so the write fails. Replaced by a message naming programs.chromium.extensions.";
+    reason = "Extension setup names the declarative programs.chromium.extensions option instead of writing browser extension files as root. On current quattro it also omits the browser restart and prompt (#1985).";
   };
   "omarchy-install-service-nordvpn" = {
     class = "vendor";
@@ -773,7 +790,7 @@
   };
   "omarchy-system" = {
     class = "patch";
-    reason = "Schedules the power action with systemctl --when=+5s before closing any window, so polkit asks first and a refusal leaves the session intact; a timed-out dialog is reported (#1659, 1659-system-authorise-first.patch, CARRIED).";
+    reason = "Schedules the power action before closing windows, so a polkit refusal leaves the session intact and a timed-out dialog is reported (#1659). Current quattro also skips stopping the inactive browser prewarm service (#1985).";
   };
   "omarchy-system-factory-reset" = {
     class = "replace";
@@ -1095,6 +1112,11 @@
     edge = "only";
     class = "patch";
     reason = "omarchy-region's formats half, moved here in quattro efcf615. Sources omarchy-locale-session by its $OMARCHY_PATH path rather than from PATH, as omarchy-language does here (#1847, #1896).";
+  };
+  "omarchy-region-set" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuses the Arch edition switch before it writes mirror and provisioning state, edits user seeds, or invokes the upstream update (#1985).";
   };
   "omarchy-locale-session" = {
     edge = "only";

@@ -904,6 +904,21 @@ let
           description = "Declare MangoHud and Gamescope as packages, and enable programs.gamemode in your NixOS configuration";
         };
       }
+      //
+        lib.mapAttrs
+          (_: description: {
+            ifUpstream = true;
+            disabled = "true";
+            action = "true";
+            inherit description;
+          })
+          {
+            "setup.region.edition.global" = "The Arch mirror and provisioning switch is unavailable on NixOS";
+            "setup.region.edition.cn" = "The Arch mirror and provisioning switch is unavailable on NixOS";
+            "install.style.font.maple" =
+              "Declare your chosen Maple Mono CN font in fonts.packages in your NixOS configuration";
+            "update.process.browser" = "Browser prewarming is disabled on NixOS";
+          }
       // lib.optionalAttrs devenvEnabled {
         # The Dev environments panel (#802). The helper rather than a bare
         # toggle, as install.packages: an off plugin is named, not toggled,

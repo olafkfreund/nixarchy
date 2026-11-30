@@ -1347,6 +1347,30 @@ let
     etcNativePasswdTries = etcNative (
       c: pkgs.lib.hasInfix "Defaults passwd_tries=10" c.security.sudo.extraConfig
     ) true;
+    upstreamSystemBoundaries =
+      let
+        active =
+          c:
+          let
+            names = [
+              "sudoers.d/omarchy-chromium-claude"
+              "initcpio/install/omarchy-kms"
+              "systemd/user/omarchy-browser-prewarm.service"
+            ];
+          in
+          builtins.any (entry: entry.enable && builtins.elem entry.target names) (
+            builtins.attrValues c.environment.etc
+          )
+          || c.systemd.user.services ? omarchy-browser-prewarm
+          || c.systemd.services ? omarchy-browser-prewarm
+          || pkgs.lib.hasInfix "omarchy-install-chromium-claude" (
+            c.security.sudo.extraConfig + builtins.toJSON c.security.sudo.extraRules
+          );
+      in
+      {
+        on = !active adopter.config;
+        off = active loaderOff;
+      };
     etcNativeRtkit = etcNative (c: c.security.rtkit.enable) true;
     etcNativeRtportal = etcNative (
       c:

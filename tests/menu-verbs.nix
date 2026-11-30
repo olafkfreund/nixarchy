@@ -212,6 +212,18 @@ pkgs.runCommand "nixarchy-menu-verbs"
     # generated menu, not the source, so a generator that blanks a key is seen.
     # The file opens with // comment lines, which is not JSON.
     row() { sed '/^\/\//d' ${menu} | jq -r --arg id "$1" --arg k "$2" '.[$id][$k] // ""'; }
+    upstream_menu=${omarchyPkg}/share/omarchy/default/omarchy/omarchy-menu.jsonc
+    for id in setup.region.edition.global setup.region.edition.cn install.style.font.maple update.process.browser; do
+      if grep -Fq "\"$id\":" "$upstream_menu"; then
+        if [ "$(row "$id" disabled)" != true ] || [ "$(row "$id" action)" != true ]; then
+          echo "ERROR: $id must be disabled and inert when summoned directly" >&2
+          fail=1
+        fi
+      elif [ -n "$(row "$id" disabled)$(row "$id" action)" ]; then
+        echo "ERROR: $id appeared on a pin without the upstream row" >&2
+        fail=1
+      fi
+    done
     for c in stable edge dev; do
       a=$(row "update.channel.$c" action)
       case "$a" in

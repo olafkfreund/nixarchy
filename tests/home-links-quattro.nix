@@ -15,6 +15,8 @@ let
   # #1985: launchers a migration edits, as links into the store.
   heyLauncher = pkgs.writeText "HEY.desktop" "[Desktop Entry]\nName=HEY\nExec=omarchy-webapp-handler-hey %u\n";
   agentLauncher = pkgs.writeText "omarchy-agent.desktop" "[Desktop Entry]\nName=Agent\nIcon=agent\n";
+  dockConfig = ''{"bar":{"position":"bottom"},"dock":{"pinned":["folio"]}}'';
+  shellConfigDir = pkgs.writeTextDir "shell.json" "${dockConfig}\n";
 in
 pkgs.runCommand "nixarchy-home-links-quattro"
   {
@@ -174,6 +176,31 @@ pkgs.runCommand "nixarchy-home-links-quattro"
           ln -s ${agentLauncher} "$XDG_DATA_HOME/applications/''${shipped_agent##*/}"
           run_unchanged "launcher-link-1795963011" bash -euo pipefail ${migrations}/scripts/1795963011.sh
         fi
+        if [[ -f ${migrations}/scripts/1796064502.sh ]]; then
+          reset_home
+          mkdir -p "$XDG_DATA_HOME/applications"
+          cp --no-preserve=mode "$OMARCHY_PATH/default/applications/omarchy-agent-agy.desktop" "$HOME/stock.desktop"
+          ln -s "$HOME/stock.desktop" "$XDG_DATA_HOME/applications/omarchy-agent-agy.desktop"
+          run_unchanged "launcher-link-1796064502" env PATH="${shipped}/bin:$PATH" MISE_SHIMS_DIR="$HOME/no-mise-shims" \
+            bash -euo pipefail ${migrations}/scripts/1796064502.sh
+        fi
+
+        # A writable dotfiles link also stays untouched. A store-linked directory
+        # makes its shell.json a regular file even though it belongs to Home Manager.
+        for id in 1796068910 1796068911; do
+          script=${migrations}/scripts/$id.sh
+          [[ -f $script ]] || continue
+          reset_home
+          mkdir -p "$XDG_CONFIG_HOME/omarchy" "$XDG_STATE_HOME/omarchy/workspace-layouts"
+          printf '%s\n' 'o.workspace_mode({ default = "floating" })' > "$XDG_STATE_HOME/omarchy/workspace-layouts/default.lua"
+          printf '%s\n' '${dockConfig}' > "$HOME/dotfiles.json"
+          ln -s "$HOME/dotfiles.json" "$XDG_CONFIG_HOME/omarchy/shell.json"
+          run_unchanged "shell-config-link-$id" env PATH="${shipped}/bin:$PATH" bash -euo pipefail "$script"
+
+          reset_home
+          ln -s ${shellConfigDir} "$XDG_CONFIG_HOME/omarchy"
+          run_unchanged "shell-config-store-$id" bash -euo pipefail "$script"
+        done
 
         # Positive control: regular ~/.claude with no CLAUDE.md must produce a snapshot diff.
         reset_home

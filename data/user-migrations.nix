@@ -555,6 +555,11 @@
     decision = "not-needed";
     reason = "moves Arch's bundled mise tools to packages and removes retired agent defaults and launchers; Nixarchy has its own package and agent routes, so existing user selections stay";
   };
+  "1795602376" = {
+    edge = "only";
+    decision = "declined";
+    reason = "queues an offer to switch from Chromium to Google Chrome at next login; keep the user's default browser and NixOS Chromium policy (#1985)";
+  };
   "1795613633" = {
     edge = "only";
     decision = "declined";
@@ -644,5 +649,23 @@
     decision = "ported";
     run = "upstream";
     reason = "gives Chromium browsers with no profile yet a first profile on the system title bar, queued for the next login while a browser runs (#1985)";
+  };
+  "1796064502" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "removes byte-identical user-owned copies of the packaged launchers for absent agents, preserving links, customized copies and installed-agent launchers (#1985)";
+  };
+  "1796068910" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "moves an implicit bottom dock to the right of a bottom bar through the shell config writer, preserving explicit positions and managed files (#1985)";
+  };
+  "1796068911" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "sets unset dock visibility from the upstream workspace layout, preserving explicit visibility and either value of legacy autohide (#1985)";
   };
 }

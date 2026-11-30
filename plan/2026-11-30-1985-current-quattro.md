@@ -80,4 +80,5 @@ Before promotion, keep published edge at its last verified commit. Drop an unpub
 
 ## Deviations
 
-None yet.
+- Step 2 uses an inert replacement for the browser-prewarm launcher. This removes the Arch executable from the shipped tree while preserving the command name and the bin ledger's no-drop rule.
+- Step 2 adds an `upstreamFile` row selector in `.github/scripts/check-bin-ledger.py`. The Claude helper itself already exists in the tag and fallback sources. Only the newer source contains the sudoers grant that triggers the refusal, so the ledger checks the change against that source shape without exempting its behavior classification. Verify the selected row on the candidate and the unselected row on the older pins, and capture the failures when the selector guard is removed.

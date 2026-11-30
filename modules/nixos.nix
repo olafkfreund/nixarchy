@@ -1691,8 +1691,8 @@ in
 
       # See programs.nixarchy.displayManager for why this is an option of our
       # own rather than a look at whether another greeter is already enabled.
-      displayManager.sddm = {
-        enable = lib.mkIf cfg.displayManager (lib.mkDefault true);
+      displayManager.sddm = lib.mkIf cfg.displayManager {
+        enable = lib.mkDefault true;
         wayland.enable = lib.mkDefault true;
 
         # etc/sddm.conf.d/10-theme.conf. The theme itself rides in the package

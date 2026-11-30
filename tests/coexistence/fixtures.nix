@@ -1,8 +1,11 @@
 # Plain NixOS modules a user might carry alongside nixarchy, some with a
 # programs.nixarchy.* of their own. checks.coexistence (tests/coexistence/
-# default.nix) runs nixarchy's reference config through each and checks it
-# still works, per AGENTS.md#14. See #1162 -> #1163 for the worked example of
+# default.nix) checks the reference configuration with each fixture. The SDDM
+# cases also use stock NixOS as a baseline. See #1162 -> #1163 for an example of
 # what a coexistence bug looks like without one of these.
+let
+  ownSddm.services.displayManager.sddm.enable = true;
+in
 {
   home-pkgs-other-conflict = {
     home-manager.users.omarchy =
@@ -377,5 +380,12 @@
   keyboard-kwin-greeter = {
     services.displayManager.sddm.wayland.compositor = "kwin";
     services.xserver.xkb.layout = "de";
+  };
+
+  sddm-own-plain = ownSddm;
+
+  sddm-own-plasma = {
+    imports = [ ownSddm ];
+    services.desktopManager.plasma6.enable = true;
   };
 }

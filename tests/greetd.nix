@@ -486,13 +486,9 @@ pkgs.testers.runNixOSTest {
       greeter_login(rollback, "omarchy")
       logout_session(rollback)
 
-      sddm_entry = rollback.succeed(
-          "grep -lF '${nodes.rollback.system.build.toplevel}/init' /boot/loader/entries/*.conf "
-          "| head -n 1 | xargs -r -n 1 basename"
-      ).strip()
-      assert sddm_entry, "no systemd-boot entry found for SDDM generation"
-
+      sddm_system = "${nodes.rollback.system.build.toplevel}"
       greetd_system = "${nodes.rollback.specialisation.greetd.configuration.system.build.toplevel}"
+      rollback.succeed(f"nix-env -p /nix/var/nix/profiles/system --set {sddm_system}")
       rollback.succeed(f"nix-env -p /nix/var/nix/profiles/system --set {greetd_system}")
       rollback.succeed(f"{greetd_system}/bin/switch-to-configuration boot")
       rollback.succeed("sync")
@@ -518,6 +514,12 @@ pkgs.testers.runNixOSTest {
       rollback.wait_until_succeeds("! systemctl is-active --quiet greetd.service", timeout=30)
       assert not has_user_session(rollback, "omarchy")
 
+      # The bootloader rebuild can replace entries whose IDs hash their contents.
+      sddm_entry = rollback.succeed(
+          f"grep -lF '{sddm_system}/init' /boot/loader/entries/*.conf "
+          "| head -n 1 | xargs -r -n 1 basename"
+      ).strip()
+      assert sddm_entry, "the rebuilt boot menu has no SDDM generation"
       rollback.succeed(f"bootctl set-oneshot {shlex.quote(sddm_entry)}")
       rollback.succeed("sync")
       rollback.shutdown()
@@ -525,6 +527,7 @@ pkgs.testers.runNixOSTest {
       # Previous SDDM generation boots and accepts the same credentials
       rollback.start()
       wait_for_multi_user(rollback)
+      rollback.succeed(f'test "$(readlink -f /run/booted-system)" = {sddm_system}')
       rollback.fail("systemctl is-active --quiet greetd.service")
       rollback.wait_until_succeeds("pgrep -x sddm", timeout=60)
       wait_for_greeter_seat(rollback)

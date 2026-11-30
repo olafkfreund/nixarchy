@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 1985
 intent: intent/2026-11-30-1985-current-quattro.md
 ---

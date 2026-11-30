@@ -1,4 +1,4 @@
-{ pkgs }:
+{ inputs, pkgs }:
 # Upstream's /etc overlay, held to data/etc-overlay.nix in both directions.
 #
 # The tree is carried into $out/share/omarchy/etc and, apart from the rows the
@@ -29,8 +29,11 @@ let
   # rows inactive under this pin leave the comparison (#1752). Not a version
   # string: edge's carries the run's date, so one would go stale the next day (#1940).
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib (pkgs.nixarchy-omarchy or pkgs.omarchy).version;
+  upstreamGreetd = builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
   manifest = lib.filterAttrs (
-    _: r: !(r.edge or "" == "only" && !isEdge || r.edge or "" == "absent" && isEdge)
+    _: r:
+    !(r.edge or "" == "only" && !isEdge || r.edge or "" == "absent" && isEdge)
+    && !(r.removedByGreetd or false && upstreamGreetd)
   ) allRows;
 
   classes = [

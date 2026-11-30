@@ -7,6 +7,37 @@ let
   ownSddm.services.displayManager.sddm.enable = true;
 in
 {
+  greetd-own =
+    { lib, ... }:
+    {
+      programs.nixarchy = {
+        displayManager = lib.mkForce false;
+        displayManagerBackend = "greetd";
+      };
+      services.greetd = {
+        enable = true;
+        settings.default_session.command = "own-greeter";
+      };
+      security.pam.services.greetd.text = "# own-pam\n";
+    };
+
+  greetd-nixarchy =
+    { lib, ... }:
+    {
+      programs.nixarchy = {
+        displayManagerBackend = "greetd";
+        greeterThemeUser = "omarchy";
+      };
+      services.displayManager.autoLogin = {
+        enable = lib.mkForce false;
+        user = lib.mkForce "omarchy";
+      };
+      services.xserver.xkb = {
+        layout = "de";
+        variant = "nodeadkeys";
+      };
+    };
+
   home-pkgs-other-conflict = {
     home-manager.users.omarchy =
       { pkgsOther, ... }:

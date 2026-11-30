@@ -459,23 +459,31 @@ theme exists in the package list, and on a stylix machine stylix still owns
 that list, so the build fails on a theme it cannot find. `"off"` leaves
 `boot.plymouth` alone entirely.
 
-**The login screen is SDDM-only, and this is a real limitation.** Omarchy's
-greeter is an SDDM theme — `Main.qml` plus assets, written against SDDM's own
-`userModel` and `login()` API. It is not a program greetd can run, and upstream
-ships nothing for greetd. So:
+Nixarchy uses SDDM and its branded login theme by default. Omarchy's
+graphical greetd login is available as an opt-in for an existing local user.
 
-- **On SDDM** you get it automatically. `programs.nixarchy.displayManager` is
-  on by default and sets `services.displayManager.sddm.theme = "omarchy"`,
-  branded with the NIXARCHY wordmark.
-- **On greetd** you cannot have that screen. Your greeter keeps greeting and
-  picks up the Omarchy session like any other — which is what
-  `programs.nixarchy.displayManager = false` is for. Switching to SDDM to get
-  it means giving up greetd, and two display managers is not a working
-  configuration.
+```nix
+programs.nixarchy.displayManagerBackend = "greetd";
+programs.nixarchy.user = "alice"; # Your existing local desktop user.
+```
 
-There is no third option today. Porting the QML to a greetd greeter would mean
-rewriting it against a different login API, which is a fork of upstream's
-greeter rather than a setting.
+The greetd screen accepts one password prompt for the account named by
+`programs.nixarchy.user`. Keep SDDM if multiple users need graphical login.
+If you set
+`programs.nixarchy.greeterThemeUser`, it also follows that user's theme
+colors. SDDM supports both colors and wallpaper. Plymouth still handles boot
+and encrypted disk unlock. When installer autologin is enabled, greetd tries
+the automatic session once after boot and shows the password screen on
+subsequent launches during that boot.
+
+If graphical login fails, boot the previous SDDM generation from the
+systemd-boot menu if it is still available. You can also log in on a console with
+**Ctrl+Alt+F2**, restore `displayManagerBackend = "sddm"` in your configuration,
+and rebuild for the next boot.
+
+To use a display manager you configure yourself, set
+`programs.nixarchy.displayManager = false` and select the **Omarchy** session
+from your own greeter.
 
 ## Apps you already have
 
@@ -760,7 +768,7 @@ Two cases are handled rather than merely deferred:
 | Your machine | What happens |
 | --- | --- |
 | TLP for power management | power-profiles-daemon is left off; NixOS forbids both. `omarchy powerprofiles` stops working, nothing else does |
-| GDM, LightDM, greetd or ly | set `displayManager = false`; your greeter picks up the **Omarchy** entry from `wayland-sessions` and you lose only the branded greeter |
+| A display manager you configure yourself | set `displayManager = false` and select **Omarchy** in your greeter |
 | Hyprland already configured | log in through the **Omarchy** session. It runs Hyprland against Omarchy's own `hyprland.lua` via `--config`, so it never needs `~/.config/hypr/hyprland.lua` and your session keeps working |
 
 Two are not, because they are not nixarchy's to resolve:

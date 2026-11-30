@@ -378,6 +378,27 @@ let
     "fcitx5-table-extra"
     "fcitx5-chinese-addons"
   ];
+  greetdScripts = [
+    (agentLocalCheck "greetd-own" (
+      c:
+      c.services.greetd.enable
+      && !c.services.displayManager.sddm.enable
+      && c.services.greetd.settings.default_session.command == "own-greeter"
+      && c.security.pam.services.greetd.text == "# own-pam\n"
+      && !(c.security.pam.services ? nixarchy-greetd)
+      && !(c.security.pam.services ? nixarchy-greetd-greeter)
+    ))
+    (agentLocalCheck "greetd-nixarchy" (
+      c:
+      c.services.greetd.enable
+      && !c.services.displayManager.sddm.enable
+      && !(c.services.greetd.settings ? initial_session)
+      && !(c.systemd.services.greetd.environment ? NIXARCHY_GREETD_AUTOLOGIN_MARKER)
+      && c.systemd.services.greetd.aliases == [ "display-manager.service" ]
+      && builtins.elem "plymouth-quit-wait.service" c.systemd.services.greetd.unitConfig.After
+      && lib.hasSuffix " /var/lib/nixarchy-greeter/out/current/greetd-colors.conf de nodeadkeys" c.services.greetd.settings.default_session.command
+    ))
+  ];
 
   ibusHolds =
     c:
@@ -766,6 +787,7 @@ pkgs.runCommand "nixarchy-coexistence"
     ${chromiumScript}
     ${chromiumDisabledScript}
     ${lib.concatStrings agentLocalScripts}
+    ${lib.concatStrings greetdScripts}
     if [ "${
       if
         unfreeOff.programs.nixarchy.dictation.enable

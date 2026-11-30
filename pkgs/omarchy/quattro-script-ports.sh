@@ -49,7 +49,8 @@ if [ ! -e "$f" ] && [ -e $out/share/omarchy/etc/systemd/system/systemd-suspend.s
 fi
 # A restart ends a live session, so only a probe that read every line and found
 # no seat may cause one: a failed or unreadable probe leaves the greeter alone (#1908).
-[ ! -e "$f" ] || substituteInPlace "$f" \
+patchSddmRecover() {
+  substituteInPlace "$1" \
   --replace-fail 'is-active --quiet sddm.service' 'is-active --quiet display-manager.service' \
   --replace-fail 'restart --no-block sddm.service' 'restart --no-block display-manager.service' \
   --replace-fail "if awk '\$4 ~ /^seat/ { found=1; exit } END { exit !found }' <<<\"\$sessions\"; then
@@ -58,6 +59,8 @@ fi" \
     "verdict=\$(awk 'NF == 0 { next } NF < 4 || \$2 !~ /^[0-9]+\$/ || \$4 !~ /^(seat|-\$)/ { bad = 1 } \$4 ~ /^seat/ { seat = 1 }
   END { print (bad ? \"unreadable\" : seat ? \"seated\" : \"seatless\") }' <<<\"\$sessions\") || exit 0
 [ \"\$verdict\" = seatless ] || exit 0"
+}
+[ ! -e "$f" ] || patchSddmRecover "$f"
 
 # quattro 94a8c3c's aarch64 detectors call /usr/bin/uname, absent here, so they
 # could never match; the store's uname is on every script's PATH.

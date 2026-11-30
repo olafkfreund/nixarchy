@@ -1,4 +1,8 @@
-{ inputs, pkgs }:
+{
+  inputs,
+  pkgs,
+  displayManagerBackend ? "sddm",
+}:
 # Does the installer's *output* boot?
 #
 # What this cost, so nobody pays it twice. Three things were wrong, and the
@@ -90,7 +94,10 @@ let
   # arguments are named; checks.install-seed-shape reads the same case.
   installedTarget = (import ./lib/installed-target.nix { inherit inputs pkgs; }) (
     let
-      case = (import ./lib/installed-target-cases.nix { inherit inputs; }).install;
+      case =
+        (import ./lib/installed-target-cases.nix {
+          inherit inputs displayManagerBackend;
+        }).install;
     in
     {
       inherit (case)
@@ -572,6 +579,11 @@ pkgs.testers.runNixOSTest {
     # imports it. Relative imports are why: hosts/installed/configuration.nix
     # says ./test-instrumentation.nix, and a copy at the flake root is not
     # that path.
+    # The installer default stays SDDM even when the test exercises the opt-in
+    # greetd backend via test-instrumentation.nix.
+    installer.succeed("test -r /mnt/etc/nixos/hosts/installed/configuration.nix")
+    installer.fail("grep 'displayManagerBackend = \"greetd\"' /mnt/etc/nixos/hosts/installed/configuration.nix >/dev/null")
+
     ${instrumentScript}
     installer.succeed("git -C /mnt/etc/nixos add -A")
     print(installer.succeed(
@@ -616,6 +628,9 @@ pkgs.testers.runNixOSTest {
 
     # ---- the desktop comes up ------------------------------------------
     target.wait_for_unit("display-manager.service")
+    ${pkgs.lib.optionalString (displayManagerBackend == "greetd") ''
+      target.succeed("systemctl is-active --quiet greetd.service")
+    ''}
     target.wait_until_succeeds("loginctl list-sessions | grep -q greeter")
 
     # A blank greeter would still accept the password, so assert something was
@@ -632,10 +647,31 @@ pkgs.testers.runNixOSTest {
             break
     assert drawn, "the greeter never drew anything in 40s"
 
-    target.send_chars("omarchy\n")
-    target.wait_until_succeeds(
-        "out=$(journalctl -b -u display-manager --no-pager); "
-        "grep -q 'Authentication for user .*omarchy.* successful' <<<\"$out\"")
+    ${
+      if displayManagerBackend == "greetd" then
+        ''
+          for _ in range(12):
+              for _ in range(12):
+                  target.send_key("backspace")
+              target.send_chars("omarchy\n")
+              for _ in range(10):
+                  if target.execute("loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" { found = 1 } END { exit !found }'")[0] == 0:
+                      break
+                  target.sleep(1)
+              else:
+                  continue
+              break
+          else:
+              raise AssertionError("greetd never accepted the password in 12 tries")
+        ''
+      else
+        ''
+          target.send_chars("omarchy\n")
+          target.wait_until_succeeds(
+              "out=$(journalctl -b -u display-manager --no-pager); "
+              "grep -q 'Authentication for user .*omarchy.* successful' <<<\"$out\"")
+        ''
+    }
     target.wait_until_succeeds("systemctl is-active user@1000.service")
     target.wait_until_succeeds("pgrep -u 1000 -f Hyprland")
     print("the installed machine reaches a Hyprland session")

@@ -2194,18 +2194,116 @@ let
       off = (configWith { displayManager = false; }).services.displayManager.sddm.enable;
     };
 
+    displayManagerBackend =
+      let
+        greetdConfig = settings: configWith ({ displayManagerBackend = "greetd"; } // settings);
+        sddm = configWith { };
+        greetd = greetdConfig { user = "someone"; };
+        off = greetdConfig { displayManager = false; };
+        invalid = configBeside {
+          programs.nixarchy = {
+            displayManagerBackend = "greetd";
+            user = "missing";
+          };
+          home-manager.useUserPackages = true;
+        };
+        missing = greetdConfig { };
+        autoLoginConfig =
+          enable: user:
+          configBeside {
+            programs.nixarchy = {
+              displayManagerBackend = "greetd";
+              user = "someone";
+            };
+            services.displayManager.autoLogin = { inherit enable user; };
+          };
+        auto = autoLoginConfig true "someone";
+        noAuto = autoLoginConfig false "someone";
+        invalidAuto = autoLoginConfig true "root";
+        missingAuto = autoLoginConfig true null;
+        pam = greetd.security.pam.services.nixarchy-greetd;
+        unixAuth = builtins.filter (
+          line: pkgs.lib.hasPrefix "auth " line && pkgs.lib.hasInfix "/pam_unix.so" line
+        ) (pkgs.lib.splitString "\n" pam.text);
+        marker = c: c.systemd.services.greetd.environment.NIXARCHY_GREETD_AUTOLOGIN_MARKER or null;
+        sleepUnits = [
+          "systemd-suspend"
+          "systemd-hibernate"
+          "systemd-hybrid-sleep"
+          "systemd-suspend-then-hibernate"
+        ];
+        resumeHooks =
+          c: phase: directive:
+          builtins.filter (
+            unit:
+            builtins.any (pkgs.lib.hasSuffix "-nixarchy-greetd-resume ${phase} ${unit}") (
+              pkgs.lib.toList ((c.systemd.services.${unit} or { }).serviceConfig.${directive} or [ ])
+            )
+          ) sleepUnits;
+        noResumeHooks =
+          c: resumeHooks c "before" "ExecStartPre" == [ ] && resumeHooks c "after" "ExecStopPost" == [ ];
+      in
+      {
+        on =
+          sddm.programs.nixarchy.displayManagerBackend == "sddm"
+          && sddm.services.displayManager.sddm.enable
+          && !sddm.services.greetd.enable
+          && greetd.services.greetd.enable
+          && !greetd.services.displayManager.sddm.enable
+          && resumeHooks greetd "before" "ExecStartPre" == sleepUnits
+          && resumeHooks greetd "after" "ExecStopPost" == sleepUnits
+          && noResumeHooks sddm
+          && noResumeHooks (greetdConfig {
+            enable = false;
+          })
+          && greetd.services.greetd.settings.default_session.user == "greeter"
+          && greetd.services.greetd.settings.terminal.vt == 1
+          && greetd.services.greetd.settings.general.service == "nixarchy-greetd"
+          && greetd.services.greetd.settings.default_session.service == "nixarchy-greetd-greeter"
+          && !pam.allowNullPassword
+          && unixAuth != [ ]
+          && pkgs.lib.all (line: !(pkgs.lib.hasInfix " nullok" line)) unixAuth
+          && !pam.fprintAuth
+          && pam.startSession
+          && pam.enableGnomeKeyring
+          && pam.rules.session.nixarchy-wayland.order < pam.rules.session.systemd.order
+          && marker auto == "/run/nixarchy-greetd-autologin"
+          && !(mentions "Nixarchy greetd" (failedAssertions auto))
+          && pkgs.lib.hasSuffix "-nixarchy-greetd-start" auto.systemd.services.greetd.serviceConfig.ExecStart
+          && marker noAuto == null
+          && pkgs.lib.hasSuffix "-greetd.toml" noAuto.systemd.services.greetd.serviceConfig.ExecStart
+          && !(noAuto.services.greetd.settings ? initial_session)
+          && mentions "programs.nixarchy.user to name a declared normal local account" (
+            failedAssertions invalid
+          )
+          && mentions "programs.nixarchy.user to name a declared normal local account" (
+            failedAssertions missing
+          )
+          && mentions "autoLogin.user to name a declared normal local account" (failedAssertions invalidAuto)
+          && mentions "autoLogin.user to name a declared normal local account" (failedAssertions missingAuto);
+        off =
+          off.services.greetd.enable
+          || off.services.displayManager.sddm.enable
+          || off.security.pam.services ? nixarchy-greetd
+          || off.security.pam.services ? nixarchy-greetd-greeter
+          || !noResumeHooks off
+          || mentions "Nixarchy greetd requires" (failedAssertions off);
+      };
+
     # Quattro's after-sleep SDDM recovery on the four sleep units (#1905). The
     # two configBeside fixtures decouple the gates, which displayManager moves
     # in lockstep: a user's own SDDM, and nixarchy's option with SDDM forced off.
     sddmRecover =
       let
+        hasRecovery =
+          builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+          || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
         units = [
           "systemd-suspend"
           "systemd-hibernate"
           "systemd-hybrid-sleep"
           "systemd-suspend-then-hibernate"
         ];
-        hasScript = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover";
         hooked =
           c:
           builtins.filter (
@@ -2219,7 +2317,7 @@ let
         on =
           hooked (configWith {
             displayManager = true;
-          }) == (if hasScript then units else [ ])
+          }) == (if hasRecovery then units else [ ])
           &&
             hooked (configBeside {
               programs.nixarchy.displayManager = false;
@@ -2228,6 +2326,11 @@ let
           &&
             hooked (configBeside {
               services.displayManager.sddm.enable = pkgs.lib.mkForce false;
+            }) == [ ]
+          &&
+            hooked (configWith {
+              displayManagerBackend = "greetd";
+              user = "someone";
             }) == [ ];
         off =
           hooked (configWith {

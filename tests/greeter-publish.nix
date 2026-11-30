@@ -23,6 +23,7 @@ pkgs.runCommand "greeter-publish-check"
     }
     cur() { readlink $g/out/current || true; }
     conf() { cat $g/out/current/theme.conf; }
+    palette() { cat $g/out/current/greetd-colors.conf; }
     gens() { ls $g/out | grep -c '^gen-' || true; }
     magick -size 64x64 xc:blue blue.png
     magick -size 5000x3000 xc:red -quality 90 big.jpg
@@ -38,6 +39,9 @@ pkgs.runCommand "greeter-publish-check"
     pub
     grep -qx 'background="#ff0000"' $g/out/current/theme.conf || fail bg
     grep -qx 'failed="#ff00ff"' $g/out/current/theme.conf || fail red
+    [ "$(palette)" = "$(printf '%s\n' background=#ff0000 foreground=#00ff00 accent=#ffff00 error=#ff00ff)" ] || fail palette
+    [ "$(stat -c '%a:%u' $g/out/current/greetd-colors.conf)" = "644:$(id -u)" ] || fail palette-permissions
+    [ -f $g/out/current/greetd-colors.conf ] && [ ! -L $g/out/current/greetd-colors.conf ] || fail palette-type
     grep -q '^wallpaper="gen-[0-9]*/background.png"' $g/out/current/theme.conf || fail wallpaper
     [ -f $g/out/current/background.png ] || fail png
     [ "$(cat $g/out/current/request)" = 1 ] || fail request
@@ -48,6 +52,7 @@ pkgs.runCommand "greeter-publish-check"
     grep -q background $g/out/current/theme.conf && fail bad-hex
     grep -q foreground $g/out/current/theme.conf && fail non-string
     grep -qx 'accent="#ffff00"' $g/out/current/theme.conf || fail accent-kept
+    [ "$(palette)" = "accent=#ffff00" ] || fail palette-invalid-colors
 
     # missing files: published, empty
     reset; pub
@@ -55,6 +60,7 @@ pkgs.runCommand "greeter-publish-check"
     [ -r $g/out/current/theme.conf ] || fail missing-readable
     grep -qx '\[General\]' $g/out/current/theme.conf || fail missing-general
     grep -q wallpaper $g/out/current/theme.conf && fail missing-wallpaper
+    [ -f $g/out/current/greetd-colors.conf ] && [ ! -s $g/out/current/greetd-colors.conf ] || fail missing-palette
 
     # corrupt image: published without it
     reset; echo "$good" > $g/inbox/colors.toml; echo notanimage > $g/inbox/background
@@ -79,6 +85,7 @@ pkgs.runCommand "greeter-publish-check"
     [ "$(conf)" = "[General]" ] || fail "owner-defaults: $(conf)"
     [ ! -s $g/out/current/request ] || fail owner-request
     [ ! -e $g/out/current/background.png ] || fail owner-png
+    [ -f $g/out/current/greetd-colors.conf ] && [ ! -s $g/out/current/greetd-colors.conf ] || fail owner-palette
 
     # unsafe: current stays put, and stderr says why
     reset; echo "$good" > $g/inbox/colors.toml; pub; echo 'background = "#000000"' > $g/inbox/colors.toml
@@ -90,6 +97,7 @@ pkgs.runCommand "greeter-publish-check"
     pub 2>err; [ "$(cur)" = "$first" ] || fail oversized; grep -q "^nixarchy-greeter-publish:" err || fail oversized-stderr
     rm $g/inbox/background; echo 'not = = toml' > $g/inbox/colors.toml
     pub 2>err; [ "$(cur)" = "$first" ] || fail toml-error; grep -q "^nixarchy-greeter-publish:" err || fail toml-error-stderr
+    grep -qx 'background=#ff0000' $g/out/current/greetd-colors.conf || fail preserved-palette
 
     # JPEG becomes a PNG within 3840x2160; GIF gives one PNG
     reset; cp big.jpg $g/inbox/background; pub

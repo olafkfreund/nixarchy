@@ -197,12 +197,129 @@
     reason = "Sources /usr/share/omarchy/default/bash/env-bootstrap. programs.bash.interactiveShellInit sources the same default/bash/rc chain into /etc/bashrc, and modules/nixos.nix records that the two /usr paths that chain mentions are behind `[ -r ]` guards whose jobs this module and NixOS already do.";
   };
 
+  # Quattro's graphical greetd migration keeps NixOS's boot and PAM integration.
+  "initcpio/hooks/omarchy-splash" = {
+    edge = "only";
+    class = "na";
+    reason = "Arch's mkinitcpio hook starts the early splash. Nixarchy keeps the NixOS initrd and Plymouth prompt through disk unlock.";
+  };
+
+  "initcpio/install/omarchy-splash" = {
+    edge = "only";
+    class = "na";
+    reason = "Arch adds the splash and its programs to the initrd here. The NixOS initrd and Plymouth package supply the boot UI.";
+  };
+
+  "pam.d/greetd-greeter" = {
+    edge = "only";
+    class = "native";
+    reason = "The dedicated greeter has a NixOS-generated PAM session. The Arch file would bypass the NixOS PAM dependency paths and session policy.";
+  };
+
+  "pam.d/omarchy-login" = {
+    edge = "only";
+    class = "native";
+    reason = "The authenticated greetd session uses a declarative NixOS PAM stack for local users, account checks, logind and keyring.";
+  };
+
+  "sudoers.d/omarchy-theme-login" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The Nixarchy theme publisher accepts bounded user input and publishes a read-only palette. It does not grant a privileged writer for the ESP.";
+  };
+
+  "systemd/system/greetd.service.d/10-omarchy-wait-drm.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The NixOS greetd unit waits for the existing Plymouth handoff. Arch's pre-start DRM probe and its fixed /usr paths are not installed.";
+  };
+
+  "systemd/system/greetd.service.d/20-omarchy-shutdown-splash.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The drop-in hands a running compositor to the Arch splash during shutdown. Nixarchy retains its NixOS-managed Plymouth lifecycle.";
+  };
+
+  "systemd/system/omarchy-shutdown-splash.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch's service starts its shutdown compositor. Nixarchy retains the existing Plymouth lifecycle and does not start the Arch daemon.";
+  };
+
+  "systemd/system/omarchy-splash-hold.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Holds the framebuffer handoff from the early splash until the Arch session starts. The NixOS greetd unit waits for Plymouth to exit.";
+  };
+
+  "systemd/system/plymouth-halt.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The Arch override routes shutdown display handling through its compositor handoff. NixOS retains its native Plymouth units.";
+  };
+
+  "systemd/system/plymouth-kexec.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The Arch override routes shutdown display handling through its compositor handoff. NixOS retains its native Plymouth units.";
+  };
+
+  "systemd/system/plymouth-poweroff.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The Arch override routes shutdown display handling through its compositor handoff. NixOS retains its native Plymouth units.";
+  };
+
+  "systemd/system/plymouth-reboot.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The Arch override routes shutdown display handling through its compositor handoff. NixOS retains its native Plymouth units.";
+  };
+
+  "systemd/system/session-.scope.d/10-omarchy-shutdown-splash.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Keeps the session scope alive long enough for the Arch splash to take the display. NixOS retains its normal session and Plymouth ordering.";
+  };
+
+  "systemd/system/systemd-hibernate.service.d/10-omarchy-login-recover.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch restarts a seatless login process after sleep here. Nixarchy verifies greetd resume separately and keeps the narrower existing SDDM recovery.";
+  };
+
+  "systemd/system/systemd-hybrid-sleep.service.d/10-omarchy-login-recover.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch restarts a seatless login process after sleep here. Nixarchy verifies greetd resume separately and keeps the narrower existing SDDM recovery.";
+  };
+
+  "systemd/system/systemd-suspend-then-hibernate.service.d/10-omarchy-login-recover.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch restarts a seatless login process after sleep here. Nixarchy verifies greetd resume separately and keeps the narrower existing SDDM recovery.";
+  };
+
+  "systemd/system/systemd-suspend.service.d/10-omarchy-login-recover.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch restarts a seatless login process after sleep here. Nixarchy verifies greetd resume separately and keeps the narrower existing SDDM recovery.";
+  };
+
+  "systemd/system/user@.service.d/30-omarchy-shutdown-splash.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Orders the Arch user manager around its compositor handoff. The NixOS user manager and Plymouth service retain their existing ordering.";
+  };
+
   "sddm.conf.d/10-theme.conf" = {
+    removedByGreetd = true;
     class = "native";
     reason = "services.displayManager.sddm.theme = \"omarchy\" in modules/nixos.nix, which names the theme the package installs under share/sddm/themes.";
   };
 
   "sddm.conf.d/10-wayland.conf" = {
+    removedByGreetd = true;
     class = "native";
     reason = "services.displayManager.sddm.wayland.enable = true in modules/nixos.nix. The CompositorCommand naming /usr/share/sddm/hyprland.lua is Arch's path; nixpkgs' sddm module supplies its own compositor command, so taking this file would break the greeter rather than configure it.";
   };

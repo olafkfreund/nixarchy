@@ -2109,7 +2109,7 @@ jobs:
           done
           exit $fail
 
-  # The greeter's two desktop VMs get a separate budget from the other KVM checks (#1987).
+  # Give each greeter suite a separate VM budget (#1987, #1991).
   box-vms:
     needs: [gate, carry]
     if: ${{ !cancelled() }}
@@ -2122,6 +2122,8 @@ jobs:
         include:
           - suite: greeter
             installables: .#checks.x86_64-linux.greeter-theme
+          - suite: greetd
+            installables: .#checks.x86_64-linux.greetd
           - suite: box
             installables: >-
               .#checks.x86_64-linux.wifi-hwsim
@@ -2217,7 +2219,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - name: Both KVM suites passed
+      - name: All KVM suites passed
         env:
           VM_RESULT: ${{ needs.box-vms.result }}
         run: |

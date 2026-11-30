@@ -3532,14 +3532,15 @@ pkgs.testers.runNixOSTest {
       # A home seeded before the fix pins chromium, whose entry is
       # chromium-browser here. The post-boot hook repairs it through the dock's
       # own writer. Proven stale first, so the hook has something to do.
-      pins_before = machine.succeed(as_user("omarchy-dock pinned")).split()
+      # One pin per line: an id can hold a space (quattro 5f40bae pins "Game Vibes").
+      pins_before = [p for p in machine.succeed(as_user("omarchy-dock pinned")).splitlines() if p]
       stale = [p for p in pins_before if p != "chromium-browser"]
-      machine.succeed(as_user("omarchy-dock pinned chromium " + " ".join(stale)))
+      machine.succeed(as_user("omarchy-dock pinned chromium " + " ".join(f"\"{p}\"" for p in stale)))
       assert "chromium" in dock_unpinned(), "the injected chromium pin resolves; the hook test proves nothing"
       machine.succeed("su - omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000"
                       " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
                       " ~/.config/omarchy/hooks/post-boot.d/dock-pins'")
-      pins_after = machine.succeed(as_user("omarchy-dock pinned")).split()
+      pins_after = [p for p in machine.succeed(as_user("omarchy-dock pinned")).splitlines() if p]
       assert pins_after[0] == "chromium-browser", f"the dock-pins hook left {pins_after}"
       unpinned = [p for p in dock_unpinned() if p]
       assert not unpinned, f"after the hook, the dock still drops {unpinned}"

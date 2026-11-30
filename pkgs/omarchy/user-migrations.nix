@@ -187,6 +187,17 @@ runCommand "nixarchy-user-migrations"
                 --replace-fail 'omarchy-pkg-add omaview' "" \
                 --replace-fail 'omarchy-pkg-drop imv mpv-mpris' ""
               ;;
+            1795961905|1795963011)
+              # A launcher that is a link is left alone: appending through one into the store
+              # fails, and a failed migration stops every later one (#1985).
+              if [[ $id == 1795961905 ]]; then
+                substituteInPlace "$script" --replace-fail \
+                  'if [[ -f $desktop_file ]] && grep' 'if [[ -f $desktop_file && ! -L $desktop_file ]] && grep'
+              else
+                substituteInPlace "$script" --replace-fail \
+                  '[[ -f $installed ]] || continue' '[[ -f $installed && ! -L $installed ]] || continue'
+              fi
+              ;;
             *) echo "no edit defined for $id" >&2; exit 1 ;;
           esac
           ;;

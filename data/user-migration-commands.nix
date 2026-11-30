@@ -13,6 +13,11 @@
     follow = true;
     reason = "links Omarchy's Pi extensions folder to ~/.pi/agent/extensions/omarchy, replacing a link into another Omarchy tree and leaving a folder or link of the user's own, and writes collapseChangelog into ~/.pi/agent/settings.json only where the user has not chosen";
   };
+  "omarchy-install-chromium-system-title-bar" = {
+    edge = "only";
+    follow = true;
+    reason = "writes the system title bar choice into Chromium-family Preferences under ~/.config, for profiles that never chose (#1985)";
+  };
   "omarchy-models-launchers" = {
     edge = "only";
     follow = true;
@@ -79,6 +84,11 @@
     follow = false;
     reason = "writes only Omarchy's own state under ~/.local/state/omarchy/powerprofiles";
   };
+  "omarchy-provision-next-boot" = {
+    edge = "only";
+    follow = true;
+    reason = "queues and runs Omarchy commands for the next login under ~/.local/state/omarchy/next-boot (#1985)";
+  };
   "omarchy-refresh-applications" = {
     follow = true;
     reason = "copies .desktop launchers into ~/.local/share/applications/";
@@ -102,6 +112,11 @@
   "omarchy-theme-set-hermes" = {
     follow = true;
     reason = "writes ~/.hermes/skins/omarchy.yaml and updates ~/.hermes/config.yaml via hermes config set";
+  };
+  "omarchy-theme-set-keyboard-razer" = {
+    edge = "only";
+    follow = false;
+    reason = "reads the theme's keyboard color and writes Razer sysfs files only, no user files (#1985)";
   };
   "omarchy-update-keyring" = {
     edge = "only";

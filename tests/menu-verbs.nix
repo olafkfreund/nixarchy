@@ -46,7 +46,7 @@ let
 
   # nixarchy-channel ships in the omarchy tree rather than as its own package,
   # so it is reached through the built tree the same way the menu reaches it.
-  omarchyPkg = (pkgs.extend inputs.self.overlays.default).omarchy;
+  omarchyPkg = (inputs.self.lib.overlayPkgs pkgs).omarchy;
 
   # Every plugin Home Manager installs on this machine, by source. A row that
   # names a plugin id is checked against these manifests (#766): attribute

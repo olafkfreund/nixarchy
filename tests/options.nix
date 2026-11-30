@@ -12,6 +12,7 @@
 # generally -- see tests/integration.nix for the bugs that only a build finds.
 let
   system = pkgs.stdenv.hostPlatform.system;
+  nixarchyPkgs = inputs.self.lib.overlayPkgs pkgs;
 
   configWith =
     settings:
@@ -2873,7 +2874,7 @@ let
   # comments with string functions in Nix got the indented ones wrong and fed
   # builtins.fromJSON something that was still commented. Python has a parser;
   # this file does not need a second one.
-  menuFile = "${(pkgs.extend inputs.self.overlays.default).omarchy}/share/omarchy/default/omarchy/omarchy-menu.jsonc";
+  menuFile = "${nixarchyPkgs.omarchy}/share/omarchy/default/omarchy/omarchy-menu.jsonc";
 
   # An upstream Install row is "mapped" if data/apps.nix answers for it OR
   # data/services.nix does. Both are now real answers: tailscale moved from
@@ -2882,10 +2883,7 @@ let
   # wrong -- the row is wired, just not by the file it used to be wired by.
   # A row marked edge = "only"/"absent" exists in one Omarchy pin's menu only (#1752).
   inactiveEdge =
-    if
-      import ../pkgs/omarchy/is-quattro.nix pkgs.lib
-        (pkgs.extend inputs.self.overlays.default).omarchy.version
-    then
+    if import ../pkgs/omarchy/is-quattro.nix pkgs.lib nixarchyPkgs.omarchy.version then
       "absent"
     else
       "only";
@@ -4113,7 +4111,70 @@ let
           ''
       );
 
+  # Every module must reach nixarchy's overlay packages through
+  # `inputs.self.lib.overlayPkgs pkgs`, never `pkgs.extend` (which
+  # re-instantiates the full nixpkgs fixpoint on every call).
+  noExtendError = "nixarchy modules must use inputs.self.lib.overlayPkgs instead of pkgs.extend";
+  noExtendOverlay = _final: _prev: {
+    extend = _: throw noExtendError;
+  };
+  noExtendSystem = configBeside {
+    nixpkgs.overlays = [ noExtendOverlay ];
+    programs.nixarchy = {
+      user = "someone";
+      greeterThemeUser = "someone";
+      services.agent-local.enable = true;
+      apps.superwhisper.enable = true;
+    };
+  };
+  noExtendHome =
+    (inputs.nixpkgs.lib.nixosSystem {
+      inherit system;
+      modules = [
+        inputs.self.nixosModules.nixarchy
+        inputs.home-manager.nixosModules.home-manager
+        {
+          nixpkgs.overlays = [ noExtendOverlay ];
+          programs.nixarchy = {
+            enable = true;
+            user = "someone";
+            greeterThemeUser = "someone";
+          };
+          users.users.someone = {
+            isNormalUser = true;
+            home = "/home/someone";
+          };
+          home-manager = {
+            useGlobalPkgs = true;
+            useUserPackages = true;
+            users.someone = {
+              imports = [ inputs.self.homeManagerModules.nixarchy ];
+              home.stateVersion = "25.05";
+              programs.nixarchy = {
+                enable = true;
+                neovim = "adopt";
+              };
+            };
+          };
+          boot.loader.grub.device = "/dev/sda";
+          fileSystems."/" = {
+            device = "/dev/sda1";
+            fsType = "ext4";
+          };
+          system.stateVersion = "25.05";
+        }
+      ];
+    }).config.home-manager.users.someone;
+
   shardSystem =
+    assert pkgs.lib.assertMsg (builtins.deepSeq (
+      [
+        noExtendSystem.programs.nixarchy.package.name
+        noExtendSystem.environment.sessionVariables.QML_IMPORT_PATH
+        noExtendSystem.systemd.services.nixarchy-greeter-publish.serviceConfig.ExecStart
+      ]
+      ++ map (p: p.name or "") noExtendSystem.environment.systemPackages
+    ) true) noExtendError;
     assert pkgs.lib.assertMsg (
       let
         etc = defaultMachine.environment.etc;
@@ -4128,7 +4189,18 @@ let
       && builtins.elem "graphical-session.target" defaultMachine.systemd.user.services.omarchy-sleep-lock.wantedBy
     ) "user unit cleanup missed an escaped normal home, included a system home, or lost wantedBy";
     mkShard "system" shardRegions.system [ ];
-  shardHome = mkShard "home" shardRegions.home [ ];
+  shardHome =
+    assert pkgs.lib.assertMsg (builtins.deepSeq (
+      [
+        noExtendHome.programs.nixarchy.package.name
+        noExtendHome.systemd.user.services.nixarchy-location-watch.Service.ExecStart
+        noExtendHome.systemd.user.services.owed.Service.ExecStart
+        noExtendHome.xdg.configFile."omarchy/hooks/theme-set.d/20-greeter".text
+        noExtendHome.home.activation.nixarchySeed.data
+      ]
+      ++ map (p: p.name or "") noExtendHome.home.packages
+    ) true) noExtendError;
+    mkShard "home" shardRegions.home [ ];
   shardMicrovm = mkShard "microvm" shardRegions.microvm microvmProblems;
 
   # Names only: no case is evaluated, so this is seconds. Every case must be
@@ -4175,7 +4247,7 @@ pkgs.runCommand "nixarchy-options-files"
     inherit menuFile vm;
     # #766: the helper rows and binds call, run for real below.
     pluginHelper = pkgs.callPackage ../pkgs/nixarchy-plugin.nix {
-      inherit ((pkgs.extend inputs.self.overlays.default)) omarchy;
+      inherit (nixarchyPkgs) omarchy;
     };
     # #770: the source nixarchy installs for the panel carries the sentinel
     # that tells its menu.py nixarchy owns the rows, and the MIT notice.
@@ -4216,7 +4288,7 @@ pkgs.runCommand "nixarchy-options-files"
             src = fixturePlugin "nixarchy.renamed";
           };
         }).programs.nixarchy.pluginChecks."nixarchy.fixture";
-    omarchyPath = "${(pkgs.extend inputs.self.overlays.default).omarchy}/share/omarchy";
+    omarchyPath = "${nixarchyPkgs.omarchy}/share/omarchy";
     # The menu the shell actually renders on this machine, which is NOT the
     # package's own: modules/apps.nix rewrites the rows that would run pacman
     # and points OMARCHY_PATH at a mirrored tree carrying the result (#210).
@@ -4327,7 +4399,7 @@ pkgs.runCommand "nixarchy-options-files"
     # The factory-reset script, run rather than read. Every branch of it is
     # reachable from here -- see the block that uses it for why that needed a
     # fake `btrfs` and what it buys.
-    factoryReset = "${(pkgs.extend inputs.self.overlays.default).omarchy}/bin/omarchy-system-factory-reset";
+    factoryReset = "${nixarchyPkgs.omarchy}/bin/omarchy-system-factory-reset";
     devenvOffPackage = pkgs.lib.boolToString (hasDevenv devenvOff);
     devenvOffBash = pkgs.lib.boolToString (hookIn devenvOff.programs.bash.interactiveShellInit);
     devenvOffZsh = pkgs.lib.boolToString (hookIn devenvOff.programs.zsh.interactiveShellInit);
@@ -4389,7 +4461,7 @@ pkgs.runCommand "nixarchy-options-files"
     # are the two things this issue actually promises, and both are answerable
     # by executing it -- --check and --list exist partly for that reason and
     # partly because the menu rows' `when:` calls the first of them.
-    homeBackup = "${(pkgs.extend inputs.self.overlays.default).omarchy}/bin/nixarchy-home-backup";
+    homeBackup = "${nixarchyPkgs.omarchy}/bin/nixarchy-home-backup";
     splashInstalledDir = splashPaths installedSplash;
     splashInstalledOn = pkgs.lib.boolToString installedSplash.boot.plymouth.enable;
     splashInstalledTheme = installedSplash.boot.plymouth.theme;
@@ -4405,7 +4477,7 @@ pkgs.runCommand "nixarchy-options-files"
     # What the assets are measured against. The vendored tree, at the version
     # this flake pins -- so a bump that changes an asset changes what "still
     # upstream's" means, which is the point.
-    splashUpstream = "${(pkgs.extend inputs.self.overlays.default).omarchy.src}/default/plymouth";
+    splashUpstream = "${nixarchyPkgs.omarchy.src}/default/plymouth";
     serviceCount = builtins.toString (builtins.length (builtins.attrNames services));
     notApps = pkgs.lib.concatStringsSep " " notApps;
     passthru.optionShards = {

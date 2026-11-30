@@ -6,7 +6,7 @@
   doctor,
 }:
 let
-  omarchyPkg = (pkgs.extend inputs.self.overlays.default).omarchy;
+  omarchyPkg = (inputs.self.lib.overlayPkgs pkgs).omarchy;
   # The agents panel tries icon candidates in turn and logs each it cannot open.
   # One upstream never shipped is its fallback, not a file this port lost (#1896).
   agentAssetsDir = "${inputs.omarchy}/shell/plugins/agents/assets";
@@ -2872,7 +2872,7 @@ pkgs.testers.runNixOSTest {
     # omarchy-channel-current read it too. Nothing prints it in every new
     # terminal; this comment used to claim that, and it was never true here.
     reported = machine.succeed(user % "omarchy version").strip()
-    assert reported == "${(pkgs.extend inputs.self.overlays.default).omarchy.version}", (
+    assert reported == "${omarchyPkg.version}", (
         f"omarchy version reports {reported!r}, not the packaged version. "
         "'dev' means it took upstream's git-checkout branch again.")
     print(f"omarchy version reports {reported}")

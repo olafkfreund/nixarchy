@@ -7,6 +7,8 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
+  # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
+  nixarchyPkgs = inputs.self.lib.overlayPkgs pkgs;
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib cfg.package.version;
   apps = import ../data/apps.nix;
   carried =
@@ -85,7 +87,7 @@ let
         default =
           # The flake's packages never allow unfree; an unfree app of ours takes this machine's pkgs (#1613).
           if (app.ours or false) && (app.unfree or false) then
-            (pkgs.extend inputs.self.overlays.default).nixarchy-apps.${app.attr}
+            nixarchyPkgs.nixarchy-apps.${app.attr}
           else if app.ours or false then
             inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.${app.attr}
           else
@@ -1722,11 +1724,10 @@ in
           environment.systemPackages =
             map lib.lowPrio [
               # Why: modules/AGENTS.md#the-doctor-and-verify-which-until-now-were-flake-a
-              (pkgs.extend inputs.self.overlays.default).nixarchy-doctor
-              (pkgs.extend inputs.self.overlays.default).nixarchy-verify
-              (pkgs.extend inputs.self.overlays.default).nixarchy-explain
-              (pkgs.extend inputs.self.overlays.default).nixarchy-location
-
+              nixarchyPkgs.nixarchy-doctor
+              nixarchyPkgs.nixarchy-verify
+              nixarchyPkgs.nixarchy-explain
+              nixarchyPkgs.nixarchy-location
             ]
             # The default agent's own package, when the configuration names one.
             #

@@ -182,7 +182,7 @@ jobs:
               echo "Probe \`$probe\` and every cached output passed \`.github/scripts/eval-gate.sh\`."
               echo 'Required branch protection checks must pass before a human merges this PR.'
               echo
-              echo 'Closes #1945'
+              echo 'Refs #1945'  # Closes would close the feature issue with every pin merge.
             } | ./.github/scripts/pin-fix.sh --sanitize > "$RUNNER_TEMP/pin.body.md"
             echo "branch=$branch" >> "$GITHUB_OUTPUT"
             echo "name=$name" >> "$GITHUB_OUTPUT"

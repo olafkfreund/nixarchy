@@ -528,7 +528,7 @@ jobs:
           echo "checks=$required" >> "$GITHUB_OUTPUT"
       - name: Wait for every required check to start on the candidate
         if: steps.evidence.outputs.eligible == 'true'
-        timeout-minutes: 150 # Gate and carry precede the 75-minute VM matrix and box aggregate.
+        timeout-minutes: 150 # Measured 2026-11-30: 25 merged PRs started all six in 0-23 min, 89-101 with box.
         env:
           GH_TOKEN: ${{ github.token }}
           REQUIRED_CHECKS: ${{ steps.requirements.outputs.checks }}

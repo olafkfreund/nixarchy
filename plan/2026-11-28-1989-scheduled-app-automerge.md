@@ -47,7 +47,11 @@ The maintainer authorized merging the legacy updater draft #1983. Its original l
 - `checks.update-launch` runs update.yml's arming decision for five cases (a manual
   dispatch stays a draft) and runs every guard mutation, requiring each to go red.
 - The required-check wait polls every 60 s (AGENTS.md section 6, #1948). Its
-  150-minute limit is not measured against a real run; a timeout leaves the draft.
+  150-minute limit was measured on 2026-11-30: on the last 25 merged PRs all six
+  required checks started within 0-23 minutes, or 89-101 when `box` ran its VM
+  path. The 191-209 minute outliers were re-runs or late dispatches of a
+  bot-opened PR, whose `pull_request` build never fired; App-opened PRs do
+  trigger it. A timeout still leaves the draft.
 - The watchdog logs an unreadable rollout variable instead of dispatching unarmed
   silently.
 - The host CLI probe runs without `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_PATH`,

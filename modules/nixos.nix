@@ -8,6 +8,7 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
+  sddmOn = cfg.displayManager && cfg.displayManagerBackend == "sddm";
   greeterThemeOn = cfg.displayManager && cfg.greeterThemeUser != null;
   greeterPkgs = pkgs.extend inputs.self.overlays.default;
 
@@ -37,10 +38,11 @@ let
     else
       { };
 
-  # Quattro's after-sleep SDDM recovery (#1905). Absent under the tag and older
-  # edge pins. The wrapper's own PATH, not the sleep unit's: an unresolved awk
+  # Quattro's after-sleep SDDM recovery (#1905). The wrapper sets its own PATH: an unresolved awk
   # reads as "no seat" and the script would restart SDDM, ending the session.
-  hasSddmRecover = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover";
+  hasSddmRecover =
+    builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+    || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
   sddmRecover = pkgs.writeShellApplication {
     name = "omarchy-sddm-recover";
     runtimeInputs = [
@@ -52,7 +54,7 @@ let
       for c in systemctl loginctl awk; do
         command -v "$c" >/dev/null || { echo "omarchy-sddm-recover: $c not found" >&2; exit 1; }
       done
-      exec ${cfg.package}/bin/omarchy-system-sddm-recover "$@"
+      exec ${cfg.package}/libexec/nixarchy-sddm-recover "$@"
     '';
   };
 
@@ -385,6 +387,7 @@ in
     ./auto-update.nix
     (import ./services inputs)
     ./preview.nix
+    (import ./greetd.nix omarchySessionLauncher)
     ./flatpaks.nix
     inputs.nix-flatpak.nixosModules.nix-flatpak
     # Flatpak & Snap from the menu (#912). `default` = the plugin's module plus
@@ -497,7 +500,7 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Enable SDDM with Omarchy's greeter. Turn it off on a machine that
+        Enable the selected display manager with Omarchy's greeter. Turn it off on a machine that
         already has one: GDM, greetd, LightDM and ly all launch Omarchy's
         session out of wayland-sessions perfectly well, and you lose the
         branded greeter rather than the desktop. Two display managers at once
@@ -510,6 +513,15 @@ in
         gdm.enable or greetd.enable back out of the config closes a loop and
         evaluation dies with "infinite recursion". Asking outright cannot.
       '';
+    };
+
+    displayManagerBackend = lib.mkOption {
+      type = lib.types.enum [
+        "sddm"
+        "greetd"
+      ];
+      default = "sddm";
+      description = "Display manager to configure when programs.nixarchy.displayManager is enabled.";
     };
 
     user = lib.mkOption {
@@ -565,8 +577,8 @@ in
       default = null;
       example = "alice";
       description = ''
-        Let this user's theme wallpaper and colours appear on the SDDM login
-        screen. Other users see them at login too. Requires displayManager.
+        Show this user's theme colours on the login screen, and their theme
+        wallpaper on SDDM. Other users see them at login too. Requires displayManager.
       '';
     };
 
@@ -1703,8 +1715,8 @@ in
 
       # See programs.nixarchy.displayManager for why this is an option of our
       # own rather than a look at whether another greeter is already enabled.
-      displayManager.sddm = {
-        enable = lib.mkIf cfg.displayManager (lib.mkDefault true);
+      displayManager.sddm = lib.mkIf sddmOn {
+        enable = lib.mkDefault true;
         wayland.enable = lib.mkDefault true;
 
         # etc/sddm.conf.d/10-theme.conf. The theme itself rides in the package
@@ -2100,22 +2112,19 @@ in
       }
       # Quattro's systemd/system/<unit>.service.d/10-omarchy-sddm-recover.conf: runs
       # after each sleep, even a failed one. No unit PATH, so systemd-sleep's is untouched.
-      //
-        lib.optionalAttrs
-          (cfg.displayManager && config.services.displayManager.sddm.enable && hasSddmRecover)
-          (
-            lib.genAttrs
-              [
-                "systemd-suspend"
-                "systemd-hibernate"
-                "systemd-hybrid-sleep"
-                "systemd-suspend-then-hibernate"
-              ]
-              (_: {
-                enableDefaultPath = lib.mkDefault false;
-                serviceConfig.ExecStopPost = [ "-${sddmRecover}/bin/omarchy-sddm-recover" ];
-              })
-          );
+      // lib.optionalAttrs (sddmOn && config.services.displayManager.sddm.enable && hasSddmRecover) (
+        lib.genAttrs
+          [
+            "systemd-suspend"
+            "systemd-hibernate"
+            "systemd-hybrid-sleep"
+            "systemd-suspend-then-hibernate"
+          ]
+          (_: {
+            enableDefaultPath = lib.mkDefault false;
+            serviceConfig.ExecStopPost = [ "-${sddmRecover}/bin/omarchy-sddm-recover" ];
+          })
+      );
 
       paths = lib.optionalAttrs greeterThemeOn {
         nixarchy-greeter-publish = {
@@ -2153,7 +2162,7 @@ in
           if greeterThemeOn then
             [
               "d /var/lib/nixarchy-greeter 0755 root root -"
-              "d /var/lib/nixarchy-greeter/inbox 0755 ${cfg.greeterThemeUser} users -"
+              "d /var/lib/nixarchy-greeter/inbox 0750 ${cfg.greeterThemeUser} nixarchy-greeter -"
               "d /var/lib/nixarchy-greeter/out 0755 nixarchy-greeter nixarchy-greeter -"
             ]
           else

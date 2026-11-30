@@ -20,7 +20,9 @@
 
     # Why: docs/internals/flake.md#deliberately-unpinned-unlike-hyprland-sops-nix-and
     home-manager = {
-      url = "github:nix-community/home-manager";
+      # Carry: upstream's "prepare 27.05" (nix-community/home-manager#10233) on master,
+      # until it merges; nixpkgs 27.05 otherwise warns on every evaluation. Revert to master then.
+      url = "github:mdaniels5757/home-manager/c5bd0dccd92ec14fb2fa8660d3943a1cfbb18bea";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -322,7 +324,7 @@
     # (`git ls-remote --tags` is empty), which is the situation sops-nix is
     # already in. Bump it deliberately; never track the branch.
     mcp-servers-nix = {
-      url = "github:natsukium/mcp-servers-nix/056517f2329b35db93b873b96f6c117d9fa2dce0";
+      url = "github:natsukium/mcp-servers-nix/1e66869d83cb811d2ec801caf99bb2c8f48df7e3";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -2119,6 +2121,11 @@
             inherit inputs;
             pkgs = pkgsFor.${system};
           };
+          # Boot the opt-in greetd backend and log in through its real graphical greeter (#1991).
+          greetd = import ./tests/greetd.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
           # A real login and mapped app window; the update job selects the bumped GUI apps (#1943).
           update-launch-vm = import ./tests/update-launch-vm.nix {
             inherit inputs;
@@ -2879,7 +2886,10 @@
           # file here (and modules/nixos.nix installs the rows it classes
           # `installed`), and this fails when upstream adds or drops one. See
           # tests/etc-overlay.nix and #642.
-          etc-overlay = import ./tests/etc-overlay.nix { pkgs = pkgsFor.${system}; };
+          etc-overlay = import ./tests/etc-overlay.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
 
           # Upstream's sysctl values against the rendered file, and a user's
           # own mkDefault against every key. See tests/etc-sysctl.nix and #1615.

@@ -2654,7 +2654,13 @@ pkgs.testers.runNixOSTest {
                  # quattro e3802fd (#1896): finds the terminal's .desktop file under
                  # XDG_DATA_DIRS, falling back to /usr/local/share:/usr/share only when
                  # it is unset. A NixOS session always sets it.
-                 "omarchy-launch-terminal"]
+                 "omarchy-launch-terminal",
+                 # quattro 5f40bae (#1985): /usr/local/share:/usr/share is its XDG_DATA_DIRS
+                 # fallback when that is unset, as above. A NixOS session always sets it.
+                 "omarchy-crash-watch",
+                 # quattro 5f40bae (#1985): /usr/share/omarchy is only the default compared with
+                 # -ef after a failed IPC call; it does not exist here, so the redirect is skipped.
+                 "omarchy-shell"]
       # The offender list comes back from one plain shell command and the
       # filtering happens here. A first version did the allowlisting in shell
       # too, with a grep -v -x -F against a generated list, and it matched

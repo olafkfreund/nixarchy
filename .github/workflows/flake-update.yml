@@ -135,13 +135,15 @@ jobs:
             [ -n "$upstream_branch" ] || { echo "- $name: default branch unreadable" >> "$GITHUB_STEP_SUMMARY"; continue; }
             new=$(upstream_api "repos/$repo/commits/$upstream_branch" --jq .sha 2>/dev/null) || new=
             [[ $new =~ ^[0-9a-f]{40}$ ]] || { echo "- $name: head unreadable" >> "$GITHUB_STEP_SUMMARY"; continue; }
-            compare=$(upstream_api "repos/$repo/compare/$old...$new?per_page=100" 2>/dev/null) || compare=
-            [ -n "$compare" ] || { echo "- $name: comparison unreadable" >> "$GITHUB_STEP_SUMMARY"; continue; }
+            # A file, not a variable: the reply can pass 128 KiB, too big for one jq argument (#2005).
+            compare="$RUNNER_TEMP/pin-compare.json"
+            upstream_api "repos/$repo/compare/$old...$new?per_page=100" > "$compare" 2>/dev/null || : > "$compare"
+            [ -s "$compare" ] || { echo "- $name: comparison unreadable" >> "$GITHUB_STEP_SUMMARY"; continue; }
             jq -n --arg name "$name" --arg owner "$owner" --arg ref "$ref" \
               --arg old "$old" --arg pin_date "$(date -u -d "@$modified" +%Y-%m-%dT%H:%M:%SZ)" \
-              --arg release "$release" --arg tag_status "$tag_status" --argjson compare "$compare" \
+              --arg release "$release" --arg tag_status "$tag_status" --slurpfile compare "$compare" \
               '{name:$name,owner:$owner,ref:$ref,old:$old,pin_date:$pin_date,
-                release:$release,tag_status:$tag_status,compare:$compare}' > "$RUNNER_TEMP/pin-facts.json"
+                release:$release,tag_status:$tag_status,compare:$compare[0]}' > "$RUNNER_TEMP/pin-facts.json"
             verdict=$(./.github/scripts/pin-fix.sh --select "$RUNNER_TEMP/pin-facts.json" "$new" "$(date +%s)" "$table")
             if [[ $verdict != move\ * ]]; then
               echo "- $name: $verdict" >> "$GITHUB_STEP_SUMMARY"

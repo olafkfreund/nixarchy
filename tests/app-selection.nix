@@ -290,7 +290,7 @@ pkgs.runCommand "nixarchy-app-selection"
     }
     def_refused() {
       case "$1:$2" in
-        browser:brave | browser:brave-origin | browser:chromium | editor:sublime_text | editor:nvim | editor:plain) return 0 ;;
+        browser:brave | browser:brave-origin | browser:chromium | browser:ladybird | editor:sublime_text | editor:nvim | editor:plain) return 0 ;;
         *) return 1 ;;
       esac
     }
@@ -354,6 +354,7 @@ pkgs.runCommand "nixarchy-app-selection"
 
     refuse_case "$definstall" browser brave-origin "AUR-only"
     refuse_case "$definstall" browser brave "nixpkgs removed Brave"
+    refuse_case "$definstall" browser ladybird "nixpkgs installs Ladybird"
     refuse_case "$definstall" editor sublime_text "sublimetext4 broken"
     refuse_case "$definstall" browser chromium "already ships in the session"
     refuse_case "$definstall" editor nvim "already ships in the session"

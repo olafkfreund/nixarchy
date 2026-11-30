@@ -375,6 +375,12 @@
     class = "patch";
     reason = "Nine /usr/share/libretro paths it writes into retroarch.cfg: core info, shaders and joypad autoconfig now point at the system profile, and the rest, which have none, at ~/.local/share/retroarch.";
   };
+  "omarchy-install-gaming-tools" = {
+    edge = "only";
+    class = "vendor";
+    allow = "account-tools";
+    reason = "The Arch installer adds the caller to gamemode with sudo usermod after the package step succeeds. The Nixarchy menu disables this action and points to programs.gamemode so group and package policy stays declarative.";
+  };
   "omarchy-install-gaming-xbox-controllers" = {
     class = "vendor";
     reason = "Vendored unchanged. Blacklists xpad in /etc/modprobe.d, loads hid_xpadneo, and adds $USER to the input group. All three are declarative here -- boot.blacklistedKernelModules, boot.kernelModules and extraGroups -- so the imperative run does not survive a rebuild.";
@@ -1149,5 +1155,11 @@
     class = "vendor";
     allow = "initrd-boot";
     reason = "Refreshes Snapdragon device trees in Arch's /etc/kernel/uki.conf before rebuilding a UKI. Nixarchy targets no such host and NixOS owns its kernel and boot image declaratively.";
+  };
+  "omarchy-update-boot-splash" = {
+    edge = "only";
+    class = "vendor";
+    allow = "initrd-boot";
+    reason = "The hidden Arch helper runs mkinitcpio or omarchy-boot-rebuild only if the mkinitcpio HOOKS include omarchy-splash. NixOS does not configure that hook and generates its Plymouth initrd from the flake.";
   };
 }

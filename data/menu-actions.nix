@@ -267,6 +267,10 @@
     "owned: its one rm clears its own pending-default-browser marker after setting the default (#1623, checks.menu-conditions)";
   "setup.default.browser.firefox" =
     "owned: its one rm clears its own pending-default-browser marker after setting the default (#1623, checks.menu-conditions)";
+  "setup.default.browser.ladybird" = {
+    edge = "only";
+    reason = "owned: clears only the pending-default-browser marker after a successful XDG default change. When the lowercase command is missing, nixarchy-default-install refuses with guidance because nixpkgs installs Ladybird.";
+  };
   "setup.default.browser.zen" =
     "owned: its one rm clears its own pending-default-browser marker after setting the default (#1623, checks.menu-conditions)";
   "setup.default.editor.cursor" =

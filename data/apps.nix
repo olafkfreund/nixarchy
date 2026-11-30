@@ -60,6 +60,14 @@
     arch = "firefox";
     note = "A NixOS module, so policies and extensions are declarative too.";
   };
+  ladybird = {
+    menuId = "install.browser.ladybird";
+    edge = "only";
+    label = "Ladybird";
+    category = "Browser";
+    attr = "ladybird";
+    arch = "ladybird-bin";
+  };
 
   # ── Editors ─────────────────────────────────────────────────────────────
   vscode = {

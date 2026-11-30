@@ -894,6 +894,14 @@ let
         # The tag still has Direct Boot; hide its Arch bootloader action.
         "setup.direct-boot".when = "false";
       }
+      // lib.optionalAttrs isEdge {
+        "install.gaming.tools" = {
+          ifUpstream = true;
+          disabled = "true";
+          action = "true";
+          description = "Declare MangoHud and Gamescope as packages, and enable programs.gamemode in your NixOS configuration";
+        };
+      }
       // lib.optionalAttrs devenvEnabled {
         # The Dev environments panel (#802). The helper rather than a bare
         # toggle, as install.packages: an off plugin is named, not toggled,
@@ -2257,6 +2265,10 @@ in
                         }; unfree=${lib.boolToString (apps.${row}.unfree or false)} ;;"
                       ) choices
                     }
+                    browser:ladybird)
+                      echo "nixarchy: install Ladybird from Install > Browser, then set it as the default through XDG settings. Omarchy expects the lowercase ladybird command, while nixpkgs installs Ladybird." >&2
+                      exit 1
+                      ;;
                     browser:chromium | editor:nvim | editor:plain)
                       echo "nixarchy: $selection already ships in the session" >&2
                       exit 1

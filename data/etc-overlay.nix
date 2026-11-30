@@ -197,12 +197,123 @@
     reason = "Sources /usr/share/omarchy/default/bash/env-bootstrap. programs.bash.interactiveShellInit sources the same default/bash/rc chain into /etc/bashrc, and modules/nixos.nix records that the two /usr paths that chain mentions are behind `[ -r ]` guards whose jobs this module and NixOS already do.";
   };
 
+  # Quattro's graphical greetd migration keeps NixOS's boot and PAM integration.
+  "initcpio/hooks/omarchy-splash" = {
+    edge = "only";
+    class = "na";
+    reason = "Arch's mkinitcpio hook starts the early splash. Nixarchy keeps the NixOS initrd and Plymouth prompt through disk unlock.";
+  };
+
+  "initcpio/install/omarchy-splash" = {
+    edge = "only";
+    class = "na";
+    reason = "Arch adds the splash and its programs to the initrd here. The NixOS initrd and Plymouth package supply the boot UI.";
+  };
+
+  "pam.d/greetd-greeter" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Includes Arch's greetd stack and deletes its splash progress file. Nixarchy keeps Plymouth and #1992 supplies the declarative greeter PAM stack.";
+  };
+
+  "pam.d/omarchy-login" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Sets the Wayland session environment before opening Arch's PAM session. The Nixarchy greetd module in #1992 defines its own NixOS PAM stack and session environment.";
+  };
+
+  "systemd/system/greetd.service.d/10-omarchy-wait-drm.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Waits for native DRM to replace simpledrm before starting greetd. NixOS retains its initrd driver configuration and display manager ordering.";
+  };
+
+  "systemd/system/greetd.service.d/20-omarchy-shutdown-splash.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The drop-in hands a running compositor to the Arch splash during shutdown. Nixarchy retains its NixOS-managed Plymouth lifecycle.";
+  };
+
+  "systemd/system/omarchy-shutdown-splash.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Its stop hook waits for Plymouth to take over the display before graphical sessions stop. Nixarchy retains the NixOS Plymouth shutdown units and ordering.";
+  };
+
+  "systemd/system/omarchy-splash-hold.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Holds displays between the Arch mkinitcpio splash and the login screen or desktop. NixOS keeps the standard Plymouth boot lifecycle.";
+  };
+
+  "systemd/system/plymouth-halt.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The Arch override routes shutdown display handling through its compositor handoff. NixOS retains its native Plymouth units.";
+  };
+
+  "systemd/system/plymouth-kexec.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The Arch override routes shutdown display handling through its compositor handoff. NixOS retains its native Plymouth units.";
+  };
+
+  "systemd/system/plymouth-poweroff.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The Arch override routes shutdown display handling through its compositor handoff. NixOS retains its native Plymouth units.";
+  };
+
+  "systemd/system/plymouth-reboot.service" = {
+    edge = "only";
+    class = "divergent";
+    reason = "The Arch override routes shutdown display handling through its compositor handoff. NixOS retains its native Plymouth units.";
+  };
+
+  "systemd/system/session-.scope.d/10-omarchy-shutdown-splash.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Keeps the session scope alive long enough for the Arch splash to take the display. NixOS retains its normal session and Plymouth ordering.";
+  };
+
+  "systemd/system/systemd-hibernate.service.d/10-omarchy-login-recover.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch checks for failed login after thawing user.slice. The Nixarchy greetd module in #1992 refreshes only the recorded local greeter after successful sleep.";
+  };
+
+  "systemd/system/systemd-hybrid-sleep.service.d/10-omarchy-login-recover.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch checks for failed login after thawing user.slice. The Nixarchy greetd module in #1992 refreshes only the recorded local greeter after successful sleep.";
+  };
+
+  "systemd/system/systemd-suspend-then-hibernate.service.d/10-omarchy-login-recover.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch checks for failed login after thawing user.slice. The Nixarchy greetd module in #1992 refreshes only the recorded local greeter after successful sleep.";
+  };
+
+  "systemd/system/systemd-suspend.service.d/10-omarchy-login-recover.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch checks for failed login after thawing user.slice. The Nixarchy greetd module in #1992 refreshes only the recorded local greeter after successful sleep.";
+  };
+
+  "systemd/system/user@.service.d/30-omarchy-shutdown-splash.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Orders the Arch user manager around its compositor handoff. The NixOS user manager and Plymouth service retain their existing ordering.";
+  };
+
   "sddm.conf.d/10-theme.conf" = {
+    removedByGreetd = true;
     class = "native";
     reason = "services.displayManager.sddm.theme = \"omarchy\" in modules/nixos.nix, which names the theme the package installs under share/sddm/themes.";
   };
 
   "sddm.conf.d/10-wayland.conf" = {
+    removedByGreetd = true;
     class = "native";
     reason = "services.displayManager.sddm.wayland.enable = true in modules/nixos.nix. The CompositorCommand naming /usr/share/sddm/hyprland.lua is Arch's path; nixpkgs' sddm module supplies its own compositor command, so taking this file would break the greeter rather than configure it.";
   };
@@ -263,6 +374,12 @@
     reason = "NOPASSWD for `timedatectl set-timezone`. Not adopted: every machine the installer writes sets time.timeZone (installer/template/host/configuration.nix), which makes /etc/localtime NixOS's to own, so the command cannot change it here and a passwordless root grant would buy nothing; and the rule names /usr/bin, which is envfs, resolved through the caller's PATH.";
   };
 
+  "sudoers.d/omarchy-theme-splash" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Grants passwordless root writes for four validated splash colors. NixOS builds the Plymouth theme declaratively, and Nixarchy publishes greeter colors without granting a shell command through sudo.";
+  };
+
   "sysctl.d/90-omarchy-arp.conf" = {
     class = "native";
     reason = "arp_ignore=1 and arp_announce=2 on all and default, so Wi-Fi does not answer ARP for a dock's Ethernet address. modules/nixos.nix sets the four keys through boot.kernel.sysctl at priority 1250, so a machine's own value wins, its own mkDefault included.";
@@ -271,6 +388,42 @@
   "sysctl.d/90-omarchy-file-watchers.conf" = {
     class = "covered";
     reason = "fs.inotify.max_user_watches=524288, the limit that stops a watcher in a large checkout failing with ENOSPC. nixpkgs' own nixos/modules/config/sysctl.nix already sets exactly 524288 by default, on every NixOS machine, so nothing here needs to.";
+  };
+
+  "sysctl.d/99-omarchy-desktop.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Changes split-lock mitigation, VM counters and TCP buffer behavior for desktop responsiveness. Nixarchy leaves these tradeoffs to the host through boot.kernel.sysctl.";
+    differs = {
+      "kernel.split_lock_mitigate" = {
+        upstream = "0";
+        reason = "Preserve the kernel's split-lock protection.";
+      };
+      "vm.stat_interval" = {
+        upstream = "10";
+        reason = "Keep the kernel's reporting interval so memory statistics stay fresh.";
+      };
+      "net.ipv4.tcp_slow_start_after_idle" = {
+        upstream = "0";
+        reason = "Keep the host's congestion behavior for idle TCP flows.";
+      };
+      "net.ipv4.tcp_notsent_lowat" = {
+        upstream = "131072";
+        reason = "Leave unsent-data queue sizing to the host and applications.";
+      };
+      "net.core.rmem_max" = {
+        upstream = "16777216";
+        reason = "Leave the maximum receive-buffer size to the host.";
+      };
+      "net.core.wmem_max" = {
+        upstream = "16777216";
+        reason = "Leave the maximum send-buffer size to the host.";
+      };
+      "net.ipv4.tcp_wmem" = {
+        upstream = "4096 16384 16777216";
+        reason = "Preserve the kernel's RAM-scaled TCP send-buffer ceiling.";
+      };
+    };
   };
 
   "sysctl.d/99-omarchy-nmi-watchdog.conf" = {
@@ -518,6 +671,12 @@
   "udev/rules.d/60-omarchy-io-scheduler.rules" = {
     class = "divergent";
     reason = "Kyber on every whole disk. Not ported: a udev rule cannot be mkDefault, so it would silently override a host's own scheduler (p620 runs bfq). The owner declined it on 2026-10-20, recorded in #1386.";
+  };
+
+  "udev/rules.d/60-omarchy-nvme-tuning.rules" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Lowers default NVMe APST exit latency from 100 ms to 15 ms, trading idle power for response time. Nixarchy leaves the kernel default and host NVMe power policy in control.";
   };
 
   "xdg/kitty/kitty.conf" = {

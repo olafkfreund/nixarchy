@@ -2887,7 +2887,10 @@
           # file here (and modules/nixos.nix installs the rows it classes
           # `installed`), and this fails when upstream adds or drops one. See
           # tests/etc-overlay.nix and #642.
-          etc-overlay = import ./tests/etc-overlay.nix { pkgs = pkgsFor.${system}; };
+          etc-overlay = import ./tests/etc-overlay.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
 
           # Upstream's sysctl values against the rendered file, and a user's
           # own mkDefault against every key. See tests/etc-sysctl.nix and #1615.

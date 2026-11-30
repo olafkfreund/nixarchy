@@ -549,12 +549,10 @@
     reason = "It copies a first-party plugin out of $OMARCHY_PATH with `cp -aL`, which preserves the store's read-only modes, so its staging directory could not be cleaned up and the clone never completed.";
   };
   "omarchy-plymouth-current" = {
-    edge = "absent"; # quattro d019047 removed it (#1985)
     class = "replace";
     reason = "Upstream deduces the splash by comparing /usr/share/plymouth/themes/omarchy/logo.png with each theme's unlock.png, which does not exist here, so it printed nothing. Reads Theme= from plymouthd.conf.";
   };
   "omarchy-plymouth-set" = {
-    edge = "absent"; # quattro d019047 removed it (#1985)
     class = "replace";
     reason = "Upstream stages a recoloured theme into /usr/share with sudo and rebuilds the initramfs with mkinitcpio. The initrd is built from the configuration here, so this names boot.plymouth and exits non-zero.";
   };
@@ -591,14 +589,12 @@
     allow = "etc-write";
   };
   "omarchy-refresh-plymouth" = {
-    edge = "absent"; # quattro d019047 removed it (#1985)
     class = "replace";
     reason = "Upstream copies its theme into /usr/share/plymouth/themes with sudo and runs mkinitcpio. boot.plymouth.themePackages already puts it in the initrd, so this says so rather than failing on a cp.";
   };
   "omarchy-refresh-sddm" = {
-    edge = "absent"; # quattro d019047 removed it (#1985)
     class = "replace";
-    reason = "Upstream removes and re-copies the theme into /usr/share/sddm/themes with sudo. It ships inside the package at share/sddm/themes/omarchy and services.displayManager.sddm.theme already names it.";
+    reason = "Upstream removes and re-copies the theme into /usr/share/sddm/themes with sudo. This replacement publishes the current theme for greetd and for SDDM on pins that ship the branded theme.";
   };
   "omarchy-reinstall-configs" = {
     class = "vendor";
@@ -935,6 +931,41 @@
     reason = "Vendored unchanged, and unreachable here: it is run by a sleep-unit drop-in that upstream's fix-facetimehd.sh installs from install/hardware, which this port never runs. Where hardware.facetimehd.enable is set, nixpkgs unloads and reloads the driver around sleep itself (powerManagement.powerDownCommands and resumeCommands), so the modprobe in this script is not carried by anything here (#1896).";
     allow = "modprobe";
   };
+  "omarchy-system-login" = {
+    edge = "only";
+    class = "patch";
+    reason = "NixOS owns the login user and autologin settings. Refuse the imperative writer for the Arch greetd configuration.";
+  };
+  "omarchy-system-login-recover" = {
+    edge = "only";
+    class = "patch";
+    reason = "NixOS owns the display-manager unit and its recovery. Do not run Arch's seatless restart handler.";
+  };
+  "omarchy-theme-set-login" = {
+    edge = "only";
+    class = "patch";
+    reason = "Use the bounded greeter publisher when enabled. The upstream privileged writer changes the machine-wide palette and the ESP.";
+  };
+  "omarchy-theme-set-login-colors" = {
+    edge = "only";
+    class = "patch";
+    reason = "Nixarchy publishes validated greeter colors through the theme inbox. Refuse the privileged writer for upstream's ESP credentials.";
+  };
+  "omarchy-theme-set-splash" = {
+    edge = "only";
+    class = "patch";
+    reason = "Publish the current login palette through the Nixarchy greeter theme inbox. The upstream command writes login and boot splash colors through a privileged helper.";
+  };
+  "omarchy-theme-set-splash-colors" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuse the Arch writer for the ESP and root-owned splash files. The Nixarchy publisher handles the login palette, and NixOS owns the boot splash.";
+  };
+  "omarchy-update-boot-splash" = {
+    edge = "only";
+    class = "patch";
+    reason = "NixOS owns the initrd and its Plymouth theme. Refuse the Arch mkinitcpio and boot rebuild entry point.";
+  };
   "omarchy-system-sddm-recover" = {
     edge = "only";
     class = "patch";
@@ -1155,11 +1186,5 @@
     class = "vendor";
     allow = "initrd-boot";
     reason = "Refreshes Snapdragon device trees in Arch's /etc/kernel/uki.conf before rebuilding a UKI. Nixarchy targets no such host and NixOS owns its kernel and boot image declaratively.";
-  };
-  "omarchy-update-boot-splash" = {
-    edge = "only";
-    class = "vendor";
-    allow = "initrd-boot";
-    reason = "The hidden Arch helper runs mkinitcpio or omarchy-boot-rebuild only if the mkinitcpio HOOKS include omarchy-splash. NixOS does not configure that hook and generates its Plymouth initrd from the flake.";
   };
 }

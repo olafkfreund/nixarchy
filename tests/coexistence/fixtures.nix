@@ -4,6 +4,37 @@
 # still works, per AGENTS.md#14. See #1162 -> #1163 for the worked example of
 # what a coexistence bug looks like without one of these.
 {
+  greetd-own =
+    { lib, ... }:
+    {
+      programs.nixarchy = {
+        displayManager = lib.mkForce false;
+        displayManagerBackend = "greetd";
+      };
+      services.greetd = {
+        enable = true;
+        settings.default_session.command = "own-greeter";
+      };
+      security.pam.services.greetd.text = "# own-pam\n";
+    };
+
+  greetd-nixarchy =
+    { lib, ... }:
+    {
+      programs.nixarchy = {
+        displayManagerBackend = "greetd";
+        greeterThemeUser = "omarchy";
+      };
+      services.displayManager.autoLogin = {
+        enable = lib.mkForce false;
+        user = lib.mkForce "omarchy";
+      };
+      services.xserver.xkb = {
+        layout = "de";
+        variant = "nodeadkeys";
+      };
+    };
+
   home-pkgs-other-conflict = {
     home-manager.users.omarchy =
       { pkgsOther, ... }:
@@ -347,10 +378,12 @@
     };
 
   keyboard-own-xkb = {
+    programs.nixarchy.displayManagerBackend = "sddm";
     services.xserver.xkb.layout = "fr";
   };
 
   keyboard-own-options = {
+    programs.nixarchy.displayManagerBackend = "sddm";
     services.xserver.xkb = {
       layout = "us,ru";
       options = "grp:caps_toggle";
@@ -375,6 +408,7 @@
   };
 
   keyboard-kwin-greeter = {
+    programs.nixarchy.displayManagerBackend = "sddm";
     services.displayManager.sddm.wayland.compositor = "kwin";
     services.xserver.xkb.layout = "de";
   };

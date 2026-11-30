@@ -7,6 +7,8 @@
 }:
 let
   omarchyPkg = (pkgs.extend inputs.self.overlays.default).omarchy;
+  greetdDefault =
+    inputs.self.nixosConfigurations.vm.config.programs.nixarchy.displayManagerBackend == "greetd";
   # The agents panel tries icon candidates in turn and logs each it cannot open.
   # One upstream never shipped is its fallback, not a file this port lost (#1896).
   agentAssetsDir = "${inputs.omarchy}/shell/plugins/agents/assets";
@@ -266,6 +268,7 @@ pkgs.testers.runNixOSTest {
 
       nixarchy = {
         enable = true;
+        user = "omarchy";
         # Off by default; on here so the accent path is actually exercised.
         # Without it omarchy-theme-set-browser skips every policy directory
         # and the accent silently never applies -- which is what shipped.
@@ -277,22 +280,21 @@ pkgs.testers.runNixOSTest {
       };
     };
 
-    # Log in the way a user actually does: through SDDM's greeter. An earlier
+    # Log in the way a user actually does: through the greeter. An earlier
     # version autologged in on tty1 and launched Hyprland from the login
     # shell, which exercised the compositor but skipped the greeter entirely
-    # -- so SDDM being enabled by this module was never tested at all, and
+    # -- so the greeter enabled by this module was never tested at all, and
     # neither was the session file it launches.
     #
     # (Running Hyprland under `su` was tried before that and is worse: no
     # logind session means no seat, and aquamarine dies with
-    # `CBackend::create() failed!`. SDDM gives a genuine seat.)
+    # `CBackend::create() failed!`. The display manager gives a genuine seat.)
 
     # plymouth-quit-wait never finishes without a display and blocks the boot.
     boot.plymouth.enable = pkgs.lib.mkForce false;
 
     # No GPU in the VM, and Hyprland refuses a software renderer unless told.
-    # This has to be system-wide now: SDDM starts the session, not a login
-    # shell this test controls.
+    # The display manager inherits this from the system environment.
     environment.sessionVariables.WLR_RENDERER_ALLOW_SOFTWARE = "1";
 
     # No extra GPU device. qemu-vm already gives the machine a display, and
@@ -596,6 +598,9 @@ pkgs.testers.runNixOSTest {
 
     # ---- the greeter ---------------------------------------------------
     machine.wait_for_unit("display-manager.service")
+    greetd_default = ${if greetdDefault then "True" else "False"}
+    if greetd_default:
+        machine.succeed("systemctl is-active --quiet greetd.service")
 
     # OCR rather than a unit or a file: what is being asserted is that a human
     # is actually being offered a login, which only the pixels can say.
@@ -612,21 +617,24 @@ pkgs.testers.runNixOSTest {
     with subtest("sleep units recover a stranded greeter (#1905)"):
         recover_units = ["systemd-suspend", "systemd-hibernate",
                          "systemd-hybrid-sleep", "systemd-suspend-then-hibernate"]
-        recover_shipped = machine.succeed(
-            "test -e /run/current-system/sw/share/omarchy/bin/omarchy-system-sddm-recover"
-            " && echo yes || echo no").strip() == "yes"
+        expect_recovery = ${
+          if !greetdDefault && builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover" then
+            "True"
+          else
+            "False"
+        }
         recover_paths = set()
         for u in recover_units:
             show = machine.succeed(f"systemctl show -p ExecStopPost --value {u}.service")
             entries = [e for e in show.split("}") if "omarchy-sddm-recover" in e]
-            if not recover_shipped:
+            if not expect_recovery:
                 assert not entries, f"{u} runs the SDDM recovery on a pin without the script: {show}"
                 continue
             assert entries, f"{u} does not run the SDDM recovery after sleep: {show!r}"
             assert "ignore_errors=yes" in entries[0], (
                 f"{u}'s SDDM recovery lost its '-' prefix, so its failure fails the sleep unit: {entries[0]}")
             recover_paths.add(entries[0].split("path=", 1)[1].split()[0])
-        if recover_shipped:
+        if expect_recovery:
             assert len(recover_paths) == 1, f"the sleep units run different hooks: {recover_paths}"
             hook = recover_paths.pop()
             # Reach the seat decision, not one of the script's early exits.
@@ -681,13 +689,25 @@ pkgs.testers.runNixOSTest {
         "screen")
 
     # The only user is preselected and the password field has focus.
-    machine.send_chars("omarchy\n")
-
-    # The dialog accepting the password is the thing under test; the session
-    # starting is the consequence.
-    machine.wait_until_succeeds(
-        "out=$(journalctl -b -u display-manager --no-pager); "
-        "grep -q 'Authentication for user .*omarchy.* successful' <<<\"$out\"")
+    if greetd_default:
+        for _ in range(12):
+            for _ in range(12):
+                machine.send_key("backspace")
+            machine.send_chars("omarchy\n")
+            for _ in range(10):
+                if machine.execute("loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" && $4 == \"seat0\" { found = 1 } END { exit !found }'")[0] == 0:
+                    break
+                machine.sleep(1)
+            else:
+                continue
+            break
+        else:
+            raise AssertionError("greetd never accepted the password")
+    else:
+        machine.send_chars("omarchy\n")
+        machine.wait_until_succeeds(
+            "out=$(journalctl -b -u display-manager --no-pager); "
+            "grep -q 'Authentication for user .*omarchy.* successful' <<<\"$out\"")
 
     # ---- session -------------------------------------------------------
     # systemd-logind starts user@1000.service asynchronously once the session
@@ -2874,7 +2894,7 @@ pkgs.testers.runNixOSTest {
     # ---- the doctor ------------------------------------------------------
     # `nix run .#doctor` is the first thing the README tells anyone to run, so
     # it is worth more than having been run once by hand on a workstation. This
-    # VM is a known machine -- SDDM greeting, Hyprland configured, Omarchy's own
+    # VM is a known machine -- a managed greeter, Hyprland configured, Omarchy's own
     # config seeded -- so its answers are checkable.
     # As the user, not root: it reads $HOME, and run as root it reported "No
     # Hyprland config" on a machine whose config was sitting in /home/omarchy.
@@ -2884,7 +2904,9 @@ pkgs.testers.runNixOSTest {
 
     # It must never write anything: it runs on a machine that has not decided
     # to adopt nixarchy yet.
-    assert "SDDM is greeting" in report, report
+    assert ("greetd is greeting" if greetd_default else "SDDM is greeting") in report, report
+    if greetd_default:
+        assert "managed by nixarchy" in report, report
     assert "Hyprland already configured" in report, report
 
     # And it has to end with something to paste, not just a diagnosis.
@@ -2898,10 +2920,8 @@ pkgs.testers.runNixOSTest {
     assert "Snapshots" not in report, (
         "the doctor raised a snapshot finding on a machine with no snapper")
 
-    # A machine already greeting with SDDM does not need displayManager=false;
-    # advising it would be wrong.
     assert "displayManager = false" not in report, (
-        "the doctor told an SDDM machine to turn SDDM off")
+        "the doctor told a machine with a nixarchy greeter to turn it off")
 
     # ---- $TMPDIR on a tmpfs (#186) ---------------------------------------
     # Asserted in both directions from inside the VM, because the value of

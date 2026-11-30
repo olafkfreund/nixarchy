@@ -159,6 +159,64 @@ let
   hasRescanQueue = lib.hasInfix "property bool rescanQueued: false" (
     builtins.readFile "${src}/shell/services/PluginRegistry.qml"
   );
+  hasSplashGreeter = builtins.pathExists "${src}/default/splash/ui/greeter.qml";
+  hasSddmRecover = builtins.pathExists "${src}/bin/omarchy-system-sddm-recover";
+
+  greeterFallbackSrc = fetchFromGitHub {
+    owner = "omacom";
+    repo = "omarchy";
+    rev = "d0190471dc347c3ff84a16155d310e857f82296a";
+    hash = "sha256-yshXYfFwmWmRvRQBqIlpiTSoAd8PYF7u1W2pmQTTRpY=";
+  };
+
+  greeterSrc = if hasSplashGreeter then src else greeterFallbackSrc;
+
+  greetdLauncher = builtins.toFile "nixarchy-greetd.sh" ''
+    #!@bash@/bin/bash
+    set -euo pipefail
+
+    if [ "$#" -ne 5 ]; then
+      echo "usage: nixarchy-greetd <user> <session> <palette-path> <xkb-layout> <xkb-variant>" >&2
+      exit 2
+    fi
+
+    user=$1
+    session=$2
+    palette=$3
+    layout=$4
+    variant=$5
+
+    if [ -z "$user" ]; then
+      echo "nixarchy-greetd: login user must not be empty" >&2
+      exit 2
+    fi
+
+    case "$session" in
+      /*) ;;
+      *)
+        echo "nixarchy-greetd: session launcher must be an absolute path: $session" >&2
+        exit 2
+        ;;
+    esac
+
+    : "''${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR must be set}"
+
+    export OMARCHY_GREETER_USER=$user
+    export OMARCHY_GREETER_SESSION=$session
+    export OMARCHY_GREETER_COLORS=$palette
+    export OMARCHY_SPLASH_XKBLAYOUT=''${layout:-us}
+    export OMARCHY_SPLASH_XKBVARIANT=$variant
+
+    export XDG_CACHE_HOME="$XDG_RUNTIME_DIR/cache"
+    export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/config"
+    export XDG_STATE_HOME="$XDG_RUNTIME_DIR/state"
+    export XDG_DATA_HOME="$XDG_RUNTIME_DIR/data"
+    mkdir -p "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME"
+
+    export PATH="@hyprland@/bin:@quickshell@/bin:@coreutils@/bin''${PATH:+:$PATH}"
+
+    exec @hyprland@/bin/Hyprland --config "@greeterLua@"
+  '';
 
   osakaJadeTheme = fetchFromGitHub {
     owner = "omacom";
@@ -1109,13 +1167,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     for replacement in ${./nix-bin}/*; do
                       name=$(basename "$replacement")
                       target=$out/share/omarchy/bin/$name
-                      if [ ! -e "$target" ] && ! grep -q '^# nixarchy:new' "$replacement"; then
-                        # Quattro d019047 removed these with Plymouth and SDDM; only a pin with its splash skips them (#1985).
-                        case $name in
-                          omarchy-plymouth-current | omarchy-plymouth-set | omarchy-refresh-plymouth | omarchy-refresh-sddm)
-                            if [ -d ${src}/default/splash ]; then continue; fi
-                            ;;
-                        esac
+                      if [ ! -e "$target" ] && ! grep -q '^# nixarchy:new' "$replacement" ${lib.optionalString hasSplashGreeter ''&& ! grep -qx '# nixarchy:keep-after-greetd' "$replacement"''}; then
                         echo "nix-bin/$name replaces nothing in this Omarchy version" >&2
                         exit 1
                       fi
@@ -1825,16 +1877,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     install -Dm444 ${./nixarchy-plymouth.script} \
                       $out/share/plymouth/themes/omarchy/omarchy.script
 
-                    # If upstream's script changes, ours needs reading again beside it --
-                    # it may have gained a callback, or fixed something we are now
-                    # carrying a copy of. There is no way to notice that automatically, so
-                    # the build stops and asks.
-                    # One hash per upstream script read: the tag's and older quattro's, and
-                    # quattro 196e190's progress and cafb698's shutdown-only artwork (#1985).
-                    # Quattro 5f40bae adds a power-off icon read from /var/lib/omarchy/login, which
-                    # the Nixarchy script does not draw; nothing else changed (#1985).
+                    # Review upstream's script before allowing a new hash.
+                    # 8e209b21 changes only the shutdown branch background.
                     case $(sha256sum < ${src}/default/plymouth/omarchy.script | cut -d' ' -f1) in
-                      908adf752b05afdb2f5b0fe08fa81bf76963baf88aa67860610e3b6391f5725d | e68af11fdf48a5e8ed192a87d215112862e20b136a2d8dbcf9477c0709a58100 | 988953f2cbdca6af9dd5ab80829d713484495a7f36c7e0b2bf531c0fb8f75710 | 8d3de3ba5ec90a4b9056e9dc7abb2c34138622773f7327184bc1cc56f97c046f) ;;
+                      908adf752b05afdb2f5b0fe08fa81bf76963baf88aa67860610e3b6391f5725d | e68af11fdf48a5e8ed192a87d215112862e20b136a2d8dbcf9477c0709a58100 | 988953f2cbdca6af9dd5ab80829d713484495a7f36c7e0b2bf531c0fb8f75710 | 8d3de3ba5ec90a4b9056e9dc7abb2c34138622773f7327184bc1cc56f97c046f | c70e239d691a4ecbc7f0f431ca71ec431bcc51add963f577bf2744f4ac8dcfc7) ;;
                       *)
                       echo "plymouth: upstream's omarchy.script changed." >&2
                       echo "plymouth: read it against nixarchy-plymouth.script, take what" >&2
@@ -2263,12 +2309,44 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     runHook postInstall
   '';
 
-  postInstall = lib.optionalString hasSddm ''
-    # Why: pkgs/AGENTS.md#the-greeter-follows-the-omarchy-theme-1927
-    patch -d "$out/share/sddm/themes/omarchy" -p1 --forward --fuzz=0 < ${./1927-greeter-theme.patch}
-    install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"
-    ln -s /var/lib/nixarchy-greeter/out/current/theme.conf "$out/share/sddm/themes/omarchy/theme.conf.user"
-  '';
+  postInstall =
+    lib.optionalString hasSddm ''
+      # Why: pkgs/AGENTS.md#the-greeter-follows-the-omarchy-theme-1927
+      patch -d "$out/share/sddm/themes/omarchy" -p1 --forward --fuzz=0 < ${./1927-greeter-theme.patch}
+      install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"
+      ln -s /var/lib/nixarchy-greeter/out/current/theme.conf "$out/share/sddm/themes/omarchy/theme.conf.user"
+    ''
+    + ''
+      # Package the quattro greetd greeter assets and entry point (#1991).
+      ${lib.optionalString hasSplashGreeter ''source ${./greetd-script-ports.sh} "$out/share/omarchy/bin"''}
+      install -d "$out/share/omarchy/default/splash/ui"
+      install -m644 ${greeterSrc}/default/splash/greeter.lua "$out/share/omarchy/default/splash/greeter.lua"
+      for f in Eye.qml Keyboard.qml Layouts.qml Lock.qml Logo.qml Password.qml Splash.qml SplashColors.qml greeter.qml; do
+        install -m644 "${greeterSrc}/default/splash/ui/$f" "$out/share/omarchy/default/splash/ui/$f"
+      done
+      substituteInPlace "$out/share/omarchy/default/splash/greeter.lua" \
+        --replace-fail '/usr/share/omarchy/default/splash/ui/greeter.qml' \
+        "$out/share/omarchy/default/splash/ui/greeter.qml"
+      substituteInPlace "$out/share/omarchy/default/splash/ui/greeter.qml" \
+        --replace-fail 'readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]' \
+        'readonly property var session: [Quickshell.env("OMARCHY_GREETER_SESSION") ?? ""]' \
+        --replace-fail 'path: "/var/lib/omarchy/login/colors"' \
+        'path: Quickshell.env("OMARCHY_GREETER_COLORS") ?? ""'
+      substituteInPlace "$out/share/omarchy/default/splash/ui/Splash.qml" \
+        --replace-fail 'file:///usr/share/fonts/noto/NotoSansMono-Regular.ttf' \
+        "file://${dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf"
+      install -d "$out/libexec"
+      ${lib.optionalString hasSddmRecover ''
+        ln -s ../share/omarchy/bin/omarchy-system-sddm-recover "$out/libexec/nixarchy-sddm-recover"
+      ''}
+      substitute ${greetdLauncher} "$out/libexec/nixarchy-greetd" \
+        --replace-fail '@bash@' "${bash}" \
+        --replace-fail '@hyprland@' "${hyprland}" \
+        --replace-fail '@quickshell@' "${quickshell}" \
+        --replace-fail '@coreutils@' "${coreutils}" \
+        --replace-fail '@greeterLua@' "$out/share/omarchy/default/splash/greeter.lua"
+      chmod 0755 "$out/libexec/nixarchy-greetd"
+    '';
 
   # Upstream ships `#!/bin/bash`, which does not exist on NixOS.
   postFixup = ''

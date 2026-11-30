@@ -1,4 +1,5 @@
 #!/bin/bash
+# nixarchy:keep-after-greetd
 
 # omarchy:summary=Set the Plymouth boot splash colours and logo
 # omarchy:args=<background-hex> <text-hex> <path-to-logo.png>

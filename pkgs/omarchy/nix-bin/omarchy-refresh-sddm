@@ -1,9 +1,9 @@
 #!/bin/bash
+# nixarchy:keep-after-greetd
 
-# omarchy:summary=Refresh the SDDM login theme from the current Omarchy theme
+# omarchy:summary=Refresh the login theme from the current Omarchy theme
 
-# The greeter theme ships in the package; only its colours and wallpaper
-# follow the Omarchy theme, through nixarchy-greeter-sync.
+# Publish the current theme through nixarchy-greeter-sync.
 dir=/var/lib/nixarchy-greeter
 
 if ! systemctl cat nixarchy-greeter-publish.path >/dev/null 2>&1 ||

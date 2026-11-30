@@ -621,7 +621,7 @@ jobs:
     if: needs.prepare.result == 'success' && needs.main-pin.result == 'success' && needs.wait-idle.result == 'success' && needs.prepare.outputs.skip != 'true'
     # The VM runners, labels as install-check.yml's `runner` output gives them.
     runs-on: [self-hosted, nixos, kvm, big]
-    # Three VM builds, each ~10-20 minutes warm; the wait is in wait-idle.
+    # Build and boot the candidate checks one at a time. Initial queue wait is in wait-idle.
     timeout-minutes: 240
     outputs:
       failed: ${{ steps.vms.outputs.failed || (steps.promote.outcome == 'failure' && 'promote') || '' }}
@@ -670,7 +670,7 @@ jobs:
             echo "::error::could not list the options-* checks"
             echo "failed=options-list" >> "$GITHUB_OUTPUT"; exit 1; }
           [ -n "$opts" ] || { echo "::error::no options-* checks in the flake"; echo "failed=options-list" >> "$GITHUB_OUTPUT"; exit 1; }
-          for c in $opts session coexist plugin omarchy-package-ledger; do
+          for c in $opts session greetd coexist plugin omarchy-package-ledger; do
             if [ "${c#options-}" = "$c" ] && ! host_free; then
               echo "::error::$c failed: the host never freed up"
               failed="$failed $c"
@@ -678,7 +678,7 @@ jobs:
               continue
             fi
             echo "::group::$c"
-            if nix build ".#checks.x86_64-linux.$c" --print-build-logs; then echo "::endgroup::"; else
+            if .github/scripts/vm-host-sample.sh --quiet 1200 --label "$c" -- nix build ".#checks.x86_64-linux.$c" --print-build-logs --log-format raw-with-logs; then echo "::endgroup::"; else
               echo "::endgroup::"
               echo "::error::$c failed"
               failed="$failed $c"

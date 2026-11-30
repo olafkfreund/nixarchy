@@ -1,6 +1,8 @@
 {
   inputs,
   pkgs,
+  displayManagerBackend ?
+    inputs.self.nixosConfigurations.reference.config.programs.nixarchy.displayManagerBackend,
 }:
 pkgs.testers.runNixOSTest {
   name = "nixarchy-keyboard-boot";
@@ -15,7 +17,13 @@ pkgs.testers.runNixOSTest {
           ../installer/keyboard.nix
         ];
 
-        programs.nixarchy.enable = true;
+        programs.nixarchy = {
+          enable = true;
+          inherit displayManagerBackend;
+        }
+        // pkgs.lib.optionalAttrs (displayManagerBackend == "greetd") {
+          user = "omarchy";
+        };
         home-manager = {
           useGlobalPkgs = true;
           useUserPackages = true;
@@ -143,7 +151,17 @@ pkgs.testers.runNixOSTest {
 
       first_boot(de)
       greeter_login(de, lambda: de.send_chars("yz\n"))
-      de.wait_until_succeeds("journalctl -b -u display-manager --no-pager | grep 'Authentication for user .*omarchy.* successful' >/dev/null")
+      ${
+        if displayManagerBackend == "greetd" then
+          ''
+            de.succeed("systemctl is-active --quiet greetd.service")
+            de.wait_until_succeeds("loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" { found = 1 } END { exit !found }'")
+          ''
+        else
+          ''
+            de.wait_until_succeeds("journalctl -b -u display-manager --no-pager | grep 'Authentication for user .*omarchy.* successful' >/dev/null")
+          ''
+      }
       # Not pgrep: it matches the session's preloader, seconds before the socket exists.
       de.wait_until_succeeds(session_cmd("hyprctl monitors >/dev/null"))
       # Omarchy repeats a key held 250 ms, so a key release the host delivers late typed
@@ -189,7 +207,17 @@ pkgs.testers.runNixOSTest {
 
       first_boot(ru)
       greeter_login(ru, ru_password)
-      ru.wait_until_succeeds("journalctl -b -u display-manager --no-pager | grep 'Authentication for user .*omarchy.* successful' >/dev/null")
+      ${
+        if displayManagerBackend == "greetd" then
+          ''
+            ru.succeed("systemctl is-active --quiet greetd.service")
+            ru.wait_until_succeeds("loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" { found = 1 } END { exit !found }'")
+          ''
+        else
+          ''
+            ru.wait_until_succeeds("journalctl -b -u display-manager --no-pager | grep 'Authentication for user .*omarchy.* successful' >/dev/null")
+          ''
+      }
       ru.wait_until_succeeds(session_cmd("hyprctl monitors >/dev/null"))
       ru.succeed(session_cmd('hyprctl devices | grep "us,ru" >/dev/null'))
       encrypted_boot(ru, "${nodes.ru.specialisation.boot-luks.configuration.system.build.toplevel}", "omarchy", "omarchy", physical=False)

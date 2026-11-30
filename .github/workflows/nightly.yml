@@ -151,7 +151,7 @@ jobs:
       - name: Root this flake's source and inputs for the job (#1909)
         run: nix shell --inputs-from . nixpkgs#jq -c .github/scripts/root-flake.sh "$RUNNER_TEMP/flake-roots"
       - name: Boot a MicroVM on the -tcg runner
-        run: .github/scripts/vm-host-sample.sh 30 -- nix build .#checks.x86_64-linux.microvm-boot --print-build-logs
+        run: .github/scripts/vm-host-sample.sh 30 -- .github/scripts/vm-host-sample.sh --quiet 1200 --label microvm-boot -- nix build .#checks.x86_64-linux.microvm-boot --print-build-logs --log-format raw-with-logs
 
   install-iso-net:
     name: install from the network ISO
@@ -188,7 +188,7 @@ jobs:
         run: nix shell --inputs-from . nixpkgs#jq -c .github/scripts/root-flake.sh "$RUNNER_TEMP/flake-roots"
 
       - name: Build the ISO
-        run: nix build .#iso-net --no-link --print-build-logs
+        run: .github/scripts/vm-host-sample.sh --quiet 1200 --label iso-net -- nix build .#iso-net --no-link --print-build-logs --log-format raw-with-logs
 
       - name: Report the ISO size
         run: |
@@ -218,7 +218,7 @@ jobs:
 
       # This probes a substituter and fetches the closure it does not carry.
       - name: Install from the NETWORK ISO, fetching the closure
-        run: .github/scripts/vm-host-sample.sh 30 -- nix build .#checks.x86_64-linux.install-iso-net --print-build-logs
+        run: .github/scripts/vm-host-sample.sh 30 -- .github/scripts/vm-host-sample.sh --quiet 1200 --label install-iso-net -- nix build .#checks.x86_64-linux.install-iso-net --print-build-logs --log-format raw-with-logs
 
   # A failure at 03:00 that nobody sees until someone opens the Actions tab is
   # a failure that costs a day. This turns one into an issue.

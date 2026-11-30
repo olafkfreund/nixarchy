@@ -20,7 +20,9 @@
 
     # Why: docs/internals/flake.md#deliberately-unpinned-unlike-hyprland-sops-nix-and
     home-manager = {
-      url = "github:nix-community/home-manager";
+      # Carry: upstream's "prepare 27.05" (nix-community/home-manager#10233) on master,
+      # until it merges; nixpkgs 27.05 otherwise warns on every evaluation. Revert to master then.
+      url = "github:mdaniels5757/home-manager/c5bd0dccd92ec14fb2fa8660d3943a1cfbb18bea";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

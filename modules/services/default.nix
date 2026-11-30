@@ -51,10 +51,11 @@
 # That absence is a decision rather than an oversight. `nixpkgs.overlays` is
 # global: setting it rewrites the package set for every module on the machine,
 # including all of somebody else's in Mode A, to deliver one package that one
-# option needs. So nixarchy reaches overlay packages one at a time instead --
-# `(pkgs.extend inputs.self.overlays.default).<name>` as the default of a
-# `package` option -- which is what modules/nixos.nix and modules/home.nix
-# already do for omarchy and omarchy-nvim-config.
+# option needs. So nixarchy reaches overlay packages through
+# `(inputs.self.lib.overlayPkgs pkgs).<name>` -- which layers the overlay onto
+# `pkgs` with `lib.fix` without calling `pkgs.extend` (each `pkgs.extend`
+# re-instantiates the full nixpkgs fixpoint, re-evaluating heavy dependencies
+# like `writeShellApplication`/`shellcheck`/GHC and `owe` repeatedly).
 #
 # The other modules keep the ordinary module signature, because giving them an
 # argument they do not use would suggest they use it.

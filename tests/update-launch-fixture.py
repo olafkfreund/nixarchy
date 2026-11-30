@@ -2,7 +2,9 @@
 """Cheap, synthetic mutation cases for update-launch.py."""
 
 import atexit
+from copy import deepcopy
 import importlib.util
+import json
 import os
 from pathlib import Path
 import re
@@ -10,18 +12,46 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 source = sys.argv[1]
+mutations = {}
 if len(sys.argv) > 2:
     mutations = {
         "scope": ('if not APP.fullmatch(path) or old_mode != "100644" or new_mode != "100644":', 'if old_mode != "100644" or new_mode != "100644":'),
         "settle": ('and any(now.get("address") == address and now.get("pid") == client["pid"]\n                        for now in settled)', 'and True'),
+        "omarchy": ('for name, producer in sorted(required.items()) if (name, producer) not in seen',
+                    'for name, producer in sorted(required.items()) if name != "omarchy" and (name, producer) not in seen'),
+        "box": ('for name, producer in sorted(required.items()) if (name, producer) not in seen',
+                'for name, producer in sorted(required.items()) if name != "box" and (name, producer) not in seen'),
+        "producer": ('if (name, producer) not in seen', 'if (name, None) not in seen'),
+        "check-head": ('if run["head_sha"] != head:', 'if False:'),
+        "queued": ('if run["status"] in {"in_progress", "completed"} and run.get("conclusion") not in {"neutral", "skipped"}:',
+                   'if run.get("conclusion") not in {"neutral", "skipped"}:'),
+        "skipped": (' and run.get("conclusion") not in {"neutral", "skipped"}', ''),
+        "pending-wait": ('raise ChecksPending(', 'raise ValueError('),
+        "verdict-head": ('verdict.get("sha") != sha or ', ''),
+        "manual": ('results[app] == "PASS" for app in apps', 'results[app] in {"PASS", "MANUAL"} for app in apps'),
+        "complete": ('set(results) == set(apps) and all(\n        results[app] == "PASS" for app in apps',
+                     'all(\n        result == "PASS" for result in results.values()'),
+        "attempt": ('if publication is not None and any(verdict.get(key) != value for key, value in publication.items()):',
+                    'if False:'),
+        "rules-live": ('if applied != WRITER_RULES:', 'if False:'),
+        "rules-ref": ('or live["conditions"] != {"ref_name": {"include": [f"refs/heads/{BRANCH}"], "exclude": []}}', ''),
+        "rules-revision": ('("id", "updated_at", "target", "source_type", "source", "enforcement", "conditions")',
+                           '("id", "target", "source_type", "source", "enforcement", "conditions")'),
+        "rules-update": ('or any(rule.get("parameters", {}).get("update_allows_fetch_and_merge", False)\n                   for rule in live["rules"])', ''),
+        "candidate-head": ('or pr["head"]["sha"] != head', ''),
     }
+    if sys.argv[2] == "list":
+        print("\n".join(mutations))
+        sys.exit(0)
     before, after = mutations[sys.argv[2]]
     code = open(source, encoding="utf-8").read()
     if code.count(before) != 1:
-        raise RuntimeError("mutation did not apply exactly once")
+        print(f"mutation {sys.argv[2]} did not apply exactly once", file=sys.stderr)
+        sys.exit(2)
     with tempfile.NamedTemporaryFile(mode="w", prefix="update-launch-fixture-", suffix=".py", delete=False) as temporary:
         temporary.write(code.replace(before, after))
         source = temporary.name
@@ -52,6 +82,25 @@ def changed(path, old, new, before="100644", after="100644"):
 
 
 class Fixture(unittest.TestCase):
+    def test_arming_needs_rollout_and_a_schedule_or_explicit_request(self):
+        # Runs update.yml's own decision, so a manual dispatch stays a draft by default (#1989 step 3).
+        workflow = Path(os.environ["UPDATE_WORKFLOW"]).read_text()
+        block = re.search(r'^ *if \[\[ "\$AUTO_MERGE_ROLLOUT" == true \]\] &&\n.*?^ *fi$', workflow, re.M | re.S)
+        self.assertIsNotNone(block, "update.yml's arming decision was not found")
+        cases = [
+            ("true", "schedule", "false", True),
+            ("true", "workflow_dispatch", "true", True),
+            ("true", "workflow_dispatch", "false", False),
+            ("false", "schedule", "true", False),
+            ("", "schedule", "true", False),
+        ]
+        for rollout, event, arm, eligible in cases:
+            with self.subTest(rollout=rollout, event=event, arm=arm), tempfile.NamedTemporaryFile("r") as output:
+                env = {"PATH": os.environ["PATH"], "AUTO_MERGE_ROLLOUT": rollout, "GITHUB_EVENT_NAME": event, "ARM_AUTO_MERGE": arm,
+                       "GITHUB_OUTPUT": output.name, "GITHUB_STEP_SUMMARY": os.devnull}
+                subprocess.run(["bash", "-euc", block.group(0)], env=env, check=True)
+                self.assertEqual("eligible=true" in output.read(), eligible)
+
     def test_cached_gui_verdict_comes_from_output(self):
         workflow = Path(os.environ["UPDATE_WORKFLOW"]).read_text()
         vm_test = Path(os.environ["UPDATE_VM_TEST"]).read_text()
@@ -101,20 +150,126 @@ class Fixture(unittest.TestCase):
             with self.subTest(change=change):
                 self.assertFalse(launch.eligible(base | change, "head", apps))
         self.assertFalse(launch.eligible(base, "head", apps + ["pkgs/apps/unknown.nix"]))
+        publication = {"base": "base", "pr": "17", "run": "40", "attempt": "2"}
+        self.assertTrue(launch.eligible(base | publication, "head", apps, publication))
+        for key in publication:
+            with self.subTest(key=key):
+                self.assertFalse(launch.eligible(base | publication | {key: "stale"}, "head", apps, publication))
+
+    def test_combine_classic_and_ruleset_checks(self):
+        classic = {"url": "example", "required_status_checks": {
+            "contexts": ["omarchy", "install"],
+            "checks": [{"context": "omarchy", "app_id": 41}, {"context": "install", "app_id": -1}],
+        }}
+        rules = [{"type": "required_status_checks", "parameters": {"required_status_checks": [
+            {"context": "box", "integration_id": 42}, {"context": "omarchy"},
+        ]}}]
+        self.assertEqual(launch.required_checks(classic, rules), {"omarchy": 41, "install": None, "box": 42})
+        for policy, active in (({}, rules), (classic, []), ({"url": "example"}, []),
+                               (classic, rules + [{"type": "workflows"}])):
+            with self.subTest(policy=policy, active=active), self.assertRaises(ValueError):
+                launch.required_checks(policy, active)
+        classic["required_status_checks"]["checks"].pop()
+        with self.assertRaisesRegex(ValueError, "producer records disagree"):
+            launch.required_checks(classic, rules)
+
+    def test_each_required_check_has_started_on_this_head(self):
+        required = {"omarchy": 41, "box": 42, "install": None}
+        common = {"head_sha": "head", "status": "in_progress"}
+        omarchy = common | {"id": 1, "name": "omarchy", "app": {"id": 41}}
+        box = common | {"id": 2, "name": "box", "app": {"id": 42}}
+        statuses = [{"sha": "head", "statuses": [{"context": "install"}, {"context": "box"}]}]
+        pages = [{"check_runs": [run], "total_count": 2} for run in (omarchy, box)]
+        launch.verify_started(required, pages, "head", statuses)
+        for runs in ([box], [omarchy], [omarchy, box | {"app": {"id": 40}}],
+                     [omarchy, box | {"head_sha": "stale"}], [omarchy, box | {"status": "queued"}]):
+            with self.subTest(runs=runs), self.assertRaises(ValueError):
+                launch.verify_started(required, [{"check_runs": runs, "total_count": len(runs)}], "head", statuses)
+        for conclusion in ("neutral", "skipped"):
+            runs = [omarchy, box | {"status": "completed", "conclusion": conclusion}]
+            with self.subTest(conclusion=conclusion), self.assertRaisesRegex(ValueError, "have not started"):
+                launch.verify_started(required, [{"check_runs": runs, "total_count": len(runs)}], "head", statuses)
+        with self.assertRaisesRegex(ValueError, "pagination"):
+            launch.verify_started({"omarchy": 41}, pages[:1], "head", [])
+        with self.assertRaisesRegex(ValueError, "stale commit"):
+            launch.verify_started(required, pages, "head", [statuses[0] | {"sha": "stale"}])
+
+    def test_check_wait_distinguishes_pending_from_invalid_data(self):
+        head = "a" * 40
+        run = {"id": 2, "name": "box", "app": {"id": 42}, "head_sha": head, "status": "in_progress"}
+        env = {"GH_REPO": "owner/repo", "REQUIRED_CHECKS": json.dumps({"box": 42})}
+        argv = ["update-launch.py", "started", "--head", head]
+        cases = [([], launch.NOT_ELIGIBLE), ([run], 0), ([run | {"head_sha": "stale"}], 1)]
+        for runs, expected in cases:
+            pages = [{"total_count": len(runs), "check_runs": runs}]
+            with self.subTest(runs=runs), patch.dict(os.environ, env), patch.object(sys, "argv", argv):
+                with patch.object(launch, "api", return_value=pages):
+                    self.assertEqual(launch.main(), expected)
+
+    def test_writer_rules_match_the_verified_revision_and_exact_branch(self):
+        repo = "owner/repo"
+        live = {"id": 12, "updated_at": "2026-11-28T12:00:00Z", "source_type": "Repository",
+                "source": repo, "target": "branch", "enforcement": "active",
+                "conditions": {"ref_name": {"include": ["refs/heads/update/pinned-packages"], "exclude": []}},
+                "rules": [{"type": name} for name in ("creation", "update", "deletion")]}
+        effective = [rule | {"ruleset_id": 12, "ruleset_source_type": "Repository", "ruleset_source": repo}
+                     for rule in live["rules"]]
+        record = deepcopy(live) | {"app_id": 43}
+        record["rules"].reverse()
+        launch.verify_writer(record, live, effective, repo, 43)
+        for actual, active in (
+            (live | {"updated_at": "2026-11-28T12:00:01Z"}, effective),
+            (live | {"bypass_actors": []}, effective),
+            (live, effective[:-1]),
+            (live, []),
+        ):
+            with self.subTest(actual=actual, active=active), self.assertRaises(ValueError):
+                launch.verify_writer(record, actual, active, repo, 43)
+        for change in (
+            {"enforcement": "evaluate"},
+            {"conditions": {"ref_name": {"include": ["refs/heads/update/*"], "exclude": []}}},
+            {"rules": live["rules"][:-1]},
+            {"rules": [live["rules"][0], live["rules"][1] | {"parameters": {"update_allows_fetch_and_merge": True}},
+                       live["rules"][2]]},
+        ):
+            actual = live | change
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                launch.verify_writer(actual | {"app_id": 43}, actual, effective, repo, 43)
+
+    def test_candidate_identity_and_ownership(self):
+        repo, bot, head, base, run, attempt = "owner/repo", "updater[bot]", "head", "base", "40", "2"
+        pr = {"state": "open", "draft": True, "auto_merge": None, "commits": 1,
+              "user": {"login": bot, "type": "Bot"},
+              "base": {"ref": "main", "repo": {"full_name": repo}},
+              "head": {"ref": "update/pinned-packages", "repo": {"full_name": repo}, "sha": head}}
+        message = "Bump pinned packages\n\nGenerated by .github/workflows/update.yml.\n\nUpdater run: 40/2"
+        commit = {"sha": head, "parents": [{"sha": base}], "commit": {"message": message}}
+        args = (repo, bot, head, base, run, attempt)
+        launch.verify_candidate(pr, commit, *args)
+        for change in ({"head": pr["head"] | {"sha": "stale"}},
+                       {"head": pr["head"] | {"repo": {"full_name": "fork/repo"}}},
+                       {"base": pr["base"] | {"repo": {"full_name": "other/repo"}}},
+                       {"user": {"login": "other[bot]", "type": "Bot"}}, {"draft": False},
+                       {"auto_merge": {}}, {"commits": 2}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                launch.verify_candidate(pr | change, commit, *args)
+        for change in ({"parents": [{"sha": "different"}]}, {"commit": {"message": message.replace("40/2", "40/1")}}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                launch.verify_candidate(pr, commit | change, *args)
 
     def test_not_eligible_is_a_draft_not_a_failure(self):
         # A manual-only app leaves the PR in draft; the workflow must not go red for it.
         apps = ["pkgs/apps/omarchy-local-ai.nix"]
         verdict = {"sha": "head", "updater": "clean", "build": "clean",
-                   "results": {apps[0]: "MANUAL"}}
+                   "base": "b", "pr": "17", "run": "40", "attempt": "2", "results": {apps[0]: "MANUAL"}}
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
-            import json
             json.dump(verdict, handle)
         original_scope, original_argv = launch.scope_git, sys.argv
         launch.scope_git = lambda base, head: apps
         sys.argv = ["update-launch.py", "eligible", "--base", "b", "--head", "head", "--verdict", handle.name]
         try:
-            self.assertEqual(launch.main(), launch.NOT_ELIGIBLE)
+            with patch.dict(os.environ, {"PR": "17", "GITHUB_RUN_ID": "40", "GITHUB_RUN_ATTEMPT": "2"}):
+                self.assertEqual(launch.main(), launch.NOT_ELIGIBLE)
             self.assertNotEqual(launch.NOT_ELIGIBLE, 1)
         finally:
             launch.scope_git, sys.argv = original_scope, original_argv

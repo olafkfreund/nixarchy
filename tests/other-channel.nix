@@ -80,7 +80,7 @@ let
     builtins.filter (p: (p.pname or "") == "btop") templateSystem.config.environment.systemPackages
   );
 
-  doctor = "${(pkgs.extend inputs.self.overlays.default).nixarchy-doctor}/bin/nixarchy-doctor";
+  doctor = "${(inputs.self.lib.overlayPkgs pkgs).nixarchy-doctor}/bin/nixarchy-doctor";
 in
 pkgs.runCommand "nixarchy-other-channel"
   {

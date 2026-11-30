@@ -23,7 +23,8 @@
 # head_branch):
 #   api repos/olafkfreund/nixarchy/actions/workflows/<file>/runs?branch=main&per_page=50
 #   api repos/olafkfreund/nixarchy/actions/runs/<id>/jobs
-#   workflow run <file> --ref main [-f job=<input>]     with GH_REPO set
+#   api repos/olafkfreund/nixarchy/actions/variables/PINNED_APP_AUTO_MERGE
+#   workflow run <file> --ref main [-f job=<input>] [-f arm_auto_merge=true]  with GH_REPO set
 #   api -X POST repos/olafkfreund/nixarchy/actions/runs/<id>/cancel
 #
 # `notify-send` is taken from PATH, once per tick that dispatched; it fails
@@ -63,6 +64,13 @@ let
         "$base/runs/"*"/jobs")
           id=''${2#"$base/runs/"}
           exec cat "$FIX/jobs/''${id%/jobs}.json"
+          ;;
+        "$base/variables/"*)
+          var=''${2#"$base/variables/"}
+          echo "$var" >> "$FIX/var-reads"
+          [ ! -e "$FIX/fail/var-$var" ] || exit 1
+          [ -e "$FIX/vars/$var.json" ] || exit 1
+          exec cat "$FIX/vars/$var.json"
           ;;
       esac
     fi
@@ -121,6 +129,9 @@ pkgs.runCommand "nixarchy-schedule-watchdog"
       jq -n '{jobs: [$ARGS.positional[] | split("=") | {name: .[0], status: "completed", conclusion: .[1]}]}' \
         --args "$@" > "$FIX/jobs/$id.json"
     }
+    var() { # name value
+      jq -nc --arg name "$1" --arg value "$2" '{name: $name, value: $value}' > "$FIX/vars/$1.json"
+    }
     clock() { export NOW=$(date -u -d "$1" +%s); }
     # A tick at "date (UTC)" where every row is already done; each case takes
     # away the thing it is about.
@@ -129,7 +140,7 @@ pkgs.runCommand "nixarchy-schedule-watchdog"
       clock "$1"
       export FIX=$(mktemp -d)
       export STATE=$FIX/state
-      mkdir -p "$FIX/runs" "$FIX/runs2" "$FIX/jobs" "$FIX/fail" "$STATE"
+      mkdir -p "$FIX/runs" "$FIX/runs2" "$FIX/jobs" "$FIX/vars" "$FIX/fail" "$STATE"
       : > "$FIX/notified"
       for f in nightly omarchy update review omarchy-edge flake-update build weekly; do
         runs $f.yml "$(run 1 schedule main completed success "@$((NOW - 60))")"
@@ -145,7 +156,7 @@ pkgs.runCommand "nixarchy-schedule-watchdog"
     check() { # name, wanted dispatch lines, ok|error|any, [script args]
       name="$TZ: $1" want=$2 wantrc=$3
       shift 3
-      : > "$FIX/dispatched"; : > "$FIX/unexpected"; : > "$FIX/reads"; : > "$FIX/cancelled"
+      : > "$FIX/dispatched"; : > "$FIX/unexpected"; : > "$FIX/reads"; : > "$FIX/var-reads"; : > "$FIX/cancelled"
       bash "$S" "$@" > "$FIX/stdout" 2> "$FIX/stderr"
       rc=$?
       got=ok; [ $rc = 0 ] || got=error
@@ -352,6 +363,25 @@ pkgs.runCommand "nixarchy-schedule-watchdog"
       setup "2026-11-22 12:00"; rm "$FIX/jobs/1.json"; runs flake-update.yml
       # 12:00 Sunday: flake-update's slot is today's 07:00.
       check "job list unreadable" "$FU" error
+
+      # ---- update.yml rollout variable
+      setup "2026-11-26 12:00"; runs update.yml; var PINNED_APP_AUTO_MERGE true
+      check "update: auto-merge enabled" "update.yml --ref main -f arm_auto_merge=true" ok
+      setup "2026-11-26 12:00"; runs update.yml; var PINNED_APP_AUTO_MERGE false
+      check "update: auto-merge disabled" "update.yml --ref main" ok
+      ! grep -q "rollout variable unreadable" "$FIX/stderr" || bad "update: a variable set to false read as unreadable"
+      setup "2026-11-26 12:00"; runs update.yml; var PINNED_APP_AUTO_MERGE ""
+      check "update: auto-merge non-true value" "update.yml --ref main" ok
+      setup "2026-11-26 12:00"; runs update.yml
+      check "update: auto-merge variable unavailable" "update.yml --ref main" ok
+      grep -q "rollout variable unreadable; dispatching unarmed" "$FIX/stderr" || bad "update: unreadable rollout variable dispatched silently"
+      setup "2026-11-26 12:00"; runs update.yml
+      echo "not-json" > "$FIX/vars/PINNED_APP_AUTO_MERGE.json"
+      check "update: auto-merge variable unreadable" "update.yml --ref main" ok
+      grep -q "rollout variable unreadable; dispatching unarmed" "$FIX/stderr" || bad "update: unreadable rollout variable dispatched silently"
+      setup "2026-11-26 12:00"; runs flake-update.yml; var PINNED_APP_AUTO_MERGE true
+      check "non-update workflow ignores auto-merge variable" "$FU" ok
+      [ ! -s "$FIX/var-reads" ] || bad "$TZ: non-update workflow read variable: $(cat "$FIX/var-reads")"
 
       # ---- everything missed on a Monday: table order, one notification
       setup "2026-11-23 12:00"

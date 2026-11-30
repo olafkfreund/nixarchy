@@ -1,7 +1,7 @@
 { inputs, pkgs }:
 # Why: tests/AGENTS.md#factory-reset
 let
-  inherit (pkgs.extend inputs.self.overlays.default) omarchy;
+  inherit (inputs.self.lib.overlayPkgs pkgs) omarchy;
   resetCommand = pkgs.runCommand "omarchy-system-factory-reset" { } ''
     mkdir -p $out/bin
     install -m755 ${omarchy}/share/omarchy/bin/omarchy-system-factory-reset $out/bin/omarchy-system-factory-reset

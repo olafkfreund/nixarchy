@@ -127,7 +127,8 @@ day refuse a machine to its own owner.
 ### Built from *your* nixpkgs through this flake's overlay, not from
 
 ```nix
-default = (pkgs.extend inputs.self.overlays.default).omarchy;
+nixarchyPkgs = inputs.self.lib.overlayPkgs pkgs;
+default = nixarchyPkgs.omarchy;
 ```
 
 Built from *your* nixpkgs through this flake's overlay, not from
@@ -144,6 +145,21 @@ buildEnv refuse the profile --
 -- two builds of the same version, which reads like a bug in nix until
 you notice the hashes differ. Found by building a real config that had
 tesseract of its own.
+
+Do not use `(pkgs.extend inputs.self.overlays.default).<name>` inside
+modules. `pkgs.extend` re-evaluates the entire nixpkgs fixpoint on every
+call, and Nix does not memoise separate calls across modules or lines:
+calling it inline across `nixos.nix`, `apps.nix`, `home.nix`, and
+`agent-local.nix` instantiated over a dozen separate nixpkgs fixpoints
+per evaluation, repeatedly re-evaluating `writeShellApplication`
+(`shellcheck` + GHC/Hadrian) and `owe` (ffmpeg/mpv/Qt6).
+`inputs.self.lib.overlayPkgs pkgs` uses `pkgs.lib.fix (final: pkgs //
+{ callPackage = pkgs.lib.callPackageWith final; } //
+self.overlays.default final pkgs)` instead: it still never mutates
+`nixpkgs.overlays` (preserving Mode A), produces identical derivations,
+and reuses every already-evaluated thunk from `pkgs`. `options-system`
+and `options-home` assert that evaluating the NixOS and Home Manager
+modules never calls `pkgs.extend`.
 
 <a id="most-of-what-the-install-menu-offers-is-unfree"></a>
 
@@ -2132,7 +2148,7 @@ directories instead keeps everything inside them a real file, which is what
 ### The doctor and verify, which until now were flake apps only
 
 ```nix
-(pkgs.extend inputs.self.overlays.default).nixarchy-doctor
+nixarchyPkgs.nixarchy-doctor
 ```
 
 The doctor and verify, which until now were flake apps only.

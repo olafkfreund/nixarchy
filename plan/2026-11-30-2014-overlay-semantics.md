@@ -43,4 +43,4 @@ Revert the overlay repair commit to restore the prior implementation. A rollback
 
 ## Deviations
 
-None yet.
+- The generated registration check flags every top-level test file without a direct flake check entry. Register the shared fixture in the existing helper exemption in `tests/test-registration.nix`. The options and stable checks already import and execute it.

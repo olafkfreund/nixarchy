@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 1998
 spec: spec/2026-11-29-1998-nix-wait-diagnostics.md
 coders:

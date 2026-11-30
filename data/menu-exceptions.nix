@@ -59,6 +59,10 @@
   "install.style.font.cascadia" = "font, installed by omarchy-install-font.";
   "install.style.font.fira" = "font, installed by omarchy-install-font.";
   "install.style.font.iosevka" = "font, installed by omarchy-install-font.";
+  "install.style.font.maple" = {
+    edge = "only";
+    reason = "font, omitted from this catalogue because NixOS retains its declarative font selection.";
+  };
   "install.style.font.meslo" = "font, installed by omarchy-install-font.";
   "install.style.font.victor" = "font, installed by omarchy-install-font.";
 

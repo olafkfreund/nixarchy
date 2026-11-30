@@ -210,6 +210,12 @@
     reason = "Arch adds the splash and its programs to the initrd here. The NixOS initrd and Plymouth package supply the boot UI.";
   };
 
+  "initcpio/install/omarchy-kms" = {
+    edge = "only";
+    class = "na";
+    reason = "Arch's mkinitcpio hook adds non-NVIDIA DRM and privacy-screen modules to the initramfs; NixOS handles early KMS declaratively through boot.initrd and hardware.nvidia configuration.";
+  };
+
   "pam.d/greetd-greeter" = {
     edge = "only";
     class = "native";
@@ -342,6 +348,12 @@
   "security/faillock.conf" = {
     class = "covered";
     reason = "Raises Arch's three failed passwords before a lockout to ten. NixOS' pam stack wires pam_faillock only as the logFailures audit module, never the preauth/authfail pair that locks an account, so there is no lockout limit to raise.";
+  };
+
+  "sudoers.d/omarchy-chromium-claude" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Grants passwordless root execution of /usr/bin/omarchy-install-chromium-claude to write Chromium external-extension files; NixOS does not grant sudo over envfs paths or manage extensions imperatively.";
   };
 
   "sudoers.d/omarchy-dns" = {

@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 
 source = sys.argv[1]
+mutations = {}
 if len(sys.argv) > 2:
     mutations = {
         "scope": ('if not APP.fullmatch(path) or old_mode != "100644" or new_mode != "100644":', 'if old_mode != "100644" or new_mode != "100644":'),
@@ -43,10 +44,14 @@ if len(sys.argv) > 2:
         "rules-update": ('or any(rule.get("parameters", {}).get("update_allows_fetch_and_merge", False)\n                   for rule in live["rules"])', ''),
         "candidate-head": ('or pr["head"]["sha"] != head', ''),
     }
+    if sys.argv[2] == "list":
+        print("\n".join(mutations))
+        sys.exit(0)
     before, after = mutations[sys.argv[2]]
     code = open(source, encoding="utf-8").read()
     if code.count(before) != 1:
-        raise RuntimeError("mutation did not apply exactly once")
+        print(f"mutation {sys.argv[2]} did not apply exactly once", file=sys.stderr)
+        sys.exit(2)
     with tempfile.NamedTemporaryFile(mode="w", prefix="update-launch-fixture-", suffix=".py", delete=False) as temporary:
         temporary.write(code.replace(before, after))
         source = temporary.name
@@ -77,6 +82,25 @@ def changed(path, old, new, before="100644", after="100644"):
 
 
 class Fixture(unittest.TestCase):
+    def test_arming_needs_rollout_and_a_schedule_or_explicit_request(self):
+        # Runs update.yml's own decision, so a manual dispatch stays a draft by default (#1989 step 3).
+        workflow = Path(os.environ["UPDATE_WORKFLOW"]).read_text()
+        block = re.search(r'^ *if \[\[ "\$AUTO_MERGE_ROLLOUT" == true \]\] &&\n.*?^ *fi$', workflow, re.M | re.S)
+        self.assertIsNotNone(block, "update.yml's arming decision was not found")
+        cases = [
+            ("true", "schedule", "false", True),
+            ("true", "workflow_dispatch", "true", True),
+            ("true", "workflow_dispatch", "false", False),
+            ("false", "schedule", "true", False),
+            ("", "schedule", "true", False),
+        ]
+        for rollout, event, arm, eligible in cases:
+            with self.subTest(rollout=rollout, event=event, arm=arm), tempfile.NamedTemporaryFile("r") as output:
+                env = {"PATH": os.environ["PATH"], "AUTO_MERGE_ROLLOUT": rollout, "GITHUB_EVENT_NAME": event, "ARM_AUTO_MERGE": arm,
+                       "GITHUB_OUTPUT": output.name, "GITHUB_STEP_SUMMARY": os.devnull}
+                subprocess.run(["bash", "-euc", block.group(0)], env=env, check=True)
+                self.assertEqual("eligible=true" in output.read(), eligible)
+
     def test_cached_gui_verdict_comes_from_output(self):
         workflow = Path(os.environ["UPDATE_WORKFLOW"]).read_text()
         vm_test = Path(os.environ["UPDATE_VM_TEST"]).read_text()

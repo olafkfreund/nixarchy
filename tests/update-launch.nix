@@ -31,5 +31,13 @@ pkgs.runCommand "nixarchy-update-launch"
   }
   ''
     python3 ${./update-launch-fixture.py} ${../.github/scripts/update-launch.py}
+    # Every guard's mutation must turn the fixture red; exit 2 means it no longer applies.
+    mutations=$(python3 ${./update-launch-fixture.py} ${../.github/scripts/update-launch.py} list)
+    test "$(wc -l <<< "$mutations")" -ge 15
+    for m in $mutations; do
+      rc=0
+      python3 ${./update-launch-fixture.py} ${../.github/scripts/update-launch.py} "$m" > /dev/null 2>&1 || rc=$?
+      [ "$rc" = 1 ] || { echo "FAIL: mutation $m left the fixture at exit $rc, not red" >&2; exit 1; }
+    done
     touch $out
   ''

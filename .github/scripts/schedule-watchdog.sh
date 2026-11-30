@@ -182,10 +182,13 @@ while IFS='|' read -r workflow cron input extra waits; do
   if [[ ${1:-} == --dry-run ]]; then echo "$label: would dispatch"; continue; fi
   args=(workflow run "$workflow" --ref main)
   [[ $input == - ]] || args+=(-f "job=$input")
-  if [[ $workflow == update.yml ]] &&
-     var_reply=$("$gh" api "repos/olafkfreund/nixarchy/actions/variables/PINNED_APP_AUTO_MERGE" 2>/dev/null) &&
-     jq -e '.value == "true"' >/dev/null 2>&1 <<< "$var_reply"; then
-    args+=(-f arm_auto_merge=true)
+  if [[ $workflow == update.yml ]]; then
+    if ! var_reply=$("$gh" api "repos/olafkfreund/nixarchy/actions/variables/PINNED_APP_AUTO_MERGE" 2>/dev/null) ||
+       ! rollout=$(jq -er '.value' 2>/dev/null <<< "$var_reply"); then
+      echo "$label: rollout variable unreadable; dispatching unarmed" >&2
+    elif [[ $rollout == true ]]; then
+      args+=(-f arm_auto_merge=true)
+    fi
   fi
   if ! "$gh" "${args[@]}"; then echo "dispatch failed: $label" >&2; error=1; continue; fi
   mkdir -p "$(dirname "$marker")"

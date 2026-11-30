@@ -40,6 +40,19 @@ Both runs checked the exact Omacut 0.8.3 to 0.8.4 delta on replay tree `e7d4f013
 
 The maintainer authorized merging the legacy updater draft #1983. Its original launch record classified Checkmate, Omaview, and Omarchy Local AI as manual. The updated head `abc16c42` passed the package, build, and installer checks against the newer nixpkgs pin. The resulting squash commit `eb2f1b59` has the same tree. [Legacy launch record](https://github.com/olafkfreund/nixarchy/actions/runs/46110471855) · [Merged PR](https://github.com/olafkfreund/nixarchy/pull/1983)
 
+## Review fixes (Claude diff review, 2026-11-30)
+
+- `launch` runs under `!cancelled()` with `needs.publish.result == 'success'`. The
+  default `success()` also reads `bump`, so a partial bump skipped launch.
+- `checks.update-launch` runs update.yml's arming decision for five cases (a manual
+  dispatch stays a draft) and runs every guard mutation, requiring each to go red.
+- The required-check wait polls every 60 s (AGENTS.md section 6, #1948). Its
+  150-minute limit is not measured against a real run; a timeout leaves the draft.
+- The watchdog logs an unreadable rollout variable instead of dispatching unarmed
+  silently.
+- The host CLI probe runs without `GITHUB_OUTPUT`, `GITHUB_ENV` and `GITHUB_PATH`,
+  so the app under test cannot write the verdict through them.
+
 ## Tests and rollback
 
 The unprotected build job reads the repository rollout variable for both scheduled and explicit arming requests, so environment variables cannot override the default-off decision. The publisher validates a pin-only diff before writing it. The current `update.pinned` set consists of 20 app packages with launch probe mappings. The `box` check is created after gate, carry and the VM matrix. Read the live requirements before waiting, poll the exact head with the read-only workflow token, then mint fresh App tokens to recheck policy and arm.

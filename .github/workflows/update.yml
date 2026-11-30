@@ -279,7 +279,8 @@ jobs:
 
   launch:
     needs: publish
-    if: ${{ needs.publish.outputs.pr != '' }}
+    # !cancelled(): the default success() also reads bump, and a partial bump fails it.
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.publish.outputs.pr != '' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     permissions:
@@ -386,7 +387,7 @@ jobs:
                 if [ "$result" = PASS ]; then
                   mapfile -t args <<< "$args_text"
                   mkdir -p "$RUNNER_TEMP/profile-$name"
-                  timeout 10 env HOME="$RUNNER_TEMP/profile-$name" XDG_CONFIG_HOME="$RUNNER_TEMP/profile-$name/config" \
+                  timeout 10 env -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH HOME="$RUNNER_TEMP/profile-$name" XDG_CONFIG_HOME="$RUNNER_TEMP/profile-$name/config" \
                     "$package/bin/$bin" "${args[@]}" > "$RUNNER_TEMP/$name.log" 2>&1 || result=FAIL
                 fi
               fi
@@ -537,7 +538,7 @@ jobs:
             rc=0
             python3 .github/scripts/update-launch.py started --head "$SHA" || rc=$?
             if [ "$rc" -ne 3 ]; then exit "$rc"; fi
-            sleep 30
+            sleep 60
           done
       - uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf # v2.2.1
         id: reader

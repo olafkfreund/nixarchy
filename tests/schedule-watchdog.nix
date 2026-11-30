@@ -369,13 +369,16 @@ pkgs.runCommand "nixarchy-schedule-watchdog"
       check "update: auto-merge enabled" "update.yml --ref main -f arm_auto_merge=true" ok
       setup "2026-11-26 12:00"; runs update.yml; var PINNED_APP_AUTO_MERGE false
       check "update: auto-merge disabled" "update.yml --ref main" ok
+      ! grep -q "rollout variable unreadable" "$FIX/stderr" || bad "update: a variable set to false read as unreadable"
       setup "2026-11-26 12:00"; runs update.yml; var PINNED_APP_AUTO_MERGE ""
       check "update: auto-merge non-true value" "update.yml --ref main" ok
       setup "2026-11-26 12:00"; runs update.yml
       check "update: auto-merge variable unavailable" "update.yml --ref main" ok
+      grep -q "rollout variable unreadable; dispatching unarmed" "$FIX/stderr" || bad "update: unreadable rollout variable dispatched silently"
       setup "2026-11-26 12:00"; runs update.yml
       echo "not-json" > "$FIX/vars/PINNED_APP_AUTO_MERGE.json"
       check "update: auto-merge variable unreadable" "update.yml --ref main" ok
+      grep -q "rollout variable unreadable; dispatching unarmed" "$FIX/stderr" || bad "update: unreadable rollout variable dispatched silently"
       setup "2026-11-26 12:00"; runs flake-update.yml; var PINNED_APP_AUTO_MERGE true
       check "non-update workflow ignores auto-merge variable" "$FU" ok
       [ ! -s "$FIX/var-reads" ] || bad "$TZ: non-update workflow read variable: $(cat "$FIX/var-reads")"

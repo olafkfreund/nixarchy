@@ -322,7 +322,7 @@
     # (`git ls-remote --tags` is empty), which is the situation sops-nix is
     # already in. Bump it deliberately; never track the branch.
     mcp-servers-nix = {
-      url = "github:natsukium/mcp-servers-nix/056517f2329b35db93b873b96f6c117d9fa2dce0";
+      url = "github:natsukium/mcp-servers-nix/1e66869d83cb811d2ec801caf99bb2c8f48df7e3";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

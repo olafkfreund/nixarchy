@@ -200,6 +200,61 @@ let
     ))
   ];
 
+  stockConfigOf =
+    fixture:
+    (import (reference.pkgs.path + "/nixos/lib/eval-config.nix") {
+      inherit (reference.pkgs.stdenv.hostPlatform) system;
+      modules = [ fixture ];
+    }).config;
+  sddmChoices =
+    c:
+    let
+      sddm = c.services.displayManager.sddm;
+    in
+    {
+      inherit (sddm) enable theme;
+      inherit (sddm.wayland) compositor;
+      wayland = sddm.wayland.enable;
+    };
+  sddmCheck =
+    name: holds: message:
+    if holds then
+      ''
+        echo ${shQuote "${name}: ok"}
+      ''
+    else
+      ''
+        echo ${shQuote "${name}: FAIL ${message}"} >&2
+        fail=1
+      '';
+  sddmOptOutCheck =
+    name: stockHolds:
+    let
+      stock = sddmChoices (stockConfigOf fixtures.${name});
+      optedOut = configOf {
+        imports = [ fixtures.${name} ];
+        programs.nixarchy.displayManager = false;
+      };
+    in
+    sddmCheck name (
+      stock.enable
+      && stockHolds stock
+      && sddmChoices optedOut == stock
+      && lib.any (
+        p: builtins.elem "omarchy" (p.passthru.providedSessions or [ ])
+      ) optedOut.services.displayManager.sessionPackages
+    ) "expected stock SDDM settings and the omarchy session";
+  sddmScripts = [
+    (sddmOptOutCheck "sddm-own-plasma" (stock: stock.theme == "breeze"))
+    (sddmOptOutCheck "sddm-own-plain" (stock: !stock.wayland))
+    (sddmCheck "sddm-managed" (
+      let
+        managed = sddmChoices reference.config;
+      in
+      managed.enable && managed.wayland && managed.theme == "omarchy"
+    ) "expected SDDM on Wayland with the Omarchy theme")
+  ];
+
   chromiumConfig = configOf fixtures.chromium-own-policy;
   chromiumEtc = chromiumConfig.environment.etc;
   # Every key but the one the user sets must survive; the file differs per pin (#1764).
@@ -794,6 +849,7 @@ pkgs.runCommand "nixarchy-coexistence"
     ${lib.concatStrings opensshScripts}
     ${opensshMkDefault}
     ${lib.concatStrings keyboardScripts}
+    ${lib.concatStrings sddmScripts}
     if [ "$fail" = 1 ]; then
       exit 1
     fi

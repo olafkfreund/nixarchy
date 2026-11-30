@@ -2375,7 +2375,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         '# omarchy:args=[--quiet|--force]' \
         'echo "Browser prewarming is disabled on NixOS." >&2' \
         > "$tree/bin/omarchy-restart-browser"
-      printf '%s\n' '#!/bin/bash' '# omarchy:hidden=true' \
+      printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why browser prewarming is disabled' \
+        '# omarchy:hidden=true' \
         'echo "Browser prewarming is disabled on NixOS." >&2' \
         > "$tree/bin/omarchy-launch-browser-prewarm"
     ''

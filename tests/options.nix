@@ -2226,6 +2226,22 @@ let
           line: pkgs.lib.hasPrefix "auth " line && pkgs.lib.hasInfix "/pam_unix.so" line
         ) (pkgs.lib.splitString "\n" pam.text);
         marker = c: c.systemd.services.greetd.environment.NIXARCHY_GREETD_AUTOLOGIN_MARKER or null;
+        sleepUnits = [
+          "systemd-suspend"
+          "systemd-hibernate"
+          "systemd-hybrid-sleep"
+          "systemd-suspend-then-hibernate"
+        ];
+        resumeHooks =
+          c: phase: directive:
+          builtins.filter (
+            unit:
+            builtins.any (pkgs.lib.hasSuffix "-nixarchy-greetd-resume ${phase} ${unit}") (
+              pkgs.lib.toList ((c.systemd.services.${unit} or { }).serviceConfig.${directive} or [ ])
+            )
+          ) sleepUnits;
+        noResumeHooks =
+          c: resumeHooks c "before" "ExecStartPre" == [ ] && resumeHooks c "after" "ExecStopPost" == [ ];
       in
       {
         on =
@@ -2234,6 +2250,12 @@ let
           && !sddm.services.greetd.enable
           && greetd.services.greetd.enable
           && !greetd.services.displayManager.sddm.enable
+          && resumeHooks greetd "before" "ExecStartPre" == sleepUnits
+          && resumeHooks greetd "after" "ExecStopPost" == sleepUnits
+          && noResumeHooks sddm
+          && noResumeHooks (greetdConfig {
+            enable = false;
+          })
           && greetd.services.greetd.settings.default_session.user == "greeter"
           && greetd.services.greetd.settings.terminal.vt == 1
           && greetd.services.greetd.settings.general.service == "nixarchy-greetd"
@@ -2264,6 +2286,7 @@ let
           || off.services.displayManager.sddm.enable
           || off.security.pam.services ? nixarchy-greetd
           || off.security.pam.services ? nixarchy-greetd-greeter
+          || !noResumeHooks off
           || mentions "Nixarchy greetd requires" (failedAssertions off);
       };
 

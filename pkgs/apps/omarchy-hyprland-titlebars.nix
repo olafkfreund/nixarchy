@@ -8,13 +8,16 @@
 }:
 mkHyprlandPlugin (finalAttrs: {
   pluginName = "omarchy-hyprland-titlebars";
-  version = "0.4.0";
+  # mkHyprlandPlugin sets pname in nixpkgs' file, so meta.position would point there;
+  # update.yml's launch job and nix-update find this file by it (#1943).
+  pos = __curPos;
+  version = "0.5.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omarchy-hyprland-titlebars";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Y1fZCyhTxCb3x7xJ2TSmVN5bKZY+u+ObjYe76/yoj5k=";
+    hash = "sha256-XPL9akAgQ+d5ni+0mh5ZaDDVnuM1K9OkpAF8mcD/pL0=";
   };
 
   nativeBuildInputs = [ cmake ];

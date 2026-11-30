@@ -79,6 +79,7 @@ let
     case "$(cat "$FIX/vm-$1" 2>/dev/null)" in
       busy) echo "busy: stub run 1 job x"; exit 1 ;;
       unknown) exit 2 ;;
+      missing) exit 127 ;; # what the unit saw with no bash on its PATH (#1942)
       *) echo free ;;
     esac
   '';
@@ -332,11 +333,11 @@ pkgs.runCommand "nixarchy-schedule-watchdog"
       check "weekly: one dispatch per tick" "''${WK}stable-session" ok
 
       # ---- nightly waits for the VM host
-      for h in install:busy edge:busy install:unknown edge:unknown; do
+      for h in install:busy edge:busy install:unknown edge:unknown install:missing; do
         setup "2026-11-26 12:00"; runs nightly.yml; runs flake-update.yml
         echo "''${h#*:}" > "$FIX/vm-''${h%:*}"
-        # The spec does not say how an unknown host should exit.
-        rcw=ok; [ "''${h#*:}" = busy ] || rcw=any
+        # An unknown host is not an answer: nothing dispatched, and the tick fails (#1942).
+        rcw=ok; [ "''${h#*:}" = busy ] || rcw=error
         check "vm host $h" "$FU" $rcw
         rm "$FIX/vm-''${h%:*}"
         runs flake-update.yml "$(ok "2026-11-26 07:05")"

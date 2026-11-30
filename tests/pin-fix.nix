@@ -123,8 +123,10 @@ pkgs.runCommand "nixarchy-pin-fix"
         */tags) echo v1 ;;
         */compare/v1...*) [ "$name" = zen-browser ] && echo identical || echo behind ;;
         */commits/*) echo "$NEW" ;;
+        # Over 128 KiB, as a real reply with files is: one argument cannot hold it (#2005).
         */compare/*) jq -n '{status:"ahead",ahead_by:1,
-          commits:[{commit:{committer:{date:"2026-11-18T12:00:00Z"}}}]}' ;;
+          commits:[{commit:{committer:{date:"2026-11-18T12:00:00Z"}}}],
+          files:[range(0;3000)|{patch:("x"*60)}]}' ;;
         *) echo main ;;
       esac
     }

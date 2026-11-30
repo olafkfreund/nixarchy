@@ -543,10 +543,12 @@
     reason = "It copies a first-party plugin out of $OMARCHY_PATH with `cp -aL`, which preserves the store's read-only modes, so its staging directory could not be cleaned up and the clone never completed.";
   };
   "omarchy-plymouth-current" = {
+    edge = "absent"; # quattro d019047 removed it (#1985)
     class = "replace";
     reason = "Upstream deduces the splash by comparing /usr/share/plymouth/themes/omarchy/logo.png with each theme's unlock.png, which does not exist here, so it printed nothing. Reads Theme= from plymouthd.conf.";
   };
   "omarchy-plymouth-set" = {
+    edge = "absent"; # quattro d019047 removed it (#1985)
     class = "replace";
     reason = "Upstream stages a recoloured theme into /usr/share with sudo and rebuilds the initramfs with mkinitcpio. The initrd is built from the configuration here, so this names boot.plymouth and exits non-zero.";
   };
@@ -583,10 +585,12 @@
     allow = "etc-write";
   };
   "omarchy-refresh-plymouth" = {
+    edge = "absent"; # quattro d019047 removed it (#1985)
     class = "replace";
     reason = "Upstream copies its theme into /usr/share/plymouth/themes with sudo and runs mkinitcpio. boot.plymouth.themePackages already puts it in the initrd, so this says so rather than failing on a cp.";
   };
   "omarchy-refresh-sddm" = {
+    edge = "absent"; # quattro d019047 removed it (#1985)
     class = "replace";
     reason = "Upstream removes and re-copies the theme into /usr/share/sddm/themes with sudo. It ships inside the package at share/sddm/themes/omarchy and services.displayManager.sddm.theme already names it.";
   };

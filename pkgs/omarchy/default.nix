@@ -1109,6 +1109,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       name=$(basename "$replacement")
                       target=$out/share/omarchy/bin/$name
                       if [ ! -e "$target" ] && ! grep -q '^# nixarchy:new' "$replacement"; then
+                        # Quattro d019047 removed these with Plymouth and SDDM; only a pin with its splash skips them (#1985).
+                        case $name in
+                          omarchy-plymouth-current | omarchy-plymouth-set | omarchy-refresh-plymouth | omarchy-refresh-sddm)
+                            if [ -d ${src}/default/splash ]; then continue; fi
+                            ;;
+                        esac
                         echo "nix-bin/$name replaces nothing in this Omarchy version" >&2
                         exit 1
                       fi

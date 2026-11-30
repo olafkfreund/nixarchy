@@ -53,7 +53,7 @@ in
 
         # lowPrio: a user's own copy wins any binary it shares (#1167).
         environment.systemPackages = [
-          (lib.lowPrio (pkgs.extend inputs.self.overlays.default).nixarchy-apps.omarchy-local-ai)
+          (lib.lowPrio (inputs.self.lib.overlayPkgs pkgs).nixarchy-apps.omarchy-local-ai)
         ];
 
         hardware.nvidia-container-toolkit.enable = lib.mkIf nvidiaDeclared (lib.mkDefault true);

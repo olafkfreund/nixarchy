@@ -12,6 +12,8 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
+  # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
+  nixarchyPkgs = inputs.self.lib.overlayPkgs pkgs;
 
   # Why: modules/AGENTS.md#what-omarchy-path-points-at-and-the-source-of-ever
   omarchyPath = osConfig.programs.nixarchy.tree or "${cfg.package}/share/omarchy";
@@ -102,8 +104,8 @@ let
   # QML_IMPORT_PATH line: pkgs here carries no nixarchy overlay of its own
   # (modules/services/default.nix says why), so a plain `pkgs.owe` would fail
   # to resolve.
-  owe = (pkgs.extend inputs.self.overlays.default).nixarchy-apps.owe;
-  greeterSync = (pkgs.extend inputs.self.overlays.default).nixarchy-greeter-sync;
+  owe = nixarchyPkgs.nixarchy-apps.owe;
+  greeterSync = nixarchyPkgs.nixarchy-greeter-sync;
 
   aiMirrorConfig =
     args:
@@ -350,7 +352,7 @@ let
   # nixpkgs, and a second copy of anything in home.packages is a buildEnv
   # collision. This one carries no dependencies, but the rule is the rule and
   # the next person copying this line will be packaging something that does.
-  omarchyNvimConfig = (pkgs.extend inputs.self.overlays.default).omarchy-nvim-config;
+  omarchyNvimConfig = nixarchyPkgs.omarchy-nvim-config;
 
   # The GitLab pipelines panel as nixarchy installs it (#770): upstream's copy
   # plus `menu.managed`, which tells its menu.py that nixarchy owns the rows,
@@ -648,8 +650,8 @@ in
       # copy of packages you may already have. home.packages is exactly where
       # that surfaces -- buildEnv refuses a profile holding two builds of the
       # same tesseract, and says so in a way that looks like a nix bug.
-      default = (pkgs.extend inputs.self.overlays.default).omarchy;
-      defaultText = lib.literalExpression "(pkgs.extend nixarchy.overlays.default).omarchy";
+      default = nixarchyPkgs.omarchy;
+      defaultText = lib.literalExpression "(nixarchy.lib.overlayPkgs pkgs).omarchy";
       description = "The vendored Omarchy tree providing OMARCHY_PATH.";
     };
 
@@ -1515,7 +1517,7 @@ in
           PartOf = [ "graphical-session.target" ];
         };
         Service = {
-          ExecStart = "${(pkgs.extend inputs.self.overlays.default).nixarchy-location}/bin/nixarchy-location watch";
+          ExecStart = "${nixarchyPkgs.nixarchy-location}/bin/nixarchy-location watch";
           Restart = "on-failure";
           RestartSec = 30;
         };

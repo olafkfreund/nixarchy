@@ -10,7 +10,8 @@ let
   cfg = config.programs.nixarchy;
   sddmOn = cfg.displayManager && cfg.displayManagerBackend == "sddm";
   greeterThemeOn = cfg.displayManager && cfg.greeterThemeUser != null;
-  greeterPkgs = pkgs.extend inputs.self.overlays.default;
+  # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
+  nixarchyPkgs = inputs.self.lib.overlayPkgs pkgs;
 
   filteredBrowserPolicy =
     name: source:
@@ -470,8 +471,8 @@ in
     package = lib.mkOption {
       type = lib.types.package;
       # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
-      default = (pkgs.extend inputs.self.overlays.default).omarchy;
-      defaultText = lib.literalExpression "pkgs.extend nixarchy.overlays.default).omarchy";
+      default = nixarchyPkgs.omarchy;
+      defaultText = lib.literalExpression "(nixarchy.lib.overlayPkgs pkgs).omarchy";
       description = "The vendored Omarchy tree providing OMARCHY_PATH.";
     };
 
@@ -1666,7 +1667,7 @@ in
 
                   # install/omarchy-base.packages names it (omacom/omarchy#14712).
                   # Not in nixpkgs, and this module's pkgs has no overlay of ours.
-                  inherit (pkgs.extend inputs.self.overlays.default) gliff;
+                  inherit (nixarchyPkgs) gliff;
                 }
                 # Only what the pin still installs: moonlight-qt left the preinstalls
                 # and sushi left base.packages when Files replaced Nautilus.
@@ -1678,7 +1679,7 @@ in
             )
           )
         )
-        ++ lib.optional greeterThemeOn (lib.lowPrio greeterPkgs.nixarchy-greeter-sync);
+        ++ lib.optional greeterThemeOn (lib.lowPrio nixarchyPkgs.nixarchy-greeter-sync);
     };
 
     # install/config/*.sh and install/config/enable-services.sh, expressed as
@@ -2069,7 +2070,7 @@ in
             Type = "oneshot";
             User = "nixarchy-greeter";
             Group = "nixarchy-greeter";
-            ExecStart = "${greeterPkgs.nixarchy-greeter-publish}/bin/nixarchy-greeter-publish";
+            ExecStart = "${nixarchyPkgs.nixarchy-greeter-publish}/bin/nixarchy-greeter-publish";
             TimeoutStartSec = 300;
             ProtectSystem = "strict";
             ProtectHome = true;
@@ -2549,7 +2550,7 @@ in
     # that sets QML_IMPORT_PATH -- a user's own module, or a future nixarchy
     # one -- is appended to rather than overwritten by this one definition.
     environment.sessionVariables.QML_IMPORT_PATH = lib.mkIf cfg.owe.enable [
-      "${(pkgs.extend inputs.self.overlays.default).nixarchy-apps.owe}/${pkgs.qt6.qtbase.qtQmlPrefix}"
+      "${nixarchyPkgs.nixarchy-apps.owe}/${pkgs.qt6.qtbase.qtQmlPrefix}"
     ];
 
     # Hyprland sets QT_QPA_PLATFORMTHEME=qtengine; Qt finds that platform-theme

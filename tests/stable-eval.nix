@@ -1,6 +1,7 @@
 {
   inputs,
   pkgs,
+  stableInputs,
   stableVm,
 }:
 # This flake still evaluates against stable nixpkgs (#527).
@@ -43,6 +44,11 @@
 let
   inherit (pkgs) lib;
 
+  overlaySemantics = import ./overlay-semantics.nix {
+    inputs = stableInputs;
+    system = stableVm.pkgs.stdenv.hostPlatform.system;
+  };
+
   cfg = stableVm.config;
 
   # The evaluation itself. `unsafeDiscardStringContext` on purpose: the point
@@ -71,6 +77,8 @@ let
   herdrInstalled =
     homes != [ ] && lib.all (home: lib.any (p: lib.getName p == "herdr") home.home.packages) homes;
 in
+assert overlaySemantics.systemProof;
+assert overlaySemantics.homeProof;
 pkgs.runCommand "nixarchy-stable-eval"
   {
     inherit toplevel release;

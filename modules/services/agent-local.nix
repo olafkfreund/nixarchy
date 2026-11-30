@@ -1,12 +1,10 @@
 # Omarchy's local model runner (omacom/omarchy-local-ai): rootless Podman
 # containers that need the GPU, a raised memlock limit and, on NVIDIA, a CDI
-# spec. Bundled because none of that is one upstream line. Takes `inputs` for
-# the same reason microvm.nix does: the engine package comes from the overlay.
-inputs:
+# spec. Bundled because none of that is one upstream line.
 {
   config,
   lib,
-  pkgs,
+  nixarchyPkgs,
   ...
 }:
 let
@@ -53,7 +51,7 @@ in
 
         # lowPrio: a user's own copy wins any binary it shares (#1167).
         environment.systemPackages = [
-          (lib.lowPrio (inputs.self.lib.overlayPkgs pkgs).nixarchy-apps.omarchy-local-ai)
+          (lib.lowPrio nixarchyPkgs.nixarchy-apps.omarchy-local-ai)
         ];
 
         hardware.nvidia-container-toolkit.enable = lib.mkIf nvidiaDeclared (lib.mkDefault true);

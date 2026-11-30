@@ -3,6 +3,7 @@ inputs:
   config,
   options,
   lib,
+  nixarchyPkgs,
   pkgs,
   ...
 }:
@@ -10,8 +11,6 @@ let
   cfg = config.programs.nixarchy;
   sddmOn = cfg.displayManager && cfg.displayManagerBackend == "sddm";
   greeterThemeOn = cfg.displayManager && cfg.greeterThemeUser != null;
-  # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
-  nixarchyPkgs = inputs.self.lib.overlayPkgs pkgs;
 
   filteredBrowserPolicy =
     name: source:
@@ -380,6 +379,8 @@ in
   _file = ./nixos.nix;
 
   imports = [
+    # Keep the shared argument lazy and outside the feature gates.
+    { _module.args.nixarchyPkgs = inputs.self.lib.overlayPkgs pkgs; }
     inputs.home-manager.nixosModules.home-manager
     inputs.nixarchy-omatheme.nixosModules.default
     (import ./apps.nix inputs)

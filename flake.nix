@@ -1822,21 +1822,8 @@
       # lint fails the build at three, and adding mkUserIso was the third.
       lib = {
 
-        # Apply nixarchy's overlay onto a consumer's `pkgs` without running
-        # `pkgs.extend`, which re-instantiates the full nixpkgs fixpoint on
-        # every call. Keeps Mode A's guarantee (no global `nixpkgs.overlays`)
-        # while sharing already-evaluated thunks from `pkgs`.
         # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
-        overlayPkgs =
-          pkgs:
-          pkgs.lib.fix (
-            final:
-            pkgs
-            // {
-              callPackage = pkgs.lib.callPackageWith final;
-            }
-            // self.overlays.default final pkgs
-          );
+        overlayPkgs = pkgs: pkgs.extend self.overlays.default;
 
         # Every flake in `flakes`, and every input of theirs, transitively, as
         # unique store paths. Not the top-level inputs: hyprland does not follow
@@ -2416,7 +2403,7 @@
           };
 
           stable-eval = import ./tests/stable-eval.nix {
-            inherit inputs stableVm;
+            inherit inputs stableInputs stableVm;
             pkgs = pkgsFor.${system};
           };
 

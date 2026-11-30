@@ -146,20 +146,15 @@ buildEnv refuse the profile --
 you notice the hashes differ. Found by building a real config that had
 tesseract of its own.
 
-Do not use `(pkgs.extend inputs.self.overlays.default).<name>` inside
-modules. `pkgs.extend` re-evaluates the entire nixpkgs fixpoint on every
-call, and Nix does not memoise separate calls across modules or lines:
-calling it inline across `nixos.nix`, `apps.nix`, `home.nix`, and
-`agent-local.nix` instantiated over a dozen separate nixpkgs fixpoints
-per evaluation, repeatedly re-evaluating `writeShellApplication`
-(`shellcheck` + GHC/Hadrian) and `owe` (ffmpeg/mpv/Qt6).
-`inputs.self.lib.overlayPkgs pkgs` uses `pkgs.lib.fix (final: pkgs //
-{ callPackage = pkgs.lib.callPackageWith final; } //
-self.overlays.default final pkgs)` instead: it still never mutates
-`nixpkgs.overlays` (preserving Mode A), produces identical derivations,
-and reuses every already-evaluated thunk from `pkgs`. `options-system`
-and `options-home` assert that evaluating the NixOS and Home Manager
-modules never calls `pkgs.extend`.
+`inputs.self.lib.overlayPkgs pkgs` calls the consumer's `pkgs.extend` so
+dependencies on `final`, custom `callPackage` wrappers, and `newScope` see
+the extended package set. Each call recomputes the Nixpkgs fixpoint.
+`nixos.nix` defines one lazy `_module.args.nixarchyPkgs` outside its feature
+gates, shared by the NixOS module, apps, and the local-agent service. Home
+Manager extends its own `pkgs` once per configuration, including standalone
+and per-user package sets. Global `nixpkgs.overlays` remains consumer-owned.
+`options-system`, `options-home`, and `stable-eval` check consumer overlay
+behavior against `pkgs.extend`.
 
 <a id="most-of-what-the-install-menu-offers-is-unfree"></a>
 

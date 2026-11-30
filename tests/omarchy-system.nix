@@ -76,6 +76,11 @@ pkgs.runCommand "nixarchy-omarchy-system"
     if before omarchy-hyprland-window-close-all "uwsm stop"; then pass "logout closes windows, then stops the session"
     else fail "logout closes windows, then stops the session" "$(paste -sd'|' "$calls")"; fi
 
+    systemStubs=$stubs
+    systemPath=$PATH
+    stubs=$TMPDIR/browser-stubs
+    mkdir -p "$stubs"
+    export PATH=$stubs:$PATH
     for n in sudo pkexec script omarchy-refresh-applications omarchy-refresh-pacman \
       omarchy-pkg-add omarchy-runs-browser gum pkill; do
       printf '#!%s\necho "%s $*" >> "%s"\nexit %s\n' \
@@ -170,6 +175,9 @@ pkgs.runCommand "nixarchy-omarchy-system"
         fail "Claude sign-in selects the account and installs its launcher without extension setup" "rc=$rc $output $(paste -sd'|' "$calls")"
       fi
     ''}
+
+    stubs=$systemStubs
+    export PATH=$systemPath
 
     ${lib.optionalString isEdge ''
       STUB_FW_NO=1 run firmware; rc=$?

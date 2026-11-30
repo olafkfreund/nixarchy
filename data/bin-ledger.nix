@@ -26,7 +26,6 @@
 #             pkgs/omarchy/default.nix
 #   replace   a file in pkgs/omarchy/nix-bin with an upstream name
 #   new       a file in pkgs/omarchy/nix-bin with no upstream counterpart
-#   drop      an upstream command omitted from the deployed bin tree
 #   shim      pacman, from pacman-shim.sh
 #
 # The diff-based derivation is strictly stronger than grepping for

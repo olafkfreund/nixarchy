@@ -2372,9 +2372,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           '  omarchy-restart-browser --force && exit 0' \
           'fi' "" 'echo "Restart your browser to load the extension."')" ""
       printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why browser prewarming is disabled' \
+        '# omarchy:args=[--quiet|--force]' \
         'echo "Browser prewarming is disabled on NixOS." >&2' \
         > "$tree/bin/omarchy-restart-browser"
-      cp "$tree/bin/omarchy-restart-browser" "$tree/bin/omarchy-launch-browser-prewarm"
+      printf '%s\n' '#!/bin/bash' '# omarchy:hidden=true' \
+        'echo "Browser prewarming is disabled on NixOS." >&2' \
+        > "$tree/bin/omarchy-launch-browser-prewarm"
     ''
     + ''
       # Package the quattro greetd greeter assets and entry point (#1991).

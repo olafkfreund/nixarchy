@@ -3,6 +3,7 @@
 # .github/scripts/check-menu-actions.py. A `hidden:` row must have when = false;
 # any other reason must still reach a hazard, or the entry is stale. `pending`
 # is temporary: Part 4 of the series forbids it.
+{ lib, omarchy }:
 {
   "agent.make.app" = {
     reason = "unreached: omarchy-agent-make starts the default agent through omarchy-agent, which calls omarchy-agent-local only for status and overlay, never share (the branch that sets up sshd); the OpenClaw user unit starts only when OpenClaw is the default agent, as for the agent.harness rows";
@@ -333,4 +334,10 @@
     edge = "absent";
   };
   "update.process.shell" = "session: restarts the user's shell unit";
+}
+// lib.optionalAttrs (builtins.pathExists "${omarchy}/bin/omarchy-region-set") {
+  "learn.omarchy" =
+    "session: opening the manual as a web app can restart the user's shell and reload that desktop session";
+  "setup.region.formats" =
+    "session: restarts the user's shell to apply their selected regional formats";
 }

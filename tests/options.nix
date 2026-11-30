@@ -2190,7 +2190,12 @@ let
     };
 
     displayManager = {
-      on = (configWith { displayManager = true; }).services.displayManager.sddm.enable;
+      on =
+        let
+          sddm = (configWith { displayManager = true; }).services.displayManager.sddm;
+          hasSddm = builtins.pathExists "${inputs.omarchy}/default/sddm";
+        in
+        sddm.enable == hasSddm && (sddm.theme == "omarchy") == hasSddm;
       off = (configWith { displayManager = false; }).services.displayManager.sddm.enable;
     };
 

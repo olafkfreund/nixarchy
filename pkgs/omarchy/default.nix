@@ -138,6 +138,7 @@
 let
   isQuattro = import ./is-quattro.nix lib;
   isEdge = isQuattro version;
+  hasSddm = builtins.pathExists "${src}/default/sddm";
   # Derived from the pinned source, so one line holds under both Omarchy pins
   # (v4.5.0 ships Evince and no qtengine). `src` is a flake input path: no IFD.
   basePackages = builtins.filter (l: l != "" && !(lib.hasPrefix "#" l)) (
@@ -1684,15 +1685,19 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail 'ScriptFile=/usr/share/plymouth/themes/omarchy/omarchy.script' \
                       'ScriptFile=/etc/plymouth/themes/omarchy/omarchy.script'
 
-                    install -d $out/share/sddm/themes
-                    cp -r ${src}/default/sddm/omarchy $out/share/sddm/themes/omarchy
-                    # cp from the store carries the store's read-only bits across, and the
-                    # wordmark below is written over one of these files.
-                    chmod -R u+w $out/share/sddm/themes/omarchy
+                    ${lib.optionalString hasSddm ''
+                      install -d $out/share/sddm/themes
+                      cp -r ${src}/default/sddm/omarchy $out/share/sddm/themes/omarchy
+                      # cp from the store carries the store's read-only bits across, and the
+                      # wordmark below is written over one of these files.
+                      chmod -R u+w $out/share/sddm/themes/omarchy
 
-                    # Nothing seeds /var/lib/sddm/state.conf, so lastUser is "" without this.
-                    # Why: pkgs/AGENTS.md#sddm-lastuser-is-seeded-in-main-qml
-                    substituteInPlace $out/share/sddm/themes/omarchy/Main.qml       --replace-fail         'property string currentUser: userModel.lastUser'         'property string currentUser: userModel.lastUser || userModel.data(userModel.index(0, 0), Qt.UserRole + 1) || ""'
+                      # Nothing seeds /var/lib/sddm/state.conf, so lastUser is "" without this.
+                      # Why: pkgs/AGENTS.md#sddm-lastuser-is-seeded-in-main-qml
+                      substituteInPlace $out/share/sddm/themes/omarchy/Main.qml \
+                        --replace-fail 'property string currentUser: userModel.lastUser' \
+                        'property string currentUser: userModel.lastUser || userModel.data(userModel.index(0, 0), Qt.UserRole + 1) || ""'
+                    ''}
 
                     # Omarchy's shell for zsh. Upstream has a bash rc chain and nothing else,
                     # so a zsh user got none of the aliases or functions the manual documents.
@@ -1730,7 +1735,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # one-cell beveled corners. Deriving it means the wordmark still matches
                     # after an Omarchy bump instead of drifting into a lookalike.
                     python3 ${./nixarchy-logo.py} ${src}/logo.svg nixarchy-logo.svg
-                    magick -background none nixarchy-logo.svg -resize 800x       -fill '#a8cd76' -colorize 100       $out/share/sddm/themes/omarchy/logo.png
+                    ${lib.optionalString hasSddm ''
+                      magick -background none nixarchy-logo.svg -resize 800x       -fill '#a8cd76' -colorize 100       $out/share/sddm/themes/omarchy/logo.png
+                    ''}
 
                     # The same wordmark on the boot splash. Plymouth is what draws the
                     # screen you type a LUKS passphrase into, so leaving it upstream's
@@ -1907,7 +1914,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # The greeter's own compositor config, referenced by upstream's
                     # 10-wayland.conf. Nothing in the theme reaches outside its directory, so
                     # this is the only companion file it needs.
-                    install -Dm644 ${src}/default/sddm/hyprland.lua $out/share/sddm/hyprland.lua
+                    ${lib.optionalString hasSddm ''
+                      install -Dm644 ${src}/default/sddm/hyprland.lua $out/share/sddm/hyprland.lua
+                    ''}
 
                     # Say when the machine is rebuilding.
                     #
@@ -2269,7 +2278,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     runHook postInstall
   '';
 
-  postInstall = ''
+  postInstall = lib.optionalString hasSddm ''
     # Why: pkgs/AGENTS.md#the-greeter-follows-the-omarchy-theme-1927
     patch -d "$out/share/sddm/themes/omarchy" -p1 --forward --fuzz=0 < ${./1927-greeter-theme.patch}
     install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"

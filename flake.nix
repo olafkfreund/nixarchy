@@ -2114,11 +2114,19 @@
           # Cheap: nothing compiles, the derivation places files.
           nixi = self.packages.${system}.nixi;
 
-          # The SDDM greeter follows the theme, through the real greeter (#1927).
-          greeter-theme = import ./tests/greeter-theme.nix {
-            inherit inputs;
-            pkgs = pkgsFor.${system};
-          };
+          # Exercise the SDDM greeter where Omarchy ships it (#1927).
+          greeter-theme =
+            if builtins.pathExists "${omarchy}/default/sddm" then
+              import ./tests/greeter-theme.nix {
+                inherit inputs;
+                pkgs = pkgsFor.${system};
+              }
+            else
+              pkgsFor.${system}.runCommand "nixarchy-no-sddm-theme" { } ''
+                test ! -e "${self.packages.${system}.omarchy}/share/sddm"
+                test ! -e "${self.packages.${system}.omarchy}/share/omarchy/default/sddm"
+                touch "$out"
+              '';
           # A real login and mapped app window; the update job selects the bumped GUI apps (#1943).
           update-launch-vm = import ./tests/update-launch-vm.nix {
             inherit inputs;

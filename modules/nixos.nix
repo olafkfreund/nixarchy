@@ -8,6 +8,7 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
+  hasSddm = builtins.pathExists "${inputs.omarchy}/default/sddm";
   greeterThemeOn = cfg.displayManager && cfg.greeterThemeUser != null;
   greeterPkgs = pkgs.extend inputs.self.overlays.default;
 
@@ -1704,7 +1705,7 @@ in
       # See programs.nixarchy.displayManager for why this is an option of our
       # own rather than a look at whether another greeter is already enabled.
       displayManager.sddm = {
-        enable = lib.mkIf cfg.displayManager (lib.mkDefault true);
+        enable = lib.mkIf (cfg.displayManager && hasSddm) (lib.mkDefault true);
         wayland.enable = lib.mkDefault true;
 
         # etc/sddm.conf.d/10-theme.conf. The theme itself rides in the package
@@ -1712,7 +1713,7 @@ in
         # paths linked into the system profile, so naming it here is enough.
         # Without this SDDM uses its own stock theme -- a blue gradient with a
         # placeholder avatar -- as the first screen of an Omarchy machine.
-        theme = lib.mkDefault "omarchy";
+        theme = lib.mkIf hasSddm (lib.mkDefault "omarchy");
       };
 
       # Left at mkDefault true rather than derived from services.pulseaudio:

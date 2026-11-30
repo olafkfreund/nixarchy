@@ -4,6 +4,7 @@
   names ? [ "omacut" ],
 }:
 let
+  hasSddm = builtins.pathExists "${inputs.omarchy}/default/sddm";
   table = builtins.fromJSON (builtins.readFile ../data/update-launch.json);
   system = pkgs.stdenv.hostPlatform.system;
   apps = map (
@@ -33,12 +34,15 @@ pkgs.testers.runNixOSTest {
       ];
       programs.nixarchy = {
         enable = true;
+        user = lib.mkIf (!hasSddm) "omarchy";
         greeterThemeUser = "omarchy";
         flake = "/etc/nixos";
       };
-      services.displayManager.sddm.wayland.compositorCommand = lib.mkForce (
-        "${config.programs.hyprland.package}/bin/Hyprland --config "
-        + "${config.programs.nixarchy.package}/share/omarchy/default/sddm/hyprland.lua"
+      services.displayManager.sddm.wayland.compositorCommand = lib.mkIf hasSddm (
+        lib.mkForce (
+          "${config.programs.hyprland.package}/bin/Hyprland --config "
+          + "${config.programs.nixarchy.package}/share/omarchy/default/sddm/hyprland.lua"
+        )
       );
       boot.plymouth.enable = lib.mkForce false;
       environment.sessionVariables.WLR_RENDERER_ALLOW_SOFTWARE = "1";
@@ -100,7 +104,7 @@ pkgs.testers.runNixOSTest {
     assert drawn, "the greeter never drew anything in 40s"
     # A key sent before the greeter reads input is lost (tests/keyboard-boot.nix), and one
     # lost password waited out the whole 900 s on a slow hosted runner: retype until it lands.
-    authed = "out=$(journalctl -b -u display-manager --no-pager); grep -q 'Authentication for user .*omarchy.* successful' <<<\"$out\""
+    authed = "loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" {found=1} END {exit !found}'"
     def typed_in():
         for _ in range(20):
             if machine.execute(authed)[0] == 0:
@@ -117,7 +121,6 @@ pkgs.testers.runNixOSTest {
     else:
         raise AssertionError("the greeter never took the password in 12 tries")
     machine.wait_until_succeeds("systemctl is-active user@1000.service")
-    machine.wait_until_succeeds("loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" {found=1} END {exit !found}'")
     machine.wait_until_succeeds("test -S /run/user/1000/hypr/$(ls -t /run/user/1000/hypr | head -1)/.socket.sock", timeout=90)
 
     def desktop(command):

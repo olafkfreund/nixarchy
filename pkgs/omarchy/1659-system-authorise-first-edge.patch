@@ -9,20 +9,20 @@
 +    "${command[@]}" --when=+5s || return $?
 +  fi
 +
-   local cover_shown=0 cover_pid="" cover_ms="" osd_pid=""
-   if [[ $action != "logout" ]]; then
-     omarchy-state clear re*-required
-@@ -99,7 +104,8 @@
-     wait "$cover_pid"
-   fi
+   # Only show the OSD once the exit has taken 2 seconds, so a quick one doesn't flash it.
+   { sleep 2; omarchy-osd -i "${action/firmware/reboot}" -m "$(exit_message)" -d 0; } &
+   local osd_pid=$!
+@@ -81,7 +86,8 @@
  
+   # Proceed as soon as apps exit, with a bound for unresponsive windows.
+   timeout 2s omarchy-hyprland-window-close-all --wait
 -  if "${command[@]}"; then
 +  # A shutdown is already scheduled; only a logout runs its command here.
 +  if [[ $action != "logout" ]] || "${command[@]}"; then
      # The unit kills the delayed OSD when this script exits, so stay until the session goes down.
-     if [[ -n $osd_pid ]]; then
-       wait "$osd_pid"
-@@ -133,9 +139,17 @@
+     wait "$osd_pid"
+   else
+@@ -108,9 +114,17 @@
      notify_failure
      exit "$status"
    fi

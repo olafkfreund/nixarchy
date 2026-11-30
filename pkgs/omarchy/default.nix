@@ -139,6 +139,8 @@ let
   isQuattro = import ./is-quattro.nix lib;
   isEdge = isQuattro version;
   hasSddm = builtins.pathExists "${src}/default/sddm";
+  # Quattro 5f40bae rewrote exit_session around a cover; 745271c, the rc1 tag, did not (#1985).
+  hasExitCover = lib.hasInfix "cover_shown" (builtins.readFile "${src}/bin/omarchy-system");
   # Derived from the pinned source, so one line holds under both Omarchy pins
   # (v4.5.0 ships Evince and no qtengine). `src` is a flake input path: no IFD.
   basePackages = builtins.filter (l: l != "" && !(lib.hasPrefix "#" l)) (
@@ -1256,14 +1258,16 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       # Menu and uwsm launches do not source the shell rc; the column-0 branch is the final launch.
                       substituteInPlace "$out/share/omarchy/bin/omarchy-agent" \
                         --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
-                        --replace-fail "
-                      if [[ \$inline == \"true\" ]]; then" "
-                      command=(env \"PATH=@omarchyDispatch@:\$PATH\" \"\''${command[@]}\")
-                      if [[ \$inline == \"true\" ]]; then"
+                        --replace-fail $'\nif [[ $inline == "true" ]]; then' $'\ncommand=(env "PATH=@omarchyDispatch@:$PATH" "''${command[@]}")\nif [[ $inline == "true" ]]; then'
                     ''}
                     # Why: pkgs/AGENTS.md#power-actions-authorise-before-closing-windows-1659
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${
-                      if isEdge then ./1659-system-authorise-first-edge.patch else ./1659-system-authorise-first.patch
+                      if hasExitCover then
+                        ./1659-system-authorise-first-cover.patch
+                      else if isEdge then
+                        ./1659-system-authorise-first-edge.patch
+                      else
+                        ./1659-system-authorise-first.patch
                     }
                     # New quattro keeps only mise-work.sh, which creates Work directories.
                     rm -f $out/share/omarchy/install/user/mise.sh

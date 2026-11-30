@@ -539,6 +539,10 @@ in
         guess which one logs into Omarchy -- so leaving this unset simply skips
         that step rather than picking someone.
 
+        It is required when `displayManagerBackend` is `"greetd"`, which is the
+        default on an Omarchy pin that no longer ships SDDM: greetd signs this
+        account in. Set `displayManagerBackend = "sddm"` to keep SDDM instead.
+
         `browserThemeUser` is deliberately *not* inherited from this. Naming
         the desktop user should not also hand them the browsers' policy
         directories, which on a shared machine means policy for everyone; set

@@ -96,7 +96,7 @@ in
     assertions = [
       {
         assertion = normalUser cfg.user;
-        message = "Nixarchy greetd requires programs.nixarchy.user to name a declared normal local account.";
+        message = "Nixarchy greetd requires programs.nixarchy.user to name a declared normal local account. Set it, or set programs.nixarchy.displayManagerBackend = \"sddm\" to keep SDDM.";
       }
       {
         assertion = !autoLogin.enable || normalUser autoLogin.user;

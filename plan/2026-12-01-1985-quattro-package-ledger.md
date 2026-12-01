@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 1985
 spec: spec/2026-12-01-1985-quattro-package-ledger.md
 coders:

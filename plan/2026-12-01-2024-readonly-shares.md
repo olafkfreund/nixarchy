@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2024
 spec: spec/2026-12-01-2024-readonly-shares.md
 coders:

@@ -681,6 +681,182 @@ pkgs.runCommand "nixarchy-microvm-template"
     vm=${nixarchyVm}/bin/nixarchy-vm
     vmdir=$XDG_STATE_HOME/nixarchy/microvm
 
+    echo "== nixarchy vm: leading subcommand help =="
+    export cli_calls=$PWD/cli-runtime.log
+    nix() { echo nix >> "$cli_calls"; return 99; }
+    systemd-run() { echo systemd-run >> "$cli_calls"; return 99; }
+    dtach() { echo dtach >> "$cli_calls"; return 99; }
+    systemctl() { echo systemctl >> "$cli_calls"; echo inactive; }
+    flock() { echo flock >> "$cli_calls"; command flock "$@"; }
+    export -f nix systemd-run dtach systemctl flock
+    for op in templates list create run console set-template stop rm; do
+      for flag in --help -h; do
+        export XDG_STATE_HOME="$PWD/help-$op-$flag"
+        : > "$cli_calls"
+        if ! "$vm" "$op" "$flag" > cli.log 2>&1 ||
+          ! grep -q "^usage: nixarchy vm $op " cli.log ||
+          [ -e "$XDG_STATE_HOME" ] || [ -s "$cli_calls" ]; then
+          echo "CLI help: '$op $flag' did not print usage successfully without side effects" >&2
+          cat cli.log "$cli_calls" >&2
+          fail=1
+        fi
+      done
+    done
+
+    expect_name_error() {
+      if "$vm" "$@" > cli.log 2>&1 ||
+        ! grep -qF 'begin with an ASCII letter' cli.log ||
+        ! grep -qF "ASCII letters, digits, '-' or '_'" cli.log; then
+        printf 'CLI name validation: expected a name error for %s\n' "$*" >&2
+        cat cli.log >&2
+        fail=1
+      fi
+    }
+
+    echo "== nixarchy vm: name validation and operand delimiters =="
+    export XDG_STATE_HOME="$PWD/invalid-name-state"
+    mkdir -p "$XDG_STATE_HOME/nixarchy/microvm"
+    for name in -invalid 2invalid ../invalid; do
+      expect_name_error create "$name"
+      if [ -e "$XDG_STATE_HOME/nixarchy/microvm/$name" ]; then
+        echo "CLI name validation: create wrote a directory for '$name'" >&2
+        fail=1
+      fi
+    done
+
+    export XDG_STATE_HOME="$PWD/delimiter-state"
+    delimiter_dir="$XDG_STATE_HOME/nixarchy/microvm"
+    if ! "$vm" create -- Delimited_1 > cli.log 2>&1 ||
+      [ "$(cat "$delimiter_dir/Delimited_1/template" 2>/dev/null || true)" != shell ]; then
+      echo "CLI delimiter: 'create -- NAME' did not create the default shell guest" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+    if "$vm" create -- surplus --template persistent > cli.log 2>&1 ||
+      [ -e "$delimiter_dir/surplus" ]; then
+      echo "CLI delimiter: create accepted surplus operands after '--'" >&2
+      fail=1
+    fi
+    if ! "$vm" create swap --template persistent > cli.log 2>&1 ||
+      [ "$(cat "$delimiter_dir/swap/template" 2>/dev/null || true)" != persistent ]; then
+      echo "CLI options: 'create NAME --template persistent' did not select persistent" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+    if ! "$vm" set-template -- swap shell > cli.log 2>&1 ||
+      [ "$(cat "$delimiter_dir/swap/template" 2>/dev/null || true)" != shell ]; then
+      echo "CLI delimiter: 'set-template -- NAME TEMPLATE' did not use the template operand" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+    before=$(cat "$delimiter_dir/swap/template" 2>/dev/null || true)
+    if "$vm" set-template -- swap podman --keep-volumes > cli.log 2>&1 ||
+      [ "$(cat "$delimiter_dir/swap/template" 2>/dev/null || true)" != "$before" ]; then
+      echo "CLI delimiter: set-template accepted surplus operands after '--' or changed the template" >&2
+      fail=1
+    fi
+
+    echo "== nixarchy vm: explicit legacy cleanup =="
+    export XDG_STATE_HOME="$PWD/legacy-name-state"
+    legacy_root="$XDG_STATE_HOME/nixarchy/microvm"
+    legacy_dir="$legacy_root/-legacy"
+    seed_legacy() {
+      mkdir -p "$1/current/bin"
+      printf 'shell\n' > "$1/template"
+      cat > "$1/current/bin/microvm-shutdown" <<'SHUTDOWN'
+    #!${pkgs.bash}/bin/bash
+    printf 'shutdown %s\n' "$PWD" >> "$cli_calls"
+    SHUTDOWN
+      cat > "$1/current/bin/microvm-run" <<'PREBUILT'
+    #!${pkgs.bash}/bin/bash
+    printf 'runner %s\n' "$PWD" >> "$cli_calls"
+    PREBUILT
+      chmod +x "$1/current/bin/"*
+    }
+    seed_legacy "$legacy_dir"
+    seed_legacy "$legacy_root/--help"
+    mkdir -p "$legacy_root/neighbor"
+    : > "$cli_calls"
+    expect_name_error stop -legacy
+    expect_name_error rm -legacy
+    if [ ! -d "$legacy_dir" ] || [ -s "$cli_calls" ]; then
+      echo "CLI legacy cleanup: implicit stop or removal touched the guest" >&2
+      fail=1
+      seed_legacy "$legacy_dir"
+    fi
+
+    : > "$cli_calls"
+    expect_name_error create -- -legacy
+    expect_name_error run -- -legacy
+    expect_name_error run --detach -- -legacy
+    expect_name_error run --prebuilt -- -legacy
+    expect_name_error console -- -legacy
+    expect_name_error set-template -- -legacy persistent
+    expect_name_error run -- --detach
+    expect_name_error run --detach --help
+    expect_name_error run --prebuilt -h
+    if [ -s "$cli_calls" ]; then
+      echo "CLI name validation: a rejected name reached a runtime command" >&2
+      cat "$cli_calls" >&2
+      fail=1
+    fi
+
+    exec 7>"$legacy_dir/.lock"
+    if ! command flock -n 7; then
+      echo "CLI legacy cleanup: could not hold the fixture guest's lock" >&2
+      fail=1
+    fi
+    if "$vm" rm -- -legacy 7>&- > cli.log 2>&1 ||
+      ! grep -qF 'already running' cli.log || [ ! -d "$legacy_dir" ]; then
+      echo "CLI legacy cleanup: explicit removal did not honor the guest lock" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+    if ! "$vm" stop -- -legacy 7>&- > cli.log 2>&1 ||
+      ! grep -qxF "shutdown $legacy_dir" "$cli_calls"; then
+      echo "CLI legacy cleanup: explicit stop did not reach the guest's current shutdown command" >&2
+      cat cli.log "$cli_calls" >&2
+      fail=1
+    fi
+    exec 7>&-
+    if ! "$vm" rm -- -legacy > cli.log 2>&1 || [ -e "$legacy_dir" ] ||
+      [ ! -d "$legacy_root/--help" ] || [ ! -d "$legacy_root/neighbor" ]; then
+      echo "CLI legacy cleanup: explicit removal did not delete only the selected guest" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+    if ! "$vm" stop -- --help > cli.log 2>&1 ||
+      ! grep -qxF "shutdown $legacy_root/--help" "$cli_calls"; then
+      echo "CLI legacy cleanup: explicit stop did not treat --help as a literal name" >&2
+      cat cli.log "$cli_calls" >&2
+      fail=1
+    fi
+    if ! "$vm" rm -- --help > cli.log 2>&1 ||
+      [ -e "$legacy_root/--help" ] || [ ! -d "$legacy_root/neighbor" ]; then
+      echo "CLI legacy cleanup: explicit removal did not remove the literal --help guest" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+
+    echo "== nixarchy vm: invalid escaped paths =="
+    export XDG_STATE_HOME="$PWD/invalid-escaped-state"
+    mkdir -p "$XDG_STATE_HOME/nixarchy/"{microvm,neighbor}
+    : > "$cli_calls"
+    for op in stop rm; do
+      for name in . .. ../neighbor 'bad/name' "" 'bad+name'; do
+        expect_name_error "$op" -- "$name"
+      done
+    done
+    if [ ! -d "$XDG_STATE_HOME/nixarchy/microvm" ] ||
+      [ ! -d "$XDG_STATE_HOME/nixarchy/neighbor" ] || [ -s "$cli_calls" ]; then
+      echo "CLI escaped paths: a rejected name touched fixture state or reached a runtime command" >&2
+      cat "$cli_calls" >&2
+      fail=1
+    fi
+    unset -f nix systemd-run dtach systemctl flock
+    unset cli_calls
+    export XDG_STATE_HOME=$HOME/.local/state
+
     # (a) No VMs is an empty array, not the text line.
     got=$($vm list --json 2>&1 || true)
     if ! printf '%s' "$got" | jq -e 'type == "array" and length == 0' > /dev/null 2>&1; then

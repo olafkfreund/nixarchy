@@ -170,7 +170,7 @@ writeShellApplication {
         # lock. The lock cannot be handed to it (systemd-run inherits no fd),
         # so the unit itself covers that gap for everything that refuses.
         unit_busy() {
-          case "$(systemctl --user is-active "nixarchy-vm-$(basename "$1")" 2>/dev/null)" in
+          case "$(systemctl --user is-active "nixarchy-vm-$(basename -- "$1")" 2>/dev/null)" in
             active|activating|reloading) return 0 ;;
           esac
           return 1
@@ -214,16 +214,18 @@ writeShellApplication {
         }
 
         validate_name() {
+          local LC_ALL=C
           case "$1" in
-            *[!a-zA-Z0-9_-]*|"")
-              echo "nixarchy-vm: name must be letters, digits, '-' or '_'." >&2
-              exit 1
-              ;;
+            *[!a-zA-Z0-9_-]*|"") ;;
+            [a-zA-Z]*) return 0 ;;
+            *) if [ "''${2:-}" = true ]; then return 0; fi ;;
           esac
+          echo "nixarchy-vm: name must begin with an ASCII letter and contain only ASCII letters, digits, '-' or '_'." >&2
+          exit 1
         }
 
         create_vm() {
-          name="''${1:?usage: nixarchy vm create <name> [--template t]}"
+          name="''${1?usage: nixarchy vm create <name> [--template t]}"
           shift
           template=shell
           while [ $# -gt 0 ]; do
@@ -267,7 +269,7 @@ writeShellApplication {
         }
 
         need_vm() {
-          name="''${2:?$1}"
+          name="''${2?$1}"
           validate_name "$name"
           dir="$stateDir/$name"
           if [ ! -d "$dir" ]; then
@@ -401,9 +403,9 @@ writeShellApplication {
 
         run_cmd() {
           case "''${1:-}" in
-            --detach) shift; detach_vm "$@" ;;
-            --prebuilt) shift; launch_vm "$@" ;;
-            *) run_vm "$@" ;;
+            --detach) shift; dispatch_name detach_vm 1 "$@" ;;
+            --prebuilt) shift; dispatch_name launch_vm 1 "$@" ;;
+            *) dispatch_name run_vm 1 "$@" ;;
           esac
         }
 
@@ -448,19 +450,19 @@ writeShellApplication {
         }
 
         stop_vm() {
-          name="''${1:?usage: nixarchy vm stop <name>}"
-          validate_name "$name"
+          name="''${2?usage: nixarchy vm stop <name>}"
+          validate_name "$name" "$1"
           dir="$stateDir/$name"
           if [ ! -d "$dir" ] || [ ! -e "$dir/current" ]; then
             echo "nixarchy-vm: no VM named '$name'." >&2
             exit 1
           fi
-          ( cd "$dir" && ./current/bin/microvm-shutdown )
+          ( cd -- "$dir" && ./current/bin/microvm-shutdown )
         }
 
         rm_vm() {
-          name="''${1:?usage: nixarchy vm rm <name>}"
-          validate_name "$name"
+          name="''${2?usage: nixarchy vm rm <name>}"
+          validate_name "$name" "$1"
           dir="$stateDir/$name"
           if [ ! -d "$dir" ]; then
             echo "nixarchy-vm: no VM named '$name'." >&2
@@ -469,9 +471,44 @@ writeShellApplication {
           lock_stopped_vm
           # Removing the directory removes the out-link with it, which is how the
           # GC root goes away -- there is nothing else to clean up.
-          rm -rf "$dir"
+          rm -rf -- "$dir"
           echo "Removed '$name'."
         }
+
+        dispatch_name() {
+          local handler=$1 max_operands=$2 escaped=false
+          shift 2
+          if [ "''${1:-}" = -- ]; then
+            escaped=true
+            shift
+            if [ "$#" -gt "$max_operands" ]; then
+              echo "nixarchy-vm: too many operands after '--'." >&2
+              exit 1
+            fi
+          fi
+          case "$handler" in
+            stop_vm|rm_vm) "$handler" "$escaped" "$@" ;;
+            *) "$handler" "$@" ;;
+          esac
+        }
+
+        case "''${2:-}" in
+          -h|--help)
+            case "''${1:-}" in
+              templates|list) operands='[--json]' ;;
+              create) operands='<name> [--template t]' ;;
+              run) operands='[--detach] <name>' ;;
+              console) operands='<name>' ;;
+              set-template) operands='<name> <template> [--keep-volumes]' ;;
+              stop|rm) operands='[--] <name>' ;;
+              *) operands= ;;
+            esac
+            if [ -n "$operands" ]; then
+              printf 'usage: nixarchy vm %s %s\n' "$1" "$operands"
+              exit 0
+            fi
+            ;;
+        esac
 
         case "''${1:-}" in
           # Always 0: the -tcg fallback in `variant` above means this works on
@@ -481,12 +518,12 @@ writeShellApplication {
           templates) shift; list_templates "$@" ;;
           "") list_templates ;;
           list) shift; list_vms "$@" ;;
-          create) shift; create_vm "$@" ;;
+          create) shift; dispatch_name create_vm 1 "$@" ;;
           run) shift; run_cmd "$@" ;;
-          console) shift; console_vm "$@" ;;
-          set-template) shift; set_template "$@" ;;
-          stop) shift; stop_vm "$@" ;;
-          rm) shift; rm_vm "$@" ;;
+          console) shift; dispatch_name console_vm 1 "$@" ;;
+          set-template) shift; dispatch_name set_template 2 "$@" ;;
+          stop) shift; dispatch_name stop_vm 1 "$@" ;;
+          rm) shift; dispatch_name rm_vm 1 "$@" ;;
           -h|--help|help)
             cat <<'USAGE'
     nixarchy vm -- disposable NixOS MicroVMs. No root, no rebuild.

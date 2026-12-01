@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2037
 intent: intent/2026-12-01-2037-microvm-sandbox-skill.md
 ---

@@ -12,17 +12,19 @@ let
     modules = [
       ../modules/microvm/work-slots.nix
       {
-        microvm.mem = 1024;
-        microvm.cpu = "max";
-        microvm.qemu.machineOpts = {
-          accel = "tcg";
-          acpi = "on";
-          "mem-merge" = "on";
-          pcie = "on";
-          pit = "on";
-          pic = "on";
-          rtc = "on";
-          usb = "off";
+        microvm = {
+          mem = 1024;
+          cpu = "max";
+          qemu.machineOpts = {
+            accel = "tcg";
+            acpi = "on";
+            "mem-merge" = "on";
+            pcie = "on";
+            pit = "on";
+            pic = "on";
+            rtc = "on";
+            usb = "off";
+          };
         };
 
         systemd.services.work-slot-probe = {

@@ -2,13 +2,12 @@ inputs:
 {
   config,
   lib,
+  nixarchyPkgs,
   pkgs,
   ...
 }:
 let
   cfg = config.programs.nixarchy;
-  # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
-  nixarchyPkgs = inputs.self.lib.overlayPkgs pkgs;
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib cfg.package.version;
   apps = import ../data/apps.nix;
   carried =

@@ -492,3 +492,8 @@ folded in above, and in the spec's amendment.
   #1985 edge plan. Backport `2065061a` in `tests/greetd.nix` so only
   `manager` and `manager-early` rows are excluded from the session check.
   The PAM rejection, login, and greeter assertions stay in place.
+- **Step 5 plugin check:** Hosted CI queried the plugin registry after Home
+  Manager restarted the shell and got an empty list while it was starting.
+  Backport the bounded registry wait from `9b9e1936` in `tests/plugin.nix`.
+  Require the same declarative plugin ID and disabled state and keep the
+  inotify assertion.

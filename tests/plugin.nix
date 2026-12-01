@@ -247,7 +247,7 @@ pkgs.testers.runNixOSTest rec {
     # Probes go through a file rather than su -c '...'. Nested single quotes
     # inside su -c have broken three separate probes in this repo already, and
     # the jq filters these commands carry are full of them.
-    def user(script, timeout=120, check=True):
+    def user(script, timeout=120, check=True, wait=False):
         machine.succeed(
             "cat > /tmp/probe.sh <<'PROBE_EOF'\n"
             + "export XDG_RUNTIME_DIR=/run/user/1000\n"
@@ -265,6 +265,8 @@ pkgs.testers.runNixOSTest rec {
             + "export OMARCHY_SHELL_IPC_TIMEOUT=30s\n"
             + script + "\nPROBE_EOF")
         machine.succeed("chmod 0755 /tmp/probe.sh")
+        if wait:
+            return machine.wait_until_succeeds("su omarchy -c 'bash /tmp/probe.sh'", timeout=timeout)
         run = machine.succeed if check else machine.execute
         return run("su omarchy -c 'bash /tmp/probe.sh'", timeout=timeout)
 
@@ -358,10 +360,13 @@ pkgs.testers.runNixOSTest rec {
         f"plugins directory, which reloads every plugin (#710):\n{events}")
     print("an activation that changes no plugin leaves its link alone")
 
-    seen = json.loads(user("omarchy-plugin-list --json"))
-    assert any(q["id"] == decl_id for q in seen), (
-        f"the shell did not discover the declaratively installed {decl_id}. "
-        f"It listed: {sorted(q['id'] for q in seen)}")
+    # The old shell can answer ping as it exits, and plugin-list can exit 0
+    # with an empty reply. Wait for the registry to discover the plugin.
+    seen = json.loads(user(
+        "set -o pipefail\n"
+        f"omarchy-plugin-list --json | jq -ces --arg id '{decl_id}' "
+        "'select(length == 1) | .[0] | arrays | select(any(.[]; .id == $id))'",
+        wait=True))
     print("and the shell discovered it anyway")
 
     # Declared but not enabled, which is the deliberate half of the design:

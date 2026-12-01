@@ -436,7 +436,7 @@ writeShellApplication {
           systemd-run --user --unit="nixarchy-vm-$name" --collect --quiet \
             --setenv=XDG_STATE_HOME="''${XDG_STATE_HOME:-$HOME/.local/state}" \
             -- "$(command -v dtach)" -N "$dir/console.sock" -z \
-            "$(readlink -f "$0")" run --prebuilt "$name"
+            "$(readlink -f "$0")" run --prebuilt -- "$name"
           exec 9>&-
           timeout=''${NIXARCHY_VM_DETACH_TIMEOUT:-30}
           for _ in $(seq 1 $((timeout * 5))); do
@@ -453,6 +453,7 @@ writeShellApplication {
 
         run_cmd() {
           case "''${1:-}" in
+            --) shift; run_vm "$@" ;;
             --detach) shift; [ "''${1:-}" != -- ] || shift; detach_vm "$@" ;;
             --prebuilt) shift; [ "''${1:-}" != -- ] || shift; launch_vm "$@" ;;
             *) run_vm "$@" ;;
@@ -536,8 +537,14 @@ writeShellApplication {
                 exit 0
                 ;;
             esac
+            ;;
+        esac
+        # Only where a name follows; run_cmd handles its own, after its flags.
+        case "$sub" in
+          create | console | set-template | stop | rm)
             if [ "''${2:-}" = -- ]; then
-              set -- "$sub" "''${@:3}"
+              shift 2
+              set -- "$sub" "$@"
             fi
             ;;
         esac

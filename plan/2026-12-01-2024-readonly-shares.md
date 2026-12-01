@@ -482,3 +482,16 @@ folded in above, and in the spec's amendment.
   - **The dev ids** (`uid = 1000`, group `users`) are pinned in
     `work-slots.nix`, as planned. Permanent machines need no pin: upstream's
     root virtiofsd shows host ids as they are.
+- **Step 6** (the lead), committed before step 5, which was still running:
+  - **`readme-counts.sh` needed no change.** It already says
+    "twenty-three" in every alternation, since #1847. The count moved from
+    twenty-two to twenty-three in the README, `docs/manual/ai.md`,
+    `docs/index.md` and `docs/llms.txt`, and each skill table gained a
+    `microvm-sandbox` row.
+  - **`build.yml`'s exact skill-set list** gained `microvm-sandbox`.
+  - **#2037 had not landed,** so the skill is new. It carries the "Sharing
+    folders" section, plus short "Permanent machines" and "Cleanup"
+    sections.
+  - **The manual's upgrade note** sits at the end of the on-disk layout
+    section, right before "The declarative half", next to the other
+    upgrade notes.

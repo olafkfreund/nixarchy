@@ -142,6 +142,34 @@ Every guest, regardless of template, gets the same four things from
   all; `podman` persists `/var/lib/containers`; `persistent` persists
   `/home`.
 
+## Sharing a folder
+
+Give a VM a host folder with `--share host:guest`, up to four times:
+
+```sh
+nixarchy vm create t1 --share ~/src/project:/work           # read-only
+nixarchy vm create t2 --share ~/src/project:/work:rw        # read-write
+```
+
+- **Read-only is the default.** The guest sees a writable folder, but its
+  writes land in a tmpfs layer and are gone when the VM stops. The host
+  folder is never changed. `:rw` writes through to the host.
+- **Refused:** your home directory itself, `~/.ssh`, `~/.gnupg`,
+  `~/.config/op`, `~/.password-store`, `/run/agenix`, `/etc/ssh`, `/root`
+  and the VMs' state directory, plus anything inside or containing one. The
+  check runs at `create`, and again on the real path at `run`, so a folder
+  swapped for a symlink in between is refused too.
+- **The guest path** must be absolute and may not be or contain `/nix`,
+  `/mnt/host`, `/proc`, `/sys`, `/dev`, `/run` or `/etc`.
+- `nixarchy vm list --json` gains `shares: [{guest, mode, host}]`.
+
+The CLI runs one unprivileged `virtiofsd` per share, as you, for the VM's
+lifetime. A declared machine takes `shares` the same way, read-only unless
+`readOnly = false`; see [the declarative half](#the-declarative-half).
+
+A VM does not protect what you share with it. Code in the guest reads every
+shared file and, with `:rw`, can change or delete it.
+
 ## Running an agent that cannot phone home
 
 The `agent` template exists for one job: running an AI coding agent — or any
@@ -149,8 +177,9 @@ program you are willing to let loose on a checkout but not on your network —
 where the filesystem boundary is not the only boundary.
 
 The filesystem half is the same one every template gets, and it is the strong
-half: the guest sees your host `/nix/store` read-only and one directory at
-`/mnt/host`, and nothing else. That is worth saying plainly, because the
+half: the guest sees your host `/nix/store` read-only, one directory at
+`/mnt/host`, and any folders you [share](#sharing-a-folder), read-only by
+default. Nothing else. That is worth saying plainly, because the
 common alternatives are weaker. A bubblewrap wrapper maps *your* user into
 the sandbox, so a process that gets out of it reads `~/.ssh` and every API
 key on the machine. A guest kernel does not have that shape.
@@ -309,6 +338,16 @@ this flake keeps running here, for any VM that already built its `current`
 link, until you `rm` that VM's directory. There is no separate cleanup step
 and no image left behind once you do — `rm -rf` on the directory is the
 entire teardown, root included.
+
+### Upgrading: shares are now read-only
+
+A declared machine's `shares` used to be read-write 9p. They are now virtiofs,
+read-only by default, mounted at the same `mountPoint`. Set
+`readOnly = false` on a share the guest must write through. A source that
+is now refused (a home directory, `~/.ssh`, the state directory and the
+rest of [the list](#sharing-a-folder)) fails the rebuild with the reason.
+Tags must be letters, digits, `-` or `_`, unique, and not `ro-store`,
+`hostdir` or `work0` to `work3`.
 
 ## The declarative half
 

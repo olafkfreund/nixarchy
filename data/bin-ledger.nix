@@ -966,6 +966,16 @@
     class = "patch";
     reason = "Nixarchy publishes validated greeter colors through the theme inbox. Refuse the privileged writer for upstream's ESP credentials.";
   };
+  "omarchy-theme-set-splash" = {
+    edge = "only";
+    class = "patch";
+    reason = "Publish the current login palette through the Nixarchy greeter theme inbox. The upstream command writes login and boot splash colors through a privileged helper.";
+  };
+  "omarchy-theme-set-splash-colors" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuse the Arch writer for the ESP and root-owned splash files. The Nixarchy publisher handles the login palette, and NixOS owns the boot splash.";
+  };
   "omarchy-update-boot-splash" = {
     edge = "only";
     class = "patch";

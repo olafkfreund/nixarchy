@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 1962
 spec: spec/2026-12-01-1962-nightly-update-blockers.md
 coders:

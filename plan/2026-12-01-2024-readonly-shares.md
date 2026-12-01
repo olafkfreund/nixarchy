@@ -469,3 +469,6 @@ folded in above, and in the spec's amendment.
 - **Step 5:** Map the disposable manifest's `workN` field to
   `/mnt/.work/N` and reject other relative fields. The CLI writes the
   slot tag, and the guest mount point uses its numeric index.
+- **Step 6:** Synchronize the packaged skill inventory in
+  `.github/workflows/build.yml` and the published skill counts under
+  `docs/`. The word table already supports twenty-three.

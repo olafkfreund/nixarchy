@@ -526,7 +526,7 @@ this repo replaced with one that deliberately refuses. Shipping them unchanged m
 an agent confidently doing imperative things the next rebuild wipes, which is the
 one failure mode that looks like success.
 
-So twenty-two skills ship here instead, with eight Nix skills beside them:
+So twenty-three skills ship here instead, with eight Nix skills beside them:
 
 | skill | owns |
 |---|---|
@@ -553,6 +553,7 @@ So twenty-two skills ship here instead, with eight Nix skills beside them:
 | **`omarchy-make-theme`** | Upstream's, new in quattro: a theme's `colors.toml` and wallpapers under `~/.config/omarchy/themes`, copied from a stock theme in `$OMARCHY_PATH/themes` |
 | **`omarchy-contribute`** | Upstream's, new in quattro: reporting a bug or sending a fix, rewritten here to route NixOS problems to Nixarchy and the rest to Omarchy |
 | **`ai-mirror`** | Testing an app or driving a desktop with ai-mirror. It asks first: a disposable microVM from the `nixarchy-desktop` template, or this host's real desktop with a human-granted control. Then it runs that path end to end, with `mirror-vm` driving the guest over vsock |
+| **`microvm-sandbox`** | Sharing a worktree with a disposable MicroVM and keeping guest writes temporary |
 
 What each skill corrects, how **Menu ▸ Trigger ▸ Ask** routes to them, and
 running them against a local model with no account and no network:

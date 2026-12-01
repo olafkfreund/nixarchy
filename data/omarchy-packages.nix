@@ -597,6 +597,11 @@
     skip = "Intel T2 Mac hardware; not targeted.";
   };
   "asahi-bless" = {
+    retired = true;
+    skip = "Apple Silicon hardware; this port targets x86_64.";
+  };
+  "aurora-bless" = {
+    edge = "only";
     skip = "Apple Silicon hardware; this port targets x86_64.";
   };
   "ath12k-board-fallback" = {

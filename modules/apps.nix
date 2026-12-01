@@ -2432,19 +2432,41 @@ in
                   trap 'nx_unlock; rm -f "$tmp"' EXIT
                   nx_lock
 
-                  [ -f "$file" ] || fail "no $file -- log in again to have it created"
-
-                  ${insertMissingAppRow}
-
-                  if grep -qE "^[[:space:]]*(programs\.nixarchy\.apps\.)?$id\.enable[[:space:]]*=[[:space:]]*true([[:space:]]*;|[[:space:]]*$)" "$file"; then
-                    echo "$id is already enabled; run nixarchy-apply to build it"
-                    exit 0
-                  fi
-
-                  # Strip one leading '# ' from the marked line, nothing else.
-                  nx_sed "$file" -E \
-                    -e "/#@ $id([[:space:]]|\$)/ s/^([[:space:]]*)# ?/\1/" \
+                  # Strip one comment prefix from the marked row and enable it.
+                  enable_edits=(-E
+                    -e "/#@ $id([[:space:]]|\$)/ s/^([[:space:]]*)# ?/\1/"
                     -e "/#@ $id([[:space:]]|\$)/ s/(\.enable[[:space:]]*=[[:space:]]*)false/\1true/"
+                  )
+
+                  if [ -f "$file" ]; then
+                    ${insertMissingAppRow}
+
+                    if grep -qE "^[[:space:]]*(programs\.nixarchy\.apps\.)?$id\.enable[[:space:]]*=[[:space:]]*true([[:space:]]*;|[[:space:]]*$)" "$file"; then
+                      echo "$id is already enabled; run nixarchy-apply to build it"
+                      exit 0
+                    fi
+
+                    nx_sed "$file" "''${enable_edits[@]}"
+                  else
+                    if [ -e "$file" ] || [ -L "$file" ]; then
+                      fail "$file is not a regular file or a symlink to one; fix the path and try again"
+                    fi
+                    if [ ! -f "$tpl" ] || [ ! -r "$tpl" ]; then
+                      fail "cannot read app catalogue $tpl -- apply or rebuild with the Nixarchy module to restore it"
+                    fi
+                    grep -qE "#@ $id([[:space:]]|\$)" "$tpl" || fail "no app '$id' in $file or in the catalogue"
+
+                    dir="''${file%/*}"
+                    mkdir -p -- "$dir" || fail "cannot create configuration directory $dir"
+                    tmp=$(umask 077; mktemp -- "$dir/.apps.nix.XXXXXX") || fail "cannot stage a selection in $dir"
+                    sed "''${enable_edits[@]}" -- "$tpl" > "$tmp" || fail "cannot prepare $file from $tpl"
+                    if ! ln -T -- "$tmp" "$file"; then
+                      if [ -e "$file" ] || [ -L "$file" ]; then
+                        fail "$file appeared while preparing the selection; try again"
+                      fi
+                      fail "cannot publish the selection to $file"
+                    fi
+                  fi
 
                   # A menu pick runs with no terminal attached, so stdout goes
                   # nowhere and the pick looks like it did nothing at all. Say so

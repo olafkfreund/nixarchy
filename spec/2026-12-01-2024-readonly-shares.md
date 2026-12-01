@@ -231,3 +231,67 @@ plus absolute paths:
 - `nix build .#checks.x86_64-linux.microvm-template` and the boot test pass,
   and `nix flake check --no-build` evaluates, apart from the unfree
   `superwhisper` failure already on `main`.
+
+## Amendment, 2026-12-01, after the Codex plan review
+
+The plan review found that one decision here cannot work, and that four gaps
+weaken the design. Each finding was checked against the code. The owner
+chose the replacement for the first. The rest close holes without changing
+the intent.
+
+1. **Permanent machines use upstream's root-run virtiofsd** (the owner's
+   decision). This replaces "served as the owner" in section 2, which cannot
+   work:
+   - microvm.nix's supervisor is hard-coded `user = "root"`
+     (`nixos-modules/microvm/virtiofsd/default.nix:19-21`);
+   - `microvm-virtiofsd@` runs in the VM directory
+     (`nixos-modules/host/default.nix:248`), which is `0750 microvm:kvm`.
+
+   Root reads a `0700` home without loosening it. `--readonly` enforces
+   read-only, and no drop-in sets `User =` any more.
+2. **The refused list also covers the VMs' own state roots.** A share is
+   refused if it is, is inside, or contains:
+   - for disposable VMs, the CLI's `$stateDir`;
+   - for permanent machines, `microvm.stateDir`.
+
+   Otherwise a writable share could expose `current`, `work` or `policy`.
+   When the module's `user` is null, the home-relative entries apply to
+   every normal user's home, and `/root` is refused.
+3. **The rule is checked again at launch, against what is actually
+   served.**
+   - **Disposable:** `run` opens each host directory as a file descriptor,
+     checks the descriptor's real path against the rule (and against the
+     path stored at create), and passes the descriptor's
+     `/proc/self/fd/N` path to virtiofsd. The directory that was checked is
+     the one that is served.
+   - **Permanent:** an `ExecStartPre` on `microvm-virtiofsd@<name>`
+     resolves each source and applies the rule before the daemon starts.
+4. **The disposable daemon lifecycle is defined.**
+   - The daemons start in the VM directory and remove any stale sockets
+     first. They never inherit the lock (fd 9).
+   - The runner is run as a child rather than `exec`ed, so the shell can
+     stop every daemon when the runner exits, fails to start, or is
+     signalled. The lock is still held by the shell for the run's whole
+     life.
+   - A failed launch releases the lock, so an immediate retry works.
+5. **One mount implementation for both kinds.**
+   - Permanent guests get their share manifest as a file at build time.
+     Disposable guests read theirs from `/mnt/host/work` at boot.
+   - The same `nixarchy-work-mounts` unit mounts both. For each entry it:
+     - checks that the lower is mounted;
+     - creates the target, upper and work directories;
+     - re-validates the entry (an absolute guest path from
+       `[A-Za-z0-9._/-]`, no `..`, not protected);
+     - mounts it, and on failure skips that entry, logging it, and carries
+       on with the next.
+6. **Inputs are bounded.**
+   - A host path containing a tab or a newline is refused at create.
+   - A permanent share's `tag` must match `[A-Za-z0-9_-]+`, be unique, and
+     not be `ro-store`, `hostdir` or `work0`–`work3`.
+   - A VM with no `work` file launches as before and lists `shares: []`.
+7. **The disposable end-to-end boot test stays,** as section "Verification"
+   requires.
+   - A TCG runner built with a small test-only probe module boots under the
+     user, with one `ro` and one `rw` slot.
+   - The probe writes its results to `/mnt/host` and powers off.
+   - It also checks that writing the raw `ro` lower directly fails.

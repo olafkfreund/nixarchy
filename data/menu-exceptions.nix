@@ -59,6 +59,10 @@
   "install.style.font.cascadia" = "font, installed by omarchy-install-font.";
   "install.style.font.fira" = "font, installed by omarchy-install-font.";
   "install.style.font.iosevka" = "font, installed by omarchy-install-font.";
+  "install.style.font.maple" = {
+    edge = "only";
+    reason = "omarchy-install-font selects Maple Mono NF CN once pkgs.maple-mono.NF-CN is registered in fonts.packages.";
+  };
   "install.style.font.meslo" = "font, installed by omarchy-install-font.";
   "install.style.font.victor" = "font, installed by omarchy-install-font.";
 
@@ -69,6 +73,10 @@
     "a Windows launcher under umu-launcher; the row ends at omarchy-pkg-add's declarative umu-launcher line.";
   "install.gaming.geforce-now" =
     "rewired (#1304) to nixarchy-service-enable geforce-now, the Flatpak in data/flatpaks.nix.";
+  "install.gaming.tools" = {
+    edge = "only";
+    reason = "a setup bundle for MangoHud, Gamescope, GameMode, 32-bit support and group membership, configured declaratively on NixOS.";
+  };
   "install.gaming.retro-launcher" = "needs a hand; documented in the README.";
   "install.gaming.xbox-cloud" = "a web app: omarchy-webapp-install, nothing to package.";
   "install.development.docker-dbs" = "a compose stack, not a package.";

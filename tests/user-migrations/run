@@ -799,6 +799,55 @@ case_1847() {
     [[ -e $OMARCHY_MIGRATION_STATE/$id.sh ]] || fail "1847: marker missing for $id"
   done
 }
+case_quattro_agent_launchers() {
+  local apps shipped agent
+  case=quattro-agent-launchers
+  if [[ ! -f $oracle/migrations/1796064502.sh ]]; then return 0; fi
+  setup "$case" "$FIXTURE_C"
+  apps=$XDG_DATA_HOME/applications
+  shipped=$OMARCHY_PATH/default/applications
+  mkdir -p "$apps" "$HOME/bin"
+  for agent in agy claude codex; do
+    cp --no-preserve=mode "$shipped/omarchy-agent-$agent.desktop" "$apps/"
+  done
+  printf '%s\n' 'Comment=My customized launcher' >> "$apps/omarchy-agent-claude.desktop"
+  cp "$apps/omarchy-agent-claude.desktop" "$HOME/edited.desktop"
+  printf '#!%s\nexit 0\n' "$(command -v bash)" > "$HOME/bin/codex"
+  chmod +x "$HOME/bin/codex"
+
+  ! command -v agy >/dev/null || fail "$case: agy is present in the fixture"
+  PATH="$HOME/bin:$PATH" MISE_SHIMS_DIR="$HOME/no-mise-shims" run_ids 1796064502
+  assert_markers 1
+  [[ ! -e $apps/omarchy-agent-agy.desktop ]] || fail "$case: stock launcher of an absent agent remains"
+  cmp "$apps/omarchy-agent-codex.desktop" "$shipped/omarchy-agent-codex.desktop" || fail "$case: installed agent's launcher changed"
+  cmp "$apps/omarchy-agent-claude.desktop" "$HOME/edited.desktop" || fail "$case: customized launcher changed"
+}
+case_quattro_dock() {
+  local name=$1 layout=$2 input=$3 changes=${4:-} config layouts
+  case=quattro-dock-$name
+  if [[ ! -f $oracle/migrations/1796068910.sh || ! -f $oracle/migrations/1796068911.sh ]]; then return 0; fi
+  setup "$case" "$FIXTURE_C"
+  export XDG_CONFIG_HOME="$HOME/config"
+  layouts=$XDG_STATE_HOME/omarchy/workspace-layouts
+  mkdir -p "$layouts" "$XDG_CONFIG_HOME/omarchy"
+  printf 'o.workspace_mode({ default = "%s" })\n' "$layout" > "$layouts/default.lua"
+  config=$XDG_CONFIG_HOME/omarchy/shell.json
+  printf '%s\n' "$input" > "$HOME/input"
+  if [[ $name != missing ]]; then cp "$HOME/input" "$config"; fi
+
+  run_ids 1796068910 1796068911
+  assert_markers 2
+  if [[ -n $changes ]]; then
+    jq -S "$changes" "$HOME/input" > "$HOME/expected"
+    jq -S . "$config" > "$HOME/actual"
+    cmp "$HOME/expected" "$HOME/actual" || fail "$case: configuration differs from the expected dock-only change"
+  elif [[ $name == missing ]]; then
+    [[ ! -e $config ]] || fail "$case: missing configuration was created"
+  else
+    cmp "$HOME/input" "$config" || fail "$case: configuration changed"
+  fi
+  cmp "$FIXTURE_C" "$HOME/.config/omarchy/shell.json" || fail "$case: config outside XDG_CONFIG_HOME changed"
+}
 case_runner_stop() {
   local list_dir=$work/runner-list
   case=runner-stop
@@ -1120,5 +1169,19 @@ case_1794330979
 case_1794341736
 case_1792902457
 case_1847
+if [[ -f $oracle/migrations/1795602376.sh ]]; then
+  ! grep -q $'^1795602376\t' "$NIXARCHY_USER_MIGRATIONS/list" || fail 'quattro: Chromium-to-Chrome offer is in the runner'
+fi
+case_quattro_agent_launchers
+case_quattro_dock floating floating '{"bar":{"position":"bottom"},"dock":{"pinned":["folio"]},"version":2,"custom":true}' '.dock.position = "right" | .dock.visibility = "first-app"'
+case_quattro_dock tiled dwindle '{"bar":{"position":"top"},"dock":{"pinned":["folio"]}}' '.dock.visibility = "hidden"'
+case_quattro_dock explicit floating '{"bar":{"position":"bottom"},"dock":{"position":"bottom","visibility":"always","pinned":["folio"]}}'
+case_quattro_dock autohide-false dwindle '{"bar":{"position":"bottom"},"dock":{"autohide":false}}' '.dock.position = "right"'
+case_quattro_dock autohide-true floating '{"bar":{"position":"bottom"},"dock":{"position":"left","autohide":true}}'
+case_quattro_dock missing floating ''
+case_quattro_dock empty floating ''
+case_quattro_dock malformed floating '{"bar":{"position":"bottom"},'
+case_quattro_dock multiple floating '{"bar":{"position":"bottom"}} {}'
+case_quattro_dock malformed-dock floating '{"bar":{"position":"bottom"},"dock":[]}'
 case_runner_stop
 printf '%s\n' 'user migrations: all cases passed'

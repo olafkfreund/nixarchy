@@ -1,7 +1,11 @@
 # Preserve command metadata while directing the Arch login and splash writers
 # to the NixOS configuration that owns those settings.
 greeter_bin=$1
-for command in omarchy-system-login omarchy-system-login-recover omarchy-theme-set-login-colors omarchy-update-boot-splash; do
+theme_command=omarchy-theme-set-login
+if [ -e "$greeter_bin/omarchy-theme-set-splash" ]; then
+  theme_command=omarchy-theme-set-splash
+fi
+for command in omarchy-system-login omarchy-system-login-recover "$theme_command-colors" omarchy-update-boot-splash; do
   target=$greeter_bin/$command
   grep -q '^# omarchy:summary=' "$target"
   sed -n '1p; /^# omarchy:/p' "$target" >"$target.port"
@@ -12,7 +16,7 @@ for command in omarchy-system-login omarchy-system-login-recover omarchy-theme-s
   rm "$target.port"
 done
 
-target=$greeter_bin/omarchy-theme-set-login
+target=$greeter_bin/$theme_command
 grep -q '^# omarchy:summary=' "$target"
 sed -n '1p; /^# omarchy:/p' "$target" >"$target.port"
 {

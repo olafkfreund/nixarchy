@@ -57,4 +57,23 @@ Revert the rc2 and Home Manager changes independently. Keep the last known-good 
 
 ## Deviations
 
-None yet.
+- **Step 1:** The Codex patch handoff timed out. The manager reused the
+  published edge dispatch rewrite and cover-aware power patch in
+  `pkgs/omarchy/default.nix` and `pkgs/omarchy/1659-system-authorise-first-cover.patch`.
+  The candidate carries the reviewed edge Plymouth hash and reuses edge's
+  name detection in `pkgs/omarchy/greetd-script-ports.sh` to port both the
+  old login-theme commands and their rc2 splash-theme replacements.
+- **Step 2:** Reuse the released edge guards for the Arch edition switch and
+  browser prewarming, and its migration ports and tests in
+  `pkgs/omarchy/user-migrations.nix`, `tests/user-migrations/run`, and
+  `tests/home-links-quattro.nix`. Give `tests/user-migrations.nix` the
+  same `flock` dependency as the packaged runtime. Record newly tracked commands in
+  `data/user-migration-commands.nix`. The count generator also updates
+  `docs/manual/other-packages.md` and `docs/manual/the-iso.md`.
+  Carry edge's two reviewed fallback exceptions into `tests/session.nix`.
+  Keep each dock pin on its own line and quote desktop IDs when the
+  session fixture injects and restores pins, including `Game Vibes`.
+- **Step 2 generated checks:** Reuse the published edge menu decisions
+  and Ladybird guidance in `modules/apps.nix`, `data/menu-actions.nix`,
+  `tests/menu-actions.nix`, and `tests/app-selection.nix`. Classify the four actual rc2 additions in
+  `data/etc-overlay.nix` without shipping the Arch host settings.

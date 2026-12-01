@@ -28,6 +28,10 @@
 {
 
   # ── Shipped as a package ──────────────────────────────────────────────────
+  "adwaita-cursors" = {
+    edge = "only";
+    nix = "adwaita-icon-theme";
+  };
   "aether" = {
     nix = "nixarchy-apps.aether";
   };
@@ -193,6 +197,10 @@
   };
   "localsend" = {
     nix = "localsend";
+  };
+  "maplemono-nf-cn-basic" = {
+    edge = "only";
+    skip = "Simplified Chinese monospace font installed by Arch's base list; NixOS retains its declarative font selection through fonts.packages.";
   };
   "man-db" = {
     nix = "man-db";
@@ -479,7 +487,13 @@
     module = "security.rtkit.enable";
   };
   "sddm" = {
+    # Quattro moved its login screen to greetd; the tag still lists SDDM (#1985).
+    retired = true;
     module = "services.displayManager.sddm.enable";
+  };
+  "greetd" = {
+    edge = "only";
+    module = "services.greetd.enable";
   };
   "udisks2" = {
     edge = "only";
@@ -1008,5 +1022,25 @@
   "omarchy-themes-loops" = {
     edge = "only";
     skip = "background loops for OWE; omarchy-theme-set copies them only when the packaged directory exists, so themes switch without them. Not packaged yet (#1847)";
+  };
+  "seatd" = {
+    edge = "only";
+    skip = "the seat daemon for the sway that hosts Omarchy's own greeter; nixarchy's greetd (modules/greetd.nix) runs its own greeter under logind (#1985).";
+  };
+  "sway" = {
+    edge = "only";
+    skip = "hosts Omarchy's own greeter (default/splash/sway.conf); nixarchy's greetd (modules/greetd.nix) runs its own greeter (#1985).";
+  };
+  "wlroots0.20" = {
+    edge = "only";
+    skip = "sway's library, for Omarchy's own greeter; not needed while sway is skipped (#1985).";
+  };
+  "linux-omarchy-openrazer" = {
+    edge = "only";
+    skip = "OpenRazer built for Omarchy's own kernel; NixOS does not run linux-omarchy (#1985).";
+  };
+  "openrazer-driver" = {
+    edge = "only";
+    skip = "Razer keyboard lighting; on NixOS that is hardware.openrazer.enable plus the openrazer group, left to the user's own config (#1985).";
   };
 }

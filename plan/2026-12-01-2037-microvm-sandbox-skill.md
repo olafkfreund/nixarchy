@@ -50,3 +50,6 @@ Revert this issue’s implementation commits. If #2024 had already shipped, keep
 
 The branch builds on the #2024 share stub. The package inventory and
 published skill counts already include this skill.
+
+The step 2 worker returned `timed_out` after writing the checker. The
+manager integrated it, ran both negative controls and built the full check.

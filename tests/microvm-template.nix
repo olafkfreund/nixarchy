@@ -118,9 +118,10 @@ pkgs.runCommand "nixarchy-microvm-template"
       util-linux # flock, for the CLI half below
       bash
       jq # reads the guest's users-groups.json, for the uid cross-check below
-      python3Minimal # binds a unix socket for the console case (#762)
+      python3Minimal # console fixture and skill documentation coverage
       procps # pkill, to end a detached stub runner and its children
     ];
+    sandboxSkill = ../pkgs/omarchy/skills/microvm-sandbox/SKILL.md;
   }
   ''
     fail=0
@@ -1184,6 +1185,53 @@ pkgs.runCommand "nixarchy-microvm-template"
       { echo "(h) vmConsole pattern no longer matches 'nixarchy vm help'" >&2; fail=1; }
     grep -qE '\bset-template\b' <<<"$help" ||
       { echo "(h) vmSetTemplate pattern no longer matches 'nixarchy vm help'" >&2; fail=1; }
+
+    python3 - "$vm" "$sandboxSkill" "$help" <<'PY' || fail=1
+    import re
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    vm, skill_path, help_text = sys.argv[1:]
+    commands = sorted(set(re.findall(
+        r"^[ \t]+nixarchy vm ([a-z][a-z0-9-]*)(?=[ \t]|$)", help_text, re.M
+    )))
+    if not commands:
+        sys.exit("(h) nixarchy vm help listed no commands for microvm-sandbox")
+
+    # Only fenced blocks and inline code can document a command or flag.
+    code = re.finditer(
+        r"^ {0,3}(?P<fence>`{3,}|~{3,})[^\n]*\n(?P<block>.*?)^ {0,3}(?P=fence)[ \t]*$"
+        r"|(?<!`)(?P<ticks>`+)(?!`)(?P<span>.+?)(?<!`)(?P=ticks)(?!`)",
+        Path(skill_path).read_text(encoding="utf-8"),
+        re.M | re.S,
+    )
+    examples = "\n".join(match["block"] or match["span"] or "" for match in code)
+    documented_commands = set(re.findall(
+        r"(?<![^\s(;|&])nixarchy[ \t]+vm[ \t]+([a-z][a-z0-9-]*)(?=[\s);|&]|$)", examples
+    ))
+    token_separator = r"[\s\[\]()|;&=]+"
+    flag_pattern = r"--(?:[a-zA-Z0-9][\w-]*)?|-[a-zA-Z0-9]"
+    documented_tokens = set(re.split(token_separator, examples))
+
+    errors = []
+    for command in commands:
+        if command not in documented_commands:
+            errors.append(f"microvm-sandbox is missing a code example for 'nixarchy vm {command}'")
+
+        subhelp = subprocess.check_output([vm, command, "--help"], text=True)
+        usage = re.search(rf"^usage: nixarchy vm {command}(?:[ \t]+(.*))?$", subhelp, re.M)
+        if usage is None:
+            errors.append(f"'nixarchy vm {command} --help' did not print subcommand usage")
+            continue
+        usage_tokens = set(re.split(token_separator, usage[1] or ""))
+        for token in sorted(usage_tokens - documented_tokens):
+            if re.fullmatch(flag_pattern, token):
+                errors.append(f"microvm-sandbox is missing flag '{token}' in code for 'nixarchy vm {command}'")
+
+    if errors:
+        sys.exit("\n".join(f"(h) {error}" for error in errors))
+    PY
 
     bash ${./microvm-mutations.sh} ${nixarchyVm}/bin/nixarchy-vm
 

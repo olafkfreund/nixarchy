@@ -466,3 +466,6 @@ folded in above, and in the spec's amendment.
   - **The lead also updated the exact-keys assertion** in
     `tests/microvm-template.nix` (b) to include `shares`. The check would
     otherwise fail between steps 3 and 5.
+- **Step 5:** Map the disposable manifest's `workN` field to
+  `/mnt/.work/N` and reject other relative fields. The CLI writes the
+  slot tag, and the guest mount point uses its numeric index.

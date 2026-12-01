@@ -33,7 +33,8 @@
         local id=$1 lower=$2 target=$3 mode=$4 real state
         case $lower in
           /*) ;;
-          *) lower=/mnt/.work/$lower ;;
+          work[0-3]) lower=/mnt/.work/''${lower#work} ;;
+          *) echo "bad work slot: $lower" >&2; return 1 ;;
         esac
         mountpoint -q "$lower" || { echo "$lower is not mounted" >&2; return 1; }
 

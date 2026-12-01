@@ -79,13 +79,28 @@ pkgs.testers.runNixOSTest {
         machines.sandbox = {
           template = "shell";
           inherit sshPort;
+          shares = [
+            {
+              source = "/home/alice/src";
+              mountPoint = "/srv/share";
+              tag = "private-src";
+            }
+            {
+              source = "/srv/rw-src";
+              mountPoint = "/srv/writable";
+              readOnly = false;
+            }
+          ];
           modules = [
             {
               # The -tcg runner, exactly as flake.nix builds `microvm-*-tcg`:
               # this is the one artifact a host without /dev/kvm can boot,
               # and CI is such a host (no nested virtualisation).
               microvm.cpu = "max";
-              users.users.dev.openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
+              users.users.dev = {
+                uid = 1000;
+                openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
+              };
             }
           ];
         };
@@ -104,6 +119,17 @@ pkgs.testers.runNixOSTest {
         };
       };
     };
+
+    users.users.alice = {
+      isNormalUser = true;
+      uid = 1000;
+      homeMode = "700";
+    };
+    systemd.tmpfiles.rules = [
+      "d /home/alice/src 0700 alice users -"
+      "f /home/alice/src/f 0600 alice users - original"
+      "d /srv/rw-src 0700 alice users -"
+    ];
 
     # Room for a 1 GiB guest plus the host itself, and a second core so the
     # emulated guest does not starve the node running it.
@@ -146,6 +172,23 @@ pkgs.testers.runNixOSTest {
     assert "ro-store on /nix/.ro-store type 9p" in mounts, (
         "the guest's store is not the host's 9p share:\n" + mounts
     )
+
+    machine.succeed("test $(stat -c %a /home/alice) = 700")
+    before = machine.succeed("sha256sum /home/alice/src/f")
+    machine.wait_until_succeeds("${ssh} 'mountpoint -q /srv/share && mountpoint -q /srv/writable'", timeout=60)
+    machine.succeed("${ssh} 'test \"$(cat /srv/share/f)\" = original'")
+    machine.succeed("${ssh} 'echo changed > /srv/share/f && echo new > /srv/share/g'")
+    machine.succeed("${ssh} 'test \"$(cat /srv/share/f)\" = changed && test \"$(cat /srv/share/g)\" = new'")
+    machine.succeed("${ssh} 'test \"$(cat /mnt/.share/private-src/f)\" = original && ! echo raw >> /mnt/.share/private-src/f'")
+    machine.succeed("${ssh} 'echo guest-write > /srv/writable/from-guest'")
+    machine.succeed("test \"$(cat /srv/rw-src/from-guest)\" = guest-write")
+    assert machine.succeed("sha256sum /home/alice/src/f") == before
+    machine.succeed("test ! -e /home/alice/src/g")
+
+    machine.succeed("systemctl restart microvm@sandbox.service")
+    machine.wait_until_succeeds("${ssh} 'mountpoint -q /srv/share'", timeout=1200)
+    machine.succeed("${ssh} 'test \"$(cat /srv/share/f)\" = original && test ! -e /srv/share/g'")
+    assert machine.succeed("sha256sum /home/alice/src/f") == before
 
     # Run one TCG guest at a time on the 4096 MiB host.
     machine.succeed("systemctl stop microvm@sandbox.service")

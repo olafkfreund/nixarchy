@@ -16,6 +16,7 @@
 {
   pkgs,
   lib,
+  reference,
   templates,
   nixarchyVm,
 }:
@@ -149,6 +150,16 @@ pkgs.runCommand "nixarchy-microvm-template"
           echo "${name}: $variant/share/microvm/hypervisor is '$hv', not qemu" >&2
           fail=1
         fi
+      done
+
+      for variant in "$kvm" "$tcg"; do
+        for slot in work0 work1 work2 work3; do
+          socket="$variant/share/microvm/virtiofs/$slot/socket"
+          if [ "$(cat "$socket" 2>/dev/null)" != "$slot.sock" ]; then
+            echo "${name}: $socket must name $slot.sock" >&2
+            fail=1
+          fi
+        done
       done
 
       # No store disk on the command line, and mount_tag=ro-store IS present.

@@ -3000,6 +3000,12 @@
             reference = inputs.self.nixosConfigurations.reference;
           };
 
+          microvm-work-slots = import ./tests/microvm-work-slots.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+            mkMicrovm = mkMicrovmWith inputs;
+          };
+
           microvm-refused-shares = import ./tests/microvm-refused-shares.nix {
             pkgs = pkgsFor.${system};
             inherit (self.lib) refusedShare;

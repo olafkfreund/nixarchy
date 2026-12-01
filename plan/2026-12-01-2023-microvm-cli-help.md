@@ -26,7 +26,7 @@ for stop and removal.
 ## Steps
 
 1. **Handle help and names at the CLI boundary.** At
-   `pkgs/microvm.nix:216–274,402–474,476–509`, keep help handling in the
+   `pkgs/microvm.nix:216–509`, keep help handling in the
    existing dispatch path. For each public subcommand, handle a leading
    `--help` or `-h` and print its usage successfully before reading
    state, validating operands, or starting any operation. Keep the
@@ -34,8 +34,12 @@ for stop and removal.
    Retain `list --json`, `templates --json`, no-argument template listing,
    and the existing internal `--check`.
 
-   Consume a leading `--` before a name, treating the next operand
-   literally. In `run`, keep the current `--detach` and internal
+   Consume a leading `--` in dispatch before handing positional
+   arguments to the name-taking operation. Treat remaining arguments as
+   operands. Keep `create -- NAME` and `set-template -- NAME TEMPLATE`
+   valid and reject surplus operands after the delimiter. Keep the
+   current option positions for invocations without a delimiter.
+   In `run`, keep the current `--detach` and internal
    `--prebuilt` dispatch before consuming a delimiter for their name.
    Keep the default shell template, the existing create and set-template
    options, and current arguments of the foreground and console paths.
@@ -48,8 +52,10 @@ for stop and removal.
    both modes. The normal mode still rejects such names in all
    name-taking commands. Keep existing checks for an installed current
    runner, the actual shutdown command, and the stopped-VM lock. Pass
-   paths as quoted operands. Leading delimiters must never admit dot or
-   slash components, empty names, or a name containing other punctuation.
+   paths as quoted operands with an option delimiter in the shell
+   commands that act on the selected legacy path. A delimiter must
+   still refuse dot or slash components, empty names, and other
+   punctuation.
    Continue through the existing packaged Bash wrapper, with its
    ShellCheck and errexit behavior.
 
@@ -59,9 +65,12 @@ for stop and removal.
    public subcommands. Check success, the corresponding usage line, the
    unchanged state directory, and no runtime-stub side effects. Separately
    prove no directories are created for a dash-led, numeric-led, or
-   traversal-style name. Include a normal name after a delimiter and
-   preserve the tests for option positions, JSON, and plugin top-level
-   help parsing.
+   traversal-style name. Assert the refusal explains the leading letter
+   and allowed remaining characters. Exercise normal operands after
+   delimiters in both create and set-template, including the template
+   position and refusal of surplus operands. Preserve tests for
+   the existing create and set-template flags, JSON, detached mode,
+   and plugin top-level help parsing.
 
    Seed an isolated existing legacy name without going through create.
    Verify unescaped stop and removal are refused, and verify the removal
@@ -69,12 +78,20 @@ for stop and removal.
    legacy fixture a stub current shutdown command and verify explicit
    stop reaches it. Release the lock and verify explicit removal
    deletes only that guest. Include a literal legacy `--help` name
-   after the delimiter and representative escaped invalid paths.
+   after the delimiter and representative escaped invalid paths. Prove
+   the same escaped legacy name is rejected by create, foreground run,
+   detached run, internal prebuilt launch, console, and set-template.
+   In the prebuilt case, check the actual name error and absence of
+   runner action.
 
    Build the new fixture on unchanged CLI code first, in a clean scratch
-   worktree. Record which assertions fail and the nonzero status. Build
-   the same check with the fix and record success. The fixture inspects
-   runner closures and mocks runtime commands.
+   worktree. Collect assertion failures with the fixture's existing
+   failure flag so that a red help case cannot skip the later legacy
+   cases. Use separate isolated test state where an old command might
+   leave stray directories. Capture a named red failure for both the
+   help and the explicit legacy cleanup groups. Build the same check
+   with the fix and record success. The fixture inspects runner
+   closures and mocks runtime commands.
 
 3. **Review and land through a protected PR.** The manager records the
    exact red and green results and independent implementation review.

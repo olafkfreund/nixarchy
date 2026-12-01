@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2037
 spec: spec/2026-12-01-2037-microvm-sandbox-skill.md
 coders:

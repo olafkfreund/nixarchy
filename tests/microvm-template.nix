@@ -797,7 +797,8 @@ pkgs.runCommand "nixarchy-microvm-template"
     done
     status=0
     "$vm" rm _old > old.out 2> old.err || status=$?
-    if [ "$status" -ne 1 ] || ! grep -qF 'It has volumes (home.img)' old.err; then
+    if [ "$status" -ne 1 ] ||
+      ! grep -Fxq "  It has volumes (home.img): 'rm' deletes them, so copy out what you need first." old.err; then
       echo "CLI old names: 'rm _old' did not warn about its volume (status $status)" >&2
       cat old.err >&2
       fail=1
@@ -812,7 +813,8 @@ pkgs.runCommand "nixarchy-microvm-template"
     for n in 7missing . ..; do
       status=0
       "$vm" rm "$n" > old.out 2> old.err || status=$?
-      if [ "$status" -ne 1 ] || [ "$(cat old.err)" != "$generic" ]; then
+      printf '%s\n' "$generic" > old.want
+      if [ "$status" -ne 1 ] || ! cmp -s old.want old.err; then
         echo "CLI old names: 'rm $n' changed the generic message (status $status)" >&2
         cat old.err >&2
         fail=1

@@ -495,3 +495,9 @@ folded in above, and in the spec's amendment.
   - **The manual's upgrade note** sits at the end of the on-disk layout
     section, right before "The declarative half", next to the other
     upgrade notes.
+- **Step 6, a follow-up the plan missed** (the lead, with the owner's OK on
+  2026-12-01): epic #2031 requires every feature PR to update the `nixos`
+  skill. It gains "A permanent microVM and its shared folders": read-only by
+  default, `readOnly = false`, refused sources, tags, and a pointer to
+  `microvm-sandbox`. `nixi` lives in its own repo, so it gets an issue there
+  instead.

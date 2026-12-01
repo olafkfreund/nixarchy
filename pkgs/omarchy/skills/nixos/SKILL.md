@@ -170,6 +170,38 @@ services.tailscale.enable = true;
 programs.steam.enable = true;
 ```
 
+### A permanent microVM and its shared folders
+
+A machine that should come up at boot is declared, not created with
+`nixarchy vm`:
+
+```nix
+programs.nixarchy.services.microvm = {
+  enable = true;
+  machines.build-box = {
+    template = "shell";
+    shares = [
+      { source = "/home/me/src/project"; mountPoint = "/work"; }                     # read-only
+      { source = "/home/me/out"; mountPoint = "/out"; readOnly = false; }            # writes reach the host
+    ];
+  };
+};
+```
+
+- **Shares are read-only by default.** The guest still sees a writable folder,
+  but its writes go to a tmpfs layer and are lost when the machine stops, with
+  no error. Set `readOnly = false` on any share the guest must write through.
+  Machines declared before this change had read-write shares; check each one.
+- **Refused sources fail the rebuild** with the reason: a home directory itself,
+  `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`, `/run/agenix`,
+  `/etc/ssh`, `/root`, `/var/lib/microvms`, and anything inside or containing
+  one. Share a project folder instead.
+- **Tags** must be letters, digits, `-` or `_`, unique, and not `ro-store`,
+  `hostdir` or `work0` to `work3`.
+
+For a throwaway VM, or sharing a folder with one, use the `microvm-sandbox`
+skill (`nixarchy vm create --share`), which needs no rebuild.
+
 ### Finding the right name
 
 Guessing attribute names wastes rebuilds. Search first, in this order:

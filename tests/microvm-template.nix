@@ -1225,7 +1225,11 @@ pkgs.runCommand "nixarchy-microvm-template"
             errors.append(f"'nixarchy vm {command} --help' did not print subcommand usage")
             continue
         usage_tokens = set(re.split(token_separator, usage[1] or ""))
-        for token in sorted(usage_tokens - documented_tokens):
+        if "--" in usage_tokens and not re.search(
+            rf"nixarchy[ \t]+vm[ \t]+{command}[ \t]+--(?=[ \t]|$)", examples
+        ):
+            errors.append(f"microvm-sandbox is missing a legacy 'nixarchy vm {command} --' example")
+        for token in sorted(usage_tokens - documented_tokens - {"--"}):
             if re.fullmatch(flag_pattern, token):
                 errors.append(f"microvm-sandbox is missing flag '{token}' in code for 'nixarchy vm {command}'")
 

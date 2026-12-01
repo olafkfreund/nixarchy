@@ -36,10 +36,12 @@ Rules: `not_owner` or `stale_generation` means the human stopped you: stop, obse
 ## 3. VM path
 
 See [microvm-sandbox](../microvm-sandbox/SKILL.md) for the VM lifecycle,
-file staging, and bounded cleanup. Use a name unique to this task.
+file staging, and bounded cleanup. Record the task's literal VM name for
+later commands, which may run in a new shell.
 
 ```sh
 vm="mirror-app-test-$(date +%s)-$$"
+printf 'Task VM: %s\n' "$vm"
 nixarchy vm create "$vm" --template nixarchy-desktop --share "$(pwd -P):/work" &&
   nixarchy vm run --detach "$vm"                            # then wait ~45 s for the vsock port
 ```

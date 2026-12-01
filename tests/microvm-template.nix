@@ -776,6 +776,50 @@ pkgs.runCommand "nixarchy-microvm-template"
     seed_legacy "$legacy_dir"
     seed_legacy "$legacy_root/--help"
     mkdir -p "$legacy_root/neighbor"
+
+    # #2036: an existing old-rule VM is told how to remove it; anything else
+    # keeps the generic message, word for word.
+    generic="nixarchy-vm: name must begin with an ASCII letter and contain only ASCII letters, digits, '-' or '_'."
+    seed_legacy "$legacy_root/9old"
+    seed_legacy "$legacy_root/_old"
+    : > "$legacy_root/_old/home.img"
+    for op in rm run; do
+      status=0
+      "$vm" "$op" 9old > old.out 2> old.err || status=$?
+      if [ "$status" -ne 1 ] || [ "$(head -1 old.err)" != "$generic" ] ||
+        ! grep -qF 'named under the old rule' old.err ||
+        ! grep -qF "'nixarchy vm rm -- 9old' removes it" old.err ||
+        grep -qF 'It has volumes' old.err || [ ! -d "$legacy_root/9old" ]; then
+        echo "CLI old names: '$op 9old' did not explain the old rule (status $status)" >&2
+        cat old.err >&2
+        fail=1
+      fi
+    done
+    status=0
+    "$vm" rm _old > old.out 2> old.err || status=$?
+    if [ "$status" -ne 1 ] ||
+      ! grep -Fxq "  It has volumes (home.img): 'rm' deletes them, so copy out what you need first." old.err; then
+      echo "CLI old names: 'rm _old' did not warn about its volume (status $status)" >&2
+      cat old.err >&2
+      fail=1
+    fi
+    for n in 9old _old; do
+      if ! "$vm" rm -- "$n" > old.out 2> old.err || [ -e "$legacy_root/$n" ]; then
+        echo "CLI old names: 'rm -- $n' did not remove it" >&2
+        cat old.err >&2
+        fail=1
+      fi
+    done
+    for n in 7missing . ..; do
+      status=0
+      "$vm" rm "$n" > old.out 2> old.err || status=$?
+      printf '%s\n' "$generic" > old.want
+      if [ "$status" -ne 1 ] || ! cmp -s old.want old.err; then
+        echo "CLI old names: 'rm $n' changed the generic message (status $status)" >&2
+        cat old.err >&2
+        fail=1
+      fi
+    done
     : > "$cli_calls"
     expect_name_error stop -legacy
     expect_name_error rm -legacy

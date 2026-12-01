@@ -218,7 +218,24 @@ writeShellApplication {
           case "$1" in
             *[!a-zA-Z0-9_-]*|"") ;;
             [a-zA-Z]*) return 0 ;;
-            *) if [ "''${2:-}" = true ]; then return 0; fi ;;
+            *)
+              if [ "''${2:-}" = true ]; then return 0; fi
+              # An old-rule name with a VM behind it: say how to remove it (#2036).
+              # The first branch has ruled out '/', '.' and empty, so the path is safe.
+              if [ -d "$stateDir/$1" ]; then
+                echo "nixarchy-vm: name must begin with an ASCII letter and contain only ASCII letters, digits, '-' or '_'." >&2
+                echo "  '$1' was named under the old rule: 'nixarchy vm rm -- $1' removes it; create it again with a name that starts with a letter." >&2
+                vols=""
+                for f in "$stateDir/$1"/*.img; do
+                  [ -e "$f" ] || continue
+                  vols="''${vols:+$vols, }''${f##*/}"
+                done
+                if [ -n "$vols" ]; then
+                  echo "  It has volumes ($vols): 'rm' deletes them, so copy out what you need first." >&2
+                fi
+                exit 1
+              fi
+              ;;
           esac
           echo "nixarchy-vm: name must begin with an ASCII letter and contain only ASCII letters, digits, '-' or '_'." >&2
           exit 1

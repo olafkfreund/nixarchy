@@ -3,8 +3,9 @@ status: draft
 issue: 1962
 spec: spec/2026-12-01-1962-nightly-update-blockers.md
 coders:
-  1: codex # Verify the existing entry point and make the scoped first edit
-  2: codex # Carry the behavior through its normal entry points
+  1: codex # Rebase the shared agent patch against rc2
+  2: codex # Classify candidate-specific menu, package and migration rows
+  3: codex # Verify the Home Manager input change against its actual consumers
 reviewers:
   - claude # Independent review of the Codex manager’s draft
   - claude # Fresh review of the Codex worker diff
@@ -21,6 +22,9 @@ files:
   - docs/manual/getting-started.md
   - docs/manual/other-channels.md
   - installer/README.md
+  - data/omarchy-packages.nix
+  - data/bin-ledger.nix
+  - data/user-migrations.nix
   - plan/2026-12-01-1962-nightly-update-blockers.md
 dependencies:
   - flake.nix
@@ -29,19 +33,23 @@ dependencies:
 
 # Plan — Clear the current nightly update blockers
 
+## Dependencies
+
+Refresh #2017 on current `main` using an isolated candidate branch. Preserve the automation branch and its issue relationship. Handle the Home Manager pin in a separate PR. The manual-only app candidate stays in its App-owned #2019 lane.
+
 ## Steps
 
-1. Record the failing rc2 candidate and exact source pin from #2017. Reproduce the rejected `bin/omarchy-agent` hunk. Check `isEdge` and `hasAccountDispatch` in `pkgs/omarchy/default.nix`, then rebase the selected hunk without dropping upstream title handling or the `@omarchyDispatch@` substitution.
+1. Reproduce the rejected `bin/omarchy-agent` hunk at the exact #2017 rc2 source. `isEdge` is true for rc2. Confirm `hasAccountDispatch` in rc2’s `default/bash/init` and rebase the selected patch while retaining title handling, `@omarchyDispatch@`, and the existing real-PATH substitution in `pkgs/omarchy/default.nix`.
 
-2. Run `.github/scripts/check-menu-mapping.py` on the exact rc2 sources. Classify the remaining rows in `data/apps.nix` or `data/menu-exceptions.nix` using their intended action. Re-run the package, `patched-files`, menu, and count checks for rc2 and the retained edge pin. Move #2017 through its existing stable update gates.
+2. Run `.github/scripts/check-menu-mapping.py` against exact rc2 and classify confirmed rows in `data/apps.nix` or `data/menu-exceptions.nix`. Cover actual changes to package, binary or migration ledgers. Update only counts derived by `.github/scripts/readme-counts.sh --fix` from the built candidate. Build `omarchy` and `patched-files` at rc2 and at the retained edge pin using the repo’s detached edge scratch tree method. Then run the stable publish gates from `.github/workflows/omarchy.yml` and preserve release-candidate status while any fail.
 
-3. In a separate commit or PR, restore the upstream Home Manager URL in `flake.nix` and update only that input in `flake.lock`. Verify its source reports release 27.05, evaluate the reference host, and run `checks.x86_64-linux.stable-eval`. Keep #2019 under its existing App-owned publisher and preserve manual launch evidence for its tested commit.
+3. Restore the upstream Home Manager URL in `flake.nix`, update only that input in `flake.lock`, and read `release.json` from the resolved input to check 27.05. Build `reference-toplevel` or `vm-toplevel` and `config-warnings` which use the input. Capture any mismatch caught by the latter and keep the carry if compatibility fails.
 
-4. After the workflow passes, compare its fresh report with #1962. Close the report only when the nightly has no outstanding findings.
+4. Use fresh `nightly.yml` findings and publication evidence to reconcile #1962. Let the rolling issue close when the report has no remaining work.
 
 ## Tests
 
-Capture the rejected patch and missing menu rows first. Build the stable candidate plus `patched-files`, verify menu coverage and derived counts, and check Home Manager and reference evaluations.
+Run exact candidate checks locally before push by CI tier. Save the old patch and inventory failures, rerun them after the fixes, and run the generated PR checks. Verify the Home Manager warning check against the input that actually changed.
 
 ## Rollback
 

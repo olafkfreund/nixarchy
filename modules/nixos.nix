@@ -1032,9 +1032,19 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    warnings = lib.optional (
-      cfg.defaultAgent == "gemini"
-    ) ''Gemini was replaced by Antigravity in Omarchy 4.5; defaultAgent = "gemini" now selects agy'';
+    warnings =
+      lib.optional (
+        cfg.defaultAgent == "gemini"
+      ) ''Gemini was replaced by Antigravity in Omarchy 4.5; defaultAgent = "gemini" now selects agy''
+      # The theme needs nixarchy's greeter: one user, its colours and its compositor (#2000).
+      ++
+        lib.optional
+          (
+            config.services.displayManager.sddm.enable
+            && config.services.displayManager.sddm.theme == "omarchy"
+            && !sddmOn
+          )
+          ''services.displayManager.sddm.theme = "omarchy" needs the login screen nixarchy manages (programs.nixarchy.displayManager = true with the "sddm" backend). On your own SDDM it cannot take input; choose another theme, such as "breeze".'';
     assertions = [
       (
         let

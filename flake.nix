@@ -1846,6 +1846,7 @@
 
         mkUserIso = mkUserIsoWith inputs;
         mkMicrovm = mkMicrovmWith inputs;
+        refusedShare = import ./lib/microvm-refused-shares.nix;
       };
 
       formatter = eachSystem (system: pkgsFor.${system}.nixfmt-tree);
@@ -2994,6 +2995,11 @@
           input-methods = import ./tests/input-methods.nix {
             pkgs = pkgsFor.${system};
             reference = inputs.self.nixosConfigurations.reference;
+          };
+
+          microvm-refused-shares = import ./tests/microvm-refused-shares.nix {
+            pkgs = pkgsFor.${system};
+            inherit (self.lib) refusedShare;
           };
 
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix

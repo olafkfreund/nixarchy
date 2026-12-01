@@ -41,7 +41,8 @@ pkgs.runCommand "nixarchy-test-registration"
     #                        registered under checks.
     #   lib.nix              shared helpers (vmPackage, okBad) that checks
     #                        import; not a check itself (#1048).
-    exempt="with-vm-cleanup.nix lib.nix"
+    #   overlay-semantics.nix shared consumer fixture for options and stable-eval.
+    exempt="with-vm-cleanup.nix lib.nix overlay-semantics.nix"
 
     files=$(cd ${testsDir} && ls *.nix | sort)
     # `import ./tests/<name>.nix`, not a bare filename: a grep for the name

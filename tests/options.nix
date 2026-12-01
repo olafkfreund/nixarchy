@@ -4152,70 +4152,10 @@ let
           ''
       );
 
-  # Every module must reach nixarchy's overlay packages through
-  # `inputs.self.lib.overlayPkgs pkgs`, never `pkgs.extend` (which
-  # re-instantiates the full nixpkgs fixpoint on every call).
-  noExtendError = "nixarchy modules must use inputs.self.lib.overlayPkgs instead of pkgs.extend";
-  noExtendOverlay = _final: _prev: {
-    extend = _: throw noExtendError;
-  };
-  noExtendSystem = configBeside {
-    nixpkgs.overlays = [ noExtendOverlay ];
-    programs.nixarchy = {
-      user = "someone";
-      greeterThemeUser = "someone";
-      services.agent-local.enable = true;
-      apps.superwhisper.enable = true;
-    };
-  };
-  noExtendHome =
-    (inputs.nixpkgs.lib.nixosSystem {
-      inherit system;
-      modules = [
-        inputs.self.nixosModules.nixarchy
-        inputs.home-manager.nixosModules.home-manager
-        {
-          nixpkgs.overlays = [ noExtendOverlay ];
-          programs.nixarchy = {
-            enable = true;
-            user = "someone";
-            greeterThemeUser = "someone";
-          };
-          users.users.someone = {
-            isNormalUser = true;
-            home = "/home/someone";
-          };
-          home-manager = {
-            useGlobalPkgs = true;
-            useUserPackages = true;
-            users.someone = {
-              imports = [ inputs.self.homeManagerModules.nixarchy ];
-              home.stateVersion = "25.05";
-              programs.nixarchy = {
-                enable = true;
-                neovim = "adopt";
-              };
-            };
-          };
-          boot.loader.grub.device = "/dev/sda";
-          fileSystems."/" = {
-            device = "/dev/sda1";
-            fsType = "ext4";
-          };
-          system.stateVersion = "25.05";
-        }
-      ];
-    }).config.home-manager.users.someone;
+  overlaySemantics = import ./overlay-semantics.nix { inherit inputs system; };
 
   shardSystem =
-    assert pkgs.lib.assertMsg (builtins.deepSeq (
-      [
-        noExtendSystem.programs.nixarchy.package.name
-        noExtendSystem.environment.sessionVariables.QML_IMPORT_PATH
-        noExtendSystem.systemd.services.nixarchy-greeter-publish.serviceConfig.ExecStart
-      ]
-      ++ map (p: p.name or "") noExtendSystem.environment.systemPackages
-    ) true) noExtendError;
+    assert overlaySemantics.systemProof;
     assert pkgs.lib.assertMsg (
       let
         etc = defaultMachine.environment.etc;
@@ -4231,16 +4171,7 @@ let
     ) "user unit cleanup missed an escaped normal home, included a system home, or lost wantedBy";
     mkShard "system" shardRegions.system [ ];
   shardHome =
-    assert pkgs.lib.assertMsg (builtins.deepSeq (
-      [
-        noExtendHome.programs.nixarchy.package.name
-        noExtendHome.systemd.user.services.nixarchy-location-watch.Service.ExecStart
-        noExtendHome.systemd.user.services.owed.Service.ExecStart
-        noExtendHome.xdg.configFile."omarchy/hooks/theme-set.d/20-greeter".text
-        noExtendHome.home.activation.nixarchySeed.data
-      ]
-      ++ map (p: p.name or "") noExtendHome.home.packages
-    ) true) noExtendError;
+    assert overlaySemantics.homeProof;
     mkShard "home" shardRegions.home [ ];
   shardMicrovm = mkShard "microvm" shardRegions.microvm microvmProblems;
 

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2023
 author: x
 ---

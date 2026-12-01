@@ -3013,6 +3013,7 @@
           microvm-template = import ./tests/microvm-template.nix {
             pkgs = pkgsFor.${system};
             inherit lib;
+            reference = inputs.self.nixosConfigurations.reference;
             templates = lib.mapAttrs (name: _: {
               kvm = inputs.self.packages.${system}."microvm-${name}";
               tcg = inputs.self.packages.${system}."microvm-${name}-tcg";

@@ -13,6 +13,13 @@ in
 
   nixarchy.workMounts.manifest = "/mnt/host/work";
 
+  # The CLI's virtiofsd translation presents the host caller as this guest user.
+  users.users.dev = {
+    uid = 1000;
+    group = "users";
+  };
+  users.groups.users.gid = 100;
+
   microvm.shares = map (n: {
     tag = "work${n}";
     proto = "virtiofs";

@@ -52,7 +52,63 @@ let
       dirtyRev = "${dirtyRev}-dirty";
     };
   };
+
+  permanentHost =
+    user: machines:
+    (reference.extendModules {
+      modules = [
+        {
+          users.users.alice.isNormalUser = true;
+          programs.nixarchy.services.microvm = {
+            enable = true;
+            inherit user machines;
+          };
+        }
+      ];
+    }).config;
+  machine = source: tag: {
+    template = "shell";
+    shares = [
+      {
+        inherit source tag;
+        mountPoint = "/srv/share";
+      }
+    ];
+  };
+  allowedHost = permanentHost "alice" { allowed = machine "/home/alice/src" "project"; };
+  allowedGuest = allowedHost.microvm.vms.allowed.config.config;
+  allowedShare = lib.findFirst (share: share.tag == "project") null allowedGuest.microvm.shares;
+  refusedHost = permanentHost null {
+    ssh = machine "/home/alice/.ssh" "project";
+    parent = machine "/home" "project";
+    state = machine "/var/lib/microvms/x" "project";
+    home = machine "/home/alice" "project";
+    reserved = machine "/srv/data" "work0";
+  };
+  failedAssertions =
+    cfg: map (item: item.message) (builtins.filter (item: !item.assertion) cfg.assertions);
+  refusedAssertions = failedAssertions refusedHost;
 in
+assert lib.assertMsg (failedAssertions allowedHost == [ ])
+  "permanent share inside the owner's home failed: ${lib.concatStringsSep "; " (failedAssertions allowedHost)}";
+assert lib.assertMsg (
+  allowedShare != null
+  && allowedShare.readOnly
+  && allowedShare.proto == "virtiofs"
+  && allowedShare.mountPoint == "/mnt/.share/project"
+) "permanent share needs a read-only virtiofs lower at /mnt/.share/project";
+assert lib.assertMsg (lib.all (
+  share: builtins.match "work[0-3]" share.tag == null
+) allowedGuest.microvm.shares) "permanent guest unexpectedly has a disposable work slot";
+assert lib.assertMsg
+  (lib.all (reason: lib.any (lib.hasInfix reason) refusedAssertions) [
+    "share source /home/alice/.ssh overlaps protected path /home/alice/.ssh"
+    "share source /home overlaps protected path /home/alice/.ssh"
+    "share source /var/lib/microvms/x overlaps protected path /var/lib/microvms"
+    "share source is a home directory: /home/alice"
+    "reserved: invalid or reserved share tag work0"
+  ])
+  "permanent share assertions did not report all refusals: ${lib.concatStringsSep "; " refusedAssertions}";
 pkgs.runCommand "nixarchy-microvm-template"
   {
     nativeBuildInputs = with pkgs; [

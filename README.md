@@ -779,6 +779,7 @@ somebody who only uses nixarchy, and that is the gap those posts fill.
 | epic | what it is for | |
 | --- | --- | --- |
 | [#1941](https://github.com/olafkfreund/nixarchy/issues/1941) | **Self-running maintenance** — the daily loop of bumps, reviews and deploys still needs a person at every step. Missed schedules restart themselves, a bump that builds and launches merges itself, Claude fixes the ones that break, and p620 and razer follow a green edge with rollback | 7 filed |
+| [#2031](https://github.com/olafkfreund/nixarchy/issues/2031) | **Agent sandboxes** — test in isolated MicroVMs with read-only project shares, scoped credentials, agent tools, and an optional copy of the owner's development environment | 8 filed + plugin |
 
 ### What is deliberately not planned
 

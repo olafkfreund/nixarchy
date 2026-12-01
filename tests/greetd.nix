@@ -315,8 +315,9 @@ pkgs.testers.runNixOSTest {
 
       # Verify the recovery console from the greeter, before any graphical login.
       machine.succeed("chvt 2")
-      machine.wait_for_unit("getty@tty2.service", timeout=30)
+      # Logind queues the getty after the VT switch returns.
       machine.wait_until_succeeds(
+          "systemctl is-active --quiet getty@tty2.service && "
           "test \"$(cat /sys/class/tty/tty0/active)\" = tty2 && grep -Fq 'login:' /dev/vcs2",
           timeout=30,
       )

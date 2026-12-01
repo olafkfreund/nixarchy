@@ -507,3 +507,10 @@ folded in above, and in the spec's amendment.
   for each target before the consumer sets up its mount namespace.
   Bring the permanent-share section from `a37f6584` into the packaged
   `nixos` skill and include the same ordering guidance.
+- **Follow-up to #2039 (boot ordering):** Give permanent share lowers
+  `nofail`, with the mount service wanting and ordered after each one. Order
+  the overlay and bind service before `local-fs.target`, so ordinary guest
+  services wait for the mount attempts even without the explicit ordering
+  above. Pull it in with a soft dependency and order it before poweroff
+  unmounts. Wait for declared guest volumes so a later volume mount cannot
+  hide a share. Cover both guest configurations with an evaluation check.

@@ -765,9 +765,30 @@
     class = "replace";
     reason = "Upstream writes /etc/sudoers.d/99-omarchy-nopasswd-$USER, a directory /etc/sudoers does not include here, then reports success regardless. Names security.sudo.extraRules and exits non-zero.";
   };
+  "omarchy-install-gaming-tools" = {
+    edge = "only";
+    class = "vendor";
+    allow = "account-tools";
+    reason = "The Arch installer adds the caller to gamemode with sudo usermod after the package step succeeds. The Nixarchy menu disables this action and points to programs.gamemode so group and package policy stays declarative.";
+  };
+  "omarchy-region-set" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuses the Arch edition switch before it writes mirror and provisioning state, edits user seeds, or invokes the upstream update (#1985).";
+  };
+  "omarchy-launch-browser-prewarm" = {
+    class = "patch";
+    edge = "only";
+    reason = "The hidden-browser user service is inactive on NixOS. Its launcher reports that browser prewarming is disabled without invoking Arch browser executable paths (#1985).";
+  };
+  "omarchy-restart-browser" = {
+    class = "patch";
+    edge = "only";
+    reason = "Reports that browser prewarming is disabled and leaves browser processes and user services alone, even when invoked directly with --force (#1985).";
+  };
   "omarchy-system" = {
     class = "patch";
-    reason = "Schedules the power action with systemctl --when=+5s before closing any window, so polkit asks first and a refusal leaves the session intact; a timed-out dialog is reported (#1659, 1659-system-authorise-first.patch, CARRIED).";
+    reason = "Schedules the power action before closing windows, so a polkit refusal leaves the session intact and a timed-out dialog is reported (#1659). Current quattro also skips stopping the inactive browser prewarm service (#1985).";
   };
   "omarchy-system-factory-reset" = {
     class = "replace";

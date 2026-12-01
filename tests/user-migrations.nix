@@ -10,6 +10,7 @@ let
     pkgs.coreutils
     pkgs.diffutils
     pkgs.findutils
+    pkgs.util-linux
   ];
   common = {
     nativeBuildInputs = inputs;

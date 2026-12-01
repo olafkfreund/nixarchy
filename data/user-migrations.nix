@@ -610,4 +610,62 @@
     decision = "declined";
     reason = "translates udiskie keyfile rules into persistent automatic-unlock links. It assumes Arch's /usr/bin/python3 and package installation, and the new automounter cannot preserve all udiskie device rules. Leave existing configuration and keyfiles in place (#1985)";
   };
+  "1795602376" = {
+    edge = "only";
+    decision = "declined";
+    reason = "queues an offer to switch from Chromium to Google Chrome at next login; keep the user's default browser and NixOS Chromium policy (#1985)";
+  };
+  "1795860829" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "gated on ASUS Zenbook 14 UX3480QA Qualcomm ARM hardware, pacman and omarchy-pkg-add; this port targets x86_64-linux (#1985)";
+  };
+  "1795870000" = {
+    edge = "only";
+    decision = "ported";
+    run = "upstream";
+    reason = "refreshes the current theme when it is Tokyo Night, so its splash and login colors reach the staged copy; the splash and greeter retint on NixOS is not verified by this row (#1985)";
+  };
+  "1795870526" = {
+    edge = "only";
+    decision = "ported";
+    run = "upstream";
+    reason = "switches Chromium profiles that never chose a frame to the system title bar, queueing the switch for the next login while a browser runs (#1985)";
+  };
+  "1795961905" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "adds StartupWMClass to the HEY and Zoom web app launchers in ~/.local/share/applications, as #1675's rows did for the others; edited to leave a launcher that is a link alone (#1985)";
+  };
+  "1795963011" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "adds the titlebar icon line to installed copies of launchers Omarchy ships, then redraws the icon set; edited to leave a launcher that is a link alone (#1985)";
+  };
+  "1795964473" = {
+    edge = "only";
+    decision = "ported";
+    run = "upstream";
+    reason = "gives Chromium browsers with no profile yet a first profile on the system title bar, queued for the next login while a browser runs (#1985)";
+  };
+  "1796064502" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "removes byte-identical user-owned copies of the packaged launchers for absent agents, preserving links, customized copies and installed-agent launchers (#1985)";
+  };
+  "1796068910" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "moves an implicit bottom dock to the right of a bottom bar through the shell config writer, preserving explicit positions and managed files (#1985)";
+  };
+  "1796068911" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "sets unset dock visibility from the upstream workspace layout, preserving explicit visibility and either value of legacy autohide (#1985)";
+  };
 }

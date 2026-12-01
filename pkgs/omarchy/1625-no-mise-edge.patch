@@ -157,16 +157,6 @@
 +fi
 +
  # A model that is set up but not running, as one opened from its launcher may
-@@ -370,6 +368,9 @@
-   fi
- fi
- 
-+# Menu and uwsm launches do not source the shell rc.
-+command=(env "PATH=@omarchyDispatch@:$PATH" "${command[@]}")
-+
- if [[ $inline == "true" ]]; then
-   exec "${command[@]}"
- else
 --- a/bin/omarchy-agent-account-dispatch
 +++ b/bin/omarchy-agent-account-dispatch
 @@ -10,32 +10,5 @@

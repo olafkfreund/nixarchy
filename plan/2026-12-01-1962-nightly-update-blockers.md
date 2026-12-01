@@ -57,4 +57,15 @@ Revert the rc2 and Home Manager changes independently. Keep the last known-good 
 
 ## Deviations
 
-None yet.
+- **Step 1:** The Codex patch handoff timed out. The manager reused the
+  published edge dispatch rewrite and cover-aware power patch in
+  `pkgs/omarchy/default.nix` and `pkgs/omarchy/1659-system-authorise-first-cover.patch`.
+  The candidate carries the reviewed edge Plymouth hash and lets rc2 omit
+  the two removed login-theme writers in `pkgs/omarchy/greetd-script-ports.sh`.
+- **Step 2:** Reuse the released edge guards for the Arch edition switch and
+  browser prewarming, and its migration ports and tests in
+  `pkgs/omarchy/user-migrations.nix`, `tests/user-migrations/run`, and
+  `tests/home-links-quattro.nix`. Give `tests/user-migrations.nix` the
+  same `flock` dependency as the packaged runtime. Record newly tracked commands in
+  `data/user-migration-commands.nix`. The count generator also updates
+  `docs/manual/other-packages.md` and `docs/manual/the-iso.md`.

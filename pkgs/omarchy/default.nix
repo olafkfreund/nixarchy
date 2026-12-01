@@ -138,6 +138,7 @@
 let
   isQuattro = import ./is-quattro.nix lib;
   isEdge = isQuattro version;
+  hasExitCover = lib.hasInfix "cover_shown" (builtins.readFile "${src}/bin/omarchy-system");
   # Derived from the pinned source, so one line holds under both Omarchy pins
   # (v4.5.0 ships Evince and no qtengine). `src` is a flake input path: no IFD.
   basePackages = builtins.filter (l: l != "" && !(lib.hasPrefix "#" l)) (
@@ -159,6 +160,8 @@ let
     builtins.readFile "${src}/shell/services/PluginRegistry.qml"
   );
   hasSplashGreeter = builtins.pathExists "${src}/default/splash/ui/greeter.qml";
+  hasBrowserPrewarm = builtins.pathExists "${src}/default/systemd/user/omarchy-browser-prewarm.service";
+  hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
   hasSddm = builtins.pathExists "${src}/default/sddm/omarchy";
   hasSddmRecover = builtins.pathExists "${src}/bin/omarchy-system-sddm-recover";
 
@@ -1263,11 +1266,17 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     }
                     ${lib.optionalString (isEdge && hasAccountDispatch) ''
                       substituteInPlace "$out/share/omarchy/bin/omarchy-agent" \
-                        --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !'
+                        --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
+                        --replace-fail $'\nif [[ $inline == "true" ]]; then' $'\ncommand=(env "PATH=@omarchyDispatch@:$PATH" "''${command[@]}")\nif [[ $inline == "true" ]]; then'
                     ''}
                     # Why: pkgs/AGENTS.md#power-actions-authorise-before-closing-windows-1659
-                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${
-                      if isEdge then ./1659-system-authorise-first-edge.patch else ./1659-system-authorise-first.patch
+                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
+                      if hasExitCover then
+                        ./1659-system-authorise-first-cover.patch
+                      else if isEdge then
+                        ./1659-system-authorise-first-edge.patch
+                      else
+                        ./1659-system-authorise-first.patch
                     }
                     # New quattro keeps only mise-work.sh, which creates Work directories.
                     rm -f $out/share/omarchy/install/user/mise.sh
@@ -1900,7 +1909,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # Review upstream's script before allowing a new hash.
                     # 8e209b21 changes only the shutdown branch background.
                     case $(sha256sum < ${src}/default/plymouth/omarchy.script | cut -d' ' -f1) in
-                      908adf752b05afdb2f5b0fe08fa81bf76963baf88aa67860610e3b6391f5725d | e68af11fdf48a5e8ed192a87d215112862e20b136a2d8dbcf9477c0709a58100 | 988953f2cbdca6af9dd5ab80829d713484495a7f36c7e0b2bf531c0fb8f75710 | c70e239d691a4ecbc7f0f431ca71ec431bcc51add963f577bf2744f4ac8dcfc7) ;;
+                      908adf752b05afdb2f5b0fe08fa81bf76963baf88aa67860610e3b6391f5725d | e68af11fdf48a5e8ed192a87d215112862e20b136a2d8dbcf9477c0709a58100 | 988953f2cbdca6af9dd5ab80829d713484495a7f36c7e0b2bf531c0fb8f75710 | 8d3de3ba5ec90a4b9056e9dc7abb2c34138622773f7327184bc1cc56f97c046f | c70e239d691a4ecbc7f0f431ca71ec431bcc51add963f577bf2744f4ac8dcfc7) ;;
                       *)
                       echo "plymouth: upstream's omarchy.script changed." >&2
                       echo "plymouth: read it against nixarchy-plymouth.script, take what" >&2
@@ -2332,6 +2341,40 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     patch -d "$out/share/sddm/themes/omarchy" -p1 --forward --fuzz=0 < ${./1927-greeter-theme.patch}
     install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"
     ln -s /var/lib/nixarchy-greeter/out/current/theme.conf "$out/share/sddm/themes/omarchy/theme.conf.user"
+
+    ${lib.optionalString hasRegionSwitch ''
+      printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why Omarchy edition switching is unavailable' \
+        'echo "The Arch mirror and provisioning switch is unavailable on NixOS." >&2' 'exit 1' \
+        > "$out/share/omarchy/bin/omarchy-region-set"
+    ''}
+    ${lib.optionalString hasBrowserPrewarm ''
+      tree=$out/share/omarchy
+      rm "$tree/default/systemd/user/omarchy-browser-prewarm.service"
+      autostart=$tree/default/hypr/autostart.lua
+      system=$tree/bin/omarchy-system
+      substituteInPlace "$autostart" \
+        --replace-fail "$(grep 'omarchy-browser-prewarm.service' "$autostart")" \
+        '  hl.exec_cmd("dbus-update-activation-environment --systemd --all; omarchy-provision-next-boot")'
+      substituteInPlace "$autostart" \
+        --replace-fail "$(printf '%s\n' \
+          '  -- The hidden browser keeps the environment it starts with all session, and a' \
+          '  -- queued command may need the browser closed, so it starts after both and' \
+          '  -- out of the way of the first frame.')" ""
+      substituteInPlace "$system" \
+        --replace-fail "$(grep 'omarchy-browser-prewarm.service' "$system")" "" \
+        --replace-fail "$(printf '%s\n' \
+          '  # Proceed as soon as apps exit, with a bound for unresponsive windows. The' \
+          '  # hidden browser outlives its windows, so it is stopped alongside them.')" \
+        '  # Proceed as soon as apps exit, with a bound for unresponsive windows.'
+      printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why browser prewarming is disabled' \
+        '# omarchy:args=[--quiet|--force]' \
+        'echo "Browser prewarming is disabled on NixOS." >&2' \
+        > "$tree/bin/omarchy-restart-browser"
+      printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why browser prewarming is disabled' \
+        '# omarchy:hidden=true' \
+        'echo "Browser prewarming is disabled on NixOS." >&2' \
+        > "$tree/bin/omarchy-launch-browser-prewarm"
+    ''}
 
     # Package the quattro greetd greeter assets and entry point (#1991).
     ${lib.optionalString hasSplashGreeter ''source ${./greetd-script-ports.sh} "$out/share/omarchy/bin"''}

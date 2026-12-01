@@ -1,5 +1,6 @@
 # Four virtiofs slots for `nixarchy vm create --share` (#2024). Disposable
 # runners only: never import this from guest.nix, which permanent machines use.
+{ lib, utils, ... }:
 let
   slots = map toString [
     0
@@ -7,6 +8,8 @@ let
     2
     3
   ];
+  lowers = map (n: "/mnt/.work/${n}") slots;
+  lowerUnits = map (path: "${utils.escapeSystemdPath path}.mount") lowers;
 in
 {
   imports = [ ./work-mounts.nix ];
@@ -31,8 +34,16 @@ in
     mountPoint = "/mnt/.work/${n}";
   }) slots;
 
-  systemd.services.nixarchy-work-mounts.unitConfig.RequiresMountsFor = [
-    "/mnt/host"
-  ]
-  ++ map (n: "/mnt/.work/${n}") slots;
+  # One failed slot must not take down boot or the other shares; upstream's
+  # entries have no `nofail`, and this list merges with its options.
+  fileSystems = lib.genAttrs lowers (_: {
+    options = [ "nofail" ];
+  });
+
+  systemd.services.nixarchy-work-mounts = {
+    # Hard: the manifest lives here.
+    unitConfig.RequiresMountsFor = [ "/mnt/host" ];
+    wants = lowerUnits;
+    after = lowerUnits;
+  };
 }

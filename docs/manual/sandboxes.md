@@ -155,7 +155,9 @@ Repeat `--share HOST:GUEST[:ro|:rw]` for up to four folders. The default
 is `ro`. The guest can write in `/work` through an overlay in memory.
 The host files stay intact, and guest writes vanish at shutdown. Use
 `:rw` only for a worktree the guest may change on the host. Use `/mnt/host`
-for small hand-offs through the VM’s staging directory.
+for small hand-offs through the VM’s staging directory. If one folder fails
+to mount, the guest still boots and mounts the others. Check
+`mountpoint /work` and `journalctl -u nixarchy-work-mounts` in the guest.
 
 The entire home directory is refused. Shares also cannot overlap the
 owner’s `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`,
@@ -341,6 +343,33 @@ host. Existing host files are kept. Use an absolute directory path outside the
 MicroVM state directory. Guest paths use letters, digits, dots,
 underscores, hyphens and slashes. The mount service refuses reserved
 guest paths such as `/etc` and `/mnt/host`.
+
+**If a guest service uses a share, change its ordering.** The folder at your
+`mountPoint` is an overlay or bind mount made by
+`nixarchy-work-mounts.service`. It has no NixOS mount unit of its own, so
+`RequiresMountsFor = [ "/work" ]` alone no longer waits for it: the service
+can start early and write underneath, and the mount then hides those files.
+In the machine's `modules`, require the mount service and check each path.
+
+```nix
+programs.nixarchy.services.microvm.machines.build-box.modules = [
+  {
+    systemd.services.my-build = {
+      requires = [ "nixarchy-work-mounts.service" ];
+      after = [ "nixarchy-work-mounts.service" ];
+      unitConfig.AssertPathIsMountPoint = [ "/work" ];
+    };
+  }
+];
+```
+
+Keep any existing mount requirements for parent storage. The mount service
+can succeed with an individual share missing. List each required share in
+`AssertPathIsMountPoint` so systemd checks it before setting up the consumer's
+private mount namespace or running its start commands. If a share is missing,
+systemd refuses to start `my-build`. Read `journalctl -u nixarchy-work-mounts`
+in the guest, fix the share, rebuild, and restart the machine. Restarting the
+mount service by itself can stack a second layer over mounted shares.
 
 ## The declarative half
 

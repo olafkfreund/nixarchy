@@ -497,3 +497,13 @@ folded in above, and in the spec's amendment.
   Backport the bounded registry wait from `9b9e1936` in `tests/plugin.nix`.
   Require the same declarative plugin ID and disabled state and keep the
   inotify assertion.
+- **Owner review, steps 2 and 5:** Keep the staging mount required.
+  Request and order after disposable lower mounts, with `nofail` on
+  those filesystem entries. The real runner fixture deliberately uses
+  an invalid guest device tag for slot 0 and checks usable overlay and
+  write-through mounts in later slots.
+- **Owner review, steps 4 and 6:** Document explicit startup ordering
+  for services using permanent shares, with a manager-side mount assertion
+  for each target before the consumer sets up its mount namespace.
+  Bring the permanent-share section from `a37f6584` into the packaged
+  `nixos` skill and include the same ordering guidance.

@@ -36,11 +36,12 @@ Rules: `not_owner` or `stale_generation` means the human stopped you: stop, obse
 ## 3. VM path
 
 ```sh
-nixarchy vm create mirror-test --template nixarchy-desktop   # hyprland-ai-mirror if no shell is needed
+nixarchy vm create mirror-test --template nixarchy-desktop --share "$(pwd -P):/work"
 nixarchy vm run --detach mirror-test                         # then wait ~45 s for the vsock port
 ```
 
-- Build the app on the host and `launch` its store path in the guest: the guest shares the host store. Files go through `~/.local/state/nixarchy/microvm/<name>/share` (guest `/mnt/host`).
+- Run the example from the worktree you want to share. The guest can write in `/work`, and those writes stay in the guest until shutdown. Omit `--share` when you only need the host’s Nix store.
+- Build the app on the host and `launch` its store path in the guest. For small hand-offs, use the VM’s `share/` directory, available inside the guest at `/mnt/host`.
 - Tell the person if the first build is long rather than waiting silently.
 - Drive the guest with `mirror-vm`, next to this file (`~/.claude/skills/ai-mirror/mirror-vm`; `~/.agents/skills/…` for other agents; it is not on `PATH`). One call is one connection, so one batch is one session: control is granted automatically, then released at the end.
 

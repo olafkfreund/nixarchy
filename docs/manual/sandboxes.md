@@ -142,6 +142,29 @@ Every guest, regardless of template, gets the same four things from
   all; `podman` persists `/var/lib/containers`; `persistent` persists
   `/home`.
 
+## Sharing a folder
+
+Share a worktree when you create a disposable VM:
+
+```sh
+nixarchy vm create test-worktree --share "$(pwd -P):/work"
+nixarchy vm run test-worktree
+```
+
+Repeat `--share HOST:GUEST[:ro|:rw]` for up to four folders. The default
+is `ro`. The guest can write in `/work` through an overlay in memory.
+The host files stay intact, and guest writes vanish at shutdown. Use
+`:rw` only for a worktree the guest may change on the host. Use `/mnt/host`
+for small hand-offs through the VM’s staging directory. If one folder fails
+to mount, the guest still boots and mounts the others. Check
+`mountpoint /work` and `journalctl -u nixarchy-work-mounts` in the guest.
+
+The entire home directory is refused. Shares also cannot overlap the
+owner’s `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`,
+`/etc/ssh`, `/run/agenix`, `/root`, or the VM state directory. An ordinary
+worktree such as `~/src/project` can be shared. The guest can read files
+you share even when the host copy is read-only.
+
 ## Running an agent that cannot phone home
 
 The `agent` template exists for one job: running an AI coding agent — or any
@@ -149,11 +172,9 @@ program you are willing to let loose on a checkout but not on your network —
 where the filesystem boundary is not the only boundary.
 
 The filesystem half is the same one every template gets, and it is the strong
-half: the guest sees your host `/nix/store` read-only and one directory at
-`/mnt/host`, and nothing else. That is worth saying plainly, because the
-common alternatives are weaker. A bubblewrap wrapper maps *your* user into
-the sandbox, so a process that gets out of it reads `~/.ssh` and every API
-key on the machine. A guest kernel does not have that shape.
+half: the guest sees your host `/nix/store` read-only, its staging directory
+at `/mnt/host`, and any folders you explicitly share. Those folders are
+read-only on the host by default.
 
 What `agent` adds is the network. Every other template inherits "NAT out,
 nothing in", which is no constraint at all on a process you are running
@@ -266,8 +287,11 @@ nobody. Pass `--keep-volumes` to switch anyway.
 
 ### For scripts: `--json`
 
-`nixarchy vm list --json` prints `[{"name", "template", "running", "dir"}]`,
-and `nixarchy vm templates --json` prints `[{"name", "label", "note"}]`. The
+`nixarchy vm list --json` includes `name`, `template`, `running`, `dir`, and
+`shares`. Each share reports its `host`, `guest`, and `mode`. A VM with no
+extra folders reports `shares: []`.
+
+`nixarchy vm templates --json` prints `[{"name", "label", "note"}]`. The
 text output is unchanged. Fields are only ever added, never renamed or
 removed: the nixarchy.microvm panel reads these.
 
@@ -309,6 +333,43 @@ this flake keeps running here, for any VM that already built its `current`
 link, until you `rm` that VM's directory. There is no separate cleanup step
 and no image left behind once you do — `rm -rf` on the directory is the
 entire teardown, root included.
+
+### Upgrading: shares are now read-only
+
+Each entry in `machines.<name>.shares` now uses virtiofs and defaults to
+`readOnly = true`. Guest writes to those shares are temporary.
+Set `readOnly = false` on a share if the guest must write through to the
+host. Existing host files are kept. Use an absolute directory path outside the
+MicroVM state directory. Guest paths use letters, digits, dots,
+underscores, hyphens and slashes. The mount service refuses reserved
+guest paths such as `/etc` and `/mnt/host`.
+
+**If a guest service uses a share, change its ordering.** The folder at your
+`mountPoint` is an overlay or bind mount made by
+`nixarchy-work-mounts.service`. It has no NixOS mount unit of its own, so
+`RequiresMountsFor = [ "/work" ]` alone no longer waits for it: the service
+can start early and write underneath, and the mount then hides those files.
+In the machine's `modules`, require the mount service and check each path.
+
+```nix
+programs.nixarchy.services.microvm.machines.build-box.modules = [
+  {
+    systemd.services.my-build = {
+      requires = [ "nixarchy-work-mounts.service" ];
+      after = [ "nixarchy-work-mounts.service" ];
+      unitConfig.AssertPathIsMountPoint = [ "/work" ];
+    };
+  }
+];
+```
+
+Keep any existing mount requirements for parent storage. The mount service
+can succeed with an individual share missing. List each required share in
+`AssertPathIsMountPoint` so systemd checks it before setting up the consumer's
+private mount namespace or running its start commands. If a share is missing,
+systemd refuses to start `my-build`. Read `journalctl -u nixarchy-work-mounts`
+in the guest, fix the share, rebuild, and restart the machine. Restarting the
+mount service by itself can stack a second layer over mounted shares.
 
 ## The declarative half
 

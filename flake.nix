@@ -984,11 +984,13 @@
                 "microvm-${name}" = mkMicrovmWith checkInputs {
                   inherit system;
                   template = template.module;
+                  modules = [ ./modules/microvm/work-slots.nix ];
                 };
                 "microvm-${name}-tcg" = mkMicrovmWith checkInputs {
                   inherit system;
                   template = template.module;
                   modules = [
+                    ./modules/microvm/work-slots.nix
                     {
                       microvm.cpu = "max";
                       microvm.qemu.machineOpts = {
@@ -1780,8 +1782,9 @@
               };
           in
           {
-            "microvm-${name}" = mkMicrovm [ ];
+            "microvm-${name}" = mkMicrovm [ ./modules/microvm/work-slots.nix ];
             "microvm-${name}-tcg" = mkMicrovm [
+              ./modules/microvm/work-slots.nix
               {
                 microvm.cpu = "max";
                 microvm.qemu.machineOpts = {

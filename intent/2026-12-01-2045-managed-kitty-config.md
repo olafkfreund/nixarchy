@@ -10,7 +10,7 @@ author: olafkfreund
 
 Home Manager links a user's declared Kitty config into their home. Nixarchy's pinned theme engine runs its terminal bridge after Home Manager links the generation. The bridge copies the linked file, adds a runtime theme include, and moves the copy over the link. The regular file can then block the next Home Manager activation.
 
-I reproduced the link replacement and runtime directive in a disposable directory using the bridge from the current Nixarchy pin. Foot and Ghostty use the same bridge and showed the same behavior.
+I reproduced the link replacement and runtime directive in a disposable directory using the bridge from the current Nixarchy pin. The pinned Home Manager collision check accepted the generation symlink before the bridge ran, then refused the regular file it left at the same path. Foot and Ghostty showed the same behavior through the shared bridge.
 
 ## Proposed outcome
 

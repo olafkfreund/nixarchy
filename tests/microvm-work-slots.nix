@@ -12,6 +12,7 @@ let
     modules = [
       ../modules/microvm/work-slots.nix
       {
+        microvm.mem = 1024;
         microvm.cpu = "max";
         microvm.qemu.machineOpts = {
           accel = "tcg";
@@ -54,42 +55,30 @@ let
     ];
   };
 in
-pkgs.testers.runNixOSTest {
-  name = "nixarchy-microvm-work-slots";
+# Boot the TCG guest directly so this check does not depend on nested emulation.
+pkgs.runCommand "nixarchy-microvm-work-slots" { } ''
+  export HOME="$TMPDIR/home"
+  export XDG_STATE_HOME="$TMPDIR/state"
+  mkdir -p "$HOME/ro" "$HOME/rw"
+  echo original > "$HOME/ro/f"
+  echo writable > "$HOME/rw/f"
 
-  nodes.machine = {
-    users.users.alice = {
-      isNormalUser = true;
-      uid = 1000;
-    };
-    virtualisation = {
-      memorySize = 4096;
-      cores = 4;
-    };
-  };
+  vm=${vm}/bin/nixarchy-vm
+  "$vm" create probe --share "$HOME/ro:/srv/share" --share "$HOME/rw:/srv/writable:rw"
+  vm_dir="$XDG_STATE_HOME/nixarchy/microvm/probe"
+  ln -s ${runner} "$vm_dir/current"
+  before=$(sha256sum "$HOME/ro/f")
 
-  testScript = ''
-    machine.wait_for_unit("multi-user.target")
-    vm_dir = "/home/alice/.local/state/nixarchy/microvm/probe"
-    machine.succeed(f"runuser -u alice -- mkdir -p {vm_dir}/share /home/alice/ro /home/alice/rw")
-    machine.succeed("runuser -u alice -- sh -c 'echo original > /home/alice/ro/f; echo writable > /home/alice/rw/f'")
-    machine.succeed(f"runuser -u alice -- ln -s ${runner} {vm_dir}/current")
-    machine.succeed(
-        "runuser -u alice -- sh -c 'printf \"%s\\t%s\\t%s\\t%s\\n\" "
-        "work0 /home/alice/ro /srv/share ro work1 /home/alice/rw /srv/writable rw "
-        f"> {vm_dir}/work'"
-    )
-    before = machine.succeed("sha256sum /home/alice/ro/f")
-
-    machine.succeed(
-        "timeout -k 10 1200 runuser -u alice -- env XDG_STATE_HOME=/home/alice/.local/state "
-        "${vm}/bin/nixarchy-vm run --prebuilt probe </dev/null",
-        timeout=1250,
-    )
-
-    assert machine.succeed(f"cat {vm_dir}/share/result").strip() == "ok"
-    assert machine.succeed("sha256sum /home/alice/ro/f") == before
-    machine.succeed("test ! -e /home/alice/ro/g")
-    machine.succeed("test \"$(cat /home/alice/rw/from-guest)\" = guest-write")
-  '';
-}
+  if ! timeout -k 10 600 "$vm" run --prebuilt probe </dev/null >runner.log 2>&1; then
+    tail -100 runner.log
+    exit 1
+  fi
+  if [ "$(cat "$vm_dir/share/result")" != ok ]; then
+    tail -100 runner.log
+    exit 1
+  fi
+  test "$(sha256sum "$HOME/ro/f")" = "$before"
+  test ! -e "$HOME/ro/g"
+  test "$(cat "$HOME/rw/from-guest")" = guest-write
+  touch "$out"
+''

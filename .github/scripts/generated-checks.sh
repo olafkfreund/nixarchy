@@ -71,7 +71,8 @@ exempt="omarchy omarchy-runtime reference-unencrypted-toplevel"
 #                    budget as checks.install; install-check.yml already runs
 #                    two of those against a 90-minute job and that pair grazed
 #                    the timeout on 2026-09-03
-#   microvm-boot and microvm-work-slots  nested VMs on -tcg runners
+#   microvm-boot         nested VMs on -tcg runners
+#   microvm-work-slots   direct TCG guest with unprivileged virtiofsd
 #   keyboard-boot    two desktop VMs that boot through LUKS and type at the greeter
 # It is also the list a keep-alive must never rebuild: a nightly that rebuilt
 # install-iso-net to refresh a proof would spend hours doing it.

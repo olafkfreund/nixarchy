@@ -480,3 +480,10 @@ folded in above, and in the spec's amendment.
   Route the nested disposable VM test through the existing KVM-backed
   nightly MicroVM job. The hosted PR job cannot boot the nested test in
   its budget.
+- **Step 5 fixture:** The nested disposable guest stalled before userspace
+  on three attempts, including with KASLR disabled. With owner approval,
+  boot the same TCG guest directly in the Nix build sandbox on the existing
+  nightly runner. Create the fixture through `nixarchy-vm create` and keep
+  the same overlay and write-through assertions. The permanent fixture
+  starts with a real directory and substitutes the protected symlink only
+  after checking the successful boots.

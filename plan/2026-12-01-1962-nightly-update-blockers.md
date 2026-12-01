@@ -71,3 +71,5 @@ Revert the rc2 and Home Manager changes independently. Keep the last known-good 
   `data/user-migration-commands.nix`. The count generator also updates
   `docs/manual/other-packages.md` and `docs/manual/the-iso.md`.
   Carry edge's two reviewed fallback exceptions into `tests/session.nix`.
+  Keep each dock pin on its own line and quote desktop IDs when the
+  session fixture injects and restores pins, including `Game Vibes`.

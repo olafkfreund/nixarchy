@@ -258,6 +258,14 @@ writeShellApplication {
           esac
         }
 
+        # A name that looks like an option needs `--` before it in a hint (#2023).
+        name_arg() {
+          case "$1" in
+            -*) printf -- '-- %s' "$1" ;;
+            *) printf '%s' "$1" ;;
+          esac
+        }
+
         # Only create: an existing VM keeps the old rule, so none is stranded (#2023).
         validate_new_name() {
           case "$1" in
@@ -323,7 +331,10 @@ writeShellApplication {
           validate_name "$name"
           dir="$stateDir/$name"
           if [ ! -d "$dir" ]; then
-            echo "nixarchy-vm: no VM named '$name'. 'nixarchy vm create $name' first." >&2
+            case "$name" in
+              [a-zA-Z]*) echo "nixarchy-vm: no VM named '$name'. 'nixarchy vm create $name' first." >&2 ;;
+              *) echo "nixarchy-vm: no VM named '$name'." >&2 ;;
+            esac
             exit 1
           fi
         }
@@ -380,7 +391,7 @@ writeShellApplication {
         lock_stopped_vm() {
           take_lock -w 2
           if unit_busy "$dir"; then
-            echo "nixarchy-vm: '$name' is already running -- 'nixarchy vm stop $name' first." >&2
+            echo "nixarchy-vm: '$name' is already running -- 'nixarchy vm stop $(name_arg "$name")' first." >&2
             exit 1
           fi
         }
@@ -441,7 +452,7 @@ writeShellApplication {
           timeout=''${NIXARCHY_VM_DETACH_TIMEOUT:-30}
           for _ in $(seq 1 $((timeout * 5))); do
             if lock_held "$dir"; then
-              echo "'$name' is running in the background. 'nixarchy vm console $name' to attach."
+              echo "'$name' is running in the background. 'nixarchy vm console $(name_arg "$name")' to attach."
               return 0
             fi
             sleep 0.2
@@ -463,7 +474,7 @@ writeShellApplication {
         console_vm() {
           need_vm "usage: nixarchy vm console <name>" "$@"
           if [ ! -S "$dir/console.sock" ]; then
-            echo "nixarchy-vm: '$name' is not detached -- 'nixarchy vm run $name' attaches directly." >&2
+            echo "nixarchy-vm: '$name' is not detached -- 'nixarchy vm run $(name_arg "$name")' attaches directly." >&2
             exit 1
           fi
           # Not `exec`: that would skip a shell function, and the check's
@@ -493,11 +504,11 @@ writeShellApplication {
           done
           if ! $keep && [ -n "$vols" ]; then
             echo "nixarchy-vm: '$name' has volumes made by its '$(cat "$dir/template")' template:$vols" >&2
-            echo "  Pass --keep-volumes to switch anyway, or 'nixarchy vm rm $name' and create it again." >&2
+            echo "  Pass --keep-volumes to switch anyway, or 'nixarchy vm rm $(name_arg "$name")' and create it again." >&2
             exit 1
           fi
           echo "$template" > "$dir/template"
-          echo "'$name' now uses the '$template' template; the next 'nixarchy vm run $name' rebuilds it."
+          echo "'$name' now uses the '$template' template; the next 'nixarchy vm run $(name_arg "$name")' rebuilds it."
         }
 
         stop_vm() {

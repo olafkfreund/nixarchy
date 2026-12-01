@@ -780,6 +780,10 @@ pkgs.runCommand "nixarchy-microvm-template"
       echo "(e) 'run --detach' returned, and the stub saw no lock taken" >&2
       fail=1
     fi
+    if ! grep -qF -- 'run --prebuilt -- detached' "$T/systemd-run.args" 2>/dev/null; then
+      echo "(e) the detached handoff does not pass -- before the name (#2023): $(cat "$T/systemd-run.args" 2>/dev/null)" >&2
+      fail=1
+    fi
     if ! grep -q 'nixarchy-vm-detached' "$T/systemd-run.args" 2>/dev/null; then
       echo "(e) the user unit is not named nixarchy-vm-detached: $(cat "$T/systemd-run.args" 2>/dev/null)" >&2
       fail=1

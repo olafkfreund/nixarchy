@@ -247,8 +247,9 @@ done
 
 # (c) --help after a name prints help and creates nothing.
 section create > "$work/want"
-if ! "$vm" create help-probe --help > "$work/out" 2>&1 ||
-   ! cmp -s "$work/want" "$work/out" || [ -e "$state/help-probe" ]; then
+if ! "$vm" create help-probe --help > "$work/out" 2> "$work/err" ||
+   ! cmp -s "$work/want" "$work/out" || [ -s "$work/err" ] ||
+   [ -e "$state/help-probe" ]; then
   echo "FAIL: (c) 'create help-probe --help' did not just print help" >&2
   fail=1
 fi
@@ -269,14 +270,16 @@ for args in "-- -old" "9old" "-- --detach" "-- --"; do
   fi
 done
 if "$vm" run -- --detach > "$work/out" 2>&1 ||
-   ! grep -q "no VM named '--detach'" "$work/out"; then
+   ! grep -q "no VM named '--detach'" "$work/out" ||
+   grep -q 'vm create' "$work/out"; then
   echo "FAIL: (d) 'run -- --detach' did not read --detach as a name" >&2
   fail=1
 fi
 
 # (e) The top-level help is the fixture, byte for byte.
 for flag in help --help -h; do
-  if ! "$vm" "$flag" > "$work/out" 2>&1 || ! cmp -s "$work/usage" "$work/out"; then
+  if ! "$vm" "$flag" > "$work/out" 2> "$work/err" ||
+     ! cmp -s "$work/usage" "$work/out" || [ -s "$work/err" ]; then
     echo "FAIL: (e) '$flag' changed the top-level help" >&2
     fail=1
   fi
@@ -284,7 +287,9 @@ done
 
 # (f) `--` is not stripped before list's or templates' own --json.
 for sub in list templates; do
-  if ! "$vm" "$sub" -- --json > "$work/out" 2>&1 || [ "$(head -c1 "$work/out")" = "[" ]; then
+  "$vm" "$sub" > "$work/want" 2>&1 || true
+  if ! "$vm" "$sub" -- --json > "$work/out" 2>&1 || [ ! -s "$work/out" ] ||
+     ! cmp -s "$work/want" "$work/out"; then
     echo "FAIL: (f) '$sub -- --json' changed behaviour" >&2
     fail=1
   fi

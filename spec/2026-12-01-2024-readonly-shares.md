@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2024
 intent: intent/2026-12-01-2024-readonly-shares.md
 ---

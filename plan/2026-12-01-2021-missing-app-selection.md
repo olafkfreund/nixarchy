@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2021
 spec: spec/2026-12-01-2021-missing-app-selection.md
 coders:

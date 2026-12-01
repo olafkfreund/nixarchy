@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2023
 spec: spec/2026-12-01-2023-microvm-cli-help.md
 coders:

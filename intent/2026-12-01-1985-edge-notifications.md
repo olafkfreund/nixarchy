@@ -8,16 +8,16 @@ author: olafkfreund
 
 ## Problem
 
-The package-ledger fix for #1985 is on `main`. The current Quattro revision,
-`2e7816829b015f6fdde1d4a683b14552a560673d`, fails earlier in the Omarchy
-build. In an isolated copy of published edge merged with current `main`, hunk
-4 of `pkgs/omarchy/903-notification-delegate.patch` failed in
+The package-ledger fix for #1985 is on `main`. An isolated build pinned to
+Quattro `2e781682` failed earlier in Omarchy, at hunk 4 of
+`pkgs/omarchy/903-notification-delegate.patch` in
 `shell/plugins/notifications/Service.qml`. Upstream commit `08e42f4f` added an
-urgency-timer reset inside the function the patch matches.
+urgency-timer reset inside the function the patch matches. A zero-fuzz dry
+run against Quattro `31e1a0c3` reproduced the same single failing hunk.
 
 After rc2 merged, simulating the scheduled edge merge against `main` at
-`2a2afa9a` also reported conflicts in `README.md`, `data/apps.nix`,
-`data/menu-exceptions.nix`, `data/user-migrations.nix`,
+`2a2afa9a` and then `1ca28177` reported conflicts in `README.md`,
+`data/apps.nix`, `data/menu-exceptions.nix`, `data/user-migrations.nix`,
 `pkgs/omarchy/default.nix`, and `tests/session.nix`. The workflow's automatic
 README resolution only applies when README is the sole conflict. The next
 run would therefore stop before it could try the current Quattro package.

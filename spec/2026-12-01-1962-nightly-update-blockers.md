@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 1962
 intent: intent/2026-12-01-1962-nightly-update-blockers.md
 ---

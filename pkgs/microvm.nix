@@ -213,10 +213,57 @@ writeShellApplication {
           done
         }
 
+        usage() {
+            cat <<'USAGE'
+    nixarchy vm -- disposable NixOS MicroVMs. No root, no rebuild.
+
+      nixarchy vm templates [--json] List what's available
+      nixarchy vm list [--json]       List VMs you have created
+      nixarchy vm create <name> [--template t]
+                                      Make one (default template: shell)
+      nixarchy vm run [--detach] <name>
+                                      Build (if needed) and attach -- Ctrl-A X to
+                                       leave the console without stopping the VM.
+                                       --detach runs it in the background instead
+      nixarchy vm console <name>      Attach to a detached VM -- Ctrl-] leaves it running
+      nixarchy vm set-template <name> <template> [--keep-volumes]
+                                      Switch a stopped VM's template; the next run rebuilds.
+                                       Refuses over existing volumes unless told
+      nixarchy vm stop <name>         Ask a running VM to shut down
+      nixarchy vm rm <name>           Delete a VM and its state
+
+    A permanent, boot-time machine is a different thing:
+      programs.nixarchy.services.microvm.machines.<name> in your own flake.
+    USAGE
+        }
+
+        # One section of usage(), so a subcommand's help cannot drift from it (#2023).
+        sub_usage() {
+          on=false
+          usage | while IFS= read -r line; do
+            case "$line" in
+              "  nixarchy vm $1 "* | "  nixarchy vm $1") on=true ;;
+              "  nixarchy vm "* | "") on=false ;;
+            esac
+            if [ "$on" = true ]; then printf '%s\n' "$line"; fi
+          done
+        }
+
         validate_name() {
           case "$1" in
             *[!a-zA-Z0-9_-]*|"")
               echo "nixarchy-vm: name must be letters, digits, '-' or '_'." >&2
+              exit 1
+              ;;
+          esac
+        }
+
+        # Only create: an existing VM keeps the old rule, so none is stranded (#2023).
+        validate_new_name() {
+          case "$1" in
+            [a-zA-Z]*) ;;
+            *)
+              echo "nixarchy-vm: a new VM's name must start with a letter." >&2
               exit 1
               ;;
           esac
@@ -228,6 +275,10 @@ writeShellApplication {
           template=shell
           while [ $# -gt 0 ]; do
             case "$1" in
+              -h | --help)
+                sub_usage create
+                exit 0
+                ;;
               --template)
                 template="''${2:?--template needs a value}"
                 shift 2
@@ -240,6 +291,7 @@ writeShellApplication {
           done
 
           validate_name "$name"
+          validate_new_name "$name"
 
           if ! template_exists "$template"; then
             echo "nixarchy-vm: no template '$template'." >&2
@@ -401,8 +453,8 @@ writeShellApplication {
 
         run_cmd() {
           case "''${1:-}" in
-            --detach) shift; detach_vm "$@" ;;
-            --prebuilt) shift; launch_vm "$@" ;;
+            --detach) shift; [ "''${1:-}" != -- ] || shift; detach_vm "$@" ;;
+            --prebuilt) shift; [ "''${1:-}" != -- ] || shift; launch_vm "$@" ;;
             *) run_vm "$@" ;;
           esac
         }
@@ -473,6 +525,23 @@ writeShellApplication {
           echo "Removed '$name'."
         }
 
+        # Help for a subcommand, and `--` ending the options, both answered
+        # here once (#2023): set_template reads its own $2 after need_vm.
+        sub="''${1:-}"
+        case "$sub" in
+          templates | list | create | run | console | set-template | stop | rm)
+            case "''${2:-}" in
+              -h | --help)
+                sub_usage "$sub"
+                exit 0
+                ;;
+            esac
+            if [ "''${2:-}" = -- ]; then
+              set -- "$sub" "''${@:3}"
+            fi
+            ;;
+        esac
+
         case "''${1:-}" in
           # Always 0: the -tcg fallback in `variant` above means this works on
           # every nixarchy machine, KVM or not, so #226's menu group has
@@ -487,29 +556,7 @@ writeShellApplication {
           set-template) shift; set_template "$@" ;;
           stop) shift; stop_vm "$@" ;;
           rm) shift; rm_vm "$@" ;;
-          -h|--help|help)
-            cat <<'USAGE'
-    nixarchy vm -- disposable NixOS MicroVMs. No root, no rebuild.
-
-      nixarchy vm templates [--json] List what's available
-      nixarchy vm list [--json]       List VMs you have created
-      nixarchy vm create <name> [--template t]
-                                      Make one (default template: shell)
-      nixarchy vm run [--detach] <name>
-                                      Build (if needed) and attach -- Ctrl-A X to
-                                       leave the console without stopping the VM.
-                                       --detach runs it in the background instead
-      nixarchy vm console <name>      Attach to a detached VM -- Ctrl-] leaves it running
-      nixarchy vm set-template <name> <template> [--keep-volumes]
-                                      Switch a stopped VM's template; the next run rebuilds.
-                                       Refuses over existing volumes unless told
-      nixarchy vm stop <name>         Ask a running VM to shut down
-      nixarchy vm rm <name>           Delete a VM and its state
-
-    A permanent, boot-time machine is a different thing:
-      programs.nixarchy.services.microvm.machines.<name> in your own flake.
-    USAGE
-            ;;
+          -h|--help|help) usage ;;
           *)
             echo "nixarchy-vm: unknown subcommand '$1'" >&2
             exit 1

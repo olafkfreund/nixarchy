@@ -20,7 +20,14 @@ pkgs.runCommand "nixarchy-menu-actions"
     nativeBuildInputs = [ pkgs.python3 ];
     menu = eval.config.environment.etc."nixarchy/omarchy-menu.jsonc".source;
     bin = "${shipped}/share/omarchy/bin";
-    entries = pkgs.writeText "menu-actions.json" (builtins.toJSON (import ../data/menu-actions.nix));
+    entries = pkgs.writeText "menu-actions.json" (
+      builtins.toJSON (
+        import ../data/menu-actions.nix {
+          inherit (pkgs) lib;
+          inherit (inputs) omarchy;
+        }
+      )
+    );
     script = ../.github/scripts/check-menu-actions.py;
     ledger = ../.github/scripts/check-bin-ledger.py;
   }

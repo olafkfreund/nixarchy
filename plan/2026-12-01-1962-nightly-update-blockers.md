@@ -73,3 +73,7 @@ Revert the rc2 and Home Manager changes independently. Keep the last known-good 
   Carry edge's two reviewed fallback exceptions into `tests/session.nix`.
   Keep each dock pin on its own line and quote desktop IDs when the
   session fixture injects and restores pins, including `Game Vibes`.
+- **Step 2 generated checks:** Reuse the published edge menu decisions
+  and Ladybird guidance in `modules/apps.nix`, `data/menu-actions.nix`,
+  `tests/menu-actions.nix`, and `tests/app-selection.nix`. Classify the four actual rc2 additions in
+  `data/etc-overlay.nix` without shipping the Arch host settings.

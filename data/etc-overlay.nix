@@ -210,6 +210,12 @@
     reason = "Arch adds the splash and its programs to the initrd here. The NixOS initrd and Plymouth package supply the boot UI.";
   };
 
+  "initcpio/install/omarchy-kms" = {
+    edge = "only";
+    class = "na";
+    reason = "Arch's mkinitcpio hook adds non-NVIDIA DRM and privacy-screen modules to the initramfs; NixOS handles early KMS declaratively through boot.initrd and hardware.nvidia configuration.";
+  };
+
   "pam.d/greetd-greeter" = {
     edge = "only";
     class = "native";
@@ -380,6 +386,12 @@
     reason = "NOPASSWD for `timedatectl set-timezone`. Not adopted: every machine the installer writes sets time.timeZone (installer/template/host/configuration.nix), which makes /etc/localtime NixOS's to own, so the command cannot change it here and a passwordless root grant would buy nothing; and the rule names /usr/bin, which is envfs, resolved through the caller's PATH.";
   };
 
+  "sudoers.d/omarchy-theme-splash" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Grants passwordless root writes for four validated splash colors. NixOS builds the Plymouth theme declaratively, and Nixarchy publishes greeter colors without granting a shell command through sudo.";
+  };
+
   "sysctl.d/90-omarchy-arp.conf" = {
     class = "native";
     reason = "arp_ignore=1 and arp_announce=2 on all and default, so Wi-Fi does not answer ARP for a dock's Ethernet address. modules/nixos.nix sets the four keys through boot.kernel.sysctl at priority 1250, so a machine's own value wins, its own mkDefault included.";
@@ -388,6 +400,42 @@
   "sysctl.d/90-omarchy-file-watchers.conf" = {
     class = "covered";
     reason = "fs.inotify.max_user_watches=524288, the limit that stops a watcher in a large checkout failing with ENOSPC. nixpkgs' own nixos/modules/config/sysctl.nix already sets exactly 524288 by default, on every NixOS machine, so nothing here needs to.";
+  };
+
+  "sysctl.d/99-omarchy-desktop.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Changes split-lock mitigation, VM counters and TCP buffer behavior for desktop responsiveness. Nixarchy leaves these tradeoffs to the host through boot.kernel.sysctl.";
+    differs = {
+      "kernel.split_lock_mitigate" = {
+        upstream = "0";
+        reason = "Preserve the kernel's split-lock protection.";
+      };
+      "vm.stat_interval" = {
+        upstream = "10";
+        reason = "Keep the kernel's reporting interval so memory statistics stay fresh.";
+      };
+      "net.ipv4.tcp_slow_start_after_idle" = {
+        upstream = "0";
+        reason = "Keep the host's congestion behavior for idle TCP flows.";
+      };
+      "net.ipv4.tcp_notsent_lowat" = {
+        upstream = "131072";
+        reason = "Leave unsent-data queue sizing to the host and applications.";
+      };
+      "net.core.rmem_max" = {
+        upstream = "16777216";
+        reason = "Leave the maximum receive-buffer size to the host.";
+      };
+      "net.core.wmem_max" = {
+        upstream = "16777216";
+        reason = "Leave the maximum send-buffer size to the host.";
+      };
+      "net.ipv4.tcp_wmem" = {
+        upstream = "4096 16384 16777216";
+        reason = "Preserve the kernel's RAM-scaled TCP send-buffer ceiling.";
+      };
+    };
   };
 
   "sysctl.d/99-omarchy-nmi-watchdog.conf" = {
@@ -635,6 +683,12 @@
   "udev/rules.d/60-omarchy-io-scheduler.rules" = {
     class = "divergent";
     reason = "Kyber on every whole disk. Not ported: a udev rule cannot be mkDefault, so it would silently override a host's own scheduler (p620 runs bfq). The owner declined it on 2026-10-20, recorded in #1386.";
+  };
+
+  "udev/rules.d/60-omarchy-nvme-tuning.rules" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Lowers default NVMe APST exit latency from 100 ms to 15 ms, trading idle power for response time. Nixarchy leaves the kernel default and host NVMe power policy in control.";
   };
 
   "xdg/kitty/kitty.conf" = {

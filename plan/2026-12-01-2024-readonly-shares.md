@@ -487,3 +487,8 @@ folded in above, and in the spec's amendment.
   the same overlay and write-through assertions. The permanent fixture
   starts with a real directory and substitutes the protected symlink only
   after checking the successful boots.
+- **Step 5 greeter check:** The independent `greetd` suite on this branch
+  hit the same stale logind user-manager row documented in the approved
+  #1985 edge plan. Backport `2065061a` in `tests/greetd.nix` so only
+  `manager` and `manager-early` rows are excluded from the session check.
+  The PAM rejection, login, and greeter assertions stay in place.

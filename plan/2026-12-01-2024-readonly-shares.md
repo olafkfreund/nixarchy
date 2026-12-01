@@ -466,3 +466,19 @@ folded in above, and in the spec's amendment.
   - **The lead also updated the exact-keys assertion** in
     `tests/microvm-template.nix` (b) to include `shares`. The check would
     otherwise fail between steps 3 and 5.
+- **Step 4** (the lead):
+  - **The evaluation test is its own check,** `checks.microvm-shares-eval`
+    (`tests/microvm-shares-eval.nix`), not part of `microvm-template`. That
+    check reads built runners and takes no NixOS configuration. The new one
+    extends `nixosConfigurations.reference`, the way
+    `tests/microvm-tmpfiles-order.nix` does. A mutation run, with the
+    assertion forced to true, made it fail on the refused cases.
+  - **Every permanent guest imports `work-mounts.nix`.** A machine with no
+    shares gets an empty `/etc/nixarchy/work`, and the unit does nothing.
+  - **The `ExecStartPre` check also refuses `/` and a missing source.** It
+    checks each protected path both as written and resolved, as the CLI
+    does. A run of the built script on `/tmp` and `/etc` refused `/etc`,
+    because it contains `/etc/ssh`.
+  - **The dev ids** (`uid = 1000`, group `users`) are pinned in
+    `work-slots.nix`, as planned. Permanent machines need no pin: upstream's
+    root virtiofsd shows host ids as they are.

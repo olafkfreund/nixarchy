@@ -2972,6 +2972,11 @@
             reference = self.nixosConfigurations.reference;
           };
 
+          microvm-shares-eval = import ./tests/microvm-shares-eval.nix {
+            pkgs = pkgsFor.${system};
+            reference = self.nixosConfigurations.reference;
+          };
+
           graphics-mesa-clash = import ./tests/graphics-mesa-clash.nix {
             pkgs = pkgsFor.${system};
             reference = self.nixosConfigurations.reference;

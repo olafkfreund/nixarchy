@@ -34,11 +34,69 @@ inputs:
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
   cfg = config.programs.nixarchy;
   svc = cfg.services.microvm;
+
+  # #2024 decision 9: the owner's home, or every normal user's when there is no owner.
+  homes =
+    if svc.user != null then
+      [ config.users.users.${svc.user}.home ]
+    else
+      map (u: u.home) (lib.filter (u: u.isNormalUser) (lib.attrValues config.users.users));
+  refusedShare = import ../../lib/microvm-refused-shares.nix {
+    inherit homes;
+    stateRoots = [ config.microvm.stateDir ];
+  };
+  refusedData = import ../../data/microvm-refused-shares.nix;
+  # Tags the guest already uses: guest.nix's two shares and the disposable slots.
+  reservedTags = [
+    "ro-store"
+    "hostdir"
+    "work0"
+    "work1"
+    "work2"
+    "work3"
+  ];
+
+  # The same rule as refusedShare, on the real path at daemon start: the
+  # evaluation-time assertion only sees the path as written.
+  checkShares =
+    name: m:
+    pkgs.writeShellScript "nixarchy-microvm-check-shares-${name}" ''
+      set -eu
+      PATH=${lib.makeBinPath [ pkgs.coreutils ]}
+      protected=(${
+        lib.escapeShellArgs (
+          refusedData.absolute
+          ++ [ config.microvm.stateDir ]
+          ++ lib.concatMap (
+            home: map (e: "${lib.removeSuffix "/" home}/${e}") (lib.filter (e: e != "") refusedData.home)
+          ) homes
+        )
+      })
+      homes=(${lib.escapeShellArgs homes})
+      for source in ${lib.escapeShellArgs (map (s: s.source) m.shares)}; do
+        real=$(realpath -e -- "$source") || { echo "share source $source does not exist" >&2; exit 1; }
+        [ "$real" != / ] || { echo "share source $source is /" >&2; exit 1; }
+        ${lib.optionalString (builtins.elem "" refusedData.home) ''
+          for home in "''${homes[@]}"; do
+            [ "$real" != "$home" ] || { echo "share source is a home directory: $real" >&2; exit 1; }
+          done
+        ''}
+        for entry in "''${protected[@]}"; do
+          for p in "$entry" "$(realpath -m -- "$entry")"; do
+            if [[ $real == "$p" || $real == "$p/"* || $p == "$real/"* ]]; then
+              echo "share source $real overlaps protected path $p" >&2
+              exit 1
+            fi
+          done
+        done
+      done
+    '';
 
   # data/microvm-templates.nix's own bar is "exactly a NixOS module" -- so
   # resolving `template` to `.module` is the whole translation this needs.
@@ -161,10 +219,20 @@ in
                         description = "Where it appears inside the guest.";
                       };
                       tag = lib.mkOption {
-                        type = lib.types.str;
+                        type = lib.types.strMatching "[A-Za-z0-9_-]+";
                         default = baseNameOf config.mountPoint;
                         defaultText = lib.literalExpression "baseNameOf mountPoint";
-                        description = "virtiofs tag. Defaults to the mount point's basename, which is unique unless two shares share one.";
+                        description = "virtiofs tag. Defaults to the mount point's basename, which is unique unless two shares share one. Letters, digits, `-` and `_` only; `ro-store`, `hostdir` and `work0` to `work3` are taken.";
+                      };
+                      readOnly = lib.mkOption {
+                        type = lib.types.bool;
+                        default = true;
+                        description = ''
+                          Serve the folder read-only. The guest still sees a
+                          writable folder: writes go to a tmpfs layer and are
+                          lost when the machine stops. False shares it
+                          read-write.
+                        '';
                       };
                     };
                   }
@@ -172,10 +240,17 @@ in
               );
               default = [ ];
               description = ''
-                Extra host directories to share, beyond the read-only store
-                and the per-VM state directory modules/microvm/guest.nix
-                already mounts. Appended to `microvm.shares` -- a list, so
-                plain assignment, per modules/services/default.nix's rule.
+                Extra host directories to share over virtiofs, beyond the
+                read-only store and the per-VM state directory
+                modules/microvm/guest.nix already mounts (#2024). Each is
+                served at `/mnt/.share/<tag>` and mounted at `mountPoint` by
+                the guest's `nixarchy-work-mounts` unit.
+
+                A home directory, `~/.ssh`, `~/.gnupg`, `~/.config/op`,
+                `~/.password-store`, `/run/agenix`, `/etc/ssh`, `/root` and
+                the machines' state directory are refused, as is anything
+                inside or containing one: at evaluation, and again on the
+                real path when the daemon starts.
               '';
             };
 
@@ -205,6 +280,36 @@ in
     }
 
     (lib.mkIf wanted {
+      assertions = lib.concatLists (
+        lib.mapAttrsToList (
+          name: m:
+          let
+            tags = map (s: s.tag) m.shares;
+          in
+          map (s: {
+            assertion = !(refusedShare s.source).refused;
+            message = "programs.nixarchy.services.microvm.machines.${name}: ${(refusedShare s.source).reason}";
+          }) m.shares
+          ++ [
+            {
+              assertion = lib.allUnique tags;
+              message = "programs.nixarchy.services.microvm.machines.${name}: share tags must be unique: ${toString tags}";
+            }
+            {
+              assertion = lib.intersectLists tags reservedTags == [ ];
+              message = "programs.nixarchy.services.microvm.machines.${name}: share tag ${toString (lib.intersectLists tags reservedTags)} is reserved";
+            }
+          ]
+        ) svc.machines
+      );
+
+      systemd.services = lib.mapAttrs' (
+        name: m:
+        lib.nameValuePair "microvm-virtiofsd@${name}" {
+          serviceConfig.ExecStartPre = [ "${checkShares name m}" ];
+        }
+      ) (lib.filterAttrs (_: m: m.shares != [ ]) svc.machines);
+
       users.users = lib.optionalAttrs (svc.user != null) {
         ${svc.user}.extraGroups = [ "kvm" ];
       };
@@ -259,8 +364,18 @@ in
           imports = [
             templates.${m.template}.module
             ../microvm/guest.nix
+            ../microvm/work-mounts.nix
           ]
           ++ m.modules;
+
+          # One mount unit for both kinds of VM (#2024 decision 10).
+          nixarchy.workMounts.manifest = "/etc/nixarchy/work";
+          environment.etc."nixarchy/work".text = lib.concatMapStrings (
+            s: "/mnt/.share/${s.tag} ${s.mountPoint} ${if s.readOnly then "ro" else "rw"}\n"
+          ) m.shares;
+          systemd.services.nixarchy-work-mounts.unitConfig.RequiresMountsFor = map (
+            s: "/mnt/.share/${s.tag}"
+          ) m.shares;
 
           microvm = {
             # An explicit machine size wins over the template and a machine's
@@ -273,7 +388,11 @@ in
             # A list on both sides, so plain assignment merges rather than
             # replaces: modules/microvm/guest.nix's ro-store and hostdir
             # shares survive alongside whatever a machine adds here.
-            inherit (m) shares;
+            shares = map (s: {
+              inherit (s) source tag readOnly;
+              proto = "virtiofs";
+              mountPoint = "/mnt/.share/${s.tag}";
+            }) m.shares;
             # SLiRP (modules/microvm/guest.nix's `type = "user"` interface)
             # forwards ports without any host network surgery -- upstream's
             # own option docs say so ("When using the SLiRP user networking

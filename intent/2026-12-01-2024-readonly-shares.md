@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2024
 author: olafkfreund
 ---
@@ -96,6 +96,18 @@ must stay unchanged. Neither kind of VM can provide that today.
   fields (#762).
 - The refused-path list is defined once and used by both the CLI and the
   module.
+
+## Decisions
+
+The owner approved the recommendations on 2026-12-01:
+
+1. **Existing permanent machines' shares turn read-only on upgrade**
+   (`readOnly` defaults to `true`), with a release note. A machine that
+   really writes through says `readOnly = false`.
+2. **A disposable VM has four fixed share slots,** `work0` to `work3`.
+3. **The overlay's upper layer is tmpfs,** lost at shutdown. Keeping it on a
+   volume is a later option.
+4. **The whole of `$HOME` stays refused,** even read-only.
 
 ## Open questions
 

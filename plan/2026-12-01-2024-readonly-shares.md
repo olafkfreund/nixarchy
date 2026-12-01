@@ -426,3 +426,22 @@ folded in above, and in the spec's amendment.
     qualified, the `--template nixarchy-desktop` example is kept, the
     install and count check is named, and the skill is extended if #2037
     landed.
+
+## Deviations during implementation
+
+- **Step 2** (the coder, plus one lead fix):
+  - **A second wiring site.** `work-slots.nix` is also added to the
+    `checkInputs` mirror of the disposable runners (`flake.nix` near
+    `:984-1000`). Otherwise the checks would build runners that differ from
+    the shipped ones.
+  - **The manifest's first field** is a slot (relative, meaning
+    `/mnt/.work/<field>`) or a lower (absolute, used as is). That reconciles
+    decision 7 (`<slot>`) with decision 10 (`<lower>`).
+  - **The guest-path rule is applied after `realpath -m`,** so `//etc` and
+    guest symlinks cannot get around it. The lead added the refusal of a
+    **parent** of a protected path, so `/mnt` cannot hide `/mnt/host`. Step
+    3's CLI rule must refuse parents too.
+  - **Each overlay upper copies the lower's owner and mode,** so the guest
+    user can write in the merged root.
+  - **`RemainAfterExit` on the unit.** The slot shares set
+    `source = "work-empty"`, because the option requires one.

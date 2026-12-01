@@ -472,3 +472,11 @@ folded in above, and in the spec's amendment.
 - **Step 6:** Synchronize the packaged skill inventory in
   `.github/workflows/build.yml` and the published skill counts under
   `docs/`. The word table already supports twenty-three.
+- **Review fixes:** Test the permanent unit against a share symlink
+  retargeted to a protected directory. The CLI reports an unavailable
+  user namespace before starting daemons. The template check's older
+  fake runners do not declare slot sockets and do not start a daemon.
+  The slot-aware mutation fixture stubs it and checks its lifecycle.
+  Route the nested disposable VM test through the existing KVM-backed
+  nightly MicroVM job. The hosted PR job cannot boot the nested test in
+  its budget.

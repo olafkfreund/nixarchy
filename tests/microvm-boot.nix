@@ -81,7 +81,7 @@ pkgs.testers.runNixOSTest {
           inherit sshPort;
           shares = [
             {
-              source = "/home/alice/src";
+              source = "/home/alice/src-link";
               mountPoint = "/srv/share";
               tag = "private-src";
             }
@@ -128,6 +128,7 @@ pkgs.testers.runNixOSTest {
     systemd.tmpfiles.rules = [
       "d /home/alice/src 0700 alice users -"
       "f /home/alice/src/f 0600 alice users - original"
+      "L /home/alice/src-link - - - - /home/alice/src"
       "d /srv/rw-src 0700 alice users -"
     ];
 
@@ -192,6 +193,12 @@ pkgs.testers.runNixOSTest {
 
     # Run one TCG guest at a time on the 4096 MiB host.
     machine.succeed("systemctl stop microvm@sandbox.service")
+    machine.succeed("mkdir -p /home/alice/.ssh && ln -sfn /home/alice/.ssh /home/alice/src-link")
+    machine.fail("systemctl start microvm-virtiofsd@sandbox.service")
+    machine.succeed(
+        "journalctl -u microvm-virtiofsd@sandbox.service --no-pager "
+        "| grep -F 'share source /home/alice/.ssh overlaps protected path /home/alice/.ssh'"
+    )
 
     policy = "/var/lib/microvms/agent-sandbox/policy/allow-hosts"
     share = "/var/lib/microvms/agent-sandbox/share"

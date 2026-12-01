@@ -180,7 +180,9 @@ with socket.socket(socket.AF_UNIX) as server:
 PY
 # shellcheck disable=SC2329 # Exported for the CLI subprocess.
 virtiofsd() { exec python3 "$SHARE_DAEMON_FIXTURE/virtiofsd.py" "$@"; }
-export -f virtiofsd
+# shellcheck disable=SC2329 # Exported for the CLI subprocess.
+unshare() { [ "$*" = '--user true' ] && [ "${SHARE_TEST_USERNS:-yes}" = yes ]; }
+export -f virtiofsd unshare
 
 shared_dir="$state/shared"
 mkdir -p "$shared_dir/current/bin" "$shared_dir/current/share/microvm/virtiofs/work0"
@@ -197,6 +199,12 @@ exit 49
 BASH
 } > "$shared_dir/current/bin/microvm-run"
 chmod +x "$shared_dir/current/bin/microvm-run"
+
+if SHARE_TEST_USERNS=no "$vm" run --prebuilt shared > "$work/share-result" 2>&1 ||
+  ! grep -Fq 'work shares require unprivileged user namespaces' "$work/share-result"; then
+  echo 'FAIL: launch did not explain that unprivileged user namespaces are unavailable' >&2
+  fail=1
+fi
 
 for attempt in 1 2; do
   rm -f "$work/"work{0..3}.sock.{pid,args}
@@ -234,7 +242,7 @@ if timeout 10 "$vm" run --prebuilt shared > "$work/share-result" 2>&1 ||
   cat "$work/share-result" >&2
   fail=1
 fi
-unset -f virtiofsd
+unset -f virtiofsd unshare
 
 # Model the deterministic handoff: the old inactive observation expires as
 # the lock is acquired. A post-lock unit check must refuse every mutator.

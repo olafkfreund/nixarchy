@@ -447,6 +447,7 @@ writeShellApplication {
         }
 
         start_share_daemons() {
+          unshare --user true || share_error "work shares require unprivileged user namespaces."
           local slot source target mode extra fd path uid gid pid
           local -A sources=() modes=()
           local -a manifest=() flags=()

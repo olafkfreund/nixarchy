@@ -337,7 +337,10 @@ entire teardown, root included.
 Each entry in `machines.<name>.shares` now uses virtiofs and defaults to
 `readOnly = true`. Guest writes to those shares are temporary.
 Set `readOnly = false` on a share if the guest must write through to the
-host. Existing host files are kept.
+host. Existing host files are kept. Use an absolute source outside the
+MicroVM state directory. Guest paths use letters, digits, dots,
+underscores, hyphens and slashes. The mount service refuses reserved
+guest paths such as `/etc` and `/mnt/host`.
 
 ## The declarative half
 

@@ -979,7 +979,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
     if [ "$keys" != '["dir","name","running","shares","template"]' ]; then
-      echo "(b) 'list --json' keys are $keys, not dir, name, running, template" >&2
+      echo "(b) 'list --json' must report dir, name, running, shares and template (got $keys)" >&2
       fail=1
     fi
     if [ "$($vm list --json 2>/dev/null | jq -r '.[0].running' 2>/dev/null)" != false ]; then

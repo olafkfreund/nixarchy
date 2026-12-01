@@ -46,8 +46,15 @@ let
   templates = import ../../data/microvm-templates.nix;
 
   refusedShares = import ../../data/microvm-refused-shares.nix;
-  stateDir = builtins.toPath (toString config.microvm.stateDir);
-  homes = map (user: builtins.toPath user.home) (
+  normalisePath =
+    path:
+    let
+      original = toString path;
+      normalised = toString (/. + builtins.unsafeDiscardStringContext original);
+    in
+    builtins.appendContext normalised (builtins.getContext original);
+  stateDir = normalisePath config.microvm.stateDir;
+  homes = map (user: normalisePath user.home) (
     if svc.user == null then
       builtins.filter (user: user.isNormalUser) (builtins.attrValues config.users.users)
     else
@@ -230,7 +237,7 @@ in
                     options = {
                       source = lib.mkOption {
                         type = lib.types.str;
-                        description = "Host path to share.";
+                        description = "Use an absolute host path. Paths inside the MicroVM state directory are refused.";
                       };
                       mountPoint = lib.mkOption {
                         type = lib.types.strMatching "/[A-Za-z0-9._/-]*";
@@ -300,7 +307,7 @@ in
             let
               source =
                 if lib.hasPrefix "/" share.source then share.source else "${stateDir}/${name}/${share.source}";
-              verdict = refusedShare (builtins.toPath source);
+              verdict = refusedShare (normalisePath source);
             in
             [
               {

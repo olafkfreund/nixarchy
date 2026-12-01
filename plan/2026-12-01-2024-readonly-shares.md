@@ -445,3 +445,24 @@ folded in above, and in the spec's amendment.
     user can write in the merged root.
   - **`RemainAfterExit` on the unit.** The slot shares set
     `source = "work-empty"`, because the option requires one.
+- **Step 3** (Codex):
+  - **`/proc/self/fd/N` is rejected** by virtiofsd's namespace setup, which
+    replaces `/proc` before it opens the root. So the plan's fallback
+    applies:
+    - the CLI opens the directory, checks the descriptor's real path
+      against the stored path and the rule, and passes that checked real
+      path;
+    - a race remains between that check and virtiofsd opening the path.
+      It is recorded in the code as a `shortcut:` comment, and it is a
+      follow-up once virtiofsd accepts a descriptor.
+  - **Ownership:** the caller maps to namespace root
+    (`--uid-map=:0:$uid:1:`, `--gid-map=:0:$gid:1:`), and is presented to
+    the guest as `1000:100` (`--translate-uid=map:1000:0:1`, and the gid
+    equivalent). That depends on the guest `dev` user being `1000:100`.
+    Step 4 pins both in `work-slots.nix`.
+  - **The runner is launched as a child** with `env --default-signal=INT,QUIT`
+    and stdin passed through. A runner without the slots still `exec`s as
+    before, and refuses if the VM has shares.
+  - **The lead also updated the exact-keys assertion** in
+    `tests/microvm-template.nix` (b) to include `shares`. The check would
+    otherwise fail between steps 3 and 5.

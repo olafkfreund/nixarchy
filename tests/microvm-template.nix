@@ -864,10 +864,10 @@ pkgs.runCommand "nixarchy-microvm-template"
       fail=1
     fi
 
-    # (b) Exactly the four keys, and running follows the lock.
+    # (b) Exactly these keys (shares added by #2024; fields are only ever added), and running follows the lock.
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
-    if [ "$keys" != '["dir","name","running","template"]' ]; then
+    if [ "$keys" != '["dir","name","running","shares","template"]' ]; then
       echo "(b) 'list --json' keys are $keys, not dir, name, running, template" >&2
       fail=1
     fi

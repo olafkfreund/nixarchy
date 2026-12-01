@@ -48,6 +48,50 @@ for template in '.*' 'shell$' $'shell\npersistent'; do
   fi
 done
 
+# Mirror the refused-share table with real directories. Relocate the static
+# roots in a copy of the CLI so the check also runs in a Nix build sandbox.
+share_vm="$work/share-vm"
+sed -e "s|/run/agenix|$work/run/agenix|g" -e "s| /root | $work/root |g" "$vm" > "$share_vm"
+chmod +x "$share_vm"
+share_home="$work/homes/u"
+share_state="$share_home/.local/state"
+alternate_state="$work/var/lib"
+mkdir -p "$work/run/agenix" "$work/root" "$share_home/.ssh/id" \
+  "$share_home/src" "$share_home/.config/nvim" "$work/homes/user" "$work/srv/data" \
+  "$share_state/nixarchy/microvm/x/current" "$alternate_state/nixarchy/microvm"
+while IFS='|' read -r source reason; do
+  case_state=$share_state
+  if [ "$source" = "$alternate_state" ]; then
+    case_state=$alternate_state
+  fi
+  if HOME="$share_home" XDG_STATE_HOME="$case_state" "$share_vm" create share-rule \
+    --share "$source:/work" > "$work/share-result" 2>&1; then
+    if [ -n "$reason" ]; then
+      echo "FAIL: share rule accepted '$source'" >&2
+      fail=1
+    fi
+    HOME="$share_home" XDG_STATE_HOME="$case_state" "$share_vm" rm share-rule >/dev/null
+  elif [ -z "$reason" ] || ! grep -Fq -- "$reason" "$work/share-result"; then
+    echo "FAIL: unexpected share rule result for '$source' (expected '$reason')" >&2
+    cat "$work/share-result" >&2
+    fail=1
+  fi
+done <<TABLE
+$share_home|share source is a home directory: $share_home
+$share_home/.ssh/id|overlaps protected path $share_home/.ssh
+$work/homes|overlaps protected path $share_state/nixarchy/microvm
+/|overlaps protected path
+$work/run/agenix|overlaps protected path $work/run/agenix
+$work/run|overlaps protected path $work/run/agenix
+$work/root|overlaps protected path $work/root
+$alternate_state|overlaps protected path $alternate_state/nixarchy/microvm
+$share_state/nixarchy/microvm/x/current|overlaps protected path $share_state/nixarchy/microvm
+$share_home/src|
+$share_home/.config/nvim|
+$work/srv/data|
+$work/homes/user|
+TABLE
+
 # Model the deterministic handoff: the old inactive observation expires as
 # the lock is acquired. A post-lock unit check must refuse every mutator.
 flock() {

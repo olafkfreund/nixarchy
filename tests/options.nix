@@ -2222,13 +2222,13 @@ let
             user = "someone";
           };
           hasSddm = builtins.pathExists "${inputs.omarchy}/default/sddm";
-          isEdge = import ../pkgs/omarchy/is-quattro.nix pkgs.lib c.programs.nixarchy.package.version;
+          isEdge = pkgs.lib.hasPrefix "edge-" c.programs.nixarchy.package.version;
           greetdDefault = isEdge && !hasSddm;
         in
         c.programs.nixarchy.displayManagerBackend == (if greetdDefault then "greetd" else "sddm")
         && c.services.greetd.enable == greetdDefault
         && c.services.displayManager.sddm.enable == !greetdDefault
-        && (c.services.displayManager.sddm.theme == "omarchy") == hasSddm
+        && (c.services.displayManager.sddm.theme == "omarchy") == !greetdDefault
         && !(mentions "Nixarchy greetd requires" (failedAssertions c));
       off =
         let
@@ -2290,6 +2290,7 @@ let
         on =
           sddm.programs.nixarchy.displayManagerBackend == "sddm"
           && sddm.services.displayManager.sddm.enable
+          && sddm.services.displayManager.sddm.theme == "omarchy"
           && !sddm.services.greetd.enable
           && greetd.services.greetd.enable
           && !greetd.services.displayManager.sddm.enable
@@ -2338,7 +2339,9 @@ let
     # in lockstep: a user's own SDDM, and nixarchy's option with SDDM forced off.
     sddmRecover =
       let
-        hasRecovery = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover";
+        hasRecovery =
+          builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+          || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
         units = [
           "systemd-suspend"
           "systemd-hibernate"
@@ -2517,6 +2520,19 @@ let
     # modules/services/microvm.nix (leaving the import) makes every case in
     # this group fail at once, because every one of them is a consequence of
     # that single gate rather than of anything they individually configure.
+    microvmSecretProviders = {
+      on =
+        let
+          policy = mvPolicyOnly.environment.etc."nixarchy/microvm-secret-providers.json";
+        in
+        policy.mode == "0444"
+        && builtins.fromJSON policy.text == mvProviderPolicy
+        && !mvPolicyOnly.microvm.host.enable;
+      off =
+        (mvOff.environment.etc ? "nixarchy/microvm-secret-providers.json")
+        || (mvPolicyDisabled.environment.etc ? "nixarchy/microvm-secret-providers.json");
+    };
+
     microvmHostUser = {
       on = mvOn.users.users ? microvm;
       off = mvOff.users.users ? microvm;
@@ -3467,6 +3483,18 @@ let
   # being present: "sandbox" sets every field explicitly, "plain" leaves
   # them at their defaults, and "off" for those cases is the plain machine
   # reading back the default rather than a second full evaluation.
+  mvProviderPolicy = {
+    opExecutable = "/example/bin/op";
+    opFields.demo = [ "op://vault/item/field" ];
+    agenixRoots = [ "/run/agenix" ];
+  };
+  mvPolicyOnly = configWith {
+    services.microvm.secretProviders = mvProviderPolicy;
+  };
+  mvPolicyDisabled = configWith {
+    enable = false;
+    services.microvm.secretProviders = mvProviderPolicy;
+  };
   mvOn = configWith {
     user = "someone";
     services.microvm = {

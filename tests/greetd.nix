@@ -153,13 +153,26 @@ pkgs.testers.runNixOSTest {
               + cmd + "'"
           )
 
-      def has_user_session(node, user):
+      def sessions(node):
+          return json.loads(node.succeed("loginctl list-sessions --json=short"))
+
+      def user_session_ids(node, user):
           # Logind can retain the user manager after the TTY session closes.
-          sessions = json.loads(node.succeed("loginctl list-sessions --json=short"))
-          return any(
-              session["user"] == user and session["class"] not in ("manager", "manager-early")
-              for session in sessions
-          )
+          return {
+              row["session"] for row in sessions(node)
+              if row["user"] == user and row["class"] not in ("manager", "manager-early")
+          }
+
+      def has_user_session(node, user, baseline=frozenset()):
+          return bool(user_session_ids(node, user) - baseline)
+
+      def new_wayland_session(node, baseline):
+          for sid in sorted(user_session_ids(node, "omarchy") - baseline):
+              props = node.succeed(f"loginctl show-session {sid} -p Name -p Seat -p Class -p Type")
+              if {"Name=omarchy", "Seat=seat0", "Class=user", "Type=wayland"} <= set(props.splitlines()):
+                  print(f"Graphical login session {sid}: {props}")
+                  return sid
+          return None
 
       def wait_for_greeter_seat(node, timeout=60):
           node.wait_for_unit("display-manager.service", timeout=timeout)
@@ -180,12 +193,13 @@ pkgs.testers.runNixOSTest {
               node.sleep(2)
           raise AssertionError(f"{label}: {expected} was not found in {region}")
 
-      def assert_desktop_ready(node, label):
+      def assert_desktop_ready(node, label, sid=None):
           node.wait_until_succeeds("systemctl is-active user@1000.service", timeout=60)
           node.wait_until_succeeds(session_cmd("hyprctl monitors >/dev/null"), timeout=60)
-          sid = node.succeed(
-              "loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" && $4 == \"seat0\" { print $1; exit }'"
-          ).strip()
+          if sid is None:
+              sid = node.succeed(
+                  "loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" && $4 == \"seat0\" { print $1; exit }'"
+              ).strip()
           assert sid, f"{label}: no seated logind session for omarchy"
           props = node.succeed(f"loginctl show-session {sid} -p Type -p Seat -p Active -p State")
           for want in ("Type=wayland", "Seat=seat0", "Active=yes", "State=active"):
@@ -196,17 +210,24 @@ pkgs.testers.runNixOSTest {
           assert len(instances) == 1, f"expected one user compositor, got {instances!r}"
           return instances[0]["pid"], instances[0]["instance"]
 
-      def greeter_login(node, password="omarchy"):
+      def greeter_login(node, password="omarchy", baseline=None):
           for attempt in range(12):
               node.sleep(3)
               for _ in range(16):
                   node.send_key("backspace")
               node.send_chars(password + "\n")
               for _ in range(10):
-                  if has_user_session(node, "omarchy"):
+                  if baseline is not None:
+                      sid = new_wayland_session(node, baseline)
+                      if sid is not None:
+                          assert_desktop_ready(node, f"login-attempt-{attempt}", sid=sid)
+                          return
+                  elif has_user_session(node, "omarchy"):
                       assert_desktop_ready(node, f"login-attempt-{attempt}")
                       return
                   node.sleep(1)
+              if baseline is not None and has_user_session(node, "omarchy", baseline):
+                  raise AssertionError("login opened an omarchy session without an active seat0 Wayland login")
           node.screenshot("greeter-login-failed")
           print(node.succeed("cat /sys/class/tty/tty0/active; loginctl seat-status seat0; journalctl -u display-manager.service -n 60 --no-pager"))
           raise AssertionError("the greeter never accepted the password in 12 tries")
@@ -329,11 +350,25 @@ pkgs.testers.runNixOSTest {
           'if [ "$(loginctl show-session "$sid" -p TTY --value)" = tty2 ]; then echo "$sid"; exit 0; fi; '
           "done; exit 1"
       )
-      machine.wait_until_succeeds(tty2_session, timeout=30)
-      tty2_sid = machine.succeed(tty2_session).strip()
+      tty2_sid = machine.wait_until_succeeds(tty2_session, timeout=30).strip()
+      # logind can list a session before PAM has finished starting its scope.
+      machine.wait_until_succeeds(
+          f'test "$(loginctl show-session {tty2_sid} -p State --value)" = active && '
+          f"systemctl is-active --quiet session-{tty2_sid}.scope",
+          timeout=30,
+      )
+      print(f"Authenticated recovery session {tty2_sid} on tty2")
       machine.succeed(f"loginctl terminate-session {tty2_sid}")
+      deadline = time.monotonic() + 30
+      while any(row["session"] == tty2_sid for row in sessions(machine)):
+          assert time.monotonic() < deadline, f"recovery session {tty2_sid} still listed after termination"
+          machine.sleep(1)
+      print(f"Recovery session {tty2_sid} disappeared")
       machine.succeed("chvt 1")
       wait_for_greeter_seat(machine)
+      baseline = user_session_ids(machine, "omarchy")
+      print(f"Pre-credential omarchy session IDs: {sorted(baseline)}")
+      assert tty2_sid not in baseline, f"recovery session {tty2_sid} in credential baseline"
 
       # Published palette and malformed input rejection
       machine.succeed(
@@ -370,10 +405,10 @@ pkgs.testers.runNixOSTest {
       # wait for its error color to prove the Return key actually reached it.
       machine.send_chars("\n")
       assert_greeter_color(machine, "greetd-empty-password", (255, 51, 68), "400x200+440+412")
-      assert not has_user_session(machine, "omarchy"), "empty password opened a session"
+      assert not has_user_session(machine, "omarchy", baseline), "empty password opened a session"
       wait_for_greeter_seat(machine)
 
-      def reject_password(node, password, reason):
+      def reject_password(node, password, reason, baseline):
           cursor = read_cursor(node, "greetd.service")
           node.send_chars(password + "\n")
           node.wait_until_succeeds(
@@ -382,15 +417,15 @@ pkgs.testers.runNixOSTest {
               timeout=30,
           )
           assert_greeter_color(node, f"greetd-{reason.replace(' ', '-')}", (255, 51, 68), "400x200+440+412")
-          assert not has_user_session(node, "omarchy"), f"{reason} opened a session"
+          assert not has_user_session(node, "omarchy", baseline), f"{reason} opened a session"
 
-      reject_password(machine, "wrongpass", "wrong password")
+      reject_password(machine, "wrongpass", "wrong password", baseline)
       machine.succeed("passwd -l omarchy")
-      reject_password(machine, "omarchy", "locked account")
+      reject_password(machine, "omarchy", "locked account", baseline)
       machine.succeed("passwd -u omarchy")
 
       # Successful graphical password login
-      greeter_login(machine, "omarchy")
+      greeter_login(machine, "omarchy", baseline=baseline)
 
       # Wayland/UWSM and keyring
       machine.wait_until_succeeds("pgrep -u 1000 -f gnome-keyring-daemon >/dev/null", timeout=30)

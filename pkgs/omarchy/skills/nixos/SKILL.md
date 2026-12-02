@@ -170,6 +170,52 @@ services.tailscale.enable = true;
 programs.steam.enable = true;
 ```
 
+### A permanent microVM and its shared folders
+
+Declare a machine in NixOS to start it at boot.
+
+```nix
+programs.nixarchy.services.microvm = {
+  enable = true;
+  machines.build-box = {
+    template = "shell";
+    shares = [
+      { source = "/home/me/src/project"; mountPoint = "/work"; }                     # read-only
+      { source = "/home/me/out"; mountPoint = "/out"; readOnly = false; }            # writes reach the host
+    ];
+  };
+};
+```
+
+- **Shares are read-only by default.** The guest still sees a writable folder,
+  but its writes go to a tmpfs layer and are lost when the machine stops, with
+  no error. Set `readOnly = false` on any share the guest must write through.
+  Machines declared before this change had read-write shares; check each one.
+- **A guest service that uses a share** sets both `requires` and `after` to
+  include `"nixarchy-work-mounts.service"`. Add each required path to
+  `unitConfig.AssertPathIsMountPoint`, for example `[ "/work" ]`. The guest's
+  systemd manager checks those paths before the consumer starts. A mount
+  service that succeeds can still leave an individual share missing.
+- **Refused sources** include the home directory itself and paths that overlap
+  protected trees such as `~/.ssh`, `~/.gnupg`, `~/.config/op`,
+  `~/.password-store`, `/run/agenix`, `/etc/ssh`, `/root`, and
+  `/var/lib/microvms`. A project under the home directory can be shared.
+  Evaluation checks declared paths, and the share daemon checks resolved
+  sources again at startup.
+- **Tags** must be letters, digits, `-` or `_`, unique, and not `ro-store`,
+  `hostdir` or `work0` to `work3`.
+- **A `mountPoint` is refused** (the share is skipped and logged in the guest)
+  under or above `/nix`, `/mnt/host`, `/mnt/.work`, `/mnt/.share`, `/proc`,
+  `/sys`, `/dev`, `/run` or `/etc`.
+
+For a throwaway VM, or sharing a folder with one, use the `microvm-sandbox`
+skill (`nixarchy vm create --share`), which needs no rebuild.
+
+For disposable VM credential imports, declare host provider grants under
+`programs.nixarchy.services.microvm.secretProviders`. Set `opExecutable`
+and per-account `opFields` for 1Password, or `agenixRoots` for caller-readable
+runtime files. See the sandbox skill for the per-VM import and guest shell.
+
 ### Finding the right name
 
 Guessing attribute names wastes rebuilds. Search first, in this order:

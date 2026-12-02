@@ -20,9 +20,7 @@
 
     # Why: docs/internals/flake.md#deliberately-unpinned-unlike-hyprland-sops-nix-and
     home-manager = {
-      # Carry: upstream's "prepare 27.05" (nix-community/home-manager#10233) on master,
-      # until it merges; nixpkgs 27.05 otherwise warns on every evaluation. Revert to master then.
-      url = "github:mdaniels5757/home-manager/c5bd0dccd92ec14fb2fa8660d3943a1cfbb18bea";
+      url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -30,7 +28,7 @@
     # stays pinned so the network image and installed systems agree on the
     # plugin manifest and module interface.
     nixarchy-omatheme = {
-      url = "github:olafkfreund/nixarchy-omatheme/51fb12943b66389da778af42926e06e80691dd53";
+      url = "github:olafkfreund/nixarchy-omatheme/f2d5bb63e5894a60c9b0431b0ce28668264ddaec";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
@@ -121,7 +119,7 @@
 
     # Why: docs/internals/flake.md#zen-is-not-in-nixpkgs-and-upstream-maintains-its-o
     zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake/54a98d626fb68287179643074839db22c169bae7";
+      url = "github:0xc000022070/zen-browser-flake/837e3a1bc8229981aa912bfaf1b90c797687150d";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -929,14 +927,16 @@
           iso.config.system.build.isoImage // { inherit (iso.config.system.build) installerLauncher; }
         );
 
-      mkMicrovmWith =
+      mkMicrovmWith = inputs: args: (mkMicrovmSystem inputs args).config.microvm.declaredRunner;
+
+      mkMicrovmSystem =
         inputs:
         {
           template,
           system,
           modules ? [ ],
         }:
-        (nixpkgs.lib.nixosSystem {
+        nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = { inherit inputs; };
           modules = [
@@ -945,7 +945,7 @@
             template
           ]
           ++ modules;
-        }).config.microvm.declaredRunner;
+        };
 
       realInputs = inputs;
       commitBound = import ./data/commit-bound-checks.nix;
@@ -984,24 +984,14 @@
                 "microvm-${name}" = mkMicrovmWith checkInputs {
                   inherit system;
                   template = template.module;
+                  modules = [ ./modules/microvm/work-slots.nix ];
                 };
                 "microvm-${name}-tcg" = mkMicrovmWith checkInputs {
                   inherit system;
                   template = template.module;
                   modules = [
-                    {
-                      microvm.cpu = "max";
-                      microvm.qemu.machineOpts = {
-                        accel = "tcg";
-                        acpi = "on";
-                        "mem-merge" = "on";
-                        pcie = "on";
-                        pit = "on";
-                        pic = "on";
-                        rtc = "on";
-                        usb = "off";
-                      };
-                    }
+                    ./modules/microvm/work-slots.nix
+                    ./modules/microvm/disposable-tcg.nix
                   ];
                 };
               }) (import ./data/microvm-templates.nix)
@@ -1125,15 +1115,7 @@
                 # drifts, and the drift would show up as the doctor telling a
                 # user to add a module they already have.
                 "${./installer/hardware-modules.sh}"
-                (
-                  if
-                    import ./pkgs/omarchy/is-quattro.nix final.lib omarchyVersion
-                    && !builtins.pathExists "${omarchy}/default/sddm"
-                  then
-                    "greetd"
-                  else
-                    "sddm"
-                )
+                (import ./pkgs/omarchy/default-display-manager.nix final.lib omarchyVersion omarchy)
               ]
               (builtins.readFile ./pkgs/doctor.sh);
         };
@@ -1789,21 +1771,10 @@
               };
           in
           {
-            "microvm-${name}" = mkMicrovm [ ];
+            "microvm-${name}" = mkMicrovm [ ./modules/microvm/work-slots.nix ];
             "microvm-${name}-tcg" = mkMicrovm [
-              {
-                microvm.cpu = "max";
-                microvm.qemu.machineOpts = {
-                  accel = "tcg";
-                  acpi = "on";
-                  "mem-merge" = "on";
-                  pcie = "on";
-                  pit = "on";
-                  pic = "on";
-                  rtc = "on";
-                  usb = "off";
-                };
-              }
+              ./modules/microvm/work-slots.nix
+              ./modules/microvm/disposable-tcg.nix
             ];
           }
         ) (import ./data/microvm-templates.nix)
@@ -1857,6 +1828,7 @@
 
         mkUserIso = mkUserIsoWith inputs;
         mkMicrovm = mkMicrovmWith inputs;
+        refusedShare = import ./lib/microvm-refused-shares.nix;
       };
 
       formatter = eachSystem (system: pkgsFor.${system}.nixfmt-tree);
@@ -1950,6 +1922,8 @@
             "gliff-runpath"
             # Every pipe into grep -q is rewritten or allowlisted with a reason (#1060).
             "grep-q-pipefail"
+            # Every Why: pointer opens the section it names (#2065).
+            "why-pointers"
             "hardware-modules"
             # A missing Hyprland user file loads its shipped default (#1950).
             "hypr-seedless"
@@ -2128,19 +2102,11 @@
           # Cheap: nothing compiles, the derivation places files.
           nixi = self.packages.${system}.nixi;
 
-          # Exercise the SDDM greeter where Omarchy ships it (#1927).
-          greeter-theme =
-            if builtins.pathExists "${omarchy}/default/sddm" then
-              import ./tests/greeter-theme.nix {
-                inherit inputs;
-                pkgs = pkgsFor.${system};
-              }
-            else
-              pkgsFor.${system}.runCommand "nixarchy-no-sddm-theme" { } ''
-                test ! -e "${self.packages.${system}.omarchy}/share/sddm"
-                test ! -e "${self.packages.${system}.omarchy}/share/omarchy/default/sddm"
-                touch "$out"
-              '';
+          # Test the explicit SDDM backend with either source or fallback theme (#1927).
+          greeter-theme = import ./tests/greeter-theme.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
           # Boot the greetd backend and log in through its real graphical greeter (#1991).
           greetd = import ./tests/greetd.nix {
             inherit inputs;
@@ -2525,6 +2491,11 @@
           };
 
           home-manager-writers = import ./tests/home-manager-writers.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
+
+          terminal-config-activation = import ./tests/terminal-config-activation.nix {
             inherit inputs;
             pkgs = pkgsFor.${system};
           };
@@ -3020,20 +2991,60 @@
             omarchySource = inputs.omarchy;
           };
 
+          microvm-work-slots = import ./tests/microvm-work-slots.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+            mkMicrovm = mkMicrovmWith inputs;
+          };
+
+          microvm-refused-shares = import ./tests/microvm-refused-shares.nix {
+            pkgs = pkgsFor.${system};
+            inherit (self.lib) refusedShare;
+          };
+
+          microvm-mount-order = import ./tests/microvm-mount-order.nix {
+            pkgs = pkgsFor.${system};
+            reference = self.nixosConfigurations.reference;
+            disposable =
+              (mkMicrovmSystem inputs {
+                inherit system;
+                template = (import ./data/microvm-templates.nix).persistent.module;
+                modules = [ ./modules/microvm/work-slots.nix ];
+              }).config;
+          };
+
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix
           # for what that can and cannot prove. Costs about what reference-toplevel
           # above does: a runCommand plus a ~1-1.5 GB guest closure from
           # cache.nixos.org. This step is also how the templates reach
           # nixarchy.cachix.org: cachix-action pushes what this job builds.
-          microvm-template = import ./tests/microvm-template.nix {
-            pkgs = pkgsFor.${system};
-            inherit lib;
-            templates = lib.mapAttrs (name: _: {
-              kvm = inputs.self.packages.${system}."microvm-${name}";
-              tcg = inputs.self.packages.${system}."microvm-${name}-tcg";
-            }) (import ./data/microvm-templates.nix);
-            nixarchyVm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit (inputs) self; };
-          };
+          microvm-template =
+            let
+              hasSerialDeviceUnit =
+                system: serialConsole:
+                (mkMicrovmSystem inputs {
+                  inherit system;
+                  template = (import ./data/microvm-templates.nix).shell.module;
+                  modules = [
+                    ./modules/microvm/work-slots.nix
+                    ./modules/microvm/disposable-tcg.nix
+                    { microvm.qemu.serialConsole = serialConsole; }
+                  ];
+                }).config.systemd.units
+                  ? "dev-ttyS0.device";
+            in
+            import ./tests/microvm-template.nix {
+              pkgs = pkgsFor.${system};
+              inherit lib;
+              reference = inputs.self.nixosConfigurations.reference;
+              serialDisabledHasUnit = hasSerialDeviceUnit "x86_64-linux" false;
+              nonX86HasUnit = hasSerialDeviceUnit "aarch64-linux" true;
+              templates = lib.mapAttrs (name: _: {
+                kvm = inputs.self.packages.${system}."microvm-${name}";
+                tcg = inputs.self.packages.${system}."microvm-${name}-tcg";
+              }) (import ./data/microvm-templates.nix);
+              nixarchyVm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit (inputs) self; };
+            };
 
           # Reads the box catalogue structurally -- see
           # tests/box-template.nix for what that can and cannot prove. The

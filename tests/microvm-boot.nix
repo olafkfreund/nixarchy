@@ -79,14 +79,51 @@ pkgs.testers.runNixOSTest {
         machines.sandbox = {
           template = "shell";
           inherit sshPort;
+          shares = [
+            {
+              source = "/home/alice/src";
+              mountPoint = "/srv/share";
+              tag = "private-src";
+            }
+            {
+              source = "/srv/rw-src";
+              mountPoint = "/srv/writable";
+              readOnly = false;
+            }
+          ];
           modules = [
             {
               # The -tcg runner, exactly as flake.nix builds `microvm-*-tcg`:
               # this is the one artifact a host without /dev/kvm can boot,
               # and CI is such a host (no nested virtualisation).
               microvm.cpu = "max";
-              users.users.dev.openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
+              users.users.dev = {
+                uid = 1000;
+                openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
+              };
             }
+            (
+              { pkgs, ... }:
+              {
+                # #2039: an ordinary service, no After= on nixarchy-work-mounts.
+                # The overlay is not a .mount unit at boot, so RequiresMountsFor
+                # only reaches /; the default local-fs.target ordering must be
+                # enough to put this after the shares.
+                systemd.services.share-consumer = {
+                  wantedBy = [ "multi-user.target" ];
+                  unitConfig.RequiresMountsFor = [ "/srv/share" ];
+                  path = [ pkgs.util-linux ];
+                  serviceConfig = {
+                    Type = "oneshot";
+                    RemainAfterExit = true;
+                  };
+                  script = ''
+                    printf '%s\n' "$(cat /srv/share/f 2>&1)" "$(findmnt -n -o FSTYPE /srv/share)" \
+                      > /run/share-consumer-result
+                  '';
+                };
+              }
+            )
           ];
         };
         machines.agent-sandbox = {
@@ -104,6 +141,17 @@ pkgs.testers.runNixOSTest {
         };
       };
     };
+
+    users.users.alice = {
+      isNormalUser = true;
+      uid = 1000;
+      homeMode = "700";
+    };
+    systemd.tmpfiles.rules = [
+      "d /home/alice/src 0700 alice users -"
+      "f /home/alice/src/f 0600 alice users - original"
+      "d /srv/rw-src 0700 alice users -"
+    ];
 
     # Room for a 1 GiB guest plus the host itself, and a second core so the
     # emulated guest does not starve the node running it.
@@ -147,8 +195,50 @@ pkgs.testers.runNixOSTest {
         "the guest's store is not the host's 9p share:\n" + mounts
     )
 
+    # #2039: what a guest service saw when it started, not what is there now.
+    def check_share_consumer():
+        machine.wait_until_succeeds("${ssh} systemctl is-active share-consumer", timeout=120)
+        seen = machine.succeed("${ssh} cat /run/share-consumer-result")
+        assert seen == "original\noverlay\n", (
+            f"share-consumer started before the overlay was on /srv/share: {seen!r}"
+        )
+        # systemd breaks an ordering cycle by dropping a job and only logs it.
+        journal = machine.succeed("${ssh} sudo journalctl -b --no-pager -q")
+        assert "ordering cycle" not in journal, "the guest logged a systemd ordering cycle"
+
+    machine.succeed("test $(stat -c %a /home/alice) = 700")
+    before = machine.succeed("sha256sum /home/alice/src/f")
+    check_share_consumer()
+    machine.wait_until_succeeds("${ssh} 'mountpoint -q /srv/share && mountpoint -q /srv/writable'", timeout=60)
+    machine.succeed("${ssh} 'test \"$(cat /srv/share/f)\" = original'")
+    machine.succeed("${ssh} 'echo changed > /srv/share/f && echo new > /srv/share/g'")
+    machine.succeed("${ssh} 'test \"$(cat /srv/share/f)\" = changed && test \"$(cat /srv/share/g)\" = new'")
+    machine.succeed("${ssh} 'test \"$(cat /mnt/.share/private-src/f)\" = original && ! echo raw >> /mnt/.share/private-src/f'")
+    machine.succeed("${ssh} 'echo guest-write > /srv/writable/from-guest'")
+    machine.succeed("test \"$(cat /srv/rw-src/from-guest)\" = guest-write")
+    assert machine.succeed("sha256sum /home/alice/src/f") == before
+    machine.succeed("test ! -e /home/alice/src/g")
+
+    machine.succeed("systemctl restart microvm@sandbox.service")
+    machine.wait_until_succeeds("${ssh} 'mountpoint -q /srv/share'", timeout=1200)
+    machine.succeed("${ssh} 'test \"$(cat /srv/share/f)\" = original && test ! -e /srv/share/g'")
+    check_share_consumer()
+    assert machine.succeed("sha256sum /home/alice/src/f") == before
+
     # Run one TCG guest at a time on the 4096 MiB host.
     machine.succeed("systemctl stop microvm@sandbox.service")
+    machine.succeed(
+        "mv /home/alice/src /home/alice/src-before-swap "
+        "&& mkdir -p /home/alice/.ssh && ln -s /home/alice/.ssh /home/alice/src"
+    )
+    machine.succeed("systemctl start --no-block microvm-virtiofsd@sandbox.service")
+    machine.wait_until_succeeds(
+        "journalctl -u microvm-virtiofsd@sandbox.service --no-pager "
+        "| grep -F 'share source /home/alice/.ssh overlaps protected path /home/alice/.ssh'",
+        timeout=30,
+    )
+    machine.fail("systemctl is-active --quiet microvm-virtiofsd@sandbox.service")
+    machine.succeed("systemctl stop microvm-virtiofsd@sandbox.service")
 
     policy = "/var/lib/microvms/agent-sandbox/policy/allow-hosts"
     share = "/var/lib/microvms/agent-sandbox/share"

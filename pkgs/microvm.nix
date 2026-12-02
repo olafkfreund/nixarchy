@@ -24,7 +24,7 @@
 #
 # The name is never a Nix argument (#221): `run` builds ONE closure per
 # template (from this flake, at the revision this system was built from) and
-# `exec`s it from inside `~/.local/state/nixarchy/microvm/<name>/` -- that
+# launches it from inside `~/.local/state/nixarchy/microvm/<name>/` -- that
 # directory, not a Nix parameter, is what makes it "alice's shell" instead of
 # "bob's". modules/microvm/guest.nix reads the runtime hostname from
 # `share/hostname`, the only part of that directory the guest can see (#1076).
@@ -37,12 +37,15 @@
   gnugrep,
   util-linux,
   jq,
+  python3,
   dtach,
   systemd,
+  virtiofsd,
   self,
 }:
 let
   templates = import ../data/microvm-templates.nix;
+  refusedShares = import ../data/microvm-refused-shares.nix;
 
   # `self.rev` is what mkFlake.nix uses to pin the generated installer flake,
   # and it throws on a dirty tree because that pin has to survive forever on
@@ -90,6 +93,7 @@ writeShellApplication {
     jq # --json output, never assembled by string concatenation (#762)
     dtach # the detached console behind `run --detach` and `console`
     systemd # systemd-run --user, which owns a detached VM's runner
+    virtiofsd
   ];
   # `nix` itself is deliberately not in runtimeInputs: it is the system's
   # own nix, already first on PATH, and pinning a second copy here would be
@@ -157,7 +161,7 @@ writeShellApplication {
         # Whether anything holds the VM's lock: a runner, or a detach mid-build.
         lock_held() {
           [ -e "$1/.lock" ] || return 1
-          exec 8>"$1/.lock"
+          exec 8<>"$1/.lock"
           if flock -n 8; then
             exec 8>&-
             return 1
@@ -170,7 +174,7 @@ writeShellApplication {
         # lock. The lock cannot be handed to it (systemd-run inherits no fd),
         # so the unit itself covers that gap for everything that refuses.
         unit_busy() {
-          case "$(systemctl --user is-active "nixarchy-vm-$(basename "$1")" 2>/dev/null)" in
+          case "$(systemctl --user is-active "nixarchy-vm-$(basename -- "$1")" 2>/dev/null)" in
             active|activating|reloading) return 0 ;;
           esac
           return 1
@@ -185,51 +189,187 @@ writeShellApplication {
           fi
         }
 
+        secret_state() {
+          ${python3}/bin/python3 -I ${./microvm-secrets.py} "$stateDir" "$@"
+        }
+
+        secret_cmd() {
+          case "''${1:-}" in
+            import)
+              local LC_ALL=C
+              [[ $# -ge 4 && $3 =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || share_error "expected secret import VM NAME (--stdin | --op FIELD | --agenix PATH)"
+              ;;
+            list|clear) [[ $# == 2 ]] || share_error "expected secret $1 VM" ;;
+            *) share_error "expected secret import, list or clear" ;;
+          esac
+          validate_name "$2"
+          secret_state "$@"
+        }
+
         list_vms() {
+          local shares secrets
+          local -a dirs=("$stateDir"/*/)
           # Fields are only ever added: nixarchy.microvm reads this (#762).
           if [ "''${1:-}" = --json ]; then
-            for dir in "$stateDir"/*/; do
+            for dir in "''${dirs[@]}"; do
               [ -d "$dir" ] || continue
               dir=''${dir%/}
+              secrets=$(secret_state list "''${dir##*/}" | jq -Rs 'split("\n") | map(select(length > 0))') || return 1
+              shares='[]'
+              if [ -f "$dir/work" ]; then
+                shares=$(jq -Rs 'split("\n") | map(select(length > 0) | split("\t") | {host: .[1], guest: .[2], mode: .[3]})' < "$dir/work")
+              fi
               jq -n --arg name "$(basename "$dir")" \
                 --arg template "$(cat "$dir/template" 2>/dev/null || echo "?")" \
                 --argjson running "$([ "$(vm_status "$dir")" = running ] && echo true || echo false)" \
                 --arg dir "$dir" \
-                '{name: $name, template: $template, running: $running, dir: $dir}'
+                --argjson shares "$shares" --argjson secrets "$secrets" \
+                '{name: $name, template: $template, running: $running, dir: $dir, shares: $shares, secrets: $secrets}'
             done | jq -s .
             return
           fi
-          if [ ! -d "$stateDir" ] || [ -z "$(ls -A "$stateDir" 2>/dev/null)" ]; then
+          if [ ! -d "''${dirs[0]}" ]; then
             echo "No VMs yet. 'nixarchy vm create <name>' to make one."
             return
           fi
           echo "VMs:"
-          for dir in "$stateDir"/*/; do
+          for dir in "''${dirs[@]}"; do
             [ -d "$dir" ] || continue
             name=$(basename "$dir")
+            secrets=$(secret_state list "$name" | paste -sd, -) || return 1
             tmpl=$(cat "$dir/template" 2>/dev/null || echo "?")
             status=$(vm_status "$dir")
-            printf '  %-16s template=%-10s %s\n' "$name" "$tmpl" "$status"
+            printf '  %-16s template=%-10s %s%s\n' "$name" "$tmpl" "$status" "''${secrets:+ secrets=$secrets}"
           done
         }
 
         validate_name() {
+          local LC_ALL=C
           case "$1" in
-            *[!a-zA-Z0-9_-]*|"")
-              echo "nixarchy-vm: name must be letters, digits, '-' or '_'." >&2
-              exit 1
+            *[!a-zA-Z0-9_-]*|"") ;;
+            [a-zA-Z]*) return 0 ;;
+            *)
+              if [ "''${2:-}" = true ]; then return 0; fi
+              # An old-rule name with a VM behind it: say how to remove it (#2036).
+              # The first branch has ruled out '/', '.' and empty, so the path is safe.
+              if [ -d "$stateDir/$1" ]; then
+                echo "nixarchy-vm: name must begin with an ASCII letter and contain only ASCII letters, digits, '-' or '_'." >&2
+                echo "  '$1' was named under the old rule: 'nixarchy vm rm -- $1' removes it; create it again with a name that starts with a letter." >&2
+                vols=""
+                for f in "$stateDir/$1"/*.img; do
+                  [ -e "$f" ] || continue
+                  vols="''${vols:+$vols, }''${f##*/}"
+                done
+                if [ -n "$vols" ]; then
+                  echo "  It has volumes ($vols): 'rm' deletes them, so copy out what you need first." >&2
+                fi
+                exit 1
+              fi
               ;;
           esac
+          echo "nixarchy-vm: name must begin with an ASCII letter and contain only ASCII letters, digits, '-' or '_'." >&2
+          exit 1
+        }
+
+        share_error() {
+          printf 'nixarchy-vm: %s\n' "$*" >&2
+          exit 1
+        }
+
+        # Keep the component boundary checks and messages in sync with refusedShare.
+        check_share_source() {
+          local source=$1 home suffix protectedPath entry
+          home=$(realpath -m -- "$HOME")
+          ${lib.optionalString (builtins.elem "" refusedShares.home) ''
+            [ "$source" != "$home" ] || share_error "share source is a home directory: $source"
+          ''}
+          local -a protected=(${lib.escapeShellArgs refusedShares.absolute} "$stateDir")
+          for suffix in ${
+            lib.escapeShellArgs (builtins.filter (entry: entry != "") refusedShares.home)
+          }; do
+            protected+=("''${home%/}/$suffix")
+          done
+          for protectedPath in "''${protected[@]}"; do
+            for entry in "$protectedPath" "$(realpath -m -- "$protectedPath")"; do
+              if [[ $source == "$entry" || $source == "''${entry%/}/"* || $entry == "''${source%/}/"* ]]; then
+                share_error "share source $source overlaps protected path $entry"
+              fi
+            done
+          done
+        }
+
+        # An old or redirected VM can have private state outside the lexical root.
+        check_private_overlap() {
+          local source private resolved
+          IFS= read -r -d "" source < <(realpath -ez -- "$1") || share_error "invalid share directory"
+          for private in "$stateDir"/*/secrets "$stateDir"/.snapshots "$stateDir"/.snapshots/*; do
+            [ -e "$private" ] || [ -L "$private" ] || continue
+            IFS= read -r -d "" resolved < <(realpath -mz -- "$private") || share_error "invalid private path"
+            if [[ $source == "$resolved" || $source == "''${resolved%/}/"* || $resolved == "''${source%/}/"* ]]; then
+              share_error "share overlaps private VM state"
+            fi
+          done
+        }
+
+        runner_capability() {
+          if [ "$(cat "$dir/current/share/microvm/virtiofs/secrets/socket" 2>/dev/null)" = secrets.sock ]; then
+            echo current
+          else
+            echo legacy
+          fi
+        }
+
+        check_guest_path() {
+          local LC_ALL=C target=$1 normalized protected
+          [[ $target =~ ^/[A-Za-z0-9._/-]*$ && ! $target =~ (^|/)\.\.(/|$) ]] ||
+            share_error "bad guest path: $target"
+          # Only the guest mount unit can resolve guest symlinks.
+          normalized=$(realpath -ms -- "$target")
+          for protected in /nix /mnt/host /mnt/.work /mnt/.share /proc /sys /dev /run /etc; do
+            if [[ $normalized == "$protected" || $normalized == "$protected/"* || $protected == "''${normalized%/}/"* ]]; then
+              share_error "refused guest path: $target"
+            fi
+          done
         }
 
         create_vm() {
-          name="''${1:?usage: nixarchy vm create <name> [--template t]}"
+          name="''${1?usage: nixarchy vm create <name> [--template t] [--share host:guest[:ro|:rw]]}"
           shift
           template=shell
+          local spec host guest mode count=0
+          local -a shares=()
+          validate_name "$name"
+          [ "''${#name}" -le 40 ] || share_error "name must be at most 40 characters."
           while [ $# -gt 0 ]; do
             case "$1" in
               --template)
                 template="''${2:?--template needs a value}"
+                shift 2
+                ;;
+              --share)
+                [ "$count" -lt 4 ] || share_error "at most four --share options are allowed."
+                spec="''${2:?--share needs host:guest[:ro|:rw]}"
+                [[ $spec == *:* ]] || share_error "--share needs host:guest[:ro|:rw]."
+                host=''${spec%%:*}
+                guest=''${spec#*:}
+                mode=ro
+                if [[ $guest == *:* ]]; then
+                  mode=''${guest#*:}
+                  guest=''${guest%%:*}
+                fi
+                [[ $mode == ro || $mode == rw ]] || share_error "bad share mode: $mode"
+                check_guest_path "$guest"
+                [[ -n $host && $host != *[$'\t\n']* ]] || share_error "bad share source: $host"
+                case $host in
+                  \~/*) host="$HOME/''${host:2}" ;;
+                esac
+                if ! IFS= read -r -d "" host < <(realpath -ez -- "$host") || [ ! -d "$host" ]; then
+                  share_error "share source must be an existing directory: ''${spec%%:*}"
+                fi
+                [[ $host != *[$'\t\n']* ]] || share_error "bad share source: $host"
+                check_share_source "$host"
+                shares+=("work$count"$'\t'"$host"$'\t'"$guest"$'\t'"$mode")
+                count=$((count + 1))
                 shift 2
                 ;;
               *)
@@ -238,8 +378,6 @@ writeShellApplication {
                 ;;
             esac
           done
-
-          validate_name "$name"
 
           if ! template_exists "$template"; then
             echo "nixarchy-vm: no template '$template'." >&2
@@ -253,7 +391,8 @@ writeShellApplication {
             exit 1
           fi
 
-          mkdir -p "$dir"
+          mkdir -p "$stateDir"
+          mkdir -- "$dir"
           mkdir -p "$dir/share" "$dir/policy"
           echo "$template" > "$dir/template"
           # #1076: the 9p share has no security_model, so a guest can plant
@@ -261,13 +400,16 @@ writeShellApplication {
           # through it and overwrites whatever it points at.
           rm -f "$dir/share/hostname"
           echo "$name" > "$dir/share/hostname"
+          if [ "$count" -gt 0 ]; then
+            printf '%s\n' "''${shares[@]}" > "$dir/work"
+          fi
 
           echo "Created '$name' from the '$template' template."
           echo "  nixarchy vm run $name"
         }
 
         need_vm() {
-          name="''${2:?$1}"
+          name="''${2?$1}"
           validate_name "$name"
           dir="$stateDir/$name"
           if [ ! -d "$dir" ]; then
@@ -308,14 +450,19 @@ writeShellApplication {
           fi
         }
 
-        # Held for the life of this process -- including across the exec in
-        # exec_vm, since a plain `exec N>file` redirection is not
-        # close-on-exec. A second `run` of the same name hits this while the
+        # Held for the life of the launcher and inherited by the runner.
+        # A second `run` of the same name hits this while the
         # first is still up, and refuses instead of two qemus racing over one
         # 9p share and one volume image.
         take_lock() {
-          exec 9>"$dir/.lock"
-          if ! flock "$@" 9; then
+          exec 9<>"$dir/.lock"
+          flock_vm 9 "$@"
+        }
+
+        flock_vm() {
+          local fd=$1
+          shift
+          if ! flock "$@" "$fd"; then
             echo "nixarchy-vm: '$name' is already running." >&2
             exit 1
           fi
@@ -326,21 +473,143 @@ writeShellApplication {
         # authorize a mutation during that handoff. The prebuilt runner uses
         # take_lock directly: it is the active unit we refuse everywhere else.
         lock_stopped_vm() {
-          take_lock -w 2
+          exec 9<>"$dir/.lock"
+          lock_stopped_fd 9
+        }
+
+        lock_stopped_fd() {
+          flock_vm "$1" -w 2
           if unit_busy "$dir"; then
             echo "nixarchy-vm: '$name' is already running -- 'nixarchy vm stop $name' first." >&2
             exit 1
           fi
         }
 
+        stop_share_processes() {
+          trap "" INT TERM
+          if [ -n "$runner_pid" ]; then
+            kill "$runner_pid" 2>/dev/null || true
+          fi
+          if [ "''${#daemon_pids[@]}" -gt 0 ]; then
+            kill "''${daemon_pids[@]}" 2>/dev/null || true
+            wait "''${daemon_pids[@]}" 2>/dev/null || true
+          fi
+          if [ -n "$runner_pid" ]; then
+            wait "$runner_pid" 2>/dev/null || true
+          fi
+          if [ -n "$snapshot_id" ]; then
+            exec 9>&-
+            secret_state finish "$name" "$snapshot_id" || exit 1
+          fi
+        }
+
+        launch_signal() {
+          # Record the process before the EXIT trap can run.
+          if [ "$spawning" = 1 ]; then deferred_status=$1; else exit "$1"; fi
+        }
+
+        finish_spawn() {
+          spawning=0
+          [ "$deferred_status" = 0 ] || exit "$deferred_status"
+        }
+
+        start_share_daemons() {
+          unshare --user true || share_error "work shares require unprivileged user namespaces."
+          local slot source target mode extra fd path uid gid pid
+          local -a slots=(work{0..3})
+          local -A sources=() modes=()
+          local -a manifest=() flags=()
+          if [ -f work ]; then
+            while IFS=$'\t' read -r slot source target mode extra || [ -n "$slot" ]; do
+              [[ $slot == work[0-3] && $source == /* && -z $extra && ( $mode == ro || $mode == rw ) ]] ||
+                share_error "invalid share record for '$slot'."
+              [ -z "''${sources[$slot]+defined}" ] || share_error "duplicate share slot: $slot"
+              check_guest_path "$target"
+              sources[$slot]=$source
+              modes[$slot]=$mode
+              manifest+=("$slot $target $mode")
+            done < work
+          fi
+
+          mkdir -p work-empty
+          uid=$(id -u)
+          gid=$(id -g)
+          if [ -n "$snapshot_id" ]; then slots+=(secrets); fi
+          for slot in "''${slots[@]}"; do
+            rm -f -- "$slot.sock"
+            source=''${sources[$slot]:-"$PWD/work-empty"}
+            flags=(--readonly)
+            if [ "''${modes[$slot]:-ro}" = rw ]; then
+              flags=()
+            fi
+            if [ "$slot" = secrets ]; then source="$stateDir/.snapshots/$name/export"; fi
+            if ! exec {fd}<"$source/."; then
+              share_error "share source must be an existing directory: $source"
+            fi
+            if ! IFS= read -r -d "" path < <(realpath -ez -- "/proc/self/fd/$fd") || [ "$path" != "$source" ]; then
+              share_error "share source changed since create: $source"
+            fi
+            if [ "$slot" != secrets ]; then
+              ${python3}/bin/python3 -I ${./microvm-secrets.py} verify-source "$path" 8<&"$fd"
+              check_private_overlap "$path"
+              if [ -n "''${sources[$slot]+defined}" ]; then check_share_source "$path"; fi
+            fi
+            # shortcut: namespace setup replaces /proc before opening the root; pass the checked path until virtiofsd supports an fd.
+            # Map the caller to namespace root for setup, then present it as dev in the guest.
+            flags+=(--shared-dir="$path" --socket-path="$slot.sock" --sandbox=namespace
+              --uid-map=":0:$uid:1:" --gid-map=":0:$gid:1:"
+              --translate-uid=map:1000:0:1 --translate-gid=map:100:0:1)
+            spawning=1
+            if [ "$slot" = secrets ]; then
+              ${python3}/bin/python3 -I ${./microvm-secrets.py} export "$path" "$snapshot_id" \
+                ${virtiofsd}/bin/virtiofsd "''${flags[@]}" 7<&"$fd" {fd}<&- 9>&- &
+            else
+              virtiofsd "''${flags[@]}" {fd}<&- 9>&- &
+            fi
+            pid=$!
+            daemon_pids+=("$pid")
+            exec {fd}<&-
+            finish_spawn
+            for _ in {1..50}; do
+              [ ! -S "$slot.sock" ] || break
+              kill -0 "$pid" 2>/dev/null || share_error "virtiofsd exited while starting $slot."
+              sleep 0.1
+            done
+            if [ ! -S "$slot.sock" ] || ! kill -0 "$pid" 2>/dev/null; then
+              share_error "virtiofsd did not start for $slot."
+            fi
+          done
+
+          if [ -n "$snapshot_id" ]; then secret_state leased "$name" "$snapshot_id"; fi
+
+          # The previous guest could have planted a symlink at this path (#1076).
+          rm -f share/work
+          if [ "''${#manifest[@]}" -gt 0 ]; then
+            printf '%s\n' "''${manifest[@]}" > share/work
+          fi
+        }
+
         exec_vm() {
           # The guest sees share/ only (#1076); made here too, for VMs created before it.
+          snapshot_id=
+          daemon_pids=()
+          runner_pid=
+          spawning=1
+          deferred_status=0
+          trap stop_share_processes EXIT
+          trap 'launch_signal 130' INT
+          trap 'launch_signal 143' TERM
+          snapshot_id=$(secret_state prepare "$name" "$(runner_capability)") || exit 1
+          finish_spawn
+          [ ! -L "$dir/share" ] || share_error "refusing redirected staging directory"
           mkdir -p "$dir/share"
+          check_private_overlap "$dir/share"
           if [ -L "$dir/policy" ]; then
             echo "nixarchy-vm: '$dir/policy' is a symlink; refusing to share it." >&2
             exit 1
           fi
           mkdir -p "$dir/policy"
+          check_private_overlap "$dir/policy"
           if [ -e "$dir/share/allow-hosts" ]; then
             echo "nixarchy-vm: ignoring legacy '$dir/share/allow-hosts'; copy reviewed entries to '$dir/policy/allow-hosts' on the host." >&2
           fi
@@ -349,8 +618,21 @@ writeShellApplication {
           # and we hold the flock here, so there is no race to overwrite it.
           rm -f "$dir/share/hostname"
           echo "$name" > "$dir/share/hostname"
-          cd "$dir"
-          exec ./current/bin/microvm-run
+          cd -P -- "$dir"
+          if [ ! -f current/share/microvm/virtiofs/work0/socket ]; then
+            [ ! -f work ] || share_error "this runner does not support work shares."
+            [ -z "$snapshot_id" ] || share_error "incomplete runner; rebuild the disposable runner"
+            exec ./current/bin/microvm-run
+          fi
+          start_share_daemons
+          spawning=1
+          env --default-signal=INT,QUIT ./current/bin/microvm-run <&0 &
+          runner_pid=$!
+          finish_spawn
+          local status=0
+          wait "$runner_pid" || status=$?
+          runner_pid=
+          exit "$status"
         }
 
         run_vm() {
@@ -380,6 +662,7 @@ writeShellApplication {
           need_vm "usage: nixarchy vm run --detach <name>" "$@"
           lock_stopped_vm
           build_vm
+          if [ "$(runner_capability)" = legacy ]; then secret_state prepare "$name" legacy; fi
           rm -f "$dir/console.sock"
           systemd-run --user --unit="nixarchy-vm-$name" --collect --quiet \
             --setenv=XDG_STATE_HOME="''${XDG_STATE_HOME:-$HOME/.local/state}" \
@@ -401,9 +684,9 @@ writeShellApplication {
 
         run_cmd() {
           case "''${1:-}" in
-            --detach) shift; detach_vm "$@" ;;
-            --prebuilt) shift; launch_vm "$@" ;;
-            *) run_vm "$@" ;;
+            --detach) shift; dispatch_name detach_vm 1 "$@" ;;
+            --prebuilt) shift; dispatch_name launch_vm 1 "$@" ;;
+            *) dispatch_name run_vm 1 "$@" ;;
           esac
         }
 
@@ -448,30 +731,64 @@ writeShellApplication {
         }
 
         stop_vm() {
-          name="''${1:?usage: nixarchy vm stop <name>}"
-          validate_name "$name"
+          name="''${2?usage: nixarchy vm stop <name>}"
+          validate_name "$name" "$1"
           dir="$stateDir/$name"
           if [ ! -d "$dir" ] || [ ! -e "$dir/current" ]; then
             echo "nixarchy-vm: no VM named '$name'." >&2
             exit 1
           fi
-          ( cd "$dir" && ./current/bin/microvm-shutdown )
+          ( cd -- "$dir" && ./current/bin/microvm-shutdown )
         }
 
         rm_vm() {
-          name="''${1:?usage: nixarchy vm rm <name>}"
-          validate_name "$name"
+          name="''${2?usage: nixarchy vm rm <name>}"
+          validate_name "$name" "$1"
           dir="$stateDir/$name"
           if [ ! -d "$dir" ]; then
             echo "nixarchy-vm: no VM named '$name'." >&2
             exit 1
           fi
-          lock_stopped_vm
-          # Removing the directory removes the out-link with it, which is how the
-          # GC root goes away -- there is nothing else to clean up.
-          rm -rf "$dir"
+          export -f lock_stopped_fd flock_vm unit_busy
+          secret_state remove "$name" "$BASH"
           echo "Removed '$name'."
         }
+
+        dispatch_name() {
+          local handler=$1 max_operands=$2 escaped=false
+          shift 2
+          if [ "''${1:-}" = -- ]; then
+            escaped=true
+            shift
+            if [ "$#" -gt "$max_operands" ]; then
+              echo "nixarchy-vm: too many operands after '--'." >&2
+              exit 1
+            fi
+          fi
+          case "$handler" in
+            stop_vm|rm_vm) "$handler" "$escaped" "$@" ;;
+            *) "$handler" "$@" ;;
+          esac
+        }
+
+        case "''${2:-}" in
+          -h|--help)
+            case "''${1:-}" in
+              templates|list) operands='[--json]' ;;
+              create) operands='<name> [--template t] [--share host:guest[:ro|:rw]]' ;;
+              run) operands='[--detach] <name>' ;;
+              console) operands='<name>' ;;
+              set-template) operands='<name> <template> [--keep-volumes]' ;;
+              stop|rm) operands='[--] <name>' ;;
+              secret) operands='import VM NAME (--stdin | --op FIELD | --agenix PATH) | list VM | clear VM' ;;
+              *) operands= ;;
+            esac
+            if [ -n "$operands" ]; then
+              printf 'usage: nixarchy vm %s %s\n' "$1" "$operands"
+              exit 0
+            fi
+            ;;
+        esac
 
         case "''${1:-}" in
           # Always 0: the -tcg fallback in `variant` above means this works on
@@ -480,20 +797,21 @@ writeShellApplication {
           --check) exit 0 ;;
           templates) shift; list_templates "$@" ;;
           "") list_templates ;;
+          secret) shift; secret_cmd "$@" ;;
           list) shift; list_vms "$@" ;;
-          create) shift; create_vm "$@" ;;
+          create) shift; dispatch_name create_vm 1 "$@" ;;
           run) shift; run_cmd "$@" ;;
-          console) shift; console_vm "$@" ;;
-          set-template) shift; set_template "$@" ;;
-          stop) shift; stop_vm "$@" ;;
-          rm) shift; rm_vm "$@" ;;
+          console) shift; dispatch_name console_vm 1 "$@" ;;
+          set-template) shift; dispatch_name set_template 2 "$@" ;;
+          stop) shift; dispatch_name stop_vm 1 "$@" ;;
+          rm) shift; dispatch_name rm_vm 1 "$@" ;;
           -h|--help|help)
             cat <<'USAGE'
     nixarchy vm -- disposable NixOS MicroVMs. No root, no rebuild.
 
       nixarchy vm templates [--json] List what's available
       nixarchy vm list [--json]       List VMs you have created
-      nixarchy vm create <name> [--template t]
+      nixarchy vm create <name> [--template t] [--share host:guest[:ro|:rw]]
                                       Make one (default template: shell)
       nixarchy vm run [--detach] <name>
                                       Build (if needed) and attach -- Ctrl-A X to
@@ -505,6 +823,10 @@ writeShellApplication {
                                        Refuses over existing volumes unless told
       nixarchy vm stop <name>         Ask a running VM to shut down
       nixarchy vm rm <name>           Delete a VM and its state
+      nixarchy vm secret import VM NAME (--stdin | --op FIELD | --agenix PATH)
+                                      Set a credential for the next launch
+      nixarchy vm secret list VM     List the VM's credential names
+      nixarchy vm secret clear VM    Clear credentials for the next launch
 
     A permanent, boot-time machine is a different thing:
       programs.nixarchy.services.microvm.machines.<name> in your own flake.

@@ -49,6 +49,53 @@ pkgs.runCommand "nixarchy-app-selection"
     apply=${apply}/bin/nixarchy-apply
     definstall=${defaultInstall}/bin/nixarchy-default-install
 
+    hypetpl=$PWD/hype-templates
+    mkdir -p "$hypetpl"
+    printf '%s\n' '{ ... }: {' '  programs.nixarchy.apps = {' '    # hype.enable = false;  #@ hype  # on by default' '    # firefox.enable = true;  #@ firefox' '  };' '}' > "$hypetpl/apps-template.nix"
+    cp "$hypetpl/apps-template.nix" template.before
+    sed 's/^    # hype.enable = false;/    hype.enable = true;/' template.before > recovery.expected
+    runtime=$PWD/recovery-runtime
+    mkdir -m 700 "$runtime"
+    recover() { XDG_CONFIG_HOME=$1 XDG_RUNTIME_DIR=$runtime NIXARCHY_TEMPLATES=$2 "$enable" "$3"; }
+
+    fresh=$PWD/recovery-config
+    recovered=$fresh/nixarchy/apps.nix
+    recover "$fresh" "$hypetpl" hype > recovery.out 2>&1 || bad "recover missing selection failed: $(cat recovery.out)"
+    test -f "$recovered" && test ! -L "$recovered" && test "$(stat -c %a "$recovered")" = 600 ||
+      bad 'recovery did not create a private regular selection'
+    test -f "$recovered" && nix-instantiate --parse "$recovered" >/dev/null || bad 'recovery did not create a parseable selection'
+    grep -qxF '    hype.enable = true;  #@ hype  # on by default' "$recovered" || bad 'recovery did not enable the default-on row'
+    cmp -s recovery.expected "$recovered" || bad 'recovered selection differs beyond the requested row'
+    cmp -s template.before "$hypetpl/apps-template.nix" || bad 'recovery changed the catalogue template'
+    grep -qxF "enabled hype in $recovered (1 queued)" recovery.out || bad 'recovery did not report one queued app'
+
+    concurrent=$PWD/concurrent-config
+    recover "$concurrent" "$hypetpl" hype > concurrent-hype.out 2>&1 &
+    hype_pid=$!
+    recover "$concurrent" "$hypetpl" firefox > concurrent-firefox.out 2>&1 &
+    firefox_pid=$!
+    wait "$hype_pid" || bad "concurrent hype selection failed: $(cat concurrent-hype.out)"
+    wait "$firefox_pid" || bad "concurrent firefox selection failed: $(cat concurrent-firefox.out)"
+    grep -qxF '    hype.enable = true;  #@ hype  # on by default' "$concurrent/nixarchy/apps.nix" &&
+      grep -qxF '    firefox.enable = true;  #@ firefox' "$concurrent/nixarchy/apps.nix" ||
+      bad 'concurrent recovery did not keep both selections'
+
+    refused=$PWD/refused-config
+    if recover "$refused" "$PWD/missing-templates" hype > missing-template.out 2>&1; then bad 'recovery accepted a missing template'; fi
+    grep -qF 'apply or rebuild with the Nixarchy module to restore it' missing-template.out &&
+      test ! -e "$refused" || bad "missing template did not give rebuild guidance and leave configuration absent: $(cat missing-template.out)"
+    if recover "$refused" "$hypetpl" fire > unknown-app.out 2>&1; then bad 'recovery accepted a prefix of a catalogue ID'; fi
+    grep -qF "no app 'fire' in $refused/nixarchy/apps.nix or in the catalogue" unknown-app.out &&
+      test ! -e "$refused" || bad "unknown ID did not give a catalogue error and leave configuration absent: $(cat unknown-app.out)"
+
+    mkdir -p "$refused/nixarchy"
+    target=$PWD/missing-link-target
+    ln -s "$target" "$refused/nixarchy/apps.nix"
+    if recover "$refused" "$hypetpl" hype > dangling-link.out 2>&1; then bad 'recovery accepted a dangling symlink'; fi
+    grep -qF 'fix the path and try again' dangling-link.out &&
+      test "$(readlink "$refused/nixarchy/apps.nix")" = "$target" && test ! -e "$target" ||
+      bad "dangling symlink did not get path guidance and stay intact: $(cat dangling-link.out)"
+
     # A missing row is inserted, and the file keeps its mode and its inode: the
     # writers rewrite in place (#1789), so a symlinked config survives.
     sed -i '/#@ firefox/d' "$file"
@@ -57,9 +104,21 @@ pkgs.runCommand "nixarchy-app-selection"
     grep -q 'firefox.enable = true' "$file" || bad 'enable did not insert the missing row'
     test "$(stat -c %a "$file")" = 640 && test "$(stat -c %i "$file")" = "$inode" || bad 'enable did not keep the original inode and mode'
 
-    # A live false is a selection to turn on, not an already-enabled result.
+    cp "$file" already-enabled.before
+    "$enable" firefox > already-enabled.out || bad 'enable failed on an already-enabled row'
+    grep -qF 'firefox is already enabled' already-enabled.out && cmp -s already-enabled.before "$file" ||
+      bad 'enable did not preserve the already-enabled selection'
+
+    # A live false is a selection to turn on, including through a writable link.
     sed -i 's/firefox.enable = true/firefox.enable = false/' "$file"
-    "$enable" firefox >/dev/null || bad 'enable firefox failed'
+    inode=$(stat -c %i "$file")
+    linked=$PWD/linked-config
+    mkdir -p "$linked/nixarchy"
+    ln -s "$file" "$linked/nixarchy/apps.nix"
+    recover "$linked" "$templates" firefox >/dev/null || bad 'enable failed through a writable symlink'
+    test "$(readlink "$linked/nixarchy/apps.nix")" = "$file" &&
+      test "$(stat -c %i "$file")" = "$inode" && test "$(stat -c %a "$file")" = 640 ||
+      bad 'enable did not preserve the writable symlink and target inode and mode'
     grep -q 'firefox.enable = true' "$file" || bad 'enable left a false row false'
     before=$(sha256sum < "$file")
     rc=0; "$disable" 'firefox.*' >/dev/null 2>&1 || rc=$?
@@ -92,9 +151,6 @@ pkgs.runCommand "nixarchy-app-selection"
     test "$rc" -ne 0 || bad 'pkg-add reported success for a redirected name'
     grep -q 'curated' pkgadd.out || bad "pkg-add failed for some other reason: $(cat pkgadd.out)"
 
-    hypetpl=$PWD/hype-templates
-    mkdir -p "$hypetpl"
-    printf '%s\n' '{ ... }: {' '  programs.nixarchy.apps = {' '    # hype.enable = false;  #@ hype  # on by default' '    # firefox.enable = true;  #@ firefox' '  };' '}' > "$hypetpl/apps-template.nix"
     hypeoff='^[[:space:]]*(programs\.nixarchy\.apps\.)?hype\.enable[[:space:]]*=[[:space:]]*false'
     # A full-path row sits outside the block, where catalogue-diff --add writes it.
     start() { printf '%s\n' '{ ... }: {' '  programs.nixarchy.apps = {' "    $1" '  };' "  $2" '}' > "$file"; }

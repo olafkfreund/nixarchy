@@ -244,6 +244,7 @@ let
         p: builtins.elem "omarchy" (p.passthru.providedSessions or [ ])
       ) optedOut.services.displayManager.sessionPackages
     ) "expected stock SDDM settings and the omarchy session";
+  managedSddm = configOf { programs.nixarchy.displayManagerBackend = "sddm"; };
   sddmScripts = [
     (sddmOptOutCheck "sddm-own-plasma" (stock: stock.theme == "breeze"))
     (sddmOptOutCheck "sddm-own-plain" (stock: !stock.wayland))
@@ -256,11 +257,11 @@ let
           }).warnings;
       in
       lib.any (lib.hasInfix ''sddm.theme = "omarchy" needs the login screen nixarchy manages'') warned
-      && !lib.any (lib.hasInfix "needs the login screen nixarchy manages") reference.config.warnings
+      && !lib.any (lib.hasInfix "needs the login screen nixarchy manages") managedSddm.warnings
     ) "expected a warning for the Omarchy theme on an unmanaged SDDM, and none on the managed one")
     (sddmCheck "sddm-managed" (
       let
-        managed = sddmChoices reference.config;
+        managed = sddmChoices managedSddm;
       in
       managed.enable && managed.wayland && managed.theme == "omarchy"
     ) "expected SDDM on Wayland with the Omarchy theme")

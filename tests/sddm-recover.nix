@@ -5,7 +5,9 @@
 # covers the script NixOS actually runs.
 let
   shipped = pkgs.nixarchy-omarchy or pkgs.omarchy;
-  hasRecovery = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover";
+  hasRecovery =
+    builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+    || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
 in
 pkgs.runCommand "nixarchy-sddm-recover"
   {

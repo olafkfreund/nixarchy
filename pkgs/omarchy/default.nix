@@ -138,12 +138,8 @@
 let
   isQuattro = import ./is-quattro.nix lib;
   isEdge = isQuattro version;
-  hasSddm = builtins.pathExists "${src}/default/sddm";
   # Quattro 5f40bae rewrote exit_session around a cover; 745271c, the rc1 tag, did not (#1985).
   hasExitCover = lib.hasInfix "cover_shown" (builtins.readFile "${src}/bin/omarchy-system");
-  hasBrowserPrewarm = builtins.pathExists "${src}/default/systemd/user/omarchy-browser-prewarm.service";
-  hasClaudeExtensionGrant = builtins.pathExists "${src}/etc/sudoers.d/omarchy-chromium-claude";
-  hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
   # Derived from the pinned source, so one line holds under both Omarchy pins
   # (v4.5.0 ships Evince and no qtengine). `src` is a flake input path: no IFD.
   basePackages = builtins.filter (l: l != "" && !(lib.hasPrefix "#" l)) (
@@ -165,6 +161,13 @@ let
     builtins.readFile "${src}/shell/services/PluginRegistry.qml"
   );
   hasSplashGreeter = builtins.pathExists "${src}/default/splash/ui/greeter.qml";
+  hasBrowserPrewarm = builtins.pathExists "${src}/default/systemd/user/omarchy-browser-prewarm.service";
+  hasClaudeExtensionGrant = builtins.pathExists "${src}/etc/sudoers.d/omarchy-chromium-claude";
+  hasOnePasswordBrowserRestart = lib.hasInfix "omarchy-restart-browser" (
+    builtins.readFile "${src}/bin/omarchy-install-service-1password"
+  );
+  hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
+  hasSddm = builtins.pathExists "${src}/default/sddm/omarchy";
   hasSddmRecover = builtins.pathExists "${src}/bin/omarchy-system-sddm-recover";
 
   greeterFallbackSrc = fetchFromGitHub {
@@ -174,7 +177,16 @@ let
     hash = "sha256-yshXYfFwmWmRvRQBqIlpiTSoAd8PYF7u1W2pmQTTRpY=";
   };
 
+  sddmFallbackSrc = fetchFromGitHub {
+    owner = "basecamp";
+    repo = "omarchy";
+    rev = "745271ccd293fc2e7a233b269004a9926a5c6cb4";
+    hash = "sha256-0tGp3frcYptp7b40nb8UO+mcol3JZTm1UZYUUxC8jio=";
+  };
+
   greeterSrc = if hasSplashGreeter then src else greeterFallbackSrc;
+  sddmSrc = if hasSddm then src else sddmFallbackSrc;
+  sddmRecoverSrc = if hasSddmRecover then src else sddmFallbackSrc;
 
   greetdLauncher = builtins.toFile "nixarchy-greetd.sh" ''
     #!@bash@/bin/bash
@@ -1749,19 +1761,17 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail 'ScriptFile=/usr/share/plymouth/themes/omarchy/omarchy.script' \
                       'ScriptFile=/etc/plymouth/themes/omarchy/omarchy.script'
 
-                    ${lib.optionalString hasSddm ''
-                      install -d $out/share/sddm/themes
-                      cp -r ${src}/default/sddm/omarchy $out/share/sddm/themes/omarchy
-                      # cp from the store carries the store's read-only bits across, and the
-                      # wordmark below is written over one of these files.
-                      chmod -R u+w $out/share/sddm/themes/omarchy
+                    install -d $out/share/sddm/themes
+                    cp -r ${sddmSrc}/default/sddm/omarchy $out/share/sddm/themes/omarchy
+                    # cp from the store carries the store's read-only bits across, and the
+                    # wordmark below is written over one of these files.
+                    chmod -R u+w $out/share/sddm/themes/omarchy
 
-                      # Nothing seeds /var/lib/sddm/state.conf, so lastUser is "" without this.
-                      # Why: pkgs/AGENTS.md#sddm-lastuser-is-seeded-in-main-qml
-                      substituteInPlace $out/share/sddm/themes/omarchy/Main.qml \
-                        --replace-fail 'property string currentUser: userModel.lastUser' \
-                        'property string currentUser: userModel.lastUser || userModel.data(userModel.index(0, 0), Qt.UserRole + 1) || ""'
-                    ''}
+                    # Nothing seeds /var/lib/sddm/state.conf, so lastUser is "" without this.
+                    # Why: pkgs/AGENTS.md#sddm-lastuser-is-seeded-in-main-qml
+                    substituteInPlace $out/share/sddm/themes/omarchy/Main.qml \
+                      --replace-fail 'property string currentUser: userModel.lastUser' \
+                      'property string currentUser: userModel.lastUser || userModel.data(userModel.index(0, 0), Qt.UserRole + 1) || ""'
 
                     # Omarchy's shell for zsh. Upstream has a bash rc chain and nothing else,
                     # so a zsh user got none of the aliases or functions the manual documents.
@@ -1799,9 +1809,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # one-cell beveled corners. Deriving it means the wordmark still matches
                     # after an Omarchy bump instead of drifting into a lookalike.
                     python3 ${./nixarchy-logo.py} ${src}/logo.svg nixarchy-logo.svg
-                    ${lib.optionalString hasSddm ''
-                      magick -background none nixarchy-logo.svg -resize 800x       -fill '#a8cd76' -colorize 100       $out/share/sddm/themes/omarchy/logo.png
-                    ''}
+                    magick -background none nixarchy-logo.svg -resize 800x       -fill '#a8cd76' -colorize 100       $out/share/sddm/themes/omarchy/logo.png
 
                     # The wordmark on the boot splash, and the theme's own name.
                     # Why: pkgs/AGENTS.md#the-boot-splash-wears-the-nixarchy-wordmark
@@ -1952,9 +1960,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # The greeter's own compositor config, referenced by upstream's
                     # 10-wayland.conf. Nothing in the theme reaches outside its directory, so
                     # this is the only companion file it needs.
-                    ${lib.optionalString hasSddm ''
-                      install -Dm644 ${src}/default/sddm/hyprland.lua $out/share/sddm/hyprland.lua
-                    ''}
+                    install -Dm644 ${sddmSrc}/default/sddm/hyprland.lua $out/share/sddm/hyprland.lua
 
                     # Say when the machine is rebuilding.
                     #
@@ -2316,19 +2322,18 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     runHook postInstall
   '';
 
-  postInstall =
-    lib.optionalString hasSddm ''
-      # Why: pkgs/AGENTS.md#the-greeter-follows-the-omarchy-theme-1927
-      patch -d "$out/share/sddm/themes/omarchy" -p1 --forward --fuzz=0 < ${./1927-greeter-theme.patch}
-      install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"
-      ln -s /var/lib/nixarchy-greeter/out/current/theme.conf "$out/share/sddm/themes/omarchy/theme.conf.user"
-    ''
-    + lib.optionalString hasRegionSwitch ''
+  postInstall = ''
+    # Why: pkgs/AGENTS.md#the-greeter-follows-the-omarchy-theme-1927
+    patch -d "$out/share/sddm/themes/omarchy" -p1 --forward --fuzz=0 < ${./1927-greeter-theme.patch}
+    install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"
+    ln -s /var/lib/nixarchy-greeter/out/current/theme.conf "$out/share/sddm/themes/omarchy/theme.conf.user"
+
+    ${lib.optionalString hasRegionSwitch ''
       printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why Omarchy edition switching is unavailable' \
         'echo "The Arch mirror and provisioning switch is unavailable on NixOS." >&2' 'exit 1' \
         > "$out/share/omarchy/bin/omarchy-region-set"
-    ''
-    + lib.optionalString hasClaudeExtensionGrant ''
+    ''}
+    ${lib.optionalString hasClaudeExtensionGrant ''
       bin=$out/share/omarchy/bin
       substituteInPlace "$bin/omarchy-agent-account-add" \
         --replace-fail "$(printf '%s\n' \
@@ -2343,8 +2348,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         'echo "  programs.chromium.enable = true;" >&2' \
         'echo "  programs.chromium.extensions = [ \"fcoeoabgfenejglbffodgkkbkcdhcgfn\" ];" >&2' \
         > "$bin/omarchy-install-chromium-claude"
-    ''
-    + lib.optionalString hasBrowserPrewarm ''
+    ''}
+    ${lib.optionalString hasBrowserPrewarm ''
       tree=$out/share/omarchy
       rm "$tree/default/systemd/user/omarchy-browser-prewarm.service"
       autostart=$tree/default/hypr/autostart.lua
@@ -2363,14 +2368,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           '  # Proceed as soon as apps exit, with a bound for unresponsive windows. The' \
           '  # hidden browser outlives its windows, so it is stopped alongside them.')" \
         '  # Proceed as soon as apps exit, with a bound for unresponsive windows.'
-      substituteInPlace "$tree/bin/omarchy-install-service-1password" \
-        --replace-fail "$(printf '%s\n' \
-          '# The browser only picks up the extension when it starts.' \
-          'if ! omarchy-runs-browser; then' \
-          '  omarchy-restart-browser --quiet && exit 0' \
-          'elif gum confirm "Restart your browser now to load the 1Password extension?"; then' \
-          '  omarchy-restart-browser --force && exit 0' \
-          'fi' "" 'echo "Restart your browser to load the extension."')" ""
       printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why browser prewarming is disabled' \
         '# omarchy:args=[--quiet|--force]' \
         'echo "Browser prewarming is disabled on NixOS." >&2' \
@@ -2379,38 +2376,61 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         '# omarchy:hidden=true' \
         'echo "Browser prewarming is disabled on NixOS." >&2' \
         > "$tree/bin/omarchy-launch-browser-prewarm"
-    ''
-    + ''
-      # Package the quattro greetd greeter assets and entry point (#1991).
-      ${lib.optionalString hasSplashGreeter ''source ${./greetd-script-ports.sh} "$out/share/omarchy/bin"''}
-      install -d "$out/share/omarchy/default/splash/ui"
-      install -m644 ${greeterSrc}/default/splash/greeter.lua "$out/share/omarchy/default/splash/greeter.lua"
-      for f in Eye.qml Keyboard.qml Layouts.qml Lock.qml Logo.qml Password.qml Splash.qml SplashColors.qml greeter.qml; do
-        install -m644 "${greeterSrc}/default/splash/ui/$f" "$out/share/omarchy/default/splash/ui/$f"
-      done
-      substituteInPlace "$out/share/omarchy/default/splash/greeter.lua" \
-        --replace-fail '/usr/share/omarchy/default/splash/ui/greeter.qml' \
-        "$out/share/omarchy/default/splash/ui/greeter.qml"
-      substituteInPlace "$out/share/omarchy/default/splash/ui/greeter.qml" \
-        --replace-fail 'readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]' \
-        'readonly property var session: [Quickshell.env("OMARCHY_GREETER_SESSION") ?? ""]' \
-        --replace-fail 'path: "/var/lib/omarchy/login/colors"' \
-        'path: Quickshell.env("OMARCHY_GREETER_COLORS") ?? ""'
-      substituteInPlace "$out/share/omarchy/default/splash/ui/Splash.qml" \
-        --replace-fail 'file:///usr/share/fonts/noto/NotoSansMono-Regular.ttf' \
-        "file://${dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf"
-      install -d "$out/libexec"
-      ${lib.optionalString hasSddmRecover ''
-        ln -s ../share/omarchy/bin/omarchy-system-sddm-recover "$out/libexec/nixarchy-sddm-recover"
-      ''}
-      substitute ${greetdLauncher} "$out/libexec/nixarchy-greetd" \
-        --replace-fail '@bash@' "${bash}" \
-        --replace-fail '@hyprland@' "${hyprland}" \
-        --replace-fail '@quickshell@' "${quickshell}" \
-        --replace-fail '@coreutils@' "${coreutils}" \
-        --replace-fail '@greeterLua@' "$out/share/omarchy/default/splash/greeter.lua"
-      chmod 0755 "$out/libexec/nixarchy-greetd"
-    '';
+    ''}
+
+    ${lib.optionalString hasOnePasswordBrowserRestart ''
+      substituteInPlace "$out/share/omarchy/bin/omarchy-install-service-1password" \
+        --replace-fail "$(printf '%s\n' \
+          '# The browser only picks up the extension when it starts.' \
+          'if ! omarchy-runs-browser; then' \
+          '  omarchy-restart-browser --quiet && exit 0' \
+          'elif gum confirm "Restart your browser now to load the 1Password extension?"; then' \
+          '  omarchy-restart-browser --force && exit 0' \
+          'fi' "" 'echo "Restart your browser to load the extension."')" ""
+    ''}
+
+    # Package the quattro greetd greeter assets and entry point (#1991).
+    ${lib.optionalString hasSplashGreeter ''source ${./greetd-script-ports.sh} "$out/share/omarchy/bin"''}
+    install -d "$out/share/omarchy/default/splash/ui"
+    install -m644 ${greeterSrc}/default/splash/greeter.lua "$out/share/omarchy/default/splash/greeter.lua"
+    for f in Eye.qml Keyboard.qml Layouts.qml Lock.qml Logo.qml Password.qml Splash.qml SplashColors.qml greeter.qml; do
+      install -m644 "${greeterSrc}/default/splash/ui/$f" "$out/share/omarchy/default/splash/ui/$f"
+    done
+    substituteInPlace "$out/share/omarchy/default/splash/greeter.lua" \
+      --replace-fail '/usr/share/omarchy/default/splash/ui/greeter.qml' \
+      "$out/share/omarchy/default/splash/ui/greeter.qml"
+    substituteInPlace "$out/share/omarchy/default/splash/ui/greeter.qml" \
+      --replace-fail 'readonly property var session: ["/usr/share/omarchy/default/splash/login-session"]' \
+      'readonly property var session: [Quickshell.env("OMARCHY_GREETER_SESSION") ?? ""]' \
+      --replace-fail 'path: "/var/lib/omarchy/login/colors"' \
+      'path: Quickshell.env("OMARCHY_GREETER_COLORS") ?? ""'
+    substituteInPlace "$out/share/omarchy/default/splash/ui/Splash.qml" \
+      --replace-fail 'file:///usr/share/fonts/noto/NotoSansMono-Regular.ttf' \
+      "file://${dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf"
+    install -d "$out/libexec"
+    ${lib.optionalString (!hasSddm) ''
+      install -Dm644 ${sddmSrc}/default/sddm/hyprland.lua "$out/share/omarchy/default/sddm/hyprland.lua"
+    ''}
+    ${
+      if hasSddmRecover then
+        ''
+          ln -s ../share/omarchy/bin/omarchy-system-sddm-recover "$out/libexec/nixarchy-sddm-recover"
+        ''
+      else
+        lib.optionalString hasSplashGreeter ''
+          install -m755 ${sddmRecoverSrc}/bin/omarchy-system-sddm-recover "$out/libexec/nixarchy-sddm-recover"
+          patchSddmRecover "$out/libexec/nixarchy-sddm-recover"
+          patchShebangs "$out/libexec/nixarchy-sddm-recover"
+        ''
+    }
+    substitute ${greetdLauncher} "$out/libexec/nixarchy-greetd" \
+      --replace-fail '@bash@' "${bash}" \
+      --replace-fail '@hyprland@' "${hyprland}" \
+      --replace-fail '@quickshell@' "${quickshell}" \
+      --replace-fail '@coreutils@' "${coreutils}" \
+      --replace-fail '@greeterLua@' "$out/share/omarchy/default/splash/greeter.lua"
+    chmod 0755 "$out/libexec/nixarchy-greetd"
+  '';
 
   # Upstream ships `#!/bin/bash`, which does not exist on NixOS.
   postFixup = ''

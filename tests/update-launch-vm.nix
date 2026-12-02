@@ -76,6 +76,7 @@ pkgs.testers.runNixOSTest {
     };
 
   testScript = ''
+    from datetime import timedelta
     import importlib.util
     import json
     import os
@@ -132,11 +133,25 @@ pkgs.testers.runNixOSTest {
     def clients():
         return json.loads(machine.succeed(desktop("hyprctl clients -j")))
 
+    def query_clients(limit):
+        timeout = timedelta(microseconds=int(limit * 1_000_000))
+        if not timeout:
+            return 124, "remaining readiness budget is below driver timeout resolution"
+        command = (
+            "ipc_error=$(mktemp) || exit; trap 'rm -f \"$ipc_error\"' EXIT; "
+            f"timeout --foreground --signal=KILL {timeout.total_seconds():.6f}s "
+            "hyprctl clients -j 2>\"$ipc_error\" || { "
+            "status=$?; head -c 200 \"$ipc_error\"; exit \"$status\"; }"
+        )
+        status, output = machine.execute(desktop(command), timeout=timeout)
+        # GNU timeout reports its forced SIGKILL as 137.
+        return (124 if status == 137 else status), output
+
     failures = []
     verdicts = {}
-    for app in apps:
+    for index, app in enumerate(apps):
         name = app["name"]
-        before = clients()
+        before = launch.wait_for_clients(query_clients) if index == 0 else clients()
         script = "/tmp/launch-" + name + ".sh"
         log = "/tmp/launch-" + name + ".log"
         command = ("#!/bin/sh\n"

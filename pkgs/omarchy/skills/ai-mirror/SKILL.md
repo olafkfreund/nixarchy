@@ -35,17 +35,25 @@ Rules: `not_owner` or `stale_generation` means the human stopped you: stop, obse
 
 ## 3. VM path
 
+See [microvm-sandbox](../microvm-sandbox/SKILL.md) for the VM lifecycle,
+file staging, and bounded cleanup. Record the task's literal VM name for
+later commands, which may run in a new shell.
+
 ```sh
-nixarchy vm create mirror-test --template nixarchy-desktop   # hyprland-ai-mirror if no shell is needed
-nixarchy vm run --detach mirror-test                         # then wait ~45 s for the vsock port
+vm="mirror-app-test-$(date +%s)-$$"
+printf 'Task VM: %s\n' "$vm"
+nixarchy vm create "$vm" --template nixarchy-desktop --share "$(pwd -P):/work" &&
+  nixarchy vm run --detach "$vm"                            # then wait ~45 s for the vsock port
 ```
 
-- Build the app on the host and `launch` its store path in the guest: the guest shares the host store. Files go through `~/.local/state/nixarchy/microvm/<name>/share` (guest `/mnt/host`).
+- If the app needs an authorized credential, import it into this VM between `create` and `run` using the sandbox skill. Start the app from `nixarchy-secrets-shell` in the guest so the value stays out of desktop input and staging.
+- Run the example from the worktree you want to share. The guest can write in `/work`, and those writes stay in the guest until shutdown. Omit `--share` when you only need the host’s Nix store.
+- Build the app on the host and `launch` its store path in the guest. For small hand-offs, use the VM’s `share/` directory, available inside the guest at `/mnt/host`.
 - Tell the person if the first build is long rather than waiting silently.
 - Drive the guest with `mirror-vm`, next to this file (`~/.claude/skills/ai-mirror/mirror-vm`; `~/.agents/skills/…` for other agents; it is not on `PATH`). One call is one connection, so one batch is one session: control is granted automatically, then released at the end.
 
 ```sh
-~/.claude/skills/ai-mirror/mirror-vm mirror-test steps.json --out ./shots     # "-" reads steps from stdin
+~/.claude/skills/ai-mirror/mirror-vm "$vm" steps.json --out ./shots     # "-" reads steps from stdin
 ```
 ```json
 [
@@ -60,7 +68,10 @@ nixarchy vm run --detach mirror-test                         # then wait ~45 s f
 
 ## 4. Cleanup
 
-`nixarchy vm stop <name>`, then `nixarchy vm rm <name>`, unless the person wants to keep it. `stop` returns before the VM is down, and `rm` refuses a running VM: wait until `nixarchy vm list` shows it `stopped`. If an `ai-mirror-<name>` MCP entry was registered, `claude mcp remove ai-mirror-<name>`.
+Once the task VM is created, plan to clean it up unless the person wants to
+keep it. Follow the [bounded cleanup steps](../microvm-sandbox/SKILL.md#run-and-clean-up-a-task)
+using the task VM's name. If an `ai-mirror-<name>` MCP entry was registered,
+remove it with `claude mcp remove ai-mirror-<name>`.
 
 ## 5. Limits
 

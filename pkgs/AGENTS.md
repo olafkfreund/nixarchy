@@ -1342,7 +1342,6 @@ So the fallback becomes that path. Nothing else changes -- an
 OMARCHY_PATH that is already set still wins, which is what makes
 `omarchy dev link` work.
 
-<a id="boot-splash-animation-is-played-at-build-time"></a>
 ## The boot splash wears the nixarchy wordmark
 
 Plymouth draws the screen you type a LUKS passphrase into, so leaving it upstream's means the first
@@ -1362,6 +1361,7 @@ is wrong in the one place someone would go to check. The directory stays `omarch
 moving `boot.plymouth.theme` and `themePackages` together, the trap the bootSplash option's own comment
 documents. (Moved here from the install phase, which has a byte budget, #1985.)
 
+<a id="boot-splash-animation-is-played-at-build-time"></a>
 ## The boot splash animation is played at build time (#1398)
 
 And the animation. The wordmark arrives by way of ttfx, the same

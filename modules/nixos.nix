@@ -9,7 +9,9 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
-  hasSddm = builtins.pathExists "${inputs.omarchy}/default/sddm";
+  defaultDisplayManager =
+    import ../pkgs/omarchy/default-display-manager.nix lib cfg.package.version
+      inputs.omarchy;
   sddmOn = cfg.displayManager && cfg.displayManagerBackend == "sddm";
   greeterThemeOn = cfg.displayManager && cfg.greeterThemeUser != null;
 
@@ -41,7 +43,9 @@ let
 
   # Quattro's after-sleep SDDM recovery (#1905). The wrapper sets its own PATH: an unresolved awk
   # reads as "no seat" and the script would restart SDDM, ending the session.
-  hasSddmRecover = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover";
+  hasSddmRecover =
+    builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+    || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
   sddmRecover = pkgs.writeShellApplication {
     name = "omarchy-sddm-recover";
     runtimeInputs = [
@@ -521,8 +525,8 @@ in
         "sddm"
         "greetd"
       ];
-      default = if isEdge && !hasSddm then "greetd" else "sddm";
-      defaultText = lib.literalExpression ''if isEdge && !hasSddm then "greetd" else "sddm"'';
+      default = defaultDisplayManager;
+      defaultText = lib.literalMD "`greetd` on Edge when the upstream SDDM theme is absent, otherwise `sddm`.";
       description = "Display manager to configure when programs.nixarchy.displayManager is enabled.";
     };
 
@@ -1740,7 +1744,7 @@ in
         # paths linked into the system profile, so naming it here is enough.
         # Without this SDDM uses its own stock theme -- a blue gradient with a
         # placeholder avatar -- as the first screen of an Omarchy machine.
-        theme = lib.mkIf hasSddm (lib.mkDefault "omarchy");
+        theme = lib.mkDefault "omarchy";
       };
 
       # Left at mkDefault true rather than derived from services.pulseaudio:

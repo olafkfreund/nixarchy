@@ -165,6 +165,12 @@ owner’s `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`,
 worktree such as `~/src/project` can be shared. The guest can read files
 you share even when the host copy is read-only.
 
+The guest path must be absolute, use only letters, digits, `.`, `_`, `-`
+and `/`, and contain no `..`. It may not be, sit inside, or contain `/nix`,
+`/mnt/host`, `/mnt/.work`, `/mnt/.share`, `/proc`, `/sys`, `/dev`, `/run` or
+`/etc`. A running VM has one `virtiofsd` per slot, all four, even when fewer
+folders are shared: the unused slots serve an empty folder.
+
 ## Running an agent that cannot phone home
 
 The `agent` template exists for one job: running an AI coding agent — or any
@@ -341,8 +347,10 @@ Each entry in `machines.<name>.shares` now uses virtiofs and defaults to
 Set `readOnly = false` on a share if the guest must write through to the
 host. Existing host files are kept. Use an absolute directory path outside the
 MicroVM state directory. Guest paths use letters, digits, dots,
-underscores, hyphens and slashes. The mount service refuses reserved
-guest paths such as `/etc` and `/mnt/host`.
+underscores, hyphens and slashes. The mount service refuses the same
+reserved guest paths as `--share`: `/nix`, `/mnt/host`, `/mnt/.work`,
+`/mnt/.share`, `/proc`, `/sys`, `/dev`, `/run`, `/etc`, and any parent of
+one.
 
 **If a guest service uses a share, change its ordering.** The folder at your
 `mountPoint` is an overlay or bind mount made by

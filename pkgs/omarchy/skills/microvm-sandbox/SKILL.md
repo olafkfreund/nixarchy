@@ -107,3 +107,9 @@ overlap `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`,
 paths hold credentials or host-owned VM state. A VM does not protect
 what you share. Check the worktree for credentials before exposing it,
 even read-only.
+
+The guest path must be absolute, use only letters, digits, `.`, `_`, `-`
+and `/`, and contain no `..`. It may not be, sit inside, or contain `/nix`,
+`/mnt/host`, `/mnt/.work`, `/mnt/.share`, `/proc`, `/sys`, `/dev`, `/run` or
+`/etc`. A running VM has one `virtiofsd` per slot, all four, even when fewer
+folders are shared: the unused slots serve an empty folder.

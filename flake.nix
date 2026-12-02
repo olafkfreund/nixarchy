@@ -119,7 +119,7 @@
 
     # Why: docs/internals/flake.md#zen-is-not-in-nixpkgs-and-upstream-maintains-its-o
     zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake/cbd51410b65db69661211cdd336d7021818b7279";
+      url = "github:0xc000022070/zen-browser-flake/837e3a1bc8229981aa912bfaf1b90c797687150d";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

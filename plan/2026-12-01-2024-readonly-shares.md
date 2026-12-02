@@ -524,6 +524,6 @@ folded in above, and in the spec's amendment.
   fails on any `ordering cycle` in the guest journal. The consumer's comment
   now says it is ordered by `local-fs.target`, not `RequiresMountsFor`.
   Accepted without change: nothing unmounts the overlays before
-  `umount.target`, and systemd-shutdown's final loop handles them. A runtime
-  failed-slot boot is not added, because `nofail` and the soft dependency are
-  asserted by `microvm-mount-order`.
+  `umount.target`, and systemd-shutdown's final loop handles them. A failed slot
+  at runtime is already covered by `tests/microvm-work-slots.nix`, which gives
+  slot 0 a tag no device offers.

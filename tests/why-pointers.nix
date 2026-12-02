@@ -11,7 +11,9 @@ let
   };
 in
 pkgs.runCommand "nixarchy-why-pointers" { nativeBuildInputs = [ pkgs.python3 ]; } ''
+  set -euo pipefail
   cd ${src}
+  python3 -I ${./why-pointers.py} --self-test
   python3 -I ${./why-pointers.py}
   touch $out
 ''

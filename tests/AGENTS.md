@@ -2486,4 +2486,13 @@ pointer targets. Rule 4 needs that positive evidence because short ids are
 deliberate: 32 explicit anchors share fewer than half their words with their
 heading, so a heading can be reworded without moving every pointer. **The
 hole:** a misplaced anchor whose words match no heading completely is not
-judged.
+judged; nor is one whose words fit both its own heading and a later one
+(`boot-splash` above "Boot splash wordmark", with "Boot splash" below), since
+its own heading already matches.
+
+The script's own fixtures (`--self-test`, run first by the check) hold one
+case per false result the diff review found: a backtick that hides a pointer,
+a fence closed by the wrong character, duplicate-heading suffixes, a fragment
+cut at a dot, a repeated anchor, and a link in a heading. Each that expects a
+failure also holds a valid pointer, so "no pointers found" cannot satisfy it.
+The script skips itself as a source for the same reason.

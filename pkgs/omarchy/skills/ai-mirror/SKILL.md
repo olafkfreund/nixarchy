@@ -46,6 +46,7 @@ nixarchy vm create "$vm" --template nixarchy-desktop --share "$(pwd -P):/work" &
   nixarchy vm run --detach "$vm"                            # then wait ~45 s for the vsock port
 ```
 
+- If the app needs an authorized credential, import it into this VM between `create` and `run` using the sandbox skill. Start the app from `nixarchy-secrets-shell` in the guest so the value stays out of desktop input and staging.
 - Run the example from the worktree you want to share. The guest can write in `/work`, and those writes stay in the guest until shutdown. Omit `--share` when you only need the host’s Nix store.
 - Build the app on the host and `launch` its store path in the guest. For small hand-offs, use the VM’s `share/` directory, available inside the guest at `/mnt/host`.
 - Tell the person if the first build is long rather than waiting silently.

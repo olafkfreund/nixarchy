@@ -101,8 +101,8 @@ assert lib.assertMsg (
   && allowedShare.mountPoint == "/mnt/.share/project"
 ) "permanent share needs a read-only virtiofs lower at /mnt/.share/project";
 assert lib.assertMsg (lib.all (
-  share: builtins.match "work[0-3]" share.tag == null
-) allowedGuest.microvm.shares) "permanent guest unexpectedly has a disposable work slot";
+  share: builtins.match "work[0-3]|secrets" share.tag == null
+) allowedGuest.microvm.shares) "permanent guest unexpectedly has a disposable export";
 assert lib.assertMsg (
   !(allowedGuest.systemd.units ? "dev-ttyS0.device")
 ) "permanent shell guest unexpectedly configures dev-ttyS0.device";
@@ -168,7 +168,7 @@ pkgs.runCommand "nixarchy-microvm-template"
       done
 
       for variant in "$kvm" "$tcg"; do
-        for slot in work0 work1 work2 work3; do
+        for slot in work0 work1 work2 work3 secrets; do
           socket="$variant/share/microvm/virtiofs/$slot/socket"
           if [ "$(cat "$socket" 2>/dev/null)" != "$slot.sock" ]; then
             echo "${name}: $socket must name $slot.sock" >&2
@@ -235,6 +235,15 @@ pkgs.runCommand "nixarchy-microvm-template"
       tcgSys=$(readlink -e "$tcg/share/microvm/system")
       kvmUnits=$(readlink -e "$kvmSys/etc/systemd/system")
       tcgUnits=$(readlink -e "$tcgSys/etc/systemd/system")
+
+      for variant in kvm tcg; do
+        if [ "$variant" = kvm ]; then system="$kvmSys"; else system="$tcgSys"; fi
+        if [ ! -x "$system/sw/bin/nixarchy-secrets-shell" ] ||
+           ! grep -Eq '^secrets[[:space:]]+/run/nixarchy-secrets[[:space:]]+virtiofs[[:space:]]+([^[:space:]]+,)?ro(,|[[:space:]])' "$system/etc/fstab"; then
+          echo "${name} $variant: missing secrets shell or direct read-only secrets mount" >&2
+          fail=1
+        fi
+      done
 
       if [ -e "$kvmUnits/$serialDropIn" ] || [ -L "$kvmUnits/$serialDropIn" ]; then
         echo "${name} kvm: unexpected $kvmUnits/$serialDropIn" >&2
@@ -840,7 +849,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     systemctl() { echo systemctl >> "$cli_calls"; echo inactive; }
     flock() { echo flock >> "$cli_calls"; command flock "$@"; }
     export -f nix systemd-run dtach systemctl flock
-    for op in templates list create run console set-template stop rm; do
+    for op in templates list create run console set-template stop rm secret; do
       for flag in --help -h; do
         export XDG_STATE_HOME="$PWD/help-$op-$flag"
         : > "$cli_calls"
@@ -1062,8 +1071,8 @@ pkgs.runCommand "nixarchy-microvm-template"
     # (b) Exactly these keys (shares added by #2024; fields are only ever added), and running follows the lock.
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
-    if [ "$keys" != '["dir","name","running","shares","template"]' ]; then
-      echo "(b) 'list --json' must report dir, name, running, shares and template (got $keys)" >&2
+    if [ "$keys" != '["dir","name","running","secrets","shares","template"]' ]; then
+      echo "(b) 'list --json' must report dir, name, running, secrets, shares and template (got $keys)" >&2
       fail=1
     fi
     if [ "$($vm list --json 2>/dev/null | jq -r '.[0].running' 2>/dev/null)" != false ]; then
@@ -1320,6 +1329,7 @@ pkgs.runCommand "nixarchy-microvm-template"
         sys.exit("\n".join(f"(h) {error}" for error in errors))
     PY
 
+    python3 ${./microvm-secrets.py} ${nixarchyVm}/bin/nixarchy-vm
     bash ${./microvm-mutations.sh} ${nixarchyVm}/bin/nixarchy-vm
 
     [ "$fail" -eq 0 ] || exit 1

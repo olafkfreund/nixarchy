@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2057
 intent: intent/2026-12-02-2057-hyprland-launch-readiness.md
 ---

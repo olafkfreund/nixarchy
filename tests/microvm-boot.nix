@@ -102,6 +102,26 @@ pkgs.testers.runNixOSTest {
                 openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
               };
             }
+            (
+              { pkgs, ... }:
+              {
+                # #2039: no After= on nixarchy-work-mounts on purpose --
+                # RequiresMountsFor alone must put this after the overlay.
+                systemd.services.share-consumer = {
+                  wantedBy = [ "multi-user.target" ];
+                  unitConfig.RequiresMountsFor = [ "/srv/share" ];
+                  path = [ pkgs.util-linux ];
+                  serviceConfig = {
+                    Type = "oneshot";
+                    RemainAfterExit = true;
+                  };
+                  script = ''
+                    printf '%s\n' "$(cat /srv/share/f 2>&1)" "$(findmnt -n -o FSTYPE /srv/share)" \
+                      > /run/share-consumer-result
+                  '';
+                };
+              }
+            )
           ];
         };
         machines.agent-sandbox = {
@@ -173,8 +193,17 @@ pkgs.testers.runNixOSTest {
         "the guest's store is not the host's 9p share:\n" + mounts
     )
 
+    # #2039: what a guest service saw when it started, not what is there now.
+    def check_share_consumer():
+        machine.wait_until_succeeds("${ssh} systemctl is-active share-consumer", timeout=120)
+        seen = machine.succeed("${ssh} cat /run/share-consumer-result")
+        assert seen == "original\noverlay\n", (
+            f"share-consumer started before the overlay was on /srv/share: {seen!r}"
+        )
+
     machine.succeed("test $(stat -c %a /home/alice) = 700")
     before = machine.succeed("sha256sum /home/alice/src/f")
+    check_share_consumer()
     machine.wait_until_succeeds("${ssh} 'mountpoint -q /srv/share && mountpoint -q /srv/writable'", timeout=60)
     machine.succeed("${ssh} 'test \"$(cat /srv/share/f)\" = original'")
     machine.succeed("${ssh} 'echo changed > /srv/share/f && echo new > /srv/share/g'")
@@ -188,6 +217,7 @@ pkgs.testers.runNixOSTest {
     machine.succeed("systemctl restart microvm@sandbox.service")
     machine.wait_until_succeeds("${ssh} 'mountpoint -q /srv/share'", timeout=1200)
     machine.succeed("${ssh} 'test \"$(cat /srv/share/f)\" = original && test ! -e /srv/share/g'")
+    check_share_consumer()
     assert machine.succeed("sha256sum /home/alice/src/f") == before
 
     # Run one TCG guest at a time on the 4096 MiB host.

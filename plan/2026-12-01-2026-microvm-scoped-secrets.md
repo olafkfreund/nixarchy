@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2026
 spec: spec/2026-12-01-2026-microvm-scoped-secrets.md
 coders:

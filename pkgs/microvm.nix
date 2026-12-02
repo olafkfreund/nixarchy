@@ -37,6 +37,7 @@
   gnugrep,
   util-linux,
   jq,
+  python3,
   dtach,
   systemd,
   virtiofsd,
@@ -188,13 +189,33 @@ writeShellApplication {
           fi
         }
 
+        secret_state() {
+          ${python3}/bin/python3 -I ${./microvm-secrets.py} "$stateDir" "$@"
+        }
+
+        secret_cmd() {
+          case "''${1:-}" in
+            import)
+              local LC_ALL=C
+              [[ $# == 4 && $3 =~ ^[A-Za-z_][A-Za-z0-9_]*$ && $4 == --stdin ]] ||
+                share_error "expected secret import VM NAME --stdin"
+              ;;
+            list|clear) [[ $# == 2 ]] || share_error "expected secret $1 VM" ;;
+            *) share_error "expected secret import, list or clear" ;;
+          esac
+          validate_name "$2"
+          secret_state "$@"
+        }
+
         list_vms() {
-          local shares
+          local shares secrets
+          local -a dirs=("$stateDir"/*/)
           # Fields are only ever added: nixarchy.microvm reads this (#762).
           if [ "''${1:-}" = --json ]; then
-            for dir in "$stateDir"/*/; do
+            for dir in "''${dirs[@]}"; do
               [ -d "$dir" ] || continue
               dir=''${dir%/}
+              secrets=$(secret_state list "''${dir##*/}" | jq -Rs 'split("\n") | map(select(length > 0))') || return 1
               shares='[]'
               if [ -f "$dir/work" ]; then
                 shares=$(jq -Rs 'split("\n") | map(select(length > 0) | split("\t") | {host: .[1], guest: .[2], mode: .[3]})' < "$dir/work")
@@ -203,22 +224,23 @@ writeShellApplication {
                 --arg template "$(cat "$dir/template" 2>/dev/null || echo "?")" \
                 --argjson running "$([ "$(vm_status "$dir")" = running ] && echo true || echo false)" \
                 --arg dir "$dir" \
-                --argjson shares "$shares" \
-                '{name: $name, template: $template, running: $running, dir: $dir, shares: $shares}'
+                --argjson shares "$shares" --argjson secrets "$secrets" \
+                '{name: $name, template: $template, running: $running, dir: $dir, shares: $shares, secrets: $secrets}'
             done | jq -s .
             return
           fi
-          if [ ! -d "$stateDir" ] || [ -z "$(ls -A "$stateDir" 2>/dev/null)" ]; then
+          if [ ! -d "''${dirs[0]}" ]; then
             echo "No VMs yet. 'nixarchy vm create <name>' to make one."
             return
           fi
           echo "VMs:"
-          for dir in "$stateDir"/*/; do
+          for dir in "''${dirs[@]}"; do
             [ -d "$dir" ] || continue
             name=$(basename "$dir")
+            secrets=$(secret_state list "$name" | paste -sd, -) || return 1
             tmpl=$(cat "$dir/template" 2>/dev/null || echo "?")
             status=$(vm_status "$dir")
-            printf '  %-16s template=%-10s %s\n' "$name" "$tmpl" "$status"
+            printf '  %-16s template=%-10s %s%s\n' "$name" "$tmpl" "$status" "''${secrets:+ secrets=$secrets}"
           done
         }
 
@@ -414,7 +436,13 @@ writeShellApplication {
         # 9p share and one volume image.
         take_lock() {
           exec 9>"$dir/.lock"
-          if ! flock "$@" 9; then
+          flock_vm 9 "$@"
+        }
+
+        flock_vm() {
+          local fd=$1
+          shift
+          if ! flock "$@" "$fd"; then
             echo "nixarchy-vm: '$name' is already running." >&2
             exit 1
           fi
@@ -425,7 +453,12 @@ writeShellApplication {
         # authorize a mutation during that handoff. The prebuilt runner uses
         # take_lock directly: it is the active unit we refuse everywhere else.
         lock_stopped_vm() {
-          take_lock -w 2
+          exec 9>"$dir/.lock"
+          lock_stopped_fd 9
+        }
+
+        lock_stopped_fd() {
+          flock_vm "$1" -w 2
           if unit_busy "$dir"; then
             echo "nixarchy-vm: '$name' is already running -- 'nixarchy vm stop $name' first." >&2
             exit 1
@@ -656,10 +689,8 @@ writeShellApplication {
             echo "nixarchy-vm: no VM named '$name'." >&2
             exit 1
           fi
-          lock_stopped_vm
-          # Removing the directory removes the out-link with it, which is how the
-          # GC root goes away -- there is nothing else to clean up.
-          rm -rf -- "$dir"
+          export -f lock_stopped_fd flock_vm unit_busy
+          secret_state remove "$name" "$BASH"
           echo "Removed '$name'."
         }
 
@@ -705,6 +736,7 @@ writeShellApplication {
           --check) exit 0 ;;
           templates) shift; list_templates "$@" ;;
           "") list_templates ;;
+          secret) shift; secret_cmd "$@" ;;
           list) shift; list_vms "$@" ;;
           create) shift; dispatch_name create_vm 1 "$@" ;;
           run) shift; run_cmd "$@" ;;

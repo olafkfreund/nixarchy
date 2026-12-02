@@ -979,8 +979,8 @@ pkgs.runCommand "nixarchy-microvm-template"
     # (b) Exactly these keys (shares added by #2024; fields are only ever added), and running follows the lock.
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
-    if [ "$keys" != '["dir","name","running","shares","template"]' ]; then
-      echo "(b) 'list --json' must report dir, name, running, shares and template (got $keys)" >&2
+    if [ "$keys" != '["dir","name","running","secrets","shares","template"]' ]; then
+      echo "(b) 'list --json' must report dir, name, running, secrets, shares and template (got $keys)" >&2
       fail=1
     fi
     if [ "$($vm list --json 2>/dev/null | jq -r '.[0].running' 2>/dev/null)" != false ]; then
@@ -1237,6 +1237,7 @@ pkgs.runCommand "nixarchy-microvm-template"
         sys.exit("\n".join(f"(h) {error}" for error in errors))
     PY
 
+    python3 ${./microvm-secrets.py} ${nixarchyVm}/bin/nixarchy-vm
     bash ${./microvm-mutations.sh} ${nixarchyVm}/bin/nixarchy-vm
 
     [ "$fail" -eq 0 ] || exit 1

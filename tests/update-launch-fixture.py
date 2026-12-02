@@ -101,6 +101,20 @@ class Fixture(unittest.TestCase):
                 subprocess.run(["bash", "-euc", block.group(0)], env=env, check=True)
                 self.assertEqual("eligible=true" in output.read(), eligible)
 
+    def test_publish_reads_the_attempt_bump_ran_in(self):
+        # "Re-run failed jobs" keeps bump's artifact and outputs from an earlier attempt;
+        # a name or check keyed on publish's own run_attempt never finds it (#2011).
+        workflow = Path(os.environ["UPDATE_WORKFLOW"]).read_text()
+        publish = workflow[workflow.index("\n  publish:\n"):workflow.index("\n  launch:\n")]
+        self.assertNotIn("github.run_attempt", publish)
+        self.assertNotIn('--arg attempt "$GITHUB_RUN_ATTEMPT"', publish)
+        self.assertIn("artifact-ids: ${{ needs.bump.outputs.artifact }}", publish)
+        self.assertIn("merge-multiple: true", publish)
+        self.assertIn("BUMP_ATTEMPT: ${{ needs.bump.outputs.attempt }}", publish)
+        self.assertIn('--arg attempt "$BUMP_ATTEMPT"', publish)
+        bump = workflow[workflow.index("\n  bump:\n"):workflow.index("\n  publish:\n")]
+        self.assertIn("attempt: ${{ github.run_attempt }}", bump)
+
     def test_cached_gui_verdict_comes_from_output(self):
         workflow = Path(os.environ["UPDATE_WORKFLOW"]).read_text()
         vm_test = Path(os.environ["UPDATE_VM_TEST"]).read_text()

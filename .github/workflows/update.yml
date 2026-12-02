@@ -37,6 +37,8 @@ jobs:
     timeout-minutes: 20
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
+      # A re-run of failed jobs keeps this job's outputs, so publish reads its attempt, not its own.
+      attempt: ${{ github.run_attempt }}
       rollout: ${{ vars.PINNED_APP_AUTO_MERGE == 'true' }}
     steps:
       - uses: actions/checkout@v5
@@ -203,17 +205,22 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: pinned-app-candidate-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.bump.outputs.artifact }}
+          # By id, the action extracts into a subdirectory named for the artifact unless merged.
+          merge-multiple: true
           path: ${{ runner.temp }}/update-candidate
       - name: Verify the artifact against the trusted base
         id: validate
+        env:
+          BUMP_ATTEMPT: ${{ needs.bump.outputs.attempt }}
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/update-candidate"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           [[ -f "$dir/candidate.patch" && ! -L "$dir/candidate.patch" ]]
           [[ -f "$dir/outcome.json" && ! -L "$dir/outcome.json" ]]
-          jq -se --arg base "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+          [[ $BUMP_ATTEMPT =~ ^[1-9][0-9]*$ ]]
+          jq -se --arg base "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$BUMP_ATTEMPT" \
             'length == 1 and (.[0] | .base == $base and .run == $run and .attempt == $attempt and
              (.update_failed | type == "boolean") and
              (.build_failed | type == "array" and all(.[]; type == "string" and test("^[a-z0-9-]+$"))))' \

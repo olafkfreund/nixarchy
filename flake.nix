@@ -20,9 +20,7 @@
 
     # Why: docs/internals/flake.md#deliberately-unpinned-unlike-hyprland-sops-nix-and
     home-manager = {
-      # Carry: upstream's "prepare 27.05" (nix-community/home-manager#10233) on master,
-      # until it merges; nixpkgs 27.05 otherwise warns on every evaluation. Revert to master then.
-      url = "github:mdaniels5757/home-manager/c5bd0dccd92ec14fb2fa8660d3943a1cfbb18bea";
+      url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -121,7 +119,7 @@
 
     # Why: docs/internals/flake.md#zen-is-not-in-nixpkgs-and-upstream-maintains-its-o
     zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake/54a98d626fb68287179643074839db22c169bae7";
+      url = "github:0xc000022070/zen-browser-flake/837e3a1bc8229981aa912bfaf1b90c797687150d";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -929,14 +927,16 @@
           iso.config.system.build.isoImage // { inherit (iso.config.system.build) installerLauncher; }
         );
 
-      mkMicrovmWith =
+      mkMicrovmWith = inputs: args: (mkMicrovmSystem inputs args).config.microvm.declaredRunner;
+
+      mkMicrovmSystem =
         inputs:
         {
           template,
           system,
           modules ? [ ],
         }:
-        (nixpkgs.lib.nixosSystem {
+        nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = { inherit inputs; };
           modules = [
@@ -945,7 +945,7 @@
             template
           ]
           ++ modules;
-        }).config.microvm.declaredRunner;
+        };
 
       realInputs = inputs;
       commitBound = import ./data/commit-bound-checks.nix;
@@ -984,11 +984,13 @@
                 "microvm-${name}" = mkMicrovmWith checkInputs {
                   inherit system;
                   template = template.module;
+                  modules = [ ./modules/microvm/work-slots.nix ];
                 };
                 "microvm-${name}-tcg" = mkMicrovmWith checkInputs {
                   inherit system;
                   template = template.module;
                   modules = [
+                    ./modules/microvm/work-slots.nix
                     {
                       microvm.cpu = "max";
                       microvm.qemu.machineOpts = {
@@ -1789,8 +1791,9 @@
               };
           in
           {
-            "microvm-${name}" = mkMicrovm [ ];
+            "microvm-${name}" = mkMicrovm [ ./modules/microvm/work-slots.nix ];
             "microvm-${name}-tcg" = mkMicrovm [
+              ./modules/microvm/work-slots.nix
               {
                 microvm.cpu = "max";
                 microvm.qemu.machineOpts = {
@@ -1857,6 +1860,7 @@
 
         mkUserIso = mkUserIsoWith inputs;
         mkMicrovm = mkMicrovmWith inputs;
+        refusedShare = import ./lib/microvm-refused-shares.nix;
       };
 
       formatter = eachSystem (system: pkgsFor.${system}.nixfmt-tree);
@@ -2128,19 +2132,11 @@
           # Cheap: nothing compiles, the derivation places files.
           nixi = self.packages.${system}.nixi;
 
-          # Exercise the SDDM greeter where Omarchy ships it (#1927).
-          greeter-theme =
-            if builtins.pathExists "${omarchy}/default/sddm" then
-              import ./tests/greeter-theme.nix {
-                inherit inputs;
-                pkgs = pkgsFor.${system};
-              }
-            else
-              pkgsFor.${system}.runCommand "nixarchy-no-sddm-theme" { } ''
-                test ! -e "${self.packages.${system}.omarchy}/share/sddm"
-                test ! -e "${self.packages.${system}.omarchy}/share/omarchy/default/sddm"
-                touch "$out"
-              '';
+          # Test the explicit SDDM backend with either source or fallback theme (#1927).
+          greeter-theme = import ./tests/greeter-theme.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
           # Boot the greetd backend and log in through its real graphical greeter (#1991).
           greetd = import ./tests/greetd.nix {
             inherit inputs;
@@ -3020,6 +3016,28 @@
             omarchySource = inputs.omarchy;
           };
 
+          microvm-work-slots = import ./tests/microvm-work-slots.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+            mkMicrovm = mkMicrovmWith inputs;
+          };
+
+          microvm-refused-shares = import ./tests/microvm-refused-shares.nix {
+            pkgs = pkgsFor.${system};
+            inherit (self.lib) refusedShare;
+          };
+
+          microvm-mount-order = import ./tests/microvm-mount-order.nix {
+            pkgs = pkgsFor.${system};
+            reference = self.nixosConfigurations.reference;
+            disposable =
+              (mkMicrovmSystem inputs {
+                inherit system;
+                template = (import ./data/microvm-templates.nix).persistent.module;
+                modules = [ ./modules/microvm/work-slots.nix ];
+              }).config;
+          };
+
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix
           # for what that can and cannot prove. Costs about what reference-toplevel
           # above does: a runCommand plus a ~1-1.5 GB guest closure from
@@ -3028,6 +3046,7 @@
           microvm-template = import ./tests/microvm-template.nix {
             pkgs = pkgsFor.${system};
             inherit lib;
+            reference = inputs.self.nixosConfigurations.reference;
             templates = lib.mapAttrs (name: _: {
               kvm = inputs.self.packages.${system}."microvm-${name}";
               tcg = inputs.self.packages.${system}."microvm-${name}-tcg";

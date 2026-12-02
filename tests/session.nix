@@ -622,7 +622,13 @@ pkgs.testers.runNixOSTest {
           recover_units = ["systemd-suspend", "systemd-hibernate",
                            "systemd-hybrid-sleep", "systemd-suspend-then-hibernate"]
           expect_recovery = ${
-            if !greetdDefault && builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover" then
+            if
+              !greetdDefault
+              && (
+                builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+                || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml"
+              )
+            then
               "True"
             else
               "False"
@@ -2655,11 +2661,10 @@ pkgs.testers.runNixOSTest {
                  # XDG_DATA_DIRS, falling back to /usr/local/share:/usr/share only when
                  # it is unset. A NixOS session always sets it.
                  "omarchy-launch-terminal",
-                 # quattro 5f40bae (#1985): /usr/local/share:/usr/share is its XDG_DATA_DIRS
-                 # fallback when that is unset, as above. A NixOS session always sets it.
+                 # Quattro's crash watcher uses the same XDG_DATA_DIRS fallback.
                  "omarchy-crash-watch",
-                 # quattro 5f40bae (#1985): /usr/share/omarchy is only the default compared with
-                 # -ef after a failed IPC call; it does not exist here, so the redirect is skipped.
+                 # Quattro compares this fallback with -ef after a failed IPC call.
+                 # The fallback path does not exist here, so the redirect is skipped.
                  "omarchy-shell"]
       # The offender list comes back from one plain shell command and the
       # filtering happens here. A first version did the allowlisting in shell
@@ -3532,7 +3537,7 @@ pkgs.testers.runNixOSTest {
       # A home seeded before the fix pins chromium, whose entry is
       # chromium-browser here. The post-boot hook repairs it through the dock's
       # own writer. Proven stale first, so the hook has something to do.
-      # One pin per line: an id can hold a space (quattro 5f40bae pins "Game Vibes").
+      # One pin per line: Quattro pins the desktop ID "Game Vibes".
       pins_before = [p for p in machine.succeed(as_user("omarchy-dock pinned")).splitlines() if p]
       stale = [p for p in pins_before if p != "chromium-browser"]
       machine.succeed(as_user("omarchy-dock pinned chromium " + " ".join(f"\"{p}\"" for p in stale)))
@@ -3545,7 +3550,7 @@ pkgs.testers.runNixOSTest {
       unpinned = [p for p in dock_unpinned() if p]
       assert not unpinned, f"after the hook, the dock still drops {unpinned}"
       machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=60)
-      machine.succeed(as_user("omarchy-dock pinned " + " ".join(pins_before)))
+      machine.succeed(as_user("omarchy-dock pinned " + " ".join(f"\"{p}\"" for p in pins_before)))
       machine.succeed(as_user("omarchy-restart-shell"))
       machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=60)
       print(f"every dock pin resolves, and a stale chromium pin is repaired: {pins_after}")

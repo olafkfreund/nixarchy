@@ -41,7 +41,9 @@ let
 
   # Quattro's after-sleep SDDM recovery (#1905). The wrapper sets its own PATH: an unresolved awk
   # reads as "no seat" and the script would restart SDDM, ending the session.
-  hasSddmRecover = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover";
+  hasSddmRecover =
+    builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+    || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
   sddmRecover = pkgs.writeShellApplication {
     name = "omarchy-sddm-recover";
     runtimeInputs = [
@@ -1740,7 +1742,7 @@ in
         # paths linked into the system profile, so naming it here is enough.
         # Without this SDDM uses its own stock theme -- a blue gradient with a
         # placeholder avatar -- as the first screen of an Omarchy machine.
-        theme = lib.mkIf hasSddm (lib.mkDefault "omarchy");
+        theme = lib.mkDefault "omarchy";
       };
 
       # Left at mkDefault true rather than derived from services.pulseaudio:

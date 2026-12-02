@@ -787,6 +787,11 @@
     class = "replace";
     reason = "Upstream writes /etc/sudoers.d/99-omarchy-nopasswd-$USER, a directory /etc/sudoers does not include here, then reports success regardless. Names security.sudo.extraRules and exits non-zero.";
   };
+  "omarchy-region-set" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuses the Arch edition switch before it writes mirror and provisioning state, edits user seeds, or invokes the upstream update (#1985).";
+  };
   "omarchy-system" = {
     class = "patch";
     reason = "Schedules the power action before closing windows, so a polkit refusal leaves the session intact and a timed-out dialog is reported (#1659). Current quattro also skips stopping the inactive browser prewarm service (#1985).";
@@ -1111,11 +1116,6 @@
     edge = "only";
     class = "patch";
     reason = "omarchy-region's formats half, moved here in quattro efcf615. Sources omarchy-locale-session by its $OMARCHY_PATH path rather than from PATH, as omarchy-language does here (#1847, #1896).";
-  };
-  "omarchy-region-set" = {
-    edge = "only";
-    class = "patch";
-    reason = "Refuses the Arch edition switch before it writes mirror and provisioning state, edits user seeds, or invokes the upstream update (#1985).";
   };
   "omarchy-locale-session" = {
     edge = "only";

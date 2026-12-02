@@ -2228,7 +2228,7 @@ let
         c.programs.nixarchy.displayManagerBackend == (if greetdDefault then "greetd" else "sddm")
         && c.services.greetd.enable == greetdDefault
         && c.services.displayManager.sddm.enable == !greetdDefault
-        && (c.services.displayManager.sddm.theme == "omarchy") == hasSddm
+        && (c.services.displayManager.sddm.theme == "omarchy") == !greetdDefault
         && !(mentions "Nixarchy greetd requires" (failedAssertions c));
       off =
         let
@@ -2290,6 +2290,7 @@ let
         on =
           sddm.programs.nixarchy.displayManagerBackend == "sddm"
           && sddm.services.displayManager.sddm.enable
+          && sddm.services.displayManager.sddm.theme == "omarchy"
           && !sddm.services.greetd.enable
           && greetd.services.greetd.enable
           && !greetd.services.displayManager.sddm.enable
@@ -2338,7 +2339,9 @@ let
     # in lockstep: a user's own SDDM, and nixarchy's option with SDDM forced off.
     sddmRecover =
       let
-        hasRecovery = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover";
+        hasRecovery =
+          builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-sddm-recover"
+          || builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
         units = [
           "systemd-suspend"
           "systemd-hibernate"

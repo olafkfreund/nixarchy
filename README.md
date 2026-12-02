@@ -526,7 +526,7 @@ this repo replaced with one that deliberately refuses. Shipping them unchanged m
 an agent confidently doing imperative things the next rebuild wipes, which is the
 one failure mode that looks like success.
 
-So twenty-two skills ship here instead, with eight Nix skills beside them:
+So twenty-three skills ship here instead, with eight Nix skills beside them:
 
 | skill | owns |
 |---|---|
@@ -553,6 +553,7 @@ So twenty-two skills ship here instead, with eight Nix skills beside them:
 | **`omarchy-make-theme`** | Upstream's, new in quattro: a theme's `colors.toml` and wallpapers under `~/.config/omarchy/themes`, copied from a stock theme in `$OMARCHY_PATH/themes` |
 | **`omarchy-contribute`** | Upstream's, new in quattro: reporting a bug or sending a fix, rewritten here to route NixOS problems to Nixarchy and the rest to Omarchy |
 | **`ai-mirror`** | Testing an app or driving a desktop with ai-mirror. It asks first: a disposable microVM from the `nixarchy-desktop` template, or this host's real desktop with a human-granted control. Then it runs that path end to end, with `mirror-vm` driving the guest over vsock |
+| **`microvm-sandbox`** | Running disposable MicroVMs for builds, tests, and agent workloads, including file staging, worktree sharing, and cleanup |
 
 What each skill corrects, how **Menu ▸ Trigger ▸ Ask** routes to them, and
 running them against a local model with no account and no network:
@@ -779,6 +780,7 @@ somebody who only uses nixarchy, and that is the gap those posts fill.
 | epic | what it is for | |
 | --- | --- | --- |
 | [#1941](https://github.com/olafkfreund/nixarchy/issues/1941) | **Self-running maintenance** — the daily loop of bumps, reviews and deploys still needs a person at every step. Missed schedules restart themselves, a bump that builds and launches merges itself, Claude fixes the ones that break, and p620 and razer follow a green edge with rollback | 7 filed |
+| [#2031](https://github.com/olafkfreund/nixarchy/issues/2031) | **Agent sandboxes** — test in isolated MicroVMs with read-only project shares, scoped credentials, agent tools, and an optional copy of the owner's development environment | 8 filed + plugin |
 
 ### What is deliberately not planned
 

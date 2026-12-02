@@ -61,7 +61,7 @@
   "install.style.font.iosevka" = "font, installed by omarchy-install-font.";
   "install.style.font.maple" = {
     edge = "only";
-    reason = "font, omitted from this catalogue because NixOS retains its declarative font selection.";
+    reason = "omarchy-install-font selects Maple Mono NF CN once pkgs.maple-mono.NF-CN is registered in fonts.packages.";
   };
   "install.style.font.meslo" = "font, installed by omarchy-install-font.";
   "install.style.font.victor" = "font, installed by omarchy-install-font.";

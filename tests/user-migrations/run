@@ -105,17 +105,31 @@ case_fresh45() {
   mkdir -p "$XDG_CONFIG_HOME/imv"
   printf '%s\n' 'user-owned imv config' > "$XDG_CONFIG_HOME/imv/managed-config"
   ln -s managed-config "$XDG_CONFIG_HOME/imv/config"
+  # The Chrome offer only applies to an installed chromium.desktop handler.
+  printf '%s\n' '[Desktop Entry]' 'Exec=true' > "$XDG_DATA_HOME/applications/chromium.desktop"
+  printf '%s\n' '[Default Applications]' 'x-scheme-handler/http=chromium.desktop' > "$XDG_CONFIG_HOME/managed-mimeapps.list"
+  ln -s managed-mimeapps.list "$XDG_CONFIG_HOME/mimeapps.list"
+  mkdir -p "$XDG_CONFIG_HOME/chromium/Default"
+  printf '%s\n' '{"browser":{"custom_chrome_frame":false}}' > "$XDG_CONFIG_HOME/chromium/Default/Preferences"
+  if [[ -f $ORACLE_SOURCE/migrations/1795602376.sh ]]; then
+    [[ $(omarchy-cmd-default-browser) == chromium.desktop ]] || fail 'fresh45: explicit Chromium selection was not recognized'
+    echo 'fresh45: Chromium-to-Chrome migration present in pinned source'
+  else
+    echo 'fresh45: Chromium-to-Chrome migration absent from pinned source'
+  fi
   for id in 1790042972 1791968925 1791969355; do
     touch "$OMARCHY_MIGRATION_STATE/$id.sh"
   done
   while IFS=$'\t' read -r id entry; do
     [[ -n $id && -n $entry ]] || fail 'fresh45: invalid list entry'
-    touch "$OMARCHY_MIGRATION_STATE/$id.sh"
+    [[ $id == 1795602376 ]] || touch "$OMARCHY_MIGRATION_STATE/$id.sh"
   done < "$NIXARCHY_USER_MIGRATIONS/list"
   before=$work/fresh45.before
   mkdir -p "$before"
   cp -a "$HOME"/. "$before"/
   run_port
+  [[ ! -e $XDG_STATE_HOME/omarchy/next-boot/omarchy-default-browser-offer-chrome ]] || fail 'fresh45: Chrome offer queued for next login'
+  ! grep -q $'^1795602376\t' "$NIXARCHY_USER_MIGRATIONS/list" || fail 'fresh45: Chromium-to-Chrome offer is in the runner'
   same_tree "$before" "$HOME" || fail 'fresh45: runner changed a seeded home'
   [[ -L $XDG_CONFIG_HOME/imv/config ]] || fail 'fresh45: managed symlink replaced'
   [[ $(marker_count) -eq $((3 + $(wc -l < "$NIXARCHY_USER_MIGRATIONS/list"))) ]] || fail 'fresh45: markers missing'
@@ -1169,9 +1183,6 @@ case_1794330979
 case_1794341736
 case_1792902457
 case_1847
-if [[ -f $oracle/migrations/1795602376.sh ]]; then
-  ! grep -q $'^1795602376\t' "$NIXARCHY_USER_MIGRATIONS/list" || fail 'quattro: Chromium-to-Chrome offer is in the runner'
-fi
 case_quattro_agent_launchers
 case_quattro_dock floating floating '{"bar":{"position":"bottom"},"dock":{"pinned":["folio"]},"version":2,"custom":true}' '.dock.position = "right" | .dock.visibility = "first-app"'
 case_quattro_dock tiled dwindle '{"bar":{"position":"top"},"dock":{"pinned":["folio"]}}' '.dock.visibility = "hidden"'

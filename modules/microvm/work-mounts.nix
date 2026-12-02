@@ -20,7 +20,11 @@
     description = "Mount the host folders shared with this guest";
     wantedBy = [ "local-fs.target" ];
     # A volume mounted after us could hide a share under it (e.g. /home).
-    after = lib.concatMap (
+    # local-fs-pre: with no default dependencies, wait for root to be writable.
+    after = [
+      "local-fs-pre.target"
+    ]
+    ++ lib.concatMap (
       volume:
       lib.optional (volume.mountPoint != null) "${utils.escapeSystemdPath volume.mountPoint}.mount"
     ) config.microvm.volumes;

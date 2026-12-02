@@ -28,6 +28,8 @@ files:
   - tests/microvm-work-slots.nix
   - pkgs/omarchy/skills/ai-mirror/SKILL.md
   - pkgs/omarchy/skills/microvm-sandbox/SKILL.md
+  - pkgs/omarchy/skills/nixos/SKILL.md
+  - tests/microvm-mount-order.nix
   - docs/manual/sandboxes.md
   - plan/2026-12-01-2024-readonly-shares.md
 dependencies: []
@@ -514,3 +516,14 @@ folded in above, and in the spec's amendment.
   above. Pull it in with a soft dependency and order it before poweroff
   unmounts. Wait for declared guest volumes so a later volume mount cannot
   hide a share. Cover both guest configurations with an evaluation check.
+- **PR #2039 docs review:** The nixos skill gains a section on permanent
+  machines and their shares, including the reserved guest paths, because the
+  owner asked for the skills to cover the new feature.
+- **agy diff review of the fixes:** Order the mount service after
+  `local-fs-pre.target`, since it has no default dependencies. The boot check
+  fails on any `ordering cycle` in the guest journal. The consumer's comment
+  now says it is ordered by `local-fs.target`, not `RequiresMountsFor`.
+  Accepted without change: nothing unmounts the overlays before
+  `umount.target`, and systemd-shutdown's final loop handles them. A runtime
+  failed-slot boot is not added, because `nofail` and the soft dependency are
+  asserted by `microvm-mount-order`.

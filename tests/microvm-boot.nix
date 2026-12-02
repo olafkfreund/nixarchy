@@ -105,8 +105,10 @@ pkgs.testers.runNixOSTest {
             (
               { pkgs, ... }:
               {
-                # #2039: no After= on nixarchy-work-mounts on purpose --
-                # RequiresMountsFor alone must put this after the overlay.
+                # #2039: an ordinary service, no After= on nixarchy-work-mounts.
+                # The overlay is not a .mount unit at boot, so RequiresMountsFor
+                # only reaches /; the default local-fs.target ordering must be
+                # enough to put this after the shares.
                 systemd.services.share-consumer = {
                   wantedBy = [ "multi-user.target" ];
                   unitConfig.RequiresMountsFor = [ "/srv/share" ];
@@ -200,6 +202,9 @@ pkgs.testers.runNixOSTest {
         assert seen == "original\noverlay\n", (
             f"share-consumer started before the overlay was on /srv/share: {seen!r}"
         )
+        # systemd breaks an ordering cycle by dropping a job and only logs it.
+        journal = machine.succeed("${ssh} sudo journalctl -b --no-pager -q")
+        assert "ordering cycle" not in journal, "the guest logged a systemd ordering cycle"
 
     machine.succeed("test $(stat -c %a /home/alice) = 700")
     before = machine.succeed("sha256sum /home/alice/src/f")

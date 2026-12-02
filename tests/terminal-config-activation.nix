@@ -41,28 +41,30 @@ let
       useGlobalPkgs = true;
       useUserPackages = true;
       users.tester = {
-        home.stateVersion = "25.05";
-        home.packages = lib.optionals (placement == "home") terminals;
+        home = {
+          stateVersion = "25.05";
+          packages = lib.optionals (placement == "home") terminals;
+          activation.observeTerminalLinks = lib.mkIf managed {
+            after = [ "linkGeneration" ];
+            before = [ "nixarchyThemeEngineTerminals" ];
+            data = ''
+              for path in ${lib.concatStringsSep " " (builtins.attrNames defaults)}; do
+                config="$HOME/.config/$path"
+                before="$HOME/before/$path"
+                mkdir -p "$(dirname "$before")"
+                test -L "$config"
+                stat -c '%d:%i' "$config" > "$before.id"
+                readlink "$config" > "$before.link"
+                cat "$config" > "$before.bytes"
+              done
+            '';
+          };
+        };
         xdg.configFile = lib.optionalAttrs managed (
           lib.mapAttrs (path: _: {
             text = "# managed ${path}\n";
           }) defaults
         );
-        home.activation.observeTerminalLinks = lib.mkIf managed {
-          after = [ "linkGeneration" ];
-          before = [ "nixarchyThemeEngineTerminals" ];
-          data = ''
-            for path in ${lib.concatStringsSep " " (builtins.attrNames defaults)}; do
-              config="$HOME/.config/$path"
-              before="$HOME/before/$path"
-              mkdir -p "$(dirname "$before")"
-              test -L "$config"
-              stat -c '%d:%i' "$config" > "$before.id"
-              readlink "$config" > "$before.link"
-              cat "$config" > "$before.bytes"
-            done
-          '';
-        };
       };
     };
   };

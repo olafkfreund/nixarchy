@@ -197,8 +197,7 @@ writeShellApplication {
           case "''${1:-}" in
             import)
               local LC_ALL=C
-              [[ $# == 4 && $3 =~ ^[A-Za-z_][A-Za-z0-9_]*$ && $4 == --stdin ]] ||
-                share_error "expected secret import VM NAME --stdin"
+              [[ $# -ge 4 && $3 =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || share_error "expected secret import VM NAME (--stdin | --op FIELD | --agenix PATH)"
               ;;
             list|clear) [[ $# == 2 ]] || share_error "expected secret $1 VM" ;;
             *) share_error "expected secret import, list or clear" ;;

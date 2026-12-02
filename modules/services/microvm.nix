@@ -164,6 +164,32 @@ in
       '';
     };
 
+    secretProviders = lib.mkOption {
+      default = null;
+      description = "Host policy for disposable VM imports. List exact references and runtime directories only.";
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            opExecutable = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Absolute trusted executable path, for example \${pkgs._1password-cli}/bin/op.";
+            };
+            opFields = lib.mkOption {
+              type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+              default = { };
+              description = "Exact op:// field references grouped by 1Password account.";
+            };
+            agenixRoots = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+              description = "Absolute root-managed agenix runtime directories. Files must be readable by the caller.";
+            };
+          };
+        }
+      );
+    };
+
     machines = lib.mkOption {
       default = { };
       description = ''
@@ -291,6 +317,13 @@ in
       # not nixarchy's service is on.
       microvm.host.enable = lib.mkDefault (config.microvm.vms != { });
     }
+
+    (lib.mkIf (cfg.enable && svc.secretProviders != null) {
+      environment.etc."nixarchy/microvm-secret-providers.json" = {
+        text = builtins.toJSON svc.secretProviders;
+        mode = "0444";
+      };
+    })
 
     (lib.mkIf wanted {
       assertions = lib.flatten (

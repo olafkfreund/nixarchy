@@ -3,6 +3,8 @@
 import fcntl
 import json
 import os
+import re
+import shlex
 import shutil
 import signal
 import stat
@@ -146,6 +148,173 @@ def exercise(root):
     assert (state / "second/secrets/TOKEN").read_bytes() == b"other dummy"
 
 
+def providers(root, packaged_cli):
+    # Keep the packaged dispatch and supply a disposable host trust anchor.
+    # Production has no environment or command-line override for policy or trusted uid.
+    shell = Path(packaged_cli).read_text()
+    helper = re.search(r" -I (\S*microvm-secrets\.py) ", shell)[1]
+    driver = root / "fixture.py"
+    driver.write_text(
+        "import runpy, os\n"
+        f"main = runpy.run_path({helper!r})['main']\n"
+        f"main.__globals__.update(HOST_ROOT={str(root)!r}, HOST_UID=os.getuid())\n"
+        "if os.environ.get('NIXARCHY_TEST_OP_SETGID') == '1':\n"
+        "    original_fstat = os.fstat\n"
+        "    def fstat(fd):\n"
+        "        info = original_fstat(fd)\n"
+        f"        if os.readlink(f'/proc/self/fd/{{fd}}') == {str(root / 'op')!r}:\n"
+        "            return os.stat_result((info.st_mode | 0o2000, *info[1:]))\n"
+        "        return info\n"
+        "    os.fstat = fstat\n"
+        "main()\n"
+    )
+    command = root / "vm"
+    command.write_text(shell.replace(" -I " + helper + " ", " -I " + shlex.quote(str(driver)) + " "))
+    command.chmod(0o700)
+
+    trap = root / "bin"
+    trap.mkdir()
+    for tool in ("sudo", "op"):
+        stub = trap / tool
+        stub.write_text(f"#!{sys.executable}\nfrom pathlib import Path\n"
+                        f"Path({str(root / 'unexpected-command')!r}).touch()\n")
+        stub.chmod(0o700)
+    env = {"HOME": str(root), "PATH": str(trap), "XDG_STATE_HOME": str(root / "state")}
+    vm = root / "state/nixarchy/microvm/demo"
+    vm.mkdir(parents=True)
+    token = vm / "secrets/TOKEN"
+    payload = b"  dummy-raw-\xff\nfield\n\n"
+    markers = (b"stdout-failure-marker", b"stderr-failure-marker")
+    field = "op://demo/item/credential"
+    env.update(
+        OP_SESSION="dummy-session",
+        OP_SESSION_other="dummy-other-session",
+        OP_SERVICE_ACCOUNT_TOKEN="dummy-service-account",
+        OP_CONNECT_HOST="dummy-connect-host",
+        OP_CONNECT_TOKEN="dummy-connect-token",
+    )
+    policy = root / "etc/nixarchy/microvm-secret-providers.json"
+    policy.parent.mkdir(parents=True)
+    policy_data = {"opFields": {"demo": [field]}, "opExecutable": "/op", "agenixRoots": ["/run/agenix"]}
+
+    def invoke(*args, data=b""):
+        return subprocess.run([command, "secret", *args], input=data, capture_output=True, env=env,
+                              timeout=10)
+
+    def put(*args, data=b"", expected=None):
+        before = token.read_bytes() if token.exists() else None
+        result = invoke("import", "demo", "TOKEN", *args, data=data)
+        assert all(m not in result.stdout + result.stderr for m in (*markers, payload))
+        assert (result.returncode == 0) == (expected is not None), "unexpected provider import result"
+        assert token.read_bytes() == (before if expected is None else expected)
+        listing = invoke("list", "demo")
+        assert listing.returncode == 0 and listing.stdout == b"TOKEN\n"
+        assert not list(vm.glob(".secret-*"))
+        assert all(entry.stat().st_uid == os.getuid() for entry in vm.rglob("*"))
+
+    put("--stdin", data=payload, expected=payload)
+    put("--op", field)
+    policy.write_text(json.dumps(policy_data))
+    op = root / "op"
+    op.write_text(
+        f"#!{sys.executable}\n"
+        "import os, sys\nfrom pathlib import Path\n"
+        "root = Path(os.environ['HOME'])\n"
+        "(root/'started').touch()\n"
+        f"assert sys.argv[1:] == ['read','--account','demo','--no-newline',{field!r}]\n"
+        "assert {key: value for key, value in os.environ.items() if key.startswith('OP_')} "
+        "== {'OP_SESSION': 'dummy-session'}\n"
+        "mode = (root/'mode').read_text()\n"
+        "if mode == 'unsupported': sys.exit(2)\n"
+        f"if mode == 'partial': os.write(1,{markers[0]!r}); os.write(2,{markers[1]!r}); sys.exit(1)\n"
+        "os.write(1,(root/'bytes').read_bytes())\n"
+    )
+    op.chmod(0o700)
+    (root / "mode").write_text("ok")
+    (root / "bytes").write_bytes(payload)
+    put("--stdin", "--op", field)
+    put("--op", field + "2")
+    env["OP_ACCOUNT"] = "other"
+    put("--op", field)
+    del env["OP_ACCOUNT"]
+    for path in (policy, op, policy.parent):
+        old = path.stat().st_mode
+        path.chmod(old | 0o020)
+        put("--op", field)
+        path.chmod(old)
+    try:
+        op.chmod(0o2700)
+    except PermissionError:
+        # The Nix build sandbox denies chmod with setgid. Inject only the mode bit.
+        env["NIXARCHY_TEST_OP_SETGID"] = "1"
+    try:
+        put("--op", field)
+    finally:
+        env.pop("NIXARCHY_TEST_OP_SETGID", None)
+        op.chmod(0o700)
+    assert not (root / "started").exists(), "denied request started provider"
+    put("--op", field, expected=payload)
+    (root / "bytes").write_bytes(b"")
+    put("--op", field, expected=b"")
+    put("--stdin", data=payload, expected=payload)
+    (root / "bytes").write_bytes(b"bad\0")
+    put("--op", field)
+    for mode in ("unsupported", "partial"):
+        (root / "mode").write_text(mode)
+        put("--op", field)
+    op.unlink()
+    put("--op", field)
+
+    alias = root / "run/agenix"
+    first = root / "run/agenix.d/1"
+    second = first.with_name("2")
+    first.mkdir(parents=True)
+    second.mkdir()
+    leaf = second / "key"
+    (first / "key").write_bytes(b"first")
+    leaf.write_bytes(payload)
+    ref = "/run/agenix/key"
+    alias.symlink_to(first.relative_to(alias.parent))
+    put("--agenix", ref, expected=b"first")
+    alias.unlink()
+    alias.symlink_to("/run/agenix.d/2")
+    put("--agenix", ref, expected=payload)
+    outside = root / "outside"
+    outside.mkdir()
+    (outside / "key").write_bytes(b"outside")
+    (second / "link").symlink_to(outside / "key")
+    (second / "parent").symlink_to(outside)
+    os.mkfifo(second / "pipe")
+    for invalid in ("relative", "/run/agenix2/key", "/run/agenix/../outside/key", "/run/agenix/k*",
+                    "/run/agenix/link", "/run/agenix/parent/key", "/run/agenix/pipe", "/run/agenix"):
+        put("--agenix", invalid)
+    second.chmod(0o777)
+    put("--agenix", ref)
+    second.chmod(0o755)
+    leaf.chmod(0)
+    put("--agenix", ref)
+    leaf.chmod(0o600)
+    assert not (root / "unexpected-command").exists()
+    alias.unlink()
+    alias.symlink_to("/outside")
+    put("--agenix", ref)
+
+    # Swap the leaf after validation, before the read. Only the already-open inode is eligible.
+    alias.unlink()
+    alias.symlink_to("/run/agenix.d/2")
+    import runpy
+    from contextlib import ExitStack
+    agenix_file = runpy.run_path(helper)["agenix_file"]
+    agenix_file.__globals__.update(HOST_ROOT=str(root), HOST_UID=os.getuid())
+    with ExitStack() as stack:
+        fd = agenix_file(stack, ["/run/agenix"], ref)
+        leaf.unlink()
+        leaf.symlink_to(outside / "key")
+        assert Path(f"/proc/self/fd/{fd}").read_bytes() == payload
+
+
 with tempfile.TemporaryDirectory() as tmp:
     exercise(Path(tmp))
-print("MicroVM stdin import, listing, clear and removal races passed")
+with tempfile.TemporaryDirectory() as tmp:
+    providers(Path(tmp), cli)
+print("MicroVM stdin and provider imports, listing, clear and removal races passed")

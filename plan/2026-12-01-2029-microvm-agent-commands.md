@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2029
 spec: spec/2026-12-01-2029-microvm-agent-commands.md
 files:

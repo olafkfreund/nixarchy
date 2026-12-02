@@ -42,7 +42,7 @@ system=${NIXARCHY_SYSTEM:-x86_64-linux}
 # sshd-login is a nixosTest and needs /dev/kvm, as wifi-hwsim.
 # greeter-theme and greetd boot graphical VMs and need /dev/kvm.
 claimed="wifi-hwsim greeter-theme greetd update-launch-vm factory-reset remove-fingerprint-vm hibernate-resume boot-hang-detect sshd-login keyboard-boot install free-space installer-refusal
-  install-encrypted install-iso-net install-stock-iso iso-budget microvm-boot
+  install-encrypted install-iso-net install-stock-iso iso-budget microvm-boot microvm-work-slots
   box-boot box-template terminal-config-activation coexist coexistence dashboard-clock installer-ui
   installer-wizard integration microvm-template
   options-system options-home options-microvm options-files plugin
@@ -71,11 +71,12 @@ exempt="omarchy omarchy-runtime reference-unencrypted-toplevel"
 #                    budget as checks.install; install-check.yml already runs
 #                    two of those against a 90-minute job and that pair grazed
 #                    the timeout on 2026-09-03
-#   microvm-boot     a nested VM on the -tcg runner
+#   microvm-boot         nested VMs on -tcg runners
+#   microvm-work-slots   direct TCG guest with unprivileged virtiofsd
 #   keyboard-boot    two desktop VMs that boot through LUKS and type at the greeter
 # It is also the list a keep-alive must never rebuild: a nightly that rebuilt
 # install-iso-net to refresh a proof would spend hours doing it.
-nightly_only="iso-budget microvm-boot install-iso-net install-stock-iso install-encrypted keyboard-boot"
+nightly_only="iso-budget microvm-boot microvm-work-slots install-iso-net install-stock-iso install-encrypted keyboard-boot"
 
 # Collapsed to single spaces before anything tests membership.
 # `case " $claimed " in *" $c "*)` wants a space on BOTH sides, and the lists

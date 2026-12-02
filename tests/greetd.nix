@@ -153,10 +153,12 @@ pkgs.testers.runNixOSTest {
           )
 
       def has_user_session(node, user):
-          rc, _ = node.execute(
-              f"loginctl list-sessions --no-legend | awk '$3 == \"{user}\" {{ found = 1 }} END {{ exit !found }}'"
+          # Logind can retain the user manager after the TTY session closes.
+          sessions = json.loads(node.succeed("loginctl list-sessions --json=short"))
+          return any(
+              session["user"] == user and session["class"] not in ("manager", "manager-early")
+              for session in sessions
           )
-          return rc == 0
 
       def wait_for_greeter_seat(node, timeout=60):
           node.wait_for_unit("display-manager.service", timeout=timeout)

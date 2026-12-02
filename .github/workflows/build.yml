@@ -1019,7 +1019,7 @@ jobs:
           skills=result/share/omarchy/default/agents/skills
 
           have=$(ls "$skills" | sort | tr '\n' ' ')
-          [ "$have" = "ai-mirror devenv nixarchy nixos nixos-ai nixos-android nixos-binaries nixos-config-repo nixos-doctor nixos-fleet nixos-gaming nixos-gpu nixos-performance nixos-secrets nixos-security nixos-services omarchy-contribute omarchy-diagnose-crash omarchy-make-app omarchy-make-game omarchy-make-plugin omarchy-make-theme " ] || {
+          [ "$have" = "ai-mirror devenv microvm-sandbox nixarchy nixos nixos-ai nixos-android nixos-binaries nixos-config-repo nixos-doctor nixos-fleet nixos-gaming nixos-gpu nixos-performance nixos-secrets nixos-security nixos-services omarchy-contribute omarchy-diagnose-crash omarchy-make-app omarchy-make-game omarchy-make-plugin omarchy-make-theme " ] || {
             echo "::error::unexpected skill set: $have"
             exit 1
           }

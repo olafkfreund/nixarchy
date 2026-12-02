@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2045
 intent: intent/2026-12-01-2045-kitty-managed-config.md
 ---

@@ -242,8 +242,6 @@ pkgs.testers.runNixOSTest rec {
             "--setenv=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "
             f"--unit=omarchy-session --collect {exec}")
 
-    start_session()
-
     # Probes go through a file rather than su -c '...'. Nested single quotes
     # inside su -c have broken three separate probes in this repo already, and
     # the jq filters these commands carry are full of them.
@@ -269,6 +267,36 @@ pkgs.testers.runNixOSTest rec {
             return machine.wait_until_succeeds("su omarchy -c 'bash /tmp/probe.sh'", timeout=timeout)
         run = machine.succeed if check else machine.execute
         return run("su omarchy -c 'bash /tmp/probe.sh'", timeout=timeout)
+
+    # Recreate a stale pin with no matching legacy desktop entry in this guest.
+    user(r"""
+    set -e
+    config=$HOME/.config/omarchy/shell.json
+    tmp=$(mktemp "$config.XXXXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    jq '.dock.pinned |= map(if . == "omarchy-Game Vibes" then "Game Vibes" else . end)' "$config" > "$tmp"
+    mv -T "$tmp" "$config"
+    hooks=$HOME/.config/omarchy/hooks/post-boot.d
+    cat > "$hooks/01-plugin-test-legacy-pin" <<'HOOK_EOF'
+    #!/bin/sh
+    test -n "$XDG_DATA_HOME" || XDG_DATA_HOME=$HOME/.local/share
+    legacy="$XDG_DATA_HOME/applications/Game Vibes.desktop"
+    if test -e "$legacy" || test -L "$legacy"; then
+      mv -T "$legacy" "$legacy.fixture-disabled"
+    fi
+    HOOK_EOF
+    cat > "$hooks/zz-plugin-test-ready" <<'HOOK_EOF'
+    #!/bin/sh
+    test -n "$XDG_RUNTIME_DIR" && test -n "$HYPRLAND_INSTANCE_SIGNATURE" || exit 1
+    touch "$XDG_RUNTIME_DIR/plugin-post-boot.$HYPRLAND_INSTANCE_SIGNATURE"
+    HOOK_EOF
+    chmod 0755 "$hooks/01-plugin-test-legacy-pin" "$hooks/zz-plugin-test-ready"
+    """)
+    pins_before = user("omarchy-dock pinned").splitlines()
+    assert pins_before.count("Game Vibes") == 1 and "omarchy-Game Vibes" not in pins_before, (
+        f"plugin guest needs the pre-repair Game Vibes pin: {pins_before!r}")
+    print(f"plugin dock pins before post-boot: {pins_before!r}")
+    start_session()
 
     # Wait for the shell to answer IPC, not for a process to exist.
     #
@@ -360,13 +388,40 @@ pkgs.testers.runNixOSTest rec {
         f"plugins directory, which reloads every plugin (#710):\n{events}")
     print("an activation that changes no plugin leaves its link alone")
 
-    # The old shell can answer ping as it exits, and plugin-list can exit 0
-    # with an empty reply. Wait for the registry to discover the plugin.
-    seen = json.loads(user(
-        "set -o pipefail\n"
-        f"omarchy-plugin-list --json | jq -ces --arg id '{decl_id}' "
-        "'select(length == 1) | .[0] | arrays | select(any(.[]; .id == $id))'",
-        wait=True))
+    print("waiting for the plugin guest's post-boot hook sequence")
+    user('test -n "$HYPRLAND_INSTANCE_SIGNATURE" && '
+         'test -e "$XDG_RUNTIME_DIR/plugin-post-boot.$HYPRLAND_INSTANCE_SIGNATURE"',
+         wait=True, timeout=360)
+    pins_after = user("omarchy-dock pinned").splitlines()
+    assert pins_after.count("omarchy-Game Vibes") == 1 and "Game Vibes" not in pins_after, (
+        f"post-boot dock repair failed: before={pins_before!r}, after={pins_after!r}")
+    print(f"plugin dock pins after post-boot: {pins_after!r}")
+
+    # A reply from an outgoing shell can still contain the disabled row.
+    seen = json.loads(user(rf"""
+    if ! pid=$(nixarchy-shell-session pid); then
+      echo "plugin registry: no current shell PID" >&2
+      exit 1
+    fi
+    ipc_error=$(mktemp) || exit 1
+    trap 'rm -f "$ipc_error"' EXIT
+    if ! reply=$(LC_ALL=C.UTF-8 timeout --kill-after=1s "$OMARCHY_SHELL_IPC_TIMEOUT" \
+      qs ipc --pid "$pid" call -- shell listPlugins 2>"$ipc_error"); then
+      printf 'plugin registry PID %s: IPC failed: %.300s %.300s\n' "$pid" "$reply" "$(head -c 300 "$ipc_error")" >&2
+      exit 1
+    fi
+    if ! rows=$(jq -ces --arg id '{decl_id}' \
+      'select(length == 1) | .[0] | arrays | select(any(.[]; .id == $id and .enabled == false))' \
+      <<< "$reply" 2>/dev/null); then
+      printf 'plugin registry PID %s: no disabled row in reply: %.300s\n' "$pid" "$reply" >&2
+      exit 1
+    fi
+    if ! nixarchy-shell-session pid --pid "$pid" >/dev/null; then
+      printf 'plugin registry PID %s: shell changed after reply\n' "$pid" >&2
+      exit 1
+    fi
+    printf '%s\n' "$rows"
+    """, wait=True, timeout=240))
     print("and the shell discovered it anyway")
 
     # Declared but not enabled, which is the deliberate half of the design:

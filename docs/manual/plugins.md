@@ -391,6 +391,58 @@ omatheme switches the generated runtime files immediately.
 
 Turn it off with `programs.nixarchy.defaultPlugins.omatheme = false;`.
 
+For Kitty, Foot and Ghostty, activation writes a default include only when
+the terminal target is enabled, the terminal is installed and its config
+path is absent. Existing files and links, including dangling links, are
+preserved. To opt into runtime colours, add the line below to the declarative
+config that supplies the corresponding file.
+
+| Config under `~/.config/` | Include |
+|---|---|
+| `kitty/kitty.conf` | `include ~/.config/omarchy/runtime/kitty.conf` |
+| `foot/foot.ini` | `include=~/.config/omarchy/runtime/foot.ini` in the `[main]` section |
+| `ghostty/config` | `config-file = ~/.config/omarchy/runtime/ghostty.conf` |
+
+### Recover a Home Manager terminal link
+
+An older omatheme activation could replace a managed link with a regular
+file. On the next rebuild, Home Manager may report
+`Existing file '<config>' would be clobbered` because the file differs
+from the declaration. With a backup extension configured, the error
+`Existing file '<backup>' would be clobbered by backing up '<config>'`
+means the automatic backup path is already occupied. Keep both files.
+
+First confirm your host flake selects the nixarchy fix for #2045 and that
+Home Manager still declares the affected config. As the owning user, run
+this Bash block with `config_path` set to the **config** path in the error.
+The block prints the location of your saved edits after verifying the move.
+
+```bash
+config_path="$HOME/.config/kitty/kitty.conf"
+(
+  set -eu
+  if [ -L "$config_path" ] || [ ! -f "$config_path" ]; then
+    printf 'Expected a regular file at %s\n' "$config_path" >&2
+    exit 1
+  fi
+  backup_dir=$(mktemp -d -- "${config_path%/*}/recovery.XXXXXXXX")
+  backup="$backup_dir/${config_path##*/}"
+  mv -nT -- "$config_path" "$backup"
+  test -f "$backup"
+  test ! -L "$backup"
+  test ! -e "$config_path"
+  test ! -L "$config_path"
+  printf '%s\n' "$backup"
+)
+```
+
+Once the block prints the backup path, run
+`sudo nixos-rebuild switch --flake <flake>#<host>` for your corrected generation.
+If the rebuild fails, keep the backup at the printed path. After a successful rebuild, run
+`test -L "$config_path" && readlink -- "$config_path"` to see the restored
+link's destination. Compare the saved file with the restored config and
+incorporate any wanted edits into your Home Manager declaration.
+
 ## Menu
 
 [nixarchy-menu](https://github.com/olafkfreund/nixarchy-menu) · **installed, off by default**

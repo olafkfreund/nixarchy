@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 from urllib.parse import quote
 
 
@@ -109,6 +110,43 @@ def observed(before, opened, settled, expected, alive):
                         for now in settled) and client["pid"] in alive):
             return True
     return False
+
+
+def wait_for_clients(query):
+    """Query Hyprland with a time limit in seconds and return the first usable client list."""
+    budget = 90
+    deadline = time.monotonic() + budget
+    attempts = 0
+    last_failure = "no request completed"
+    while (remaining := deadline - time.monotonic()) > 0:
+        attempts += 1
+        status, output = query(min(5, remaining))
+        received_in_time = time.monotonic() < deadline
+        if status:
+            first_line = next(iter(output[:200].splitlines()), "")
+            timeout = " (request timed out)" if status == 124 else ""
+            last_failure = f"exit {status}{timeout}: {first_line}"
+        else:
+            try:
+                clients = json.loads(output)
+            except (ValueError, RecursionError) as exc:
+                last_failure = f"invalid JSON: {str(exc)[:200]}"
+            else:
+                if not isinstance(clients, list):
+                    last_failure = f"expected JSON list, got {type(clients).__name__}"
+                elif received_in_time:
+                    print(f"Hyprland readiness: ready after {attempts} attempt(s)", flush=True)
+                    return clients
+                else:
+                    last_failure = "request timed out (reply arrived at or after the deadline)"
+        print(f"Hyprland readiness attempt {attempts}: {last_failure}", flush=True)
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(1, remaining))
+    raise AssertionError(
+        f"Hyprland readiness: hyprctl clients -j exhausted its {budget}-second budget. "
+        f"Last failure: {last_failure}"
+    )
 
 
 def eligible(verdict, sha, apps, publication=None):

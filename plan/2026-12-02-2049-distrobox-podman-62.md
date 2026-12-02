@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2049
 spec: spec/2026-12-02-2049-distrobox-podman-62.md
 coders:

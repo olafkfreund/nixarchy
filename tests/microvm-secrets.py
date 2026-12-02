@@ -85,10 +85,20 @@ def exercise(root):
     assert value.read_bytes() == payload and (storage / "EMPTY").read_bytes() == b""
     assert stat.S_IMODE(value.stat().st_mode) == 0o600
     assert stat.S_IMODE(storage.stat().st_mode) == 0o700
-    assert run("secret", "list", "first") == b"EMPTY\nTOKEN\n"
-    listing = {row["name"]: row["secrets"] for row in json.loads(run("list", "--json"))}
-    assert listing == {"first": ["EMPTY", "TOKEN"], "second": ["TOKEN"]}
-    assert b"secrets=EMPTY,TOKEN" in run("list")
+    def check_listings(first):
+        assert run("secret", "list", "first").decode().splitlines() == first
+        expected = {"first": first, "second": ["TOKEN"]}
+        rows = json.loads(run("list", "--json"))
+        assert {row["name"]: row["secrets"] for row in rows} == expected
+        lines = run("list").decode().splitlines()[1:]
+        assert {line.split()[0]: line.split(" secrets=")[1].split(",") for line in lines} == expected
+
+    with start("secret", "import", "first", "PENDING", "--stdin") as writer:
+        wait_for(lambda: any(vm.glob(".secret-*")))
+        check_listings(["EMPTY", "TOKEN"])
+        writer.communicate(b"dummy", timeout=10)
+        assert writer.returncode == 0
+    check_listings(["EMPTY", "PENDING", "TOKEN"])
 
     with start("secret", "import", "first", "TOKEN", "--stdin") as writer:
         wait_for(lambda: any(vm.glob(".secret-*")))
@@ -124,7 +134,14 @@ def exercise(root):
         assert sentinel.read_bytes() == b"sentinel" and value.read_bytes() == payload
         assert not list(vm.glob(".secret-*"))
 
-    run("secret", "clear", "first")
+    name_lock = state / ".config-locks/first.names"
+    with name_lock.open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with start("secret", "clear", "first") as clearer:
+            wait_for(lambda: holds_files(clearer.pid, name_lock, vm))
+            assert sorted(os.listdir(storage)) == ["EMPTY", "PENDING", "TOKEN"]
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            assert clearer.wait(timeout=10) == 0
     assert run("secret", "list", "first") == b""
     put(payload)
     config_lock = state / ".config-locks/first"
@@ -143,7 +160,24 @@ def exercise(root):
         assert os.path.samestat(identity, config_lock.stat())
     assert run("secret", "list", "first") == b""
     put(payload)
-    run("rm", "first")
+    with name_lock.open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with start("secret", "list", "first") as reader:
+            wait_for(lambda: holds_files(reader.pid, name_lock, vm))
+            shutil.rmtree(vm)
+            run("create", "first")
+            storage.mkdir(mode=0o700)
+            (storage / "REPLACEMENT").touch(mode=0o600)
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            output, _ = reader.communicate(timeout=10)
+            assert reader.returncode != 0 and not output, "stale reader accepted a recreated VM"
+        fcntl.flock(lock, fcntl.LOCK_SH)
+        with start("rm", "first") as remover:
+            wait_for(lambda: holds_files(remover.pid, name_lock, vm))
+            assert (storage / "REPLACEMENT").is_file()
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            assert remover.wait(timeout=10) == 0
+        assert os.path.samestat(os.fstat(lock.fileno()), name_lock.stat())
     assert not vm.exists()
     assert (state / "second/secrets/TOKEN").read_bytes() == b"other dummy"
 

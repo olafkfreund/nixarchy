@@ -114,4 +114,4 @@ Stop affected runs and confirm their export leases have released. Before downgra
 
 ## Deviations
 
-The final diff review of `316fc00f` identified an aggregate-list stall, reproduced with an import waiting on synthetic stdin. This amendment revises Steps 1 and 3 for the lock split in `pkgs/microvm-secrets.py` and extends `tests/microvm-secrets.py`. The existing direct and aggregate callers in `pkgs/microvm.nix` keep their output shape and use the revised shared helper. The new locking checks are pending implementation.
+The final diff review of `316fc00f` identified an aggregate-list stall, reproduced with an import waiting on synthetic stdin. This amendment revises Steps 1 and 3 for the lock split in `pkgs/microvm-secrets.py` and extends `tests/microvm-secrets.py`. The existing direct and aggregate callers in `pkgs/microvm.nix` keep their output shape and use the revised shared helper. The packaged pre-amendment CLI timed out in the pending-import listing check. The same fixture passed against the rebuilt CLI, and the complete `microvm-template` check passed. The final assembled two-guest rerun is separate.

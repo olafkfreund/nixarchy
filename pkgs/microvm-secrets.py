@@ -246,7 +246,7 @@ def source(mode, ref=None):
         raise ValueError(f"{mode[2:]} import failed") from None
 
 
-def publish(vm, storage, key, verify, *selection):
+def publish(vm, storage, key, publication_lock, *selection):
     temporary = ".secret-" + secrets.token_hex(16)
     fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600, dir_fd=vm)
     try:
@@ -256,11 +256,11 @@ def publish(vm, storage, key, verify, *selection):
                     require(b"\0" not in chunk, "NUL in input")
                     output.write(chunk)
             identity = os.fstat(fd)
-        verify()
-        names(storage)
-        require(os.path.samestat(identity, os.stat(temporary, dir_fd=vm, follow_symlinks=False)),
-                "temporary file changed")
-        os.replace(temporary, key, src_dir_fd=vm, dst_dir_fd=storage)
+        with publication_lock:
+            names(storage)
+            require(os.path.samestat(identity, os.stat(temporary, dir_fd=vm, follow_symlinks=False)),
+                    "temporary file changed")
+            os.replace(temporary, key, src_dir_fd=vm, dst_dir_fd=storage)
     finally:
         try:
             os.unlink(temporary, dir_fd=vm)
@@ -522,19 +522,44 @@ def transaction(stack, path, op, name, *args):
         fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     locks = directory(stack, state, ".config-locks", create=True)
-    lock = opened(stack, name, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, locks)
-    regular(os.fstat(lock))
-    fcntl.flock(lock, fcntl.LOCK_EX)
+    config_lock = None
 
     def verify_vm():
         with ExitStack() as check:
             require(os.path.samestat(os.fstat(state_directory(check, path)), os.fstat(state)),
                     "state directory changed")
         still_named(state, ".config-locks", locks)
-        still_named(locks, name, lock)
+        check_directory(locks, private=True)
+        if config_lock is not None:
+            still_named(locks, name, config_lock)
         still_named(state, name, vm)
         check_directory(vm)
 
+    def acquire(scope, filename, mode):
+        fd = opened(scope, filename, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, locks)
+        regular(os.fstat(fd))
+        fcntl.flock(fd, mode)
+        still_named(locks, filename, fd)
+        regular(os.fstat(fd))
+        return fd
+
+    name_lock = name + ".names"
+    if op == "list":
+        with ExitStack() as reader:
+            acquire(reader, name_lock, fcntl.LOCK_SH)
+            verify_vm()
+            try:
+                storage = directory(reader, vm, "secrets")
+            except FileNotFoundError:
+                entries = []
+            else:
+                entries = names(storage)
+                still_named(vm, "secrets", storage)
+        for entry in entries:
+            print(entry)
+        return
+
+    config_lock = acquire(stack, name, fcntl.LOCK_EX)
     verify_vm()
     if op == "prepare":
         try:
@@ -548,6 +573,8 @@ def transaction(stack, path, op, name, *args):
     try:
         storage = directory(stack, vm, "secrets", create=op == "import")
     except FileNotFoundError:
+        if op == "import":
+            raise
         storage = None
 
     def verify_storage():
@@ -561,21 +588,29 @@ def transaction(stack, path, op, name, *args):
         if op == "prepare":
             return  # Prepare published only after verifying all source descriptors.
         verify_storage()
-    if storage is not None:
-        entries = names(storage)
-        if op == "import":
-            publish(vm, storage, args[0], verify_storage, *args[1:])
-        elif op == "list":
-            for entry in entries:
-                print(entry)
-        elif op == "clear":
+
+    @contextmanager
+    def publication_lock():
+        with ExitStack() as writer:
+            acquire(writer, name_lock, fcntl.LOCK_EX)
             verify_storage()
-            for entry in entries:
-                os.unlink(entry, dir_fd=storage)
-    if op == "remove":
-        verify_vm()
-        still_named(vm, ".lock", lifetime)
-        shutil.rmtree(name, dir_fd=state)
+            yield
+
+    if op == "import":
+        names(storage)
+        publish(vm, storage, args[0], publication_lock(), *args[1:])
+    elif op in ("clear", "remove"):
+        with publication_lock():
+            entries = names(storage) if storage is not None else []
+            if op == "remove":
+                verify_vm()
+                still_named(vm, ".lock", lifetime)
+                shutil.rmtree(name, dir_fd=state)
+            else:
+                for entry in entries:
+                    os.unlink(entry, dir_fd=storage)
+    elif storage is not None:
+        names(storage)
 
 
 def main():

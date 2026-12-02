@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2056
 intent: intent/2026-12-02-2056-cursor-zoom-reset.md
 ---

@@ -59,7 +59,7 @@ let
               test -L "$config"
               stat -c '%d:%i' "$config" > "$before.id"
               readlink "$config" > "$before.link"
-              cp -L "$config" "$before.bytes"
+              cat "$config" > "$before.bytes"
             done
           '';
         };

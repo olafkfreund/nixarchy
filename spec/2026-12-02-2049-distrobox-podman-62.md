@@ -12,7 +12,7 @@ Use `main` at `7b575cd9` as the reference and failed bot candidate `b09e7cf9` as
 
 Prefer the upstream correction if it reaches a tested candidate first. While nixpkgs PR #595737 remains unmerged, the urgent fallback is to append the exact upstream patch from `892f93ba` to the Nixarchy-managed Boxes Distrobox derivation in `modules/services/boxes.nix`. Gate the patch on Distrobox version `1.8.2.5`. Preserve the derivation’s low priority, user-selected packages, existing patches, CLI names and both pins.
 
-The separate greetd test on the same candidate already filters manager sessions. After the recovery console closes, the test must wait for that specific TTY session ID to disappear before taking its baseline. It must then identify the graphical session by the expected user, seat, session class and graphical session type. Limit this change to the test. Preserve PAM rejection of wrong and empty credentials and the intentional recovery-console behavior.
+The greetd test already filters manager sessions. On current main and the Zen PR, it can fail earlier because logind queues the recovery getty after the VT switch returns. Bring over the bounded getty readiness check from `36180c4b` and require the recovery VT and its login prompt before typing. After the recovery console closes, the test must wait for that specific TTY session ID to disappear before taking its baseline. It must then identify the graphical session by the expected user, seat, session class and graphical session type. Limit this change to the test. Preserve PAM rejection of wrong and empty credentials and the intentional recovery-console behavior.
 
 ## Alternatives rejected
 
@@ -29,7 +29,7 @@ The recovery TTY can outlive the console interaction. Taking the baseline during
 ## Verification
 
 1. Use the hosted `box-boot` failure on `b09e7cf9` as the baseline. Capture its operation and diagnostic. For the fallback, rerun the same check with only the scoped patch applied and both pins intact. For the upstream route, record the exact candidate revision containing the correction and run `box-boot` there. Require a successful box boot.
-2. Verify greetd independently on the exact candidate proposed for merge. Capture the recovery TTY session ID, confirm it disappears before the baseline, and record the user, seat, class and type of the graphical session that satisfies the assertion. Require the wrong-credential, empty-credential and intentional recovery cases to pass with production authentication unchanged.
+2. Verify greetd independently on the exact candidate proposed for merge. Capture the recovery TTY session ID, confirm it disappears before the baseline, and record the user, seat, class and type of the graphical session that satisfies the assertion. Reproduce the two timing failures from the hosted logs and verify the recovery prompt, wrong-credential, empty-credential and intentional recovery cases with production authentication unchanged.
 3. Before merging the nixpkgs update PR, attach the original failure evidence and final passing job results for both `box-boot` and greetd. Record the tested revision for each result so both final passes can be traced to the merge candidate.
 
 Implementation and test execution await plan approval.

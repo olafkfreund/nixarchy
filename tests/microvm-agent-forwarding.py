@@ -1,15 +1,17 @@
-"""Exercise the host endpoint helpers with private synthetic sockets."""
+"""Exercise both sides of forwarding with private synthetic sockets."""
 
 import asyncio
 import importlib.util
+import json
 import os
 import secrets
 import sys
 import socket
 import tempfile
 import unittest
+from contextlib import asynccontextmanager
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 
 path = Path(__file__).resolve().parents[1] / "pkgs/microvm-agent-forwarding.py"
@@ -102,6 +104,18 @@ class EndpointTests(unittest.TestCase):
             sock.__exit__.assert_called_once()
         reserved.listen.assert_not_called()
         chosen.listen.assert_called_once()
+
+    def test_guest_connects_to_host_cid(self):
+        async def run():
+            loop = asyncio.get_running_loop()
+            with patch.object(socket, "socket") as factory, patch.object(
+                loop, "sock_connect", new_callable=AsyncMock
+            ) as connect:
+                async with helper.host_connection(7011) as sock:
+                    factory.assert_called_once_with(socket.AF_VSOCK, socket.SOCK_STREAM)
+                    connect.assert_awaited_once_with(sock, (socket.VMADDR_CID_HOST, 7011))
+
+        asyncio.run(run())
 
     def test_selective_resolution_and_rollback(self):
         self.listen()
@@ -255,6 +269,127 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
                 async with helper.host_bridge(31, self.pins):
                     self.fail("published partial listener set")
         self.assert_released()
+
+
+class GuestTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.runtime = Path(directory.name)
+        self.record = self.runtime / "forwarding.json"
+        self.paths = {"ssh": self.runtime / "nixarchy-ssh-agent.sock",
+                      "gpg": self.runtime / "S.gpg-agent"}
+        self.ready = asyncio.Event()
+        self.stop = asyncio.Event()
+        self.secret = secrets.token_hex(32)
+        self.ports = {"ssh": 7011, "gpg": 7022}
+        self.peers = asyncio.Queue()
+        self.lookup = self.enterContext(patch.object(
+            helper.subprocess, "check_output", return_value=os.fsencode(self.paths["gpg"]) + b"\n"))
+        self.prepare = self.enterContext(patch.object(helper.subprocess, "run"))
+        self.enterContext(patch.object(helper, "host_connection", self.connect))
+
+    @asynccontextmanager
+    async def connect(self, port):
+        host, guest = socket.socketpair()
+        host.setblocking(False)
+        guest.setblocking(False)
+        self.addCleanup(host.close)
+        with guest:
+            self.peers.put_nowait((port, host))
+            yield guest
+
+    def serve(self):
+        return helper.guest_bridge(self.record, self.runtime, self.ready.set, self.stop)
+
+    async def test_absent(self):
+        with self.assertRaises(FileNotFoundError):
+            await self.serve()
+        self.assertEqual(list(self.runtime.iterdir()), [])
+        self.lookup.assert_not_called()
+        self.assertFalse(self.ready.is_set())
+
+    async def test_invalid(self):
+        record = {"secret": self.secret, "ports": self.ports}
+        values = [None, {}, [], dict(record, secret=None), dict(record, secret="bad"),
+                  dict(record, path="endpoint"), dict(record, ports={})]
+        for port in (True, -1, 0, 7000, 0xffffffff, "12", [], self.ports["ssh"]):
+            values.append(dict(record, ports=dict(self.ports, gpg=port)))
+        values.append(dict(record, ports={"other": 9}))
+        for data in [*(json.dumps(v) for v in values), "{", " " * 4097,
+                     json.dumps(record).replace('"ssh":', '"ssh": 3, "ssh":')]:
+            self.record.write_text(data)
+            with (
+                patch.object(socket, "socket", side_effect=AssertionError("bound before validation")),
+                self.assertRaises(ValueError),
+            ):
+                await self.serve()
+            self.assertFalse(self.ready.is_set())
+            self.assertEqual(list(self.runtime.iterdir()), [self.record])
+        self.assertTrue(self.peers.empty())
+        self.lookup.assert_not_called()
+
+    async def test_partial_bind(self):
+        self.record.write_text(json.dumps({"ports": self.ports, "secret": self.secret}))
+        self.paths["gpg"].touch()
+        with self.assertRaises(OSError):
+            await self.serve()
+        self.assertTrue(self.paths["gpg"].is_file())
+        self.assertFalse(self.paths["ssh"].exists())
+        self.assertFalse(self.ready.is_set())
+        self.assertTrue(self.peers.empty())
+
+    async def check_lanes(self, lanes):
+        ports = {lane: self.ports[lane] for lane in lanes}
+        self.record.write_text(json.dumps({"ports": ports, "secret": self.secret}))
+        loop = asyncio.get_running_loop()
+        async with asyncio.timeout(3), asyncio.TaskGroup() as group:
+            group.create_task(self.serve())
+            await self.ready.wait()
+            for lane, path in self.paths.items():
+                self.assertEqual(path.is_socket(), lane in lanes)
+                if lane in lanes:
+                    self.assertEqual(path.stat().st_uid, os.getuid())
+                    self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            mask = self.runtime / "systemd/user.control/gpg-agent.socket"
+            self.assertEqual(mask.is_symlink(), "gpg" in lanes)
+            if "gpg" in lanes:
+                self.assertEqual(os.readlink(mask), "/dev/null")
+                self.assertEqual(self.lookup.call_args.args[0][1:], ["--list-dirs", "agent-socket"])
+            else:
+                self.lookup.assert_not_called()
+                self.prepare.assert_not_called()
+            for lane, port in ports.items():
+                number, host = await self.peers.get()
+                self.assertEqual(number, port)
+                self.assertTrue(host.recv(1024) == f"NXREADY1 {lane} {self.secret}\n".encode())
+            for lane, port in ports.items():
+                with socket.socket(socket.AF_UNIX) as client:
+                    client.setblocking(False)
+                    await loop.sock_connect(client, str(self.paths[lane]))
+                    await loop.sock_sendall(client, b"request")
+                    client.shutdown(socket.SHUT_WR)
+                    number, host = await self.peers.get()
+                    self.assertEqual(number, port)
+                    data = bytearray()
+                    while chunk := await loop.sock_recv(host, 1024):
+                        data.extend(chunk)
+                    self.assertTrue(data == helper.auth_frame(lane, self.secret) + b"request")
+                    await loop.sock_sendall(host, b"reply")
+                    self.assertEqual(await loop.sock_recv(client, 5), b"reply")
+            self.stop.set()
+        for path in self.paths.values():
+            self.assertFalse(path.exists())
+        self.assertFalse(mask.is_symlink())
+
+    async def test_ssh(self):
+        await self.check_lanes(["ssh"])
+
+    async def test_gpg(self):
+        await self.check_lanes(["gpg"])
+
+    async def test_both(self):
+        await self.check_lanes(["ssh", "gpg"])
 
 
 if __name__ == "__main__":

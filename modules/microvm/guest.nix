@@ -17,6 +17,9 @@
   ...
 }:
 let
+  devUid = toString config.users.users.dev.uid;
+  devRuntime = "/run/user/${devUid}";
+  record = "/run/nixarchy-private/launch/forwarding.json";
   runnerArgs = pkgs.writeShellApplication {
     name = "nixarchy-microvm-args";
     runtimeInputs = [ pkgs.coreutils ];
@@ -99,6 +102,45 @@ in
     '';
   };
 
+  systemd.services.nixarchy-agent-forwarding = {
+    description = "Expose the requested signing agents to dev";
+    wantedBy = [ "multi-user.target" ];
+    requires = [
+      "nixarchy-launch-data.service"
+      "user-runtime-dir@${devUid}.service"
+    ];
+    after = [
+      "nixarchy-launch-data.service"
+      "user-runtime-dir@${devUid}.service"
+    ];
+    before = [
+      "user@${devUid}.service"
+      "serial-getty@ttyS0.service"
+      "display-manager.service"
+    ];
+    unitConfig.ConditionPathExists = record;
+    path = [ pkgs.gnupg ];
+    environment.XDG_RUNTIME_DIR = devRuntime;
+    serviceConfig = {
+      Type = "notify";
+      User = "dev";
+      LoadCredential = "forwarding.json:${record}";
+      UMask = "0077";
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = "read-only";
+      ReadWritePaths = [ devRuntime ];
+      ExecStart = "${pkgs.python3}/bin/python3 -I ${../../pkgs/microvm-agent-forwarding.py} guest";
+    };
+  };
+
+  environment.systemPackages = [ pkgs.gnupg ];
+  environment.extraInit = ''
+    if [ "$(${pkgs.coreutils}/bin/id -u)" = "${devUid}" ] && [ -S "${devRuntime}/nixarchy-ssh-agent.sock" ]; then
+      export SSH_AUTH_SOCK="${devRuntime}/nixarchy-ssh-agent.sock"
+    fi
+  '';
+
   # Serial autologin. microvm.nix's qemu runner attaches ttyS0 to the
   # terminal that started it by default (`qemu.serialConsole = true`,
   # lib/runners/qemu.nix), which is #221's "the console is the door, not
@@ -108,6 +150,7 @@ in
   services.getty.autologinUser = "dev";
 
   users.users.dev = {
+    uid = lib.mkDefault 1000;
     isNormalUser = true;
     extraGroups = [ "wheel" ];
     # No password at all -- not merely a blank one accepted at a prompt.

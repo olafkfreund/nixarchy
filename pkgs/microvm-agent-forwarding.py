@@ -1,12 +1,17 @@
-"""Per-launch host bridge for MicroVM signing-agent forwarding."""
+"""Per-launch host and guest bridges for MicroVM signing-agent forwarding."""
 
 import asyncio
 import hmac
+import json
 import os
+import re
 import secrets
+import signal
 import socket
 import stat
 import subprocess
+import sys
+from pathlib import Path
 from contextlib import ExitStack, asynccontextmanager, contextmanager
 
 
@@ -147,3 +152,129 @@ async def host_bridge(cid, pins):
             finally:
                 for task in tasks:
                     task.cancel()
+
+
+def read_record(path):
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate field")
+        return result
+
+    with path.open("rb") as source:
+        data = source.read(4097)
+    if len(data) > 4096:
+        raise ValueError("oversized forwarding record")
+    record = json.loads(data, object_pairs_hook=unique)
+    if not isinstance(record, dict) or record.keys() != {"ports", "secret"}:
+        raise ValueError("invalid forwarding record")
+    ports, secret = record["ports"], record["secret"]
+    if not isinstance(secret, str) or not re.fullmatch("[0-9a-f]{64}", secret):
+        raise ValueError("invalid forwarding credential")
+    if not isinstance(ports, dict) or not ports or ports.keys() - {"ssh", "gpg"}:
+        raise ValueError("invalid forwarding lanes")
+    if any(type(p) is not int or not 0 < p < 0xffffffff or p == 7000 for p in ports.values()):
+        raise ValueError("invalid forwarding port")
+    if len(set(ports.values())) != len(ports):
+        raise ValueError("duplicate forwarding port")
+    return record
+
+
+@asynccontextmanager
+async def host_connection(port):
+    with socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM) as sock:
+        sock.setblocking(False)
+        async with asyncio.timeout(AUTH_TIMEOUT):
+            await asyncio.get_running_loop().sock_connect(sock, (socket.VMADDR_CID_HOST, port))
+        yield sock
+
+
+async def guest_stream(client, port, frame):
+    try:
+        async with host_connection(port) as host:
+            await asyncio.get_running_loop().sock_sendall(host, frame)
+            async with asyncio.TaskGroup() as pumps:
+                pumps.create_task(relay(client, host))
+                pumps.create_task(relay(host, client))
+    except* OSError:
+        pass
+
+
+async def guest_lane(listener, port, frame):
+    loop = asyncio.get_running_loop()
+    async with asyncio.TaskGroup() as group:
+        clients = set()
+        while True:
+            await asyncio.sleep(0)
+            client, _ = await loop.sock_accept(listener)
+            if len(clients) >= 64:
+                client.close()
+                continue
+            task = group.create_task(guest_stream(client, port, frame))
+            clients.add(task)
+            task.add_done_callback(lambda done, sock=client: sock.close())
+            task.add_done_callback(clients.discard)
+
+
+def guest_gpg_path():
+    subprocess.run(["gpgconf", "--create-socketdir"], check=True, timeout=5)
+    path = subprocess.check_output(["gpgconf", "--list-dirs", "agent-socket"], timeout=5)
+    return Path(os.fsdecode(path.removesuffix(b"\n")))
+
+
+async def guest_bridge(record_path, runtime, ready, stop):
+    record = read_record(record_path)
+    ports, secret = record["ports"], record["secret"]
+    with ExitStack() as stack:
+        listeners = {}
+        for lane in ports:
+            path = runtime / "nixarchy-ssh-agent.sock" if lane == "ssh" else guest_gpg_path()
+            listener = stack.enter_context(socket.socket(socket.AF_UNIX, socket.SOCK_STREAM))
+            listener.bind(os.fspath(path))
+            stack.callback(path.unlink, missing_ok=True)
+            path.chmod(0o600)
+            listener.listen()
+            listener.setblocking(False)
+            listeners[lane] = listener
+
+        if "gpg" in ports:
+            # The user manager starts after READY and reads these runtime masks first.
+            masks = runtime / "systemd/user.control"
+            masks.mkdir(parents=True, exist_ok=True)
+            for unit in ("gpg-agent.service", "gpg-agent.socket", "gpg-agent-ssh.socket",
+                         "gpg-agent-extra.socket", "gpg-agent-browser.socket"):
+                mask = masks / unit
+                mask.symlink_to("/dev/null")
+                stack.callback(mask.unlink, missing_ok=True)
+
+        async with asyncio.TaskGroup() as group:
+            tasks = [group.create_task(guest_lane(listeners[lane], port, auth_frame(lane, secret)))
+                     for lane, port in ports.items()]
+            for lane, port in ports.items():
+                async with host_connection(port) as host:
+                    await asyncio.get_running_loop().sock_sendall(
+                        host, f"NXREADY1 {lane} {secret}\n".encode("ascii")
+                    )
+            ready()
+            await stop.wait()
+            for task in tasks:
+                task.cancel()
+
+
+async def guest_main():
+    def notify():
+        address = os.environ["NOTIFY_SOCKET"]
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+            sock.sendto(b"READY=1", address.replace("@", "\0", 1) if address.startswith("@") else address)
+
+    stop = asyncio.Event()
+    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop.set)
+    await guest_bridge(Path(os.environ["CREDENTIALS_DIRECTORY"]) / "forwarding.json",
+                       Path(os.environ["XDG_RUNTIME_DIR"]), notify, stop)
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["guest"]:
+    try:
+        asyncio.run(guest_main())
+    except Exception:
+        sys.exit("guest agent forwarding failed")

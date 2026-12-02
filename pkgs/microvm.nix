@@ -35,6 +35,7 @@
   runCommandLocal,
   coreutils,
   gnugrep,
+  gnupg,
   util-linux,
   jq,
   python3,
@@ -86,6 +87,9 @@ let
 in
 writeShellApplication {
   name = "nixarchy-vm";
+  passthru.agentForwarding = runCommandLocal "microvm-agent-forwarding.py" { } ''
+    substitute ${./microvm-agent-forwarding.py} "$out" --replace-fail '"gpgconf"' '"${gnupg}/bin/gpgconf"'
+  '';
   runtimeInputs = [
     coreutils
     gnugrep

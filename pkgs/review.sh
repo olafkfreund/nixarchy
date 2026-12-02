@@ -374,6 +374,20 @@ latest_tag() {
   printf '%s' "$tag"
 }
 
+app_row() {
+  local name=$1 file=$2 repo=$3 have latest
+  have=$(pinned_version "$file")
+  latest=$(latest_tag "$repo")
+  latest=${latest#v}
+  if [ -z "$latest" ]; then
+    finding "$name" "$have" "?" "cannot reach GitHub"
+  elif [ "$have" != "$latest" ]; then
+    finding "$name" "$have" "$latest" "bump $file"
+  else
+    ok "$name" "$have" "$latest"
+  fi
+}
+
 echo "${bold}Looking upstream${off}" >&2
 
 omarchy_pin=$(grep -oE 'github:basecamp/omarchy/[^"]+' flake.nix | head -1 | cut -d/ -f3)
@@ -417,16 +431,7 @@ fi
 
 while IFS=$'\t' read -r name file repo; do
   [ -n "$name" ] || continue
-  have=$(pinned_version "$file")
-  latest=$(latest_tag "$repo")
-  latest=${latest#v}
-  if [ -z "$latest" ]; then
-    finding "$name" "$have" "?" "cannot reach GitHub"
-  elif [ "$have" != "$latest" ]; then
-    finding "$name" "$have" "$latest" "bump $file"
-  else
-    ok "$name" "$have" "$latest"
-  fi
+  app_row "$name" "$file" "$repo"
 done <<<"$pins"
 
 # ------------------------------------------------------------- consistency --

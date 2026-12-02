@@ -171,6 +171,43 @@ and `/`, and contain no `..`. It may not be, sit inside, or contain `/nix`,
 `/etc`. A running VM has one `virtiofsd` per slot, all four, even when fewer
 folders are shared: the unused slots serve an empty folder.
 
+## Giving one disposable VM a credential
+
+After creating the VM, import a value under the environment variable name
+your workload expects. Choose one source per import. These examples all
+set the same name on a VM called `test-worktree`:
+
+```sh
+nixarchy vm secret import test-worktree API_TOKEN --stdin < /private/path/to/token
+nixarchy vm secret import test-worktree API_TOKEN --op 'op://Development/Test/token'
+nixarchy vm secret import test-worktree API_TOKEN --agenix /run/agenix/test-token
+nixarchy vm secret list test-worktree
+```
+
+Stdin preserves bytes through EOF, including trailing newlines and empty
+values. NUL is refused. The host administrator can grant provider access
+with `programs.nixarchy.services.microvm.secretProviders`. For 1Password,
+set `opExecutable` to the trusted CLI and list exact field references in
+`opFields` under the account that holds them. For agenix, set `agenixRoots`
+to the permitted runtime directories and give the caller read access to
+the specific file. Keep values out of the flake and ordinary shares.
+
+Launch with `nixarchy vm run test-worktree`. Inside the guest, `dev` can
+read the snapshot at `/run/nixarchy-secrets`. Run `nixarchy-secrets-shell`
+to start a shell with those values in its environment. For one workload,
+use `nixarchy-secrets-shell -c 'exec my-tool'`.
+
+Importing a replacement or running `nixarchy vm secret clear test-worktree`
+changes the next launch. The running guest keeps its read-only snapshot.
+If a prebuilt runner lacks the secrets mount, a configured VM needs a
+rebuilt runner before it can launch. Removing a stopped VM with
+`nixarchy vm rm test-worktree` deletes its private credential state.
+
+Use short-lived credentials scoped to the task. A workload can copy a
+credential, and sufficiently privileged guest processes can inspect its
+environment. Clearing the VM cannot revoke a copy. Revoke it at the
+provider if needed.
+
 ## Running an agent that cannot phone home
 
 The `agent` template exists for one job: running an AI coding agent — or any

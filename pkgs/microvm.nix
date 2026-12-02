@@ -780,6 +780,7 @@ writeShellApplication {
               console) operands='<name>' ;;
               set-template) operands='<name> <template> [--keep-volumes]' ;;
               stop|rm) operands='[--] <name>' ;;
+              secret) operands='import VM NAME (--stdin | --op FIELD | --agenix PATH) | list VM | clear VM' ;;
               *) operands= ;;
             esac
             if [ -n "$operands" ]; then
@@ -822,6 +823,10 @@ writeShellApplication {
                                        Refuses over existing volumes unless told
       nixarchy vm stop <name>         Ask a running VM to shut down
       nixarchy vm rm <name>           Delete a VM and its state
+      nixarchy vm secret import VM NAME (--stdin | --op FIELD | --agenix PATH)
+                                      Set a credential for the next launch
+      nixarchy vm secret list VM     List the VM's credential names
+      nixarchy vm secret clear VM    Clear credentials for the next launch
 
     A permanent, boot-time machine is a different thing:
       programs.nixarchy.services.microvm.machines.<name> in your own flake.

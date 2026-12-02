@@ -762,7 +762,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     systemctl() { echo systemctl >> "$cli_calls"; echo inactive; }
     flock() { echo flock >> "$cli_calls"; command flock "$@"; }
     export -f nix systemd-run dtach systemctl flock
-    for op in templates list create run console set-template stop rm; do
+    for op in templates list create run console set-template stop rm secret; do
       for flag in --help -h; do
         export XDG_STATE_HOME="$PWD/help-$op-$flag"
         : > "$cli_calls"

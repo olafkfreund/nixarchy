@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2057
 spec: spec/2026-12-02-2057-hyprland-launch-readiness.md
 coders:

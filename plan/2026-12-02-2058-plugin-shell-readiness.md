@@ -42,4 +42,4 @@ Revert the implementation change in `tests/plugin.nix` to restore the original l
 
 ## Deviations
 
-None.
+The lasting fixture seeds the legacy Game Vibes pin before the first guest starts. The disposable home also contains a matching legacy desktop entry, which prevents the real hook from repairing the pin. A fixture-only fragment moves that entry aside before dock-pins runs so the next fragment exercises the actual packaged repair and restart. The system desktop entry remains intact.

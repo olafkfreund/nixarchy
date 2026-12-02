@@ -34,6 +34,7 @@ inputs:
 {
   config,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -43,6 +44,88 @@ let
   # data/microvm-templates.nix's own bar is "exactly a NixOS module" -- so
   # resolving `template` to `.module` is the whole translation this needs.
   templates = import ../../data/microvm-templates.nix;
+
+  refusedShares = import ../../data/microvm-refused-shares.nix;
+  normalisePath =
+    path:
+    let
+      original = toString path;
+      normalised = toString (/. + builtins.unsafeDiscardStringContext original);
+    in
+    builtins.appendContext normalised (builtins.getContext original);
+  stateDir = normalisePath config.microvm.stateDir;
+  homes = map (user: normalisePath user.home) (
+    if svc.user == null then
+      builtins.filter (user: user.isNormalUser) (builtins.attrValues config.users.users)
+    else
+      [ config.users.users.${svc.user} ]
+  );
+  refusedShare = import ../../lib/microvm-refused-shares.nix {
+    inherit homes;
+    stateRoots = [ stateDir ];
+  };
+  reservedTags = [
+    "ro-store"
+    "hostdir"
+    "work0"
+    "work1"
+    "work2"
+    "work3"
+  ];
+  lowerMount = share: "/mnt/.share/${share.tag}";
+
+  checkShareSources =
+    shares:
+    let
+      realpath = lib.getExe' pkgs.coreutils "realpath";
+      protectedPaths =
+        refusedShares.absolute
+        ++ [ stateDir ]
+        ++ lib.concatMap (
+          home:
+          map (suffix: "${lib.removeSuffix "/" home}/${suffix}") (
+            builtins.filter (suffix: suffix != "") refusedShares.home
+          )
+        ) homes;
+    in
+    pkgs.writeShellScript "nixarchy-microvm-check-shares" ''
+      set -eu
+
+      fail() {
+        printf '%s\n' "$*" >&2
+        exit 1
+      }
+
+      resolve() {
+        IFS= read -r -d "" "$1" < <(${realpath} -z "$2" -- "$3")
+      }
+
+      homes=(${lib.escapeShellArgs homes})
+      protected=(${lib.escapeShellArgs protectedPaths})
+      for path in "''${homes[@]}"; do
+        resolve entry -m "$path" || fail "cannot resolve home: $path"
+        homes+=("$entry")
+      done
+      for path in "''${protected[@]}"; do
+        resolve entry -m "$path" || fail "cannot resolve protected path: $path"
+        protected+=("$entry")
+      done
+
+      for path in ${lib.escapeShellArgs (map (share: share.source) shares)}; do
+        resolve source -e "$path" && [ -d "$source" ] ||
+          fail "share source must be an existing directory: $path"
+        ${lib.optionalString (builtins.elem "" refusedShares.home) ''
+          for home in "''${homes[@]}"; do
+            [ "$source" != "$home" ] || fail "share source is a home directory: $source"
+          done
+        ''}
+        for entry in "''${protected[@]}"; do
+          if [[ $source == "$entry" || $source == "''${entry%/}/"* || $entry == "''${source%/}/"* ]]; then
+            fail "share source $source overlaps protected path $entry"
+          fi
+        done
+      done
+    '';
 
   wanted = cfg.enable && svc.enable;
 in
@@ -154,11 +237,16 @@ in
                     options = {
                       source = lib.mkOption {
                         type = lib.types.str;
-                        description = "Host path to share.";
+                        description = "Use an absolute host path. Paths inside the MicroVM state directory are refused.";
                       };
                       mountPoint = lib.mkOption {
-                        type = lib.types.str;
+                        type = lib.types.strMatching "/[A-Za-z0-9._/-]*";
                         description = "Where it appears inside the guest.";
+                      };
+                      readOnly = lib.mkOption {
+                        type = lib.types.bool;
+                        default = true;
+                        description = "Protect the host directory and keep guest writes in a temporary overlay.";
                       };
                       tag = lib.mkOption {
                         type = lib.types.str;
@@ -205,6 +293,42 @@ in
     }
 
     (lib.mkIf wanted {
+      assertions = lib.flatten (
+        lib.mapAttrsToList (
+          name: machine:
+          [
+            {
+              assertion = lib.allUnique (map (share: share.tag) machine.shares);
+              message = "MicroVM ${name}: share tags must be unique.";
+            }
+          ]
+          ++ lib.concatMap (
+            share:
+            let
+              source =
+                if lib.hasPrefix "/" share.source then share.source else "${stateDir}/${name}/${share.source}";
+              verdict = refusedShare (normalisePath source);
+            in
+            [
+              {
+                assertion = !verdict.refused;
+                message = "MicroVM ${name}: ${verdict.reason}";
+              }
+              {
+                assertion =
+                  builtins.match "[A-Za-z0-9_-]+" share.tag != null && !(builtins.elem share.tag reservedTags);
+                message = "MicroVM ${name}: invalid or reserved share tag ${share.tag}";
+              }
+            ]
+          ) machine.shares
+        ) svc.machines
+      );
+
+      systemd.services = lib.mapAttrs' (name: machine: {
+        name = "microvm-virtiofsd@${name}";
+        value.serviceConfig.ExecStartPre = checkShareSources machine.shares;
+      }) (lib.filterAttrs (_: machine: machine.shares != [ ]) svc.machines);
+
       users.users = lib.optionalAttrs (svc.user != null) {
         ${svc.user}.extraGroups = [ "kvm" ];
       };
@@ -260,7 +384,28 @@ in
             templates.${m.template}.module
             ../microvm/guest.nix
           ]
-          ++ m.modules;
+          ++ m.modules
+          ++ lib.optional (m.shares != [ ]) (
+            { utils, ... }:
+            let
+              mounts = map lowerMount m.shares;
+              mountUnits = map (path: "${utils.escapeSystemdPath path}.mount") mounts;
+            in
+            {
+              imports = [ ../microvm/work-mounts.nix ];
+              nixarchy.workMounts.manifest = "/etc/nixarchy/work";
+              environment.etc."nixarchy/work".text = lib.concatMapStrings (
+                share: "${lowerMount share} ${share.mountPoint} ${if share.readOnly then "ro" else "rw"}\n"
+              ) m.shares;
+              fileSystems = lib.genAttrs mounts (_: {
+                options = [ "nofail" ];
+              });
+              systemd.services.nixarchy-work-mounts = {
+                wants = mountUnits;
+                after = mountUnits;
+              };
+            }
+          );
 
           microvm = {
             # An explicit machine size wins over the template and a machine's
@@ -273,7 +418,11 @@ in
             # A list on both sides, so plain assignment merges rather than
             # replaces: modules/microvm/guest.nix's ro-store and hostdir
             # shares survive alongside whatever a machine adds here.
-            inherit (m) shares;
+            shares = map (share: {
+              inherit (share) source tag readOnly;
+              proto = "virtiofs";
+              mountPoint = lowerMount share;
+            }) m.shares;
             # SLiRP (modules/microvm/guest.nix's `type = "user"` interface)
             # forwards ports without any host network surgery -- upstream's
             # own option docs say so ("When using the SLiRP user networking

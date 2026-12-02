@@ -16,6 +16,7 @@
 {
   pkgs,
   lib,
+  reference,
   templates,
   nixarchyVm,
 }:
@@ -52,7 +53,63 @@ let
       dirtyRev = "${dirtyRev}-dirty";
     };
   };
+
+  permanentHost =
+    user: machines:
+    (reference.extendModules {
+      modules = [
+        {
+          users.users.alice.isNormalUser = true;
+          programs.nixarchy.services.microvm = {
+            enable = true;
+            inherit user machines;
+          };
+        }
+      ];
+    }).config;
+  machine = source: tag: {
+    template = "shell";
+    shares = [
+      {
+        inherit source tag;
+        mountPoint = "/srv/share";
+      }
+    ];
+  };
+  allowedHost = permanentHost "alice" { allowed = machine "/home/alice/src" "project"; };
+  allowedGuest = allowedHost.microvm.vms.allowed.config.config;
+  allowedShare = lib.findFirst (share: share.tag == "project") null allowedGuest.microvm.shares;
+  refusedHost = permanentHost null {
+    ssh = machine "/home/alice/.ssh" "project";
+    parent = machine "/home" "project";
+    state = machine "/var/lib/microvms/x" "project";
+    home = machine "/home/alice" "project";
+    reserved = machine "/srv/data" "work0";
+  };
+  failedAssertions =
+    cfg: map (item: item.message) (builtins.filter (item: !item.assertion) cfg.assertions);
+  refusedAssertions = failedAssertions refusedHost;
 in
+assert lib.assertMsg (failedAssertions allowedHost == [ ])
+  "permanent share inside the owner's home failed: ${lib.concatStringsSep "; " (failedAssertions allowedHost)}";
+assert lib.assertMsg (
+  allowedShare != null
+  && allowedShare.readOnly
+  && allowedShare.proto == "virtiofs"
+  && allowedShare.mountPoint == "/mnt/.share/project"
+) "permanent share needs a read-only virtiofs lower at /mnt/.share/project";
+assert lib.assertMsg (lib.all (
+  share: builtins.match "work[0-3]" share.tag == null
+) allowedGuest.microvm.shares) "permanent guest unexpectedly has a disposable work slot";
+assert lib.assertMsg
+  (lib.all (reason: lib.any (lib.hasInfix reason) refusedAssertions) [
+    "share source /home/alice/.ssh overlaps protected path /home/alice/.ssh"
+    "share source /home overlaps protected path /home/alice/.ssh"
+    "share source /var/lib/microvms/x overlaps protected path /var/lib/microvms"
+    "share source is a home directory: /home/alice"
+    "reserved: invalid or reserved share tag work0"
+  ])
+  "permanent share assertions did not report all refusals: ${lib.concatStringsSep "; " refusedAssertions}";
 pkgs.runCommand "nixarchy-microvm-template"
   {
     nativeBuildInputs = with pkgs; [
@@ -61,9 +118,10 @@ pkgs.runCommand "nixarchy-microvm-template"
       util-linux # flock, for the CLI half below
       bash
       jq # reads the guest's users-groups.json, for the uid cross-check below
-      python3Minimal # binds a unix socket for the console case (#762)
+      python3Minimal # console fixture and skill documentation coverage
       procps # pkill, to end a detached stub runner and its children
     ];
+    sandboxSkill = ../pkgs/omarchy/skills/microvm-sandbox/SKILL.md;
   }
   ''
     fail=0
@@ -93,6 +151,16 @@ pkgs.runCommand "nixarchy-microvm-template"
           echo "${name}: $variant/share/microvm/hypervisor is '$hv', not qemu" >&2
           fail=1
         fi
+      done
+
+      for variant in "$kvm" "$tcg"; do
+        for slot in work0 work1 work2 work3; do
+          socket="$variant/share/microvm/virtiofs/$slot/socket"
+          if [ "$(cat "$socket" 2>/dev/null)" != "$slot.sock" ]; then
+            echo "${name}: $socket must name $slot.sock" >&2
+            fail=1
+          fi
+        done
       done
 
       # No store disk on the command line, and mount_tag=ro-store IS present.
@@ -681,6 +749,226 @@ pkgs.runCommand "nixarchy-microvm-template"
     vm=${nixarchyVm}/bin/nixarchy-vm
     vmdir=$XDG_STATE_HOME/nixarchy/microvm
 
+    echo "== nixarchy vm: leading subcommand help =="
+    export cli_calls=$PWD/cli-runtime.log
+    nix() { echo nix >> "$cli_calls"; return 99; }
+    systemd-run() { echo systemd-run >> "$cli_calls"; return 99; }
+    dtach() { echo dtach >> "$cli_calls"; return 99; }
+    systemctl() { echo systemctl >> "$cli_calls"; echo inactive; }
+    flock() { echo flock >> "$cli_calls"; command flock "$@"; }
+    export -f nix systemd-run dtach systemctl flock
+    for op in templates list create run console set-template stop rm; do
+      for flag in --help -h; do
+        export XDG_STATE_HOME="$PWD/help-$op-$flag"
+        : > "$cli_calls"
+        if ! "$vm" "$op" "$flag" > cli.log 2>&1 ||
+          ! grep -q "^usage: nixarchy vm $op " cli.log ||
+          [ -e "$XDG_STATE_HOME" ] || [ -s "$cli_calls" ]; then
+          echo "CLI help: '$op $flag' did not print usage successfully without side effects" >&2
+          cat cli.log "$cli_calls" >&2
+          fail=1
+        fi
+      done
+    done
+
+    expect_name_error() {
+      if "$vm" "$@" > cli.log 2>&1 ||
+        ! grep -qF 'begin with an ASCII letter' cli.log ||
+        ! grep -qF "ASCII letters, digits, '-' or '_'" cli.log; then
+        printf 'CLI name validation: expected a name error for %s\n' "$*" >&2
+        cat cli.log >&2
+        fail=1
+      fi
+    }
+
+    echo "== nixarchy vm: name validation and operand delimiters =="
+    export XDG_STATE_HOME="$PWD/invalid-name-state"
+    mkdir -p "$XDG_STATE_HOME/nixarchy/microvm"
+    for name in -invalid 2invalid ../invalid; do
+      expect_name_error create "$name"
+      if [ -e "$XDG_STATE_HOME/nixarchy/microvm/$name" ]; then
+        echo "CLI name validation: create wrote a directory for '$name'" >&2
+        fail=1
+      fi
+    done
+
+    export XDG_STATE_HOME="$PWD/delimiter-state"
+    delimiter_dir="$XDG_STATE_HOME/nixarchy/microvm"
+    if ! "$vm" create -- Delimited_1 > cli.log 2>&1 ||
+      [ "$(cat "$delimiter_dir/Delimited_1/template" 2>/dev/null || true)" != shell ]; then
+      echo "CLI delimiter: 'create -- NAME' did not create the default shell guest" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+    if "$vm" create -- surplus --template persistent > cli.log 2>&1 ||
+      [ -e "$delimiter_dir/surplus" ]; then
+      echo "CLI delimiter: create accepted surplus operands after '--'" >&2
+      fail=1
+    fi
+    if ! "$vm" create swap --template persistent > cli.log 2>&1 ||
+      [ "$(cat "$delimiter_dir/swap/template" 2>/dev/null || true)" != persistent ]; then
+      echo "CLI options: 'create NAME --template persistent' did not select persistent" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+    if ! "$vm" set-template -- swap shell > cli.log 2>&1 ||
+      [ "$(cat "$delimiter_dir/swap/template" 2>/dev/null || true)" != shell ]; then
+      echo "CLI delimiter: 'set-template -- NAME TEMPLATE' did not use the template operand" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+    before=$(cat "$delimiter_dir/swap/template" 2>/dev/null || true)
+    if "$vm" set-template -- swap podman --keep-volumes > cli.log 2>&1 ||
+      [ "$(cat "$delimiter_dir/swap/template" 2>/dev/null || true)" != "$before" ]; then
+      echo "CLI delimiter: set-template accepted surplus operands after '--' or changed the template" >&2
+      fail=1
+    fi
+
+    echo "== nixarchy vm: explicit legacy cleanup =="
+    export XDG_STATE_HOME="$PWD/legacy-name-state"
+    legacy_root="$XDG_STATE_HOME/nixarchy/microvm"
+    legacy_dir="$legacy_root/-legacy"
+    seed_legacy() {
+      mkdir -p "$1/current/bin"
+      printf 'shell\n' > "$1/template"
+      cat > "$1/current/bin/microvm-shutdown" <<'SHUTDOWN'
+    #!${pkgs.bash}/bin/bash
+    printf 'shutdown %s\n' "$PWD" >> "$cli_calls"
+    SHUTDOWN
+      cat > "$1/current/bin/microvm-run" <<'PREBUILT'
+    #!${pkgs.bash}/bin/bash
+    printf 'runner %s\n' "$PWD" >> "$cli_calls"
+    PREBUILT
+      chmod +x "$1/current/bin/"*
+    }
+    seed_legacy "$legacy_dir"
+    seed_legacy "$legacy_root/--help"
+    mkdir -p "$legacy_root/neighbor"
+
+    # #2036: an existing old-rule VM is told how to remove it; anything else
+    # keeps the generic message, word for word.
+    generic="nixarchy-vm: name must begin with an ASCII letter and contain only ASCII letters, digits, '-' or '_'."
+    seed_legacy "$legacy_root/9old"
+    seed_legacy "$legacy_root/_old"
+    : > "$legacy_root/_old/home.img"
+    for op in rm run; do
+      status=0
+      "$vm" "$op" 9old > old.out 2> old.err || status=$?
+      if [ "$status" -ne 1 ] || [ "$(head -1 old.err)" != "$generic" ] ||
+        ! grep -qF 'named under the old rule' old.err ||
+        ! grep -qF "'nixarchy vm rm -- 9old' removes it" old.err ||
+        grep -qF 'It has volumes' old.err || [ ! -d "$legacy_root/9old" ]; then
+        echo "CLI old names: '$op 9old' did not explain the old rule (status $status)" >&2
+        cat old.err >&2
+        fail=1
+      fi
+    done
+    status=0
+    "$vm" rm _old > old.out 2> old.err || status=$?
+    if [ "$status" -ne 1 ] ||
+      ! grep -Fxq "  It has volumes (home.img): 'rm' deletes them, so copy out what you need first." old.err; then
+      echo "CLI old names: 'rm _old' did not warn about its volume (status $status)" >&2
+      cat old.err >&2
+      fail=1
+    fi
+    for n in 9old _old; do
+      if ! "$vm" rm -- "$n" > old.out 2> old.err || [ -e "$legacy_root/$n" ]; then
+        echo "CLI old names: 'rm -- $n' did not remove it" >&2
+        cat old.err >&2
+        fail=1
+      fi
+    done
+    for n in 7missing . ..; do
+      status=0
+      "$vm" rm "$n" > old.out 2> old.err || status=$?
+      printf '%s\n' "$generic" > old.want
+      if [ "$status" -ne 1 ] || ! cmp -s old.want old.err; then
+        echo "CLI old names: 'rm $n' changed the generic message (status $status)" >&2
+        cat old.err >&2
+        fail=1
+      fi
+    done
+    : > "$cli_calls"
+    expect_name_error stop -legacy
+    expect_name_error rm -legacy
+    if [ ! -d "$legacy_dir" ] || [ -s "$cli_calls" ]; then
+      echo "CLI legacy cleanup: implicit stop or removal touched the guest" >&2
+      fail=1
+      seed_legacy "$legacy_dir"
+    fi
+
+    : > "$cli_calls"
+    expect_name_error create -- -legacy
+    expect_name_error run -- -legacy
+    expect_name_error run --detach -- -legacy
+    expect_name_error run --prebuilt -- -legacy
+    expect_name_error console -- -legacy
+    expect_name_error set-template -- -legacy persistent
+    expect_name_error run -- --detach
+    expect_name_error run --detach --help
+    expect_name_error run --prebuilt -h
+    if [ -s "$cli_calls" ]; then
+      echo "CLI name validation: a rejected name reached a runtime command" >&2
+      cat "$cli_calls" >&2
+      fail=1
+    fi
+
+    exec 7>"$legacy_dir/.lock"
+    if ! command flock -n 7; then
+      echo "CLI legacy cleanup: could not hold the fixture guest's lock" >&2
+      fail=1
+    fi
+    if "$vm" rm -- -legacy 7>&- > cli.log 2>&1 ||
+      ! grep -qF 'already running' cli.log || [ ! -d "$legacy_dir" ]; then
+      echo "CLI legacy cleanup: explicit removal did not honor the guest lock" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+    if ! "$vm" stop -- -legacy 7>&- > cli.log 2>&1 ||
+      ! grep -qxF "shutdown $legacy_dir" "$cli_calls"; then
+      echo "CLI legacy cleanup: explicit stop did not reach the guest's current shutdown command" >&2
+      cat cli.log "$cli_calls" >&2
+      fail=1
+    fi
+    exec 7>&-
+    if ! "$vm" rm -- -legacy > cli.log 2>&1 || [ -e "$legacy_dir" ] ||
+      [ ! -d "$legacy_root/--help" ] || [ ! -d "$legacy_root/neighbor" ]; then
+      echo "CLI legacy cleanup: explicit removal did not delete only the selected guest" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+    if ! "$vm" stop -- --help > cli.log 2>&1 ||
+      ! grep -qxF "shutdown $legacy_root/--help" "$cli_calls"; then
+      echo "CLI legacy cleanup: explicit stop did not treat --help as a literal name" >&2
+      cat cli.log "$cli_calls" >&2
+      fail=1
+    fi
+    if ! "$vm" rm -- --help > cli.log 2>&1 ||
+      [ -e "$legacy_root/--help" ] || [ ! -d "$legacy_root/neighbor" ]; then
+      echo "CLI legacy cleanup: explicit removal did not remove the literal --help guest" >&2
+      cat cli.log >&2
+      fail=1
+    fi
+
+    echo "== nixarchy vm: invalid escaped paths =="
+    export XDG_STATE_HOME="$PWD/invalid-escaped-state"
+    mkdir -p "$XDG_STATE_HOME/nixarchy/"{microvm,neighbor}
+    : > "$cli_calls"
+    for op in stop rm; do
+      for name in . .. ../neighbor 'bad/name' "" 'bad+name'; do
+        expect_name_error "$op" -- "$name"
+      done
+    done
+    if [ ! -d "$XDG_STATE_HOME/nixarchy/microvm" ] ||
+      [ ! -d "$XDG_STATE_HOME/nixarchy/neighbor" ] || [ -s "$cli_calls" ]; then
+      echo "CLI escaped paths: a rejected name touched fixture state or reached a runtime command" >&2
+      cat "$cli_calls" >&2
+      fail=1
+    fi
+    unset -f nix systemd-run dtach systemctl flock
+    unset cli_calls
+    export XDG_STATE_HOME=$HOME/.local/state
+
     # (a) No VMs is an empty array, not the text line.
     got=$($vm list --json 2>&1 || true)
     if ! printf '%s' "$got" | jq -e 'type == "array" and length == 0' > /dev/null 2>&1; then
@@ -688,11 +976,11 @@ pkgs.runCommand "nixarchy-microvm-template"
       fail=1
     fi
 
-    # (b) Exactly the four keys, and running follows the lock.
+    # (b) Exactly these keys (shares added by #2024; fields are only ever added), and running follows the lock.
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
-    if [ "$keys" != '["dir","name","running","template"]' ]; then
-      echo "(b) 'list --json' keys are $keys, not dir, name, running, template" >&2
+    if [ "$keys" != '["dir","name","running","shares","template"]' ]; then
+      echo "(b) 'list --json' must report dir, name, running, shares and template (got $keys)" >&2
       fail=1
     fi
     if [ "$($vm list --json 2>/dev/null | jq -r '.[0].running' 2>/dev/null)" != false ]; then
@@ -897,6 +1185,57 @@ pkgs.runCommand "nixarchy-microvm-template"
       { echo "(h) vmConsole pattern no longer matches 'nixarchy vm help'" >&2; fail=1; }
     grep -qE '\bset-template\b' <<<"$help" ||
       { echo "(h) vmSetTemplate pattern no longer matches 'nixarchy vm help'" >&2; fail=1; }
+
+    python3 - "$vm" "$sandboxSkill" "$help" <<'PY' || fail=1
+    import re
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    vm, skill_path, help_text = sys.argv[1:]
+    commands = sorted(set(re.findall(
+        r"^[ \t]+nixarchy vm ([a-z][a-z0-9-]*)(?=[ \t]|$)", help_text, re.M
+    )))
+    if not commands:
+        sys.exit("(h) nixarchy vm help listed no commands for microvm-sandbox")
+
+    # Only fenced blocks and inline code can document a command or flag.
+    code = re.finditer(
+        r"^ {0,3}(?P<fence>`{3,}|~{3,})[^\n]*\n(?P<block>.*?)^ {0,3}(?P=fence)[ \t]*$"
+        r"|(?<!`)(?P<ticks>`+)(?!`)(?P<span>.+?)(?<!`)(?P=ticks)(?!`)",
+        Path(skill_path).read_text(encoding="utf-8"),
+        re.M | re.S,
+    )
+    examples = "\n".join(match["block"] or match["span"] or "" for match in code)
+    documented_commands = set(re.findall(
+        r"(?<![^\s(;|&])nixarchy[ \t]+vm[ \t]+([a-z][a-z0-9-]*)(?=[\s);|&]|$)", examples
+    ))
+    token_separator = r"[\s\[\]()|;&=]+"
+    flag_pattern = r"--(?:[a-zA-Z0-9][\w-]*)?|-[a-zA-Z0-9]"
+    documented_tokens = set(re.split(token_separator, examples))
+
+    errors = []
+    for command in commands:
+        if command not in documented_commands:
+            errors.append(f"microvm-sandbox is missing a code example for 'nixarchy vm {command}'")
+
+        subhelp = subprocess.check_output([vm, command, "--help"], text=True)
+        usage = re.search(rf"^usage: nixarchy vm {command}(?:[ \t]+(.*))?$", subhelp, re.M)
+        if usage is None:
+            errors.append(f"'nixarchy vm {command} --help' did not print subcommand usage")
+            continue
+        usage_tokens = set(re.split(token_separator, usage[1] or ""))
+        if "--" in usage_tokens and not re.search(
+            rf"nixarchy[ \t]+vm[ \t]+{command}[ \t]+--(?=[ \t]|$)", examples
+        ):
+            errors.append(f"microvm-sandbox is missing a legacy 'nixarchy vm {command} --' example")
+        for token in sorted(usage_tokens - documented_tokens - {"--"}):
+            if re.fullmatch(flag_pattern, token):
+                errors.append(f"microvm-sandbox is missing flag '{token}' in code for 'nixarchy vm {command}'")
+
+    if errors:
+        sys.exit("\n".join(f"(h) {error}" for error in errors))
+    PY
 
     bash ${./microvm-mutations.sh} ${nixarchyVm}/bin/nixarchy-vm
 

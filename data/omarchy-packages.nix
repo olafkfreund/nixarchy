@@ -198,6 +198,10 @@
   "localsend" = {
     nix = "localsend";
   };
+  "maplemono-nf-cn-basic" = {
+    edge = "only";
+    skip = "Simplified Chinese monospace font installed by Arch's base list; NixOS retains its declarative font selection through fonts.packages.";
+  };
   "man-db" = {
     nix = "man-db";
   };
@@ -611,6 +615,11 @@
     skip = "Intel T2 Mac hardware; not targeted.";
   };
   "asahi-bless" = {
+    retired = true;
+    skip = "Apple Silicon hardware; this port targets x86_64.";
+  };
+  "aurora-bless" = {
+    edge = "only";
     skip = "Apple Silicon hardware; this port targets x86_64.";
   };
   "ath12k-board-fallback" = {

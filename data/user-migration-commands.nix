@@ -123,4 +123,19 @@
     follow = false;
     reason = "GNUPGHOME is a temporary mktemp directory used to refresh /etc/pacman.d/gnupg";
   };
+  "omarchy-install-chromium-system-title-bar" = {
+    edge = "only";
+    follow = true;
+    reason = "writes the system title bar choice into Chromium-family Preferences under ~/.config, for profiles that never chose (#1985)";
+  };
+  "omarchy-provision-next-boot" = {
+    edge = "only";
+    follow = true;
+    reason = "queues and runs Omarchy commands for the next login under ~/.local/state/omarchy/next-boot (#1985)";
+  };
+  "omarchy-theme-set-keyboard-razer" = {
+    edge = "only";
+    follow = false;
+    reason = "reads the theme's keyboard color and writes Razer sysfs files only, no user files (#1985)";
+  };
 }

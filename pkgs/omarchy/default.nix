@@ -143,6 +143,10 @@ let
   hasExitCover = lib.hasInfix "cover_shown" (builtins.readFile "${src}/bin/omarchy-system");
   hasBrowserPrewarm = builtins.pathExists "${src}/default/systemd/user/omarchy-browser-prewarm.service";
   hasClaudeExtensionGrant = builtins.pathExists "${src}/etc/sudoers.d/omarchy-chromium-claude";
+  # Quattro 885482a restarts the browser after 1Password; 4.6.0-rc2 has prewarm but not this.
+  hasOnePasswordRestart = lib.hasInfix "load the 1Password extension" (
+    builtins.readFile "${src}/bin/omarchy-install-service-1password"
+  );
   hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
   # Derived from the pinned source, so one line holds under both Omarchy pins
   # (v4.5.0 ships Evince and no qtengine). `src` is a flake input path: no IFD.
@@ -2363,7 +2367,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           '  # Proceed as soon as apps exit, with a bound for unresponsive windows. The' \
           '  # hidden browser outlives its windows, so it is stopped alongside them.')" \
         '  # Proceed as soon as apps exit, with a bound for unresponsive windows.'
-      substituteInPlace "$tree/bin/omarchy-install-service-1password" \
+    ''
+    + lib.optionalString (hasBrowserPrewarm && hasOnePasswordRestart) ''
+      substituteInPlace "$out/share/omarchy/bin/omarchy-install-service-1password" \
         --replace-fail "$(printf '%s\n' \
           '# The browser only picks up the extension when it starts.' \
           'if ! omarchy-runs-browser; then' \
@@ -2371,6 +2377,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           'elif gum confirm "Restart your browser now to load the 1Password extension?"; then' \
           '  omarchy-restart-browser --force && exit 0' \
           'fi' "" 'echo "Restart your browser to load the extension."')" ""
+    ''
+    + lib.optionalString hasBrowserPrewarm ''
+      tree=$out/share/omarchy
       printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why browser prewarming is disabled' \
         '# omarchy:args=[--quiet|--force]' \
         'echo "Browser prewarming is disabled on NixOS." >&2' \

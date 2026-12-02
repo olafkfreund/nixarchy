@@ -99,8 +99,8 @@ assert lib.assertMsg (
   && allowedShare.mountPoint == "/mnt/.share/project"
 ) "permanent share needs a read-only virtiofs lower at /mnt/.share/project";
 assert lib.assertMsg (lib.all (
-  share: builtins.match "work[0-3]" share.tag == null
-) allowedGuest.microvm.shares) "permanent guest unexpectedly has a disposable work slot";
+  share: builtins.match "work[0-3]|secrets" share.tag == null
+) allowedGuest.microvm.shares) "permanent guest unexpectedly has a disposable export";
 assert lib.assertMsg
   (lib.all (reason: lib.any (lib.hasInfix reason) refusedAssertions) [
     "share source /home/alice/.ssh overlaps protected path /home/alice/.ssh"
@@ -154,7 +154,7 @@ pkgs.runCommand "nixarchy-microvm-template"
       done
 
       for variant in "$kvm" "$tcg"; do
-        for slot in work0 work1 work2 work3; do
+        for slot in work0 work1 work2 work3 secrets; do
           socket="$variant/share/microvm/virtiofs/$slot/socket"
           if [ "$(cat "$socket" 2>/dev/null)" != "$slot.sock" ]; then
             echo "${name}: $socket must name $slot.sock" >&2
@@ -215,6 +215,11 @@ pkgs.runCommand "nixarchy-microvm-template"
       # looks like a -tcg build that quietly diverged into a second guest.
       kvmSys=$(readlink -f "$kvm/share/microvm/system")
       tcgSys=$(readlink -f "$tcg/share/microvm/system")
+      if [ ! -x "$kvmSys/sw/bin/nixarchy-secrets-shell" ] ||
+         ! grep -Eq '^secrets[[:space:]]+/run/nixarchy-secrets[[:space:]]+virtiofs[[:space:]]+([^[:space:]]+,)?ro(,|[[:space:]])' "$kvmSys/etc/fstab"; then
+        echo "${name}: missing secrets shell or direct read-only secrets mount" >&2
+        fail=1
+      fi
       if [ "$kvmSys" != "$tcgSys" ]; then
         echo "${name}: KVM and -tcg runners do not share one guest system:" >&2
         echo "  kvm: $kvmSys" >&2

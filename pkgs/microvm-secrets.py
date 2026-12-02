@@ -11,7 +11,8 @@ import signal
 import stat
 import subprocess
 import sys
-from contextlib import ExitStack, contextmanager
+import time
+from contextlib import ExitStack, contextmanager, suppress
 from pathlib import Path
 
 DIRECTORY = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY
@@ -47,6 +48,33 @@ def state_directory(stack, path):
                 "unsafe state ancestor")
     check_directory(fd)
     return fd
+
+
+def unmapped_process_root(info):
+    # A user namespace can expose its fixed process root with an overflow owner.
+    overflow = int(Path("/proc/sys/kernel/overflowuid").read_text())
+    if info.st_uid != overflow or info.st_mode & 0o022:
+        return False
+    uid_map = Path("/proc/self/uid_map").read_text().splitlines()
+    return bool(uid_map) and all(not start <= overflow < start + count
+                                 for start, _, count in (map(int, line.split()) for line in uid_map))
+
+
+def verify_export_path(path):
+    # virtiofsd reopens the root after namespace setup. A second UID must
+    # not be able to replace any component between this check and that open.
+    with ExitStack() as stack:
+        fd = opened(stack, "/", DIRECTORY)
+        for index, part in enumerate(Path(path).parts[1:]):
+            parent = os.fstat(fd)
+            trusted_owner = parent.st_uid in (0, UID) or (index == 0 and unmapped_process_root(parent))
+            require(trusted_owner and
+                    (not parent.st_mode & 0o022 or parent.st_mode & stat.S_ISVTX),
+                    "substitutable share ancestor")
+            fd = opened(stack, part, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW, fd)
+            if parent.st_mode & 0o022:
+                require(os.fstat(fd).st_uid in (0, UID), "substitutable share directory")
+        require(os.path.samestat(os.fstat(fd), os.fstat(8)), "share identity changed")
 
 
 def check_directory(fd, private=False):
@@ -240,6 +268,218 @@ def publish(vm, storage, key, verify, *selection):
             pass
 
 
+# A cross-boot marker distinguishes an interrupted exporter supervisor from a
+# completed one. In the former case even an unexpectedly dropped FD is safe.
+EXPORTING = "exporting"
+SNAPSHOT = "identity"
+EXPORT = "export"
+
+
+def boot_id():
+    return Path("/proc/sys/kernel/random/boot_id").read_bytes().strip()
+
+
+def snapshot_inode(fd):
+    info = os.fstat(fd)
+    return f"{info.st_dev}:{info.st_ino}"
+
+
+def read_marker(control, name):
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=control)
+    except FileNotFoundError:
+        return None
+    with os.fdopen(fd, "rb") as stream:
+        regular(os.fstat(fd))
+        return stream.read(256)
+
+
+def clear_marker(control, name):
+    with suppress(FileNotFoundError):
+        os.unlink(name, dir_fd=control)
+
+
+def write_marker(control, name, value):
+    pending = f".{name}"
+    fd = os.open(pending, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=control)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(value)
+        os.replace(pending, name, src_dir_fd=control, dst_dir_fd=control)
+    finally:
+        clear_marker(control, pending)
+
+
+def snapshot_generation(control, snap, name):
+    marker = read_marker(control, SNAPSHOT)
+    if marker is None:
+        return None
+    prefix = f"{name}:{snapshot_inode(snap)}:".encode()
+    require(marker.startswith(prefix) and re.fullmatch(rb"[0-9a-f]{32}", marker[len(prefix):]),
+            "snapshot identity changed")
+    return marker.decode("ascii").split(":", 1)[1]
+
+
+def reclaim(stack, root, name, expected=None):
+    try:
+        control = directory(stack, root, name)
+    except FileNotFoundError:
+        return
+    try:
+        snap = directory(stack, control, EXPORT)
+    except FileNotFoundError:
+        require(not os.listdir(control), "snapshot export is missing")
+        still_named(root, name, control)
+        os.rmdir(name, dir_fd=root)
+        return
+    generation = snapshot_generation(control, snap, name)
+    if expected is not None and expected != generation:
+        return
+    try:
+        fcntl.flock(snap, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise ValueError("snapshot export is busy") from None
+    if generation is None:
+        require(not os.listdir(snap), "unidentified snapshot contents")
+    marker = read_marker(control, EXPORTING)
+    if marker is not None:
+        # A verified exporter inherited the kernel lock until its last holder exited.
+        require(marker == boot_id() + b":verified" or marker.split(b":")[0] != boot_id(),
+                "snapshot teardown unverified or busy")
+    still_named(root, name, control)
+    still_named(control, EXPORT, snap)
+    for entry in names(snap):
+        os.unlink(entry, dir_fd=snap)
+    for key in (EXPORTING, SNAPSHOT):
+        clear_marker(control, key)
+        clear_marker(control, f".{key}")
+    still_named(control, EXPORT, snap)
+    os.rmdir(EXPORT, dir_fd=control)
+    still_named(root, name, control)
+    os.rmdir(name, dir_fd=root)
+
+
+def export_snapshot(path, identity, executable, *args):
+    import ctypes  # The provider helper also loads this file under minimal Python.
+
+    # FD 7 is a new open description of the snapshot. The supervisor keeps
+    # an unlocked descriptor to clear the marker only after its last child.
+    with ExitStack() as stack:
+        export = Path(path)
+        require(export.name == EXPORT and export.parent.parent.name == ".snapshots", "invalid snapshot parent")
+        state = state_directory(stack, str(export.parent.parent.parent))
+        root = directory(stack, state, ".snapshots")
+        control = directory(stack, root, export.parent.name)
+        snap = directory(stack, control, EXPORT)
+        require(snapshot_generation(control, snap, export.parent.name) == identity and
+                os.path.samestat(os.fstat(snap), os.fstat(7)), "snapshot identity changed")
+        fcntl.flock(7, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        libc = ctypes.CDLL(None, use_errno=True)
+        require(libc.prctl(36, 1, 0, 0, 0) == 0, "cannot supervise exporter descendants")
+        stopping = False
+
+        def stop(_sig, _frame):
+            nonlocal stopping
+            stopping = True
+
+        signal.signal(signal.SIGTERM, stop)
+        signal.signal(signal.SIGINT, stop)
+        require(read_marker(control, EXPORTING) is None, "snapshot export already marked")
+        write_marker(control, EXPORTING, boot_id())
+        try:
+            child = subprocess.Popen([executable, *args], pass_fds=(7,))
+        except OSError:
+            clear_marker(control, EXPORTING)
+            raise
+
+        def reap_exporter():
+            nonlocal stopping
+            # Reap the namespace worker as well if its original parent exits.
+            while True:
+                try:
+                    pid, status = os.waitpid(-1, os.WNOHANG)
+                except ChildProcessError:
+                    return
+                if pid == child.pid:
+                    child.returncode = os.waitstatus_to_exitcode(status)
+                    stopping = True
+                if stopping:
+                    children = Path("/proc/thread-self/children").read_text().split()
+                    for descendant in children:
+                        with suppress(ProcessLookupError):
+                            os.kill(int(descendant), signal.SIGKILL)
+                if pid == 0:
+                    time.sleep(0.05)
+
+        try:
+            os.close(7)
+            write_marker(control, EXPORTING, boot_id() + b":ready")
+            reap_exporter()
+        finally:
+            stopping = True
+            reap_exporter()
+            clear_marker(control, EXPORTING)
+
+
+def snapshot_operation(stack, state, op, name, storage, args, verify):
+    root = directory(stack, state, ".snapshots", create=True)
+    if op == "leased":
+        control = directory(stack, root, name)
+        snap = directory(stack, control, EXPORT)
+        require(snapshot_generation(control, snap, name) == args[0], "snapshot identity changed")
+        boot = boot_id()
+        # The daemon can bind its socket before the supervisor closes its lease FD.
+        for _ in range(50):
+            marker = read_marker(control, EXPORTING)
+            if marker == boot + b":ready":
+                break
+            require(marker == boot, "exporter supervision missing")
+            time.sleep(0.1)
+        else:
+            raise ValueError("exporter supervision did not become ready")
+        try:
+            fcntl.flock(snap, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            write_marker(control, EXPORTING, boot + b":verified")
+            return
+        raise ValueError("exporter did not retain snapshot lease")
+    reclaim(stack, root, name, expected=args[0] if op == "finish" else None)
+    if op != "prepare":
+        return
+    entries = names(storage) if storage is not None else []
+    if args == ("legacy",):
+        require(not entries, "runner lacks the secrets export; rebuild the disposable runner")
+        verify()
+        return
+    # Lifecycle metadata stays beside the exported files on ordinary filesystems.
+    os.mkdir(name, 0o700, dir_fd=root)
+    control = directory(stack, root, name)
+    snap = directory(stack, control, EXPORT, create=True)
+    generation = f"{snapshot_inode(snap)}:{secrets.token_hex(16)}"
+    try:
+        write_marker(control, SNAPSHOT, f"{name}:{generation}".encode())
+    except OSError:
+        reclaim(stack, root, name)
+        raise
+    try:
+        for entry in entries:
+            with ExitStack() as files:
+                src = opened(files, entry, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, storage)
+                regular(os.fstat(src))
+                dst = opened(files, entry, os.O_WRONLY | os.O_CREAT | os.O_EXCL, snap)
+                with os.fdopen(src, "rb", closefd=False) as inp, os.fdopen(dst, "wb", closefd=False) as out:
+                    shutil.copyfileobj(inp, out)
+                still_named(storage, entry, src)
+        verify()
+        still_named(state, ".snapshots", root)
+        still_named(root, name, control)
+        still_named(control, EXPORT, snap)
+        print(generation)
+    except BaseException:
+        reclaim(stack, root, name, expected=generation)
+        raise
+
+
 def transaction(stack, path, op, name, *args):
     require(re.fullmatch(r"[A-Za-z0-9_-]+", name), "invalid VM name")
     if op == "import":
@@ -247,11 +487,25 @@ def transaction(stack, path, op, name, *args):
                 (len(args) == 3 and args[1] in ("--op", "--agenix"))),
                 "expected NAME (--stdin | --op FIELD | --agenix PATH)")
     else:
-        require((op in ("list", "clear") and not args) or (op == "remove" and len(args) == 1),
+        require((op in ("list", "clear") and not args) or (op == "remove" and len(args) == 1) or
+                (op == "prepare" and args in (("legacy",), ("current",))) or
+                (op in ("leased", "finish") and len(args) == 1),
                 "invalid operation")
 
     state = state_directory(stack, path)
-    vm = opened(stack, name, DIRECTORY, state)
+    try:
+        vm = opened(stack, name, DIRECTORY, state)
+        if op == "finish":
+            lifetime = opened(stack, ".lock", os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, vm)
+            regular(os.fstat(lifetime), private=False)
+            try:
+                fcntl.flock(lifetime, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return  # A surviving runner or the next launch owns cleanup.
+    except FileNotFoundError:
+        if op == "finish":
+            return  # Removal won the race after the runner released its lock.
+        raise
     check_directory(vm)
     if op == "remove":
         lifetime = opened(stack, ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, vm)
@@ -260,6 +514,12 @@ def transaction(stack, path, op, name, *args):
         subprocess.run([args[0], "-c", 'name=$1; dir=$2; lock_stopped_fd "$3"',
                         "bash", name, os.path.join(path, name), str(lifetime)],
                        pass_fds=(lifetime,), check=True)
+
+    if op in ("prepare", "leased"):
+        still_named(vm, ".lock", 9)
+        regular(os.fstat(9), private=False)
+        # The caller must own this open description before entering the config lock.
+        fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     locks = directory(stack, state, ".config-locks", create=True)
     lock = opened(stack, name, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, locks)
@@ -276,17 +536,32 @@ def transaction(stack, path, op, name, *args):
         check_directory(vm)
 
     verify_vm()
+    if op == "prepare":
+        try:
+            staging = opened(stack, "share", DIRECTORY, vm)
+        except FileNotFoundError:
+            pass  # Legacy VM; the launcher creates staging under the checked VM.
+        except NotADirectoryError:
+            raise ValueError("refusing redirected staging directory") from None
+        else:
+            check_directory(staging)
     try:
         storage = directory(stack, vm, "secrets", create=op == "import")
     except FileNotFoundError:
         storage = None
 
-    if storage is not None:
-        def verify_storage():
-            verify_vm()
+    def verify_storage():
+        verify_vm()
+        if storage is not None:
             still_named(vm, "secrets", storage)
             check_directory(storage, private=True)
 
+    if op in ("prepare", "leased", "finish", "remove"):
+        snapshot_operation(stack, state, op, name, storage, args, verify_storage)
+        if op == "prepare":
+            return  # Prepare published only after verifying all source descriptors.
+        verify_storage()
+    if storage is not None:
         entries = names(storage)
         if op == "import":
             publish(vm, storage, args[0], verify_storage, *args[1:])
@@ -307,6 +582,12 @@ def main():
     os.umask(0o077)
     signal.signal(signal.SIGTERM, cancelled)
     try:
+        if sys.argv[1] == "verify-source":
+            verify_export_path(sys.argv[2])
+            return
+        if sys.argv[1] == "export":
+            export_snapshot(*sys.argv[2:])
+            return
         with ExitStack() as stack:
             transaction(stack, *sys.argv[1:])
     except (ValueError, OSError, subprocess.CalledProcessError) as error:

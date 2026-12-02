@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2058
 spec: spec/2026-12-02-2058-plugin-shell-readiness.md
 coders:

@@ -375,17 +375,37 @@ latest_tag() {
 }
 
 app_row() {
-  local name=$1 file=$2 repo=$3 have latest
+  local name=$1 file=$2 repo=$3 have candidate_tag latest ordered pinned_tag status
+  local dotted='^[0-9]+([.][0-9]+)*$'
   have=$(pinned_version "$file")
-  latest=$(latest_tag "$repo")
-  latest=${latest#v}
-  if [ -z "$latest" ]; then
+  candidate_tag=$(latest_tag "$repo")
+  latest=${candidate_tag#v}
+  if [ -z "$candidate_tag" ]; then
     finding "$name" "$have" "?" "cannot reach GitHub"
-  elif [ "$have" != "$latest" ]; then
-    finding "$name" "$have" "$latest" "bump $file"
-  else
-    ok "$name" "$have" "$latest"
+    return
   fi
+  if [ "$have" = "$latest" ]; then
+    ok "$name" "$have" "$latest"
+    return
+  fi
+  if [[ "$have" =~ $dotted && "$latest" =~ $dotted ]]; then
+    # -u collapses version ties such as 1.01 and 1.1 into a single line.
+    ordered=$(printf '%s\n' "$have" "$latest" | LC_ALL=C sort -Vu)
+    if [[ "$ordered" == "$have"$'\n'"$latest" ]]; then
+      finding "$name" "$have" "$latest" "bump $file"
+      return
+    fi
+    if [[ "$ordered" == "$latest"$'\n'"$have" ]]; then
+      pinned_tag=$have
+      if [[ "$candidate_tag" == v* ]]; then pinned_tag=v$have; fi
+      if status=$(gh api "repos/$repo/compare/$candidate_tag...$pinned_tag" --jq .status 2>/dev/null) &&
+        [ "$status" = ahead ]; then
+        ok "$name" "$have" "$latest (pin is ahead)"
+        return
+      fi
+    fi
+  fi
+  finding "$name" "$have" "$latest" "comparison indeterminate"
 }
 
 echo "${bold}Looking upstream${off}" >&2

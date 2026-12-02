@@ -66,7 +66,7 @@ twenty-three skills instead of upstream's few, and eight Nix skills beside them:
 | `omarchy-make-theme` | a theme's palette and wallpapers under `~/.config/omarchy/themes` (upstream's, new in quattro) |
 | `omarchy-contribute` | reporting a bug or sending a fix, routed to Nixarchy for NixOS problems and to Omarchy otherwise (upstream's, new in quattro) |
 | `ai-mirror` | testing an app or driving a desktop: asks whether to use a disposable microVM (`nixarchy-desktop`) or the real desktop, then runs that path, with `mirror-vm` for the guest |
-| `microvm-sandbox` | sharing a worktree with a disposable MicroVM and keeping guest writes temporary |
+| `microvm-sandbox` | choosing, running, and cleaning up disposable MicroVMs for builds, tests, and agent workloads, with file staging and worktree sharing |
 
 Each is written against the modules on the disk rather than from memory. That is
 not fastidiousness: it caught `services.ollama.acceleration`, which was removed,

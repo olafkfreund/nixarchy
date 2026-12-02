@@ -1,14 +1,100 @@
 ---
 name: microvm-sandbox
-description: Share a worktree with a disposable Nixarchy MicroVM for isolated builds and tests.
+description: Create, run, and clean up disposable Nixarchy MicroVMs for isolated builds, tests, and agent workloads. Covers templates, file staging, and worktree sharing.
 ---
 
-# Sharing folders
+# Disposable Nixarchy MicroVMs
+
+For graphical desktop testing, follow [ai-mirror](../ai-mirror/SKILL.md)
+and its consent flow before starting a desktop VM.
+
+## Choose a template and run it
+
+- `nixarchy vm templates` shows the templates on this installation. Use
+  `nixarchy vm templates --json` and `nixarchy vm list --json` for automation.
+  Check the installed capabilities with `nixarchy vm <subcommand> --help`.
+- `nixarchy vm create "$vm"` selects the default `shell` template. Put
+  `--template` after the name to select another template, for example
+  `nixarchy vm create "$vm" --template python`.
+- `nixarchy vm run "$vm"` attaches to the guest console. For a background
+  VM, put `--detach` before the name with `nixarchy vm run --detach "$vm"`.
+  Attach later with `nixarchy vm console "$vm"` and use Ctrl-] to detach.
+- `nixarchy vm set-template "$vm" python` switches a stopped VM. The next
+  run rebuilds it. If volumes exist, the switch is refused by default.
+  Use `nixarchy vm set-template "$vm" python --keep-volumes` only when you
+  intend to reuse the volumes and have checked their compatibility.
+
+Use `agent` when the workload should reach only destinations you approve.
+The guest firewall routes outbound access through an allowlisting proxy.
+Before boot, list approved hostnames one per line in the VM's host-side
+`policy/allow-hosts`. A hostname also permits its subdomains. With an empty
+or missing file, `agent` denies all destinations. Use `agent-claude` when
+you need the bundled Codex or OpenCode clients. If authorized to use unfree
+software, launch with `NIXPKGS_ALLOW_UNFREE=1 nixarchy vm run "$vm"` to include
+Claude Code. The template uses the same proxy with Anthropic, OpenAI, and
+GitHub endpoints already allowed. Workloads can send data to allowed hosts.
+
+## Stage files
+
+The guest mounts the host's `/nix/store` read-only. For file transfers, use
+the VM's `share/` directory, mounted read-write in the guest at `/mnt/host`.
+Get the VM directory from the `dir` field in `nixarchy vm list --json`. Copy
+task inputs into its `share/` and retrieve outputs from there before cleanup.
+Guest workloads can read staged files and any credentials you grant them.
+Stage only task-specific files and give authorized workloads narrowly scoped,
+short-lived credentials.
+
+## Run and clean up a task
+
+Use a unique task name that starts with an ASCII letter and contains only
+ASCII letters, digits, hyphens, or underscores, up to 40 characters. In a
+Bash task script, register cleanup after `create` succeeds so a failed
+creation cannot trigger removal of someone else's VM.
+
+```bash
+set -o pipefail
+vm="sandbox-build-$(date +%s)-$$"
+nixarchy vm create "$vm" || exit 1
+
+cleanup() {
+  local attempt
+  for attempt in {0..30}; do
+    if timeout 5s nixarchy vm list --json |
+      jq -e --arg vm "$vm" 'any(.[]; .name == $vm and .running == false)' >/dev/null; then
+      nixarchy vm rm "$vm" && return 0
+      break
+    fi
+    if [ "$attempt" -eq 0 ]; then
+      timeout 10s nixarchy vm stop "$vm" || break
+    fi
+    [ "$attempt" -eq 30 ] || sleep 1
+  done
+  printf 'Retained VM %s. Check its status before retrying cleanup.\n' "$vm" >&2
+  return 1
+}
+trap 'cleanup || exit 1' EXIT
+
+nixarchy vm run --detach "$vm" || exit 1
+nixarchy vm console "$vm"
+```
+
+`nixarchy vm stop "$vm"` requests shutdown. Wait until `nixarchy vm list`
+shows the VM as `stopped` before calling `nixarchy vm rm "$vm"`. Bound the
+wait and report the retained VM by name if shutdown or removal fails.
+Removal deletes the VM's staging files and volumes. Copy out what you need
+before leaving the task script.
+
+For an existing name that follows the older naming rule, use
+`nixarchy vm stop -- <name>`, wait until it is stopped, then use
+`nixarchy vm rm -- <name>`. Pass the name literally after `--`.
+
+## Sharing folders
 
 Create the VM from the worktree you intend to share:
 
 ```sh
-nixarchy vm create test-worktree --share "$(pwd -P):/work"
+vm="test-worktree-$(date +%s)-$$"
+nixarchy vm create "$vm" --share "$(pwd -P):/work"
 ```
 
 You can add up to four shares. A share is read-only by default. The guest

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2059
 spec: spec/2026-12-02-2059-tcg-serial-login.md
 coders:

@@ -102,6 +102,15 @@ in
     '';
   };
 
+  security.pam.services.nixarchy-agent-forwarding = {
+    startSession = true;
+    rules.session.systemd = {
+      control = lib.mkForce "required";
+      # Keep dev's runtime directory until relay exit without starting user@.
+      settings.class = "background-light";
+    };
+  };
+
   systemd.services.nixarchy-agent-forwarding = {
     description = "Expose the requested signing agents to dev";
     wantedBy = [ "multi-user.target" ];
@@ -111,6 +120,7 @@ in
     ];
     after = [
       "nixarchy-launch-data.service"
+      "systemd-user-sessions.service"
       "user-runtime-dir@${devUid}.service"
     ];
     before = [
@@ -124,6 +134,7 @@ in
     serviceConfig = {
       Type = "notify";
       User = "dev";
+      PAMName = "nixarchy-agent-forwarding";
       LoadCredential = "forwarding.json:${record}";
       UMask = "0077";
       NoNewPrivileges = true;

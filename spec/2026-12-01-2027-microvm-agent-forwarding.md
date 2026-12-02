@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2027
 intent: intent/2026-12-01-2027-microvm-agent-forwarding.md
 ---

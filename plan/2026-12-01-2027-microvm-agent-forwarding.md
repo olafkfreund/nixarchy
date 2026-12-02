@@ -1,0 +1,91 @@
+---
+status: draft
+issue: 2027
+spec: spec/2026-12-01-2027-microvm-agent-forwarding.md
+coders:
+  1: "codex — Implement and prove the shared QEMU device and private launch-data channel on both runners."
+  2: "codex — Implement the host bridge and test endpoint identity, authentication and revocation with synthetic sockets."
+  3: "codex — Connect the guest sockets to the verified transport and exercise the normal client interfaces as dev."
+  4: "codex — Integrate the bridge with the existing CLI lock, runner, detached unit, stop and list paths."
+  5: "codex — Exercise the complete launcher with disposable agents and guests on capable hosts."
+tiers:
+  1: "heavy — Guest isolation depends on a private read-only transport that has yet to be proven on KVM and TCG."
+  2: "heavy — Socket identity, peer authentication and concurrent stream revocation protect signing authority."
+  3: "heavy — Guest socket ownership and GnuPG socket activation determine who can use the forwarded authority."
+  4: "heavy — Lock transfer, readiness, interruption and same-name relaunch create concurrency and secret-lifetime risks."
+  5: "heavy — Cross-guest isolation and loss of signing authority on stop require live security regression tests."
+reviewers:
+  - "Claude (plan) — Check endpoint pinning, private delivery and ownership at each handoff against the approved spec."
+  - "Claude (diff, fresh session) — Review the Codex implementation independently using the approved plan, diff and reviewer contract."
+files:
+  - plan/2026-12-01-2027-microvm-agent-forwarding.md
+  - modules/microvm/guest.nix
+  - modules/microvm/templates/ai-mirror-guest.nix
+  - modules/microvm/templates/vsock-cid.sh
+  - pkgs/microvm.nix
+  - pkgs/microvm-agent-forwarding.py
+  - tests/microvm-ai-mirror.nix
+  - tests/microvm-template.nix
+  - tests/microvm-agent-forwarding.py
+  - tests/microvm-agent-forwarding-live.sh
+  - docs/manual/sandboxes.md
+  - pkgs/omarchy/skills/microvm-sandbox/SKILL.md
+  - pkgs/omarchy/skills/ai-mirror/SKILL.md
+  - pkgs/omarchy/skills/nixos/SKILL.md
+dependencies:
+  - pkgs/microvm.nix
+---
+
+# Plan for per-run MicroVM signing-agent forwarding
+
+`nixarchy vm run [--detach] [--ssh-agent] [--gpg-agent] <name>` grants signing access for one launch. Both lanes start disabled. `create`, `console`, an existing VM directory and a prior run grant no authority. The operator selects the agents. The guest can use an enabled lane and cannot select a host endpoint. Guest root is inside the trust boundary.
+
+## Steps
+
+1. **Prove the runner transport.** Start at `modules/microvm/guest.nix` lines 15–65, `modules/microvm/templates/ai-mirror-guest.nix` lines 15–27 and `vsock-cid.sh` lines 1–25. Give the common guest module one `extraArgsScript` path. Reuse the existing validated, per-VM CID and its `vhost-vsock-pci` device. Desktop requests that device for AI Mirror even on ordinary launches. Other guests request it only for forwarding. For an opted-in run, have the runner additionally export a launch-specific host directory through a separate, read-only 9p tag. Pass a private directory reference through the runner environment. Use a fixed relative export path in the runner working directory if needed for argument quoting. Keep the secret, ports and enabled lanes in a private file inside the export. Mount the tag only when present. `share/`, `policy/`, the Nix store and QEMU arguments must never contain its contents.
+
+   **Acceptance.** Extend `tests/microvm-ai-mirror.nix` around lines 65–115 to exercise the ordinary and opted-in device arguments, CID persistence, bounds and symlink refusal. Using the actual runners built by `flake.nix` around lines 1769–1798, boot KVM and TCG with distinct synthetic markers. Read each marker inside its intended guest, attempt a write as guest root and confirm the host file is unchanged. Verify exactly one vsock device, the expected CID and absence of the marker from the workspace, process arguments and logs. Boot without launch data and confirm normal startup. Treat failure of either private-delivery probe as a design blocker before integrating the launcher.
+
+2. **Bind each host lane to one endpoint and one launch.** At the packaging boundary in `pkgs/microvm.nix` lines 33–94, package a standard-library helper in `pkgs/microvm-agent-forwarding.py`. In the caller’s environment resolve only the requested endpoints. SSH uses `SSH_AUTH_SOCK`. GPG uses the socket returned by `gpgconf --list-dirs agent-extra-socket`. Open and retain a Linux `O_PATH` descriptor to each selected inode, then `fstat` that descriptor for socket type and operator UID. Connect through the retained descriptor’s `/proc/self/fd` reference. Prove this works for Unix sockets on the target kernel. Fail closed if identity-preserving connection is unavailable. Never reopen the original pathname to service a guest.
+
+   Bind and listen on one kernel-assigned AF_VSOCK stream port per enabled lane. Read back the assigned port and keep the bound descriptor until revocation. Exclude port 7000. Prepare all requested lanes before publishing launch data. Generate a fresh cryptographic secret for each launch. On every accepted connection, check the kernel-reported peer CID and a bounded, timed authentication frame for this launch and lane before connecting to the pinned socket. Keep the protocol free of host path fields. Track accepted sockets, incomplete handshakes and established relays so revocation closes them all.
+
+   **Acceptance.** Run `tests/microvm-agent-forwarding.py` from the existing lightweight fixture in `tests/microvm-template.nix` around lines 420–455. Use distinguishable Unix responders with accept counters. Cover missing endpoints, wrong type or owner, partial two-lane failure, replacement at the same pathname, malformed requests, expired authentication and revocation during handshake and streaming. Assert the replacement receives zero connections. Prove both ports can be rebound after teardown. Use real kernel peer CIDs for the cross-guest proof in step 5.
+
+3. **Expose only the requested sockets to `dev`.** In `modules/microvm/guest.nix` around lines 67–116, start the guest side of the helper after private launch data becomes available. Validate the complete record before creating sockets. For SSH, create a private Unix socket under `dev`’s runtime directory and make `SSH_AUTH_SOCK` reach it from the normal login session. For GPG, use the ordinary agent socket location reported by guest `gpgconf` for `dev`. Order the relay against local GnuPG activation so the first client cannot accidentally start a competing agent. A disabled GPG lane preserves normal local GnuPG behavior. Each guest socket connects to the host CID on its assigned port and authenticates before passing client bytes. Keep sockets and launch data inaccessible to unrelated guest users. Signal readiness only after every requested guest socket is bound.
+
+   **Acceptance.** Extend the step 2 fixture with absent, single-lane, dual-lane and invalid records. In a disposable guest, check effective socket ownership and access from `dev` and an unrelated UID. Exercise the login environment and normal GnuPG socket lookup. Confirm no forwarded socket or stale `SSH_AUTH_SOCK` survives an ordinary relaunch. Preserve the desktop listener defined in `ai-mirror-guest.nix` around lines 44–54.
+
+4. **Make the CLI own launch, handoff, observation and revocation.** Update `pkgs/microvm.nix` around lines 125–214, 298–437 and 469–560. Parse the three public run flags before the existing name dispatcher. Preserve help, `--`, name validation, internal `--prebuilt`, `current` as the GC root and ordinary KVM/TCG selection. Under the existing VM lock, resolve and pin endpoints in the invoking process before detached handoff. Check the selected runner supports the private export and device hook, and the host can open the vsock device and bind a listener. Name the missing capability on failure, including when a fallback build yields an older runner.
+
+   For attached forwarding, keep a supervisor holding the VM lock while its child executes the runner with its existing terminal. For detach, use a mode-0700 runtime directory and a private Unix control socket for this launch. Transfer pinned endpoint descriptors with `SCM_RIGHTS` to the supervisor inside the existing user unit. Authenticate the receiving process and associate the exchange with the pending launch. The invoking process owns cleanup until the unit takes ownership and acknowledges it. Preserve the existing lock-to-active-unit protection while the unit acquires the VM lock. Report success only after the runner is alive and the bridge confirms every requested guest lane is ready. Bound the entire startup wait. Console detach affects only the dtach client.
+
+   Route `stop` through the current owner. Serialize stop with startup so a pending launch cannot enable a lane after revocation. Close listeners and all accepted streams, reap relay children, withdraw lane status and acknowledge revocation before invoking `microvm-shutdown`. Hold ownership through runner exit. Apply the same teardown on failed `exec`, failed transfer, timeout, interruption and early guest exit. Remove only this launch’s control socket and private data. Prevent a late cleanup or shutdown request from touching a successor with the same name.
+
+   Have both list formats query the current owner for live lane and runner status without opening a host-agent connection. Report empty lanes during build, after revocation, for dead owners or runners, and for stale records. Preserve `name`, `template`, `running` and `dir` in JSON. Add `forwarding` as an array with stable `ssh`, `gpg` ordering. Text names the same active lanes. Expose no endpoint paths, ports or secrets. Update the CLI section of `docs/manual/sandboxes.md` around lines 250–280 with the flags, listing and signing consequences. Update the packaged sandbox skill and any affected AI Mirror and NixOS instructions in the same PR. Check the pinned Nixi guide for stale forwarding instructions and record any downstream work it needs. Verify that the packaged guidance matches CLI help and that README counts stay accurate. A signature remains valid after teardown. Agent-template HTTPS-only egress still blocks SSH Git remotes.
+
+   **Acceptance.** Extend `tests/microvm-template.nix` around lines 671–790 and 960–1100. Force failure on either side of handoff, runner `exec` failure, partial readiness, startup timeout, interruption, stop during startup and early exit. Delay shutdown to observe `running: true` with `forwarding: []`. Check existing help and legacy-name fixtures, both listing formats, detached caller environment changes and stale same-name records. Verify a second run cannot acquire the lock during handoff and can acquire it after cleanup.
+
+5. **Prove the complete boundary on real runners.** Add `tests/microvm-agent-forwarding-live.sh` using the runner and CLI assumptions exercised in `tests/microvm-template.nix` around lines 146–198 and 420–481, and the guest probes in `tests/microvm-boot.nix` around lines 120–151. Use a disposable operator environment with private HOME, XDG directories, GnuPG home and SSH agent. Run the actual CLI against the candidate runners. Record which variant ran and independently confirm usable host vsock. An unavailable variant is an outstanding verification item.
+
+   **Acceptance.** Complete the live matrix below on capable KVM and TCG hosts. Capture a failing assertion with the relevant guard deliberately removed, then its passing result after restoration. Use only synthetic responders and freshly generated throwaway keys. Keep credentials, launch secrets and signing-agent traffic out of test output.
+
+## Dependency ordering
+
+Step 1 establishes and proves the shared runner contract. Step 2 can develop its Unix-socket identity tests independently, but its vsock integration requires step 1. Step 3 consumes the verified launch record and wire protocol from steps 1 and 2. Step 4 follows steps 1–3 because detached success depends on guest readiness and endpoint ownership transfer. Step 5 requires all four preceding steps. Run each step’s acceptance checks before relying on it in the next step.
+
+## Tests
+
+- Run `nix build .#checks.x86_64-linux.microvm-ai-mirror .#checks.x86_64-linux.microvm-template` for the device, bridge, CLI and lifecycle regressions. Run `bash tests/microvm-agent-forwarding-live.sh` against each candidate runner variant. Record the hardware, runner and observed result separately.
+- For attached and detached runs, exercise neither lane, SSH only, GPG only and both. Use a valid requested endpoint alongside an invalid unrequested endpoint to prove selective resolution. Request both with one invalid endpoint and verify complete rollback. Reject explicit forwarding on an incapable host with a diagnostic naming the missing capability. Verify an ordinary launch retains its existing selection behavior.
+- Run two guests concurrently, then stop and relaunch one under the same name and CID. Try the other guest’s port with otherwise valid synthetic credentials, a previous launch secret from the correct CID, the wrong lane and a guest-supplied host path. Inspect each responder’s accept count before and after. Every rejected attempt must leave it unchanged. Change the caller environment after handoff and restart an agent at the original path. The replacement must receive zero connections until a fresh opt-in.
+- Hold a synthetic stream open across console detach, exchange bytes, then stop with guest shutdown delayed. Confirm EOF on the held stream, failure of new connections and immediate removal from both listings. Across all failure paths check that reserved ports can be rebound, relay processes exit, launch files and control sockets disappear, and the VM lock becomes available after runner exit. Check a concurrent guest continues serving throughout. Inspect the workspace, list output, runner and unit arguments, and logs for disclosure without printing the test secret.
+- Generate throwaway SSH and GPG signing keys in the isolated host environment. Give the guest only public material. As `dev`, sign a fresh challenge independently through each lane and verify it against the expected public key. Check that no private key files reached the guest. With forwarding active, complete an AI Mirror request on guest port 7000 and confirm an agent-template guest still cannot reach an SSH Git remote using a controlled reachable test destination.
+
+## Rollback
+
+Stop each opted-in test VM through its owning launcher and verify stream closure, port release and cleanup before reverting the implementation. Restore the previous CLI and runner together. Preserve VM directories, persistent disks, workspaces, policy files and saved desktop CIDs. Discard the disposable test agents and keys. Revocation ends future use of the forwarded sockets. Previously issued signatures remain valid.
+
+## Deviations
+
+None. This read-only draft involved no edits, builds or live tests. Private delivery on both runner variants and descriptor-pinned Unix socket connections remain implementation acceptance gates.

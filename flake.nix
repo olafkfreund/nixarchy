@@ -991,19 +991,7 @@
                   template = template.module;
                   modules = [
                     ./modules/microvm/work-slots.nix
-                    {
-                      microvm.cpu = "max";
-                      microvm.qemu.machineOpts = {
-                        accel = "tcg";
-                        acpi = "on";
-                        "mem-merge" = "on";
-                        pcie = "on";
-                        pit = "on";
-                        pic = "on";
-                        rtc = "on";
-                        usb = "off";
-                      };
-                    }
+                    ./modules/microvm/disposable-tcg.nix
                   ];
                 };
               }) (import ./data/microvm-templates.nix)
@@ -1785,19 +1773,7 @@
             "microvm-${name}" = mkMicrovm [ ./modules/microvm/work-slots.nix ];
             "microvm-${name}-tcg" = mkMicrovm [
               ./modules/microvm/work-slots.nix
-              {
-                microvm.cpu = "max";
-                microvm.qemu.machineOpts = {
-                  accel = "tcg";
-                  acpi = "on";
-                  "mem-merge" = "on";
-                  pcie = "on";
-                  pit = "on";
-                  pic = "on";
-                  rtc = "on";
-                  usb = "off";
-                };
-              }
+              ./modules/microvm/disposable-tcg.nix
             ];
           }
         ) (import ./data/microvm-templates.nix)
@@ -3029,16 +3005,33 @@
           # above does: a runCommand plus a ~1-1.5 GB guest closure from
           # cache.nixos.org. This step is also how the templates reach
           # nixarchy.cachix.org: cachix-action pushes what this job builds.
-          microvm-template = import ./tests/microvm-template.nix {
-            pkgs = pkgsFor.${system};
-            inherit lib;
-            reference = inputs.self.nixosConfigurations.reference;
-            templates = lib.mapAttrs (name: _: {
-              kvm = inputs.self.packages.${system}."microvm-${name}";
-              tcg = inputs.self.packages.${system}."microvm-${name}-tcg";
-            }) (import ./data/microvm-templates.nix);
-            nixarchyVm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit (inputs) self; };
-          };
+          microvm-template =
+            let
+              hasSerialDeviceUnit =
+                system: serialConsole:
+                (mkMicrovmSystem inputs {
+                  inherit system;
+                  template = (import ./data/microvm-templates.nix).shell.module;
+                  modules = [
+                    ./modules/microvm/work-slots.nix
+                    ./modules/microvm/disposable-tcg.nix
+                    { microvm.qemu.serialConsole = serialConsole; }
+                  ];
+                }).config.systemd.units
+                  ? "dev-ttyS0.device";
+            in
+            import ./tests/microvm-template.nix {
+              pkgs = pkgsFor.${system};
+              inherit lib;
+              reference = inputs.self.nixosConfigurations.reference;
+              serialDisabledHasUnit = hasSerialDeviceUnit "x86_64-linux" false;
+              nonX86HasUnit = hasSerialDeviceUnit "aarch64-linux" true;
+              templates = lib.mapAttrs (name: _: {
+                kvm = inputs.self.packages.${system}."microvm-${name}";
+                tcg = inputs.self.packages.${system}."microvm-${name}-tcg";
+              }) (import ./data/microvm-templates.nix);
+              nixarchyVm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit (inputs) self; };
+            };
 
           # Reads the box catalogue structurally -- see
           # tests/box-template.nix for what that can and cannot prove. The

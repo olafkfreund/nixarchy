@@ -10,9 +10,26 @@
 # configuration for a NixOS system that boots INSIDE a microvm, not a module
 # for the host that runs one. flake.nix's `lib.mkMicrovm` is what wires it
 # into a `nixosSystem`, alongside `inputs.microvm.nixosModules.microvm`.
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  runnerArgs = pkgs.writeShellApplication {
+    name = "nixarchy-microvm-args";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      desktopVsock=${lib.boolToString (config.systemd.user.services ? ai-mirror-vsock)}
+    ''
+    + builtins.readFile ./templates/vsock-cid.sh;
+  };
+in
 {
   microvm = {
+    extraArgsScript = lib.mkDefault (lib.getExe runnerArgs);
+
     # The whole argument from #221 in one field. A share with
     # `source = "/nix/store"` is what sets `microvm.storeOnDisk = false`
     # (nixos-modules/microvm/options.nix computes that default by scanning
@@ -62,6 +79,24 @@
         mac = "02:00:00:00:00:01";
       }
     ];
+  };
+
+  systemd.services.nixarchy-launch-data = {
+    description = "Mount private launch data when the runner supplies it";
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      NoNewPrivileges = true;
+      CapabilityBoundingSet = [ "CAP_SYS_ADMIN" ];
+    };
+    script = ''
+      for tag in /sys/bus/virtio/devices/virtio*/mount_tag; do
+        [ -r "$tag" ] && [ "$(cat "$tag")" = nixarchy-launch ] || continue
+        install -d -m 0700 /run/nixarchy-private /run/nixarchy-private/launch
+        exec ${pkgs.util-linux}/bin/mount -t 9p -o trans=virtio,version=9p2000.L,ro,nodev,nosuid,noexec nixarchy-launch /run/nixarchy-private/launch
+      done
+    '';
   };
 
   # Serial autologin. microvm.nix's qemu runner attaches ttyS0 to the

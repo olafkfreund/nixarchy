@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2056
 author: x
 ---

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2028
 intent: intent/2026-12-01-2028-microvm-dev-twin.md
 ---

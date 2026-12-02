@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 1962
 intent: intent/2026-12-02-1962-review-backward-app-bump.md
 ---

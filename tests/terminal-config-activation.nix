@@ -11,6 +11,10 @@ let
     pkgs.foot
     pkgs.ghostty
   ];
+  recoverySection = builtins.elemAt (lib.splitString "### Recover a Home Manager terminal link" (builtins.readFile ../docs/manual/plugins.md)) 1;
+  recoveryBlock = builtins.head (
+    lib.splitString "\n```" (builtins.elemAt (lib.splitString "```bash\n" recoverySection) 1)
+  );
   guest = placement: enabled: managed: {
     imports = [
       inputs.home-manager.nixosModules.home-manager
@@ -31,7 +35,9 @@ let
     # Start the real service from the driver once the guest user exists.
     systemd.services.home-manager-tester.wantedBy = lib.mkForce [ ];
     environment.systemPackages = lib.optionals (placement == "system") terminals;
+    environment.etc = lib.optionalAttrs managed { "terminal-recovery.sh".text = recoveryBlock; };
     home-manager = {
+      backupFileExtension = lib.mkIf managed "backup";
       useGlobalPkgs = true;
       useUserPackages = true;
       users.tester = {
@@ -92,6 +98,32 @@ pkgs.testers.runNixOSTest {
             f"readlink {config} | cmp - {before}.link",
             f"cmp {config} {before}.bytes",
         )
+    with subtest("Recover a replaced Kitty config without losing either copy of the user's edits"):
+        config = f"{home}/.config/kitty/kitty.conf"
+        recover = "su tester -c 'bash /etc/terminal-recovery.sh'"
+        destination = managed.succeed(f"readlink {config}")
+        for dangling in (False, True):
+            if dangling:
+                managed.succeed(f"su tester -c 'ln -sfn missing-target {config}'",
+                                f"test ! -e {config}")
+            identity = managed.succeed(f"stat -c '%d:%i' {config} && readlink {config}")
+            managed.fail(recover)
+            assert managed.succeed(f"stat -c '%d:%i' {config} && readlink {config}") == identity
+
+        managed.succeed(f"su tester -c 'rm -- {config} && echo local-edit > {config}"
+                        f" && echo previous-edit > {config}.backup'")
+        managed.fail(service)
+        journal = managed.succeed("journalctl -b -u home-manager-tester.service -o cat")
+        diagnostic = f"Existing file '{config}.backup' would be clobbered by backing up '{config}'"
+        assert diagnostic in journal, journal
+
+        saved = managed.succeed(recover).strip()
+        managed.succeed(f"test ! -e {config} && test ! -L {config}")
+        managed.succeed(service)
+        assert managed.succeed(f"readlink {config}") == destination
+        assert managed.succeed(f"cat {config}") == "# managed kitty/kitty.conf\n"
+        assert managed.succeed(f"cat {saved}") == "local-edit\n"
+        assert managed.succeed(f"cat {config}.backup") == "previous-edit\n"
     managed.shutdown()
 
     for machine in (systempkgs, homepkgs, missing, disabled, neither):

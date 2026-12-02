@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2027
 spec: spec/2026-12-01-2027-microvm-agent-forwarding.md
 coders:

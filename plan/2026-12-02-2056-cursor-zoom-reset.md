@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2056
 spec: spec/2026-12-02-2056-cursor-zoom-reset.md
 coders:

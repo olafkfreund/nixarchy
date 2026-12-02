@@ -119,7 +119,7 @@
 
     # Why: docs/internals/flake.md#zen-is-not-in-nixpkgs-and-upstream-maintains-its-o
     zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake/54a98d626fb68287179643074839db22c169bae7";
+      url = "github:0xc000022070/zen-browser-flake/837e3a1bc8229981aa912bfaf1b90c797687150d";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -982,11 +982,13 @@
                 "microvm-${name}" = mkMicrovmWith checkInputs {
                   inherit system;
                   template = template.module;
+                  modules = [ ./modules/microvm/work-slots.nix ];
                 };
                 "microvm-${name}-tcg" = mkMicrovmWith checkInputs {
                   inherit system;
                   template = template.module;
                   modules = [
+                    ./modules/microvm/work-slots.nix
                     {
                       microvm.cpu = "max";
                       microvm.qemu.machineOpts = {
@@ -1778,8 +1780,9 @@
               };
           in
           {
-            "microvm-${name}" = mkMicrovm [ ];
+            "microvm-${name}" = mkMicrovm [ ./modules/microvm/work-slots.nix ];
             "microvm-${name}-tcg" = mkMicrovm [
+              ./modules/microvm/work-slots.nix
               {
                 microvm.cpu = "max";
                 microvm.qemu.machineOpts = {
@@ -1846,6 +1849,7 @@
 
         mkUserIso = mkUserIsoWith inputs;
         mkMicrovm = mkMicrovmWith inputs;
+        refusedShare = import ./lib/microvm-refused-shares.nix;
       };
 
       formatter = eachSystem (system: pkgsFor.${system}.nixfmt-tree);
@@ -2996,6 +3000,17 @@
             reference = inputs.self.nixosConfigurations.reference;
           };
 
+          microvm-work-slots = import ./tests/microvm-work-slots.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+            mkMicrovm = mkMicrovmWith inputs;
+          };
+
+          microvm-refused-shares = import ./tests/microvm-refused-shares.nix {
+            pkgs = pkgsFor.${system};
+            inherit (self.lib) refusedShare;
+          };
+
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix
           # for what that can and cannot prove. Costs about what reference-toplevel
           # above does: a runCommand plus a ~1-1.5 GB guest closure from
@@ -3004,6 +3019,7 @@
           microvm-template = import ./tests/microvm-template.nix {
             pkgs = pkgsFor.${system};
             inherit lib;
+            reference = inputs.self.nixosConfigurations.reference;
             templates = lib.mapAttrs (name: _: {
               kvm = inputs.self.packages.${system}."microvm-${name}";
               tcg = inputs.self.packages.${system}."microvm-${name}-tcg";

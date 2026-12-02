@@ -39,7 +39,7 @@ mechanism — every directory under `$OMARCHY_PATH/default/agents/skills/` is
 symlinked into `~/.claude/skills`, `~/.agents/skills` and
 `~/.pi/agent/skills`, leaving out upstream's `~/.codex/skills` because Codex
 reads `~/.agents/skills` too and would list every skill twice — but ships
-twenty-two skills instead of upstream's few, and eight Nix skills beside them:
+twenty-three skills instead of upstream's few, and eight Nix skills beside them:
 
 | skill | owns |
 |---|---|
@@ -66,6 +66,7 @@ twenty-two skills instead of upstream's few, and eight Nix skills beside them:
 | `omarchy-make-theme` | a theme's palette and wallpapers under `~/.config/omarchy/themes` (upstream's, new in quattro) |
 | `omarchy-contribute` | reporting a bug or sending a fix, routed to Nixarchy for NixOS problems and to Omarchy otherwise (upstream's, new in quattro) |
 | `ai-mirror` | testing an app or driving a desktop: asks whether to use a disposable microVM (`nixarchy-desktop`) or the real desktop, then runs that path, with `mirror-vm` for the guest |
+| `microvm-sandbox` | choosing, running, and cleaning up disposable MicroVMs for builds, tests, and agent workloads, with file staging and worktree sharing |
 
 Each is written against the modules on the disk rather than from memory. That is
 not fastidiousness: it caught `services.ollama.acceleration`, which was removed,

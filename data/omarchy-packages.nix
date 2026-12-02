@@ -205,10 +205,6 @@
   "man-db" = {
     nix = "man-db";
   };
-  "maplemono-nf-cn-basic" = {
-    edge = "only";
-    skip = "Simplified Chinese monospace font installed by Arch's base list; NixOS retains its declarative font selection through fonts.packages.";
-  };
   "microsoft-surface-snapdragon-addresses" = {
     edge = "only";
     skip = "Surface Laptop 7 (Snapdragon) board addresses; aarch64 hardware, not targeted.";

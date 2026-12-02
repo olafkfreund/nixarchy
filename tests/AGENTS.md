@@ -2461,3 +2461,29 @@ has to treat a parse failure as a possible short read, not as Hyprland's
 answer: the session probe re-reads up to three times and logs every bad read
 (`hyprctl binds -j was cut short`). A run that needed a retry is visible in
 the log. One that never gets whole JSON still fails.
+
+## Why pointers (#2065)
+
+`checks.why-pointers` reads every `Why: <file>.md#<fragment>` outside
+`intent/`, `spec/` and `plan/` (dated records, whose pointers are history),
+including each target in a list such as `Why: spec/x.md, docs/y.md#z`. A
+pointer inside a code span is an example and is skipped. It fails on:
+
+1. a target file that does not exist;
+2. a fragment that is neither an explicit `<a id>` nor a heading's GitHub
+   fragment (lowercase, punctuation dropped, spaces to `-`, `-1`… for
+   repeats; headings inside fenced code do not count);
+3. an explicit anchor whose next non-blank line is not a heading -- one
+   written *below* its heading reads fine in a browser and is still wrong;
+4. an explicit anchor that labels the wrong section: its words are not all in
+   its own heading's fragment, but are all in another heading's. That is the
+   shape of a section inserted between an anchor and its heading, which is
+   how `pkgs/AGENTS.md`'s splash-animation anchor came to open the wordmark
+   section on Edge.
+
+Rules 3 and 4 also run on anchors no pointer names yet, in every file a
+pointer targets. Rule 4 needs that positive evidence because short ids are
+deliberate: 32 explicit anchors share fewer than half their words with their
+heading, so a heading can be reworded without moving every pointer. **The
+hole:** a misplaced anchor whose words match no heading completely is not
+judged.

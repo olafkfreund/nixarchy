@@ -58,4 +58,9 @@ Before merge, keep the last passing nixpkgs pin if either required job or the fi
 
 ## Deviations
 
-None. This draft used the approved spec and local source. Upstream PR status, the full patch revision and hash, timing reproductions and passing VM results remain to be verified during implementation.
+The integrated VM on `29fc2c9c` listed tty2 session 4 while logind was
+still starting its PAM session scope. `terminate-session 4` succeeded
+but the ID remained listed through the original 30-second timeout.
+Step 1 now waits for that exact ID and scope to be active before
+requesting termination. The exact-ID disappearance wait and the
+credential baseline remain unchanged.

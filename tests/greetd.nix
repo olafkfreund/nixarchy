@@ -350,6 +350,12 @@ pkgs.testers.runNixOSTest {
           "done; exit 1"
       )
       tty2_sid = machine.wait_until_succeeds(tty2_session, timeout=30).strip()
+      # logind can list a session before PAM has finished starting its scope.
+      machine.wait_until_succeeds(
+          f'test "$(loginctl show-session {tty2_sid} -p State --value)" = active && '
+          f"systemctl is-active --quiet session-{tty2_sid}.scope",
+          timeout=30,
+      )
       print(f"Authenticated recovery session {tty2_sid} on tty2")
       machine.succeed(f"loginctl terminate-session {tty2_sid}")
       deadline = time.monotonic() + 30

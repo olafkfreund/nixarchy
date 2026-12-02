@@ -2510,6 +2510,11 @@
             pkgs = pkgsFor.${system};
           };
 
+          terminal-config-activation = import ./tests/terminal-config-activation.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
+
           # Why: tests/mise-launchers.nix
           mise-launchers = import ./tests/mise-launchers.nix {
             pkgs = pkgsFor.${system};

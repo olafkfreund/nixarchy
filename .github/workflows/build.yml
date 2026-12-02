@@ -2124,6 +2124,8 @@ jobs:
             installables: .#checks.x86_64-linux.greeter-theme
           - suite: greetd
             installables: .#checks.x86_64-linux.greetd
+          - suite: terminal-config-activation
+            installables: .#checks.x86_64-linux.terminal-config-activation
           - suite: box
             installables: >-
               .#checks.x86_64-linux.wifi-hwsim

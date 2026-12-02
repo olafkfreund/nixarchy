@@ -43,7 +43,7 @@ system=${NIXARCHY_SYSTEM:-x86_64-linux}
 # greeter-theme and greetd boot graphical VMs and need /dev/kvm.
 claimed="wifi-hwsim greeter-theme greetd update-launch-vm factory-reset remove-fingerprint-vm hibernate-resume boot-hang-detect sshd-login keyboard-boot install free-space installer-refusal
   install-encrypted install-iso-net install-stock-iso iso-budget microvm-boot
-  box-boot box-template coexist coexistence dashboard-clock installer-ui
+  box-boot box-template terminal-config-activation coexist coexistence dashboard-clock installer-ui
   installer-wizard integration microvm-template
   options-system options-home options-microvm options-files plugin
   reference-toplevel session try-nixarchy vm-toplevel"

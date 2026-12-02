@@ -927,14 +927,16 @@
           iso.config.system.build.isoImage // { inherit (iso.config.system.build) installerLauncher; }
         );
 
-      mkMicrovmWith =
+      mkMicrovmWith = inputs: args: (mkMicrovmSystem inputs args).config.microvm.declaredRunner;
+
+      mkMicrovmSystem =
         inputs:
         {
           template,
           system,
           modules ? [ ],
         }:
-        (nixpkgs.lib.nixosSystem {
+        nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = { inherit inputs; };
           modules = [
@@ -943,7 +945,7 @@
             template
           ]
           ++ modules;
-        }).config.microvm.declaredRunner;
+        };
 
       realInputs = inputs;
       commitBound = import ./data/commit-bound-checks.nix;
@@ -3009,6 +3011,17 @@
           microvm-refused-shares = import ./tests/microvm-refused-shares.nix {
             pkgs = pkgsFor.${system};
             inherit (self.lib) refusedShare;
+          };
+
+          microvm-mount-order = import ./tests/microvm-mount-order.nix {
+            pkgs = pkgsFor.${system};
+            reference = self.nixosConfigurations.reference;
+            disposable =
+              (mkMicrovmSystem inputs {
+                inherit system;
+                template = (import ./data/microvm-templates.nix).persistent.module;
+                modules = [ ./modules/microvm/work-slots.nix ];
+              }).config;
           };
 
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix

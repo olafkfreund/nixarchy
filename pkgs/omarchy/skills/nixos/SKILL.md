@@ -204,6 +204,9 @@ programs.nixarchy.services.microvm = {
   sources again at startup.
 - **Tags** must be letters, digits, `-` or `_`, unique, and not `ro-store`,
   `hostdir` or `work0` to `work3`.
+- **A `mountPoint` is refused** (the share is skipped and logged in the guest)
+  under or above `/nix`, `/mnt/host`, `/mnt/.work`, `/mnt/.share`, `/proc`,
+  `/sys`, `/dev`, `/run` or `/etc`.
 
 For a throwaway VM, or sharing a folder with one, use the `microvm-sandbox`
 skill (`nixarchy vm create --share`), which needs no rebuild.

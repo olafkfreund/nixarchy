@@ -2,8 +2,10 @@
 """Cheap, synthetic mutation cases for update-launch.py."""
 
 import atexit
+from contextlib import redirect_stdout
 from copy import deepcopy
 import importlib.util
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -21,6 +23,7 @@ if len(sys.argv) > 2:
     mutations = {
         "scope": ('if not APP.fullmatch(path) or old_mode != "100644" or new_mode != "100644":', 'if old_mode != "100644" or new_mode != "100644":'),
         "settle": ('and any(now.get("address") == address and now.get("pid") == client["pid"]\n                        for now in settled)', 'and True'),
+        "readiness-once": ('time.sleep(min(1, remaining))', 'break'),
         "omarchy": ('for name, producer in sorted(required.items()) if (name, producer) not in seen',
                     'for name, producer in sorted(required.items()) if name != "omarchy" and (name, producer) not in seen'),
         "box": ('for name, producer in sorted(required.items()) if (name, producer) not in seen',
@@ -79,6 +82,19 @@ hashes = {
 
 def changed(path, old, new, before="100644", after="100644"):
     return {path: (before, after, old, new)}
+
+
+class ReadinessClock:
+    def __init__(self):
+        self.now = 100
+        self.sleeps = []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
 
 
 class Fixture(unittest.TestCase):
@@ -296,6 +312,78 @@ class Fixture(unittest.TestCase):
         self.assertFalse(launch.observed(old, [new], [], "omacut", {20}))
         self.assertFalse(launch.observed(old, [new], [new], "omacut", set()))
         self.assertTrue(launch.observed(old, [new], [new], "omacut", {20}))
+
+    def test_readiness_recovers_and_returns_empty_list(self):
+        clock = ReadinessClock()
+        output = StringIO()
+        long_line = "IPC unavailable " + "x" * 500
+        replies = iter([(6, long_line + "\nsecond line"), (124, ""), (0, "["), (0, "{}"), (0, "[]")])
+        calls = []
+
+        def query(limit):
+            calls.append(limit)
+            return next(replies)
+
+        with patch.object(launch, "time", clock), redirect_stdout(output):
+            self.assertEqual(launch.wait_for_clients(query), [])
+        self.assertEqual(calls, [5] * 5)
+        self.assertEqual(clock.sleeps, [1] * 4)
+        log = output.getvalue()
+        self.assertIn("exit 6: IPC unavailable", log)
+        self.assertNotIn(long_line, log)
+        self.assertNotIn("second line", log)
+        self.assertIn("exit 124 (request timed out)", log)
+        self.assertIn("invalid JSON", log)
+        self.assertIn("expected JSON list, got dict", log)
+        self.assertIn("ready after 5 attempt", log)
+
+    def test_readiness_returns_the_first_baseline_intact(self):
+        clock = ReadinessClock()
+        baseline = [{"address": "0x1", "class": "omacut", "pid": 10}]
+        replies = iter([(0, json.dumps(baseline))])
+        with patch.object(launch, "time", clock), redirect_stdout(StringIO()):
+            result = launch.wait_for_clients(lambda _: next(replies))
+        self.assertEqual(result, baseline)
+        self.assertEqual(clock.sleeps, [])
+        self.assertFalse(launch.observed(result, baseline, baseline, "omacut", {10}))
+
+    def test_readiness_expires_with_the_last_error(self):
+        for short_requests, last_query, last_sleep in (((0.5,), 0.5, 1), ((2.5, 3), 5, 0.5)):
+            with self.subTest(short_requests=short_requests):
+                clock = ReadinessClock()
+                deadline = clock.now + 90
+                calls = []
+                unused_time = iter(short_requests)
+
+                def query(limit):
+                    self.assertGreater(limit, 0)
+                    self.assertLessEqual(limit, min(5, deadline - clock.now))
+                    clock.now += limit - next(unused_time, 0)
+                    calls.append(limit)
+                    return 6, f"IPC unavailable on request {len(calls)}"
+
+                with patch.object(launch, "time", clock), redirect_stdout(StringIO()):
+                    with self.assertRaisesRegex(
+                        AssertionError, r"Hyprland readiness.*hyprctl clients -j.*90.*exit 6: IPC unavailable"
+                    ) as error:
+                        launch.wait_for_clients(query)
+                self.assertEqual(clock.now, deadline)
+                self.assertTrue(str(error.exception).endswith(f"IPC unavailable on request {len(calls)}"))
+                self.assertEqual(calls[-1], last_query)
+                self.assertTrue(all(0 < pause <= 1 for pause in clock.sleeps))
+                self.assertEqual(clock.sleeps[-1], last_sleep)
+
+    def test_readiness_rejects_a_late_valid_list(self):
+        clock = ReadinessClock()
+
+        def query(_):
+            clock.now += 91
+            return 0, "[]"
+
+        with patch.object(launch, "time", clock), redirect_stdout(StringIO()):
+            with self.assertRaisesRegex(AssertionError, "request timed out"):
+                launch.wait_for_clients(query)
+        self.assertEqual(clock.sleeps, [])
 
 
 if __name__ == "__main__":

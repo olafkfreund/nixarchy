@@ -261,6 +261,103 @@ pkgs.runCommand "nixarchy-review-pins"
     collected=$(main_install_runs)
     verdict "verified''${T}aaa" <<<"$collected"
 
+    # Exercise the production app row while keeping requests offline.
+    source <(sed -n '
+      /^pinned_version() {/,/^}/p
+      /^latest_tag() {/,/^}/p
+      /^row() {/p
+      /^ok() {/p
+      /^finding() {/,/^}/p
+      /^app_row() {/,/^}/p
+    ' ${../pkgs/review.sh})
+    for fn in pinned_version latest_tag row ok finding app_row; do
+      declare -F "$fn" >/dev/null || {
+        echo "review: could not load $fn for the app row fixture" >&2
+        exit 1
+      }
+    done
+
+    app_fixture=$(mktemp -d)
+    mkdir -p "$app_fixture/pkgs/apps"
+    printf '%s\n' 'version = "0.20.4";' > "$app_fixture/pkgs/apps/omarchy-local-ai.nix"
+
+    app_row_case() (
+      set -euo pipefail
+      local label=$1 release_tag=$2 upstream=$3 verdict=$4 count=$5
+      local tags_json=''${6-} compare_refs=''${7-} comparison=''${8-}
+      local name=omarchy-local-ai file=pkgs/apps/omarchy-local-ai.nix repo=omacom/omarchy-local-ai
+      local release_path="repos/$repo/releases/latest" tags_path="repos/$repo/tags"
+      local compare_path="repos/$repo/compare/$compare_refs" expected_requests actual_requests
+      local rows="" findings=0
+      cd "$app_fixture"
+      # gh runs in command substitutions, so keep the trace outside their shells.
+      : > requests
+      expected_requests="api $release_path"
+      if [ -n "$tags_json" ]; then
+        expected_requests+=$'\n'"api $tags_path"
+      fi
+      if [ -n "$compare_refs" ]; then
+        expected_requests+=$'\n'"api $compare_path"
+      fi
+
+      gh() {
+        local body
+        if [[ ''${1-} != api || ( $# != 2 && ( $# != 4 || ''${3-} != --jq ) ) ]]; then
+          printf 'unexpected gh arguments: %s\n' "$*" >> requests
+          return 1
+        fi
+        printf 'api %s\n' "$2" >> requests
+        case "$2" in
+          "$release_path")
+            if [ "$release_tag" = 404 ]; then
+              printf '%s\n' '{"message":"Not Found"}'
+              return 1
+            fi
+            body="{\"tag_name\":\"$release_tag\"}"
+            ;;
+          "$tags_path") body=$tags_json ;;
+          "$compare_path")
+            case "$comparison" in
+              failed) printf '%s\n' '{"message":"Not Found"}'; return 1 ;;
+              unreadable) body='{"message":"No comparison status"}' ;;
+              *) body="{\"status\":\"$comparison\",\"ahead_by\":2}" ;;
+            esac
+            ;;
+          *) return 1 ;;
+        esac
+        if [ "$#" -eq 4 ]; then
+          jq -r "$4" <<<"$body"
+        else
+          printf '%s\n' "$body"
+        fi
+      }
+
+      app_row "$name" "$file" "$repo"
+      actual_requests=$(cat requests)
+      local expected_row="| $name | 0.20.4 | $upstream | $verdict |"
+      if [[ "$rows" != "$expected_row"$'\n' || "$findings" != "$count" || "$actual_requests" != "$expected_requests" ]]; then
+        printf 'review: app row for %s (findings=%s):\n%s  expected (findings=%s):\n%s\n' \
+          "$label" "$findings" "$rows" "$count" "$expected_row" >&2
+        printf '  gh requests:\n%s\n  expected requests:\n%s\n' "$actual_requests" "$expected_requests" >&2
+        exit 1
+      fi
+    )
+
+    app_row_case 'pin ahead' v0.20.3 '0.20.3 (pin is ahead)' ok 0 "" v0.20.3...v0.20.4 ahead
+    app_row_case 'pin ahead without v' 0.20.3 '0.20.3 (pin is ahead)' ok 0 "" 0.20.3...0.20.4 ahead
+    app_row_case 'exact release' v0.20.4 0.20.4 ok 0
+    app_bump='**bump pkgs/apps/omarchy-local-ai.nix**'
+    app_row_case 'newer release' v0.20.10 0.20.10 "$app_bump" 1
+    app_row_case 'first version-shaped tag' 404 0.20.10 "$app_bump" 1 \
+      '[{"name":"nightly"},{"name":"v0.20.10"},{"name":"v0.20.11"}]'
+    app_row_case 'no release or version tag' 404 '?' '**cannot reach GitHub**' 1 '[{"name":"nightly"}]'
+    app_indeterminate='**comparison indeterminate**'
+    for comparison in failed unreadable diverged behind identical; do
+      app_row_case "compare $comparison" v0.20.3 0.20.3 "$app_indeterminate" 1 "" v0.20.3...v0.20.4 "$comparison"
+    done
+    app_row_case 'unorderable tag' 404 0.21.0-rc1 "$app_indeterminate" 1 '[{"name":"v0.21.0-rc1"}]'
+    rm -r "$app_fixture"
+
     # One workflow's row, from fixture gh output (#690). The case that broke:
     # a workflow with no runs, which a jq filter over an empty list turns into
     # "null<TAB>null" -- date refused it and the row vanished from the table.

@@ -28,7 +28,7 @@
     # stays pinned so the network image and installed systems agree on the
     # plugin manifest and module interface.
     nixarchy-omatheme = {
-      url = "github:olafkfreund/nixarchy-omatheme/51fb12943b66389da778af42926e06e80691dd53";
+      url = "github:olafkfreund/nixarchy-omatheme/f2d5bb63e5894a60c9b0431b0ce28668264ddaec";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
@@ -927,14 +927,16 @@
           iso.config.system.build.isoImage // { inherit (iso.config.system.build) installerLauncher; }
         );
 
-      mkMicrovmWith =
+      mkMicrovmWith = inputs: args: (mkMicrovmSystem inputs args).config.microvm.declaredRunner;
+
+      mkMicrovmSystem =
         inputs:
         {
           template,
           system,
           modules ? [ ],
         }:
-        (nixpkgs.lib.nixosSystem {
+        nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = { inherit inputs; };
           modules = [
@@ -943,7 +945,7 @@
             template
           ]
           ++ modules;
-        }).config.microvm.declaredRunner;
+        };
 
       realInputs = inputs;
       commitBound = import ./data/commit-bound-checks.nix;
@@ -989,19 +991,7 @@
                   template = template.module;
                   modules = [
                     ./modules/microvm/work-slots.nix
-                    {
-                      microvm.cpu = "max";
-                      microvm.qemu.machineOpts = {
-                        accel = "tcg";
-                        acpi = "on";
-                        "mem-merge" = "on";
-                        pcie = "on";
-                        pit = "on";
-                        pic = "on";
-                        rtc = "on";
-                        usb = "off";
-                      };
-                    }
+                    ./modules/microvm/disposable-tcg.nix
                   ];
                 };
               }) (import ./data/microvm-templates.nix)
@@ -1783,19 +1773,7 @@
             "microvm-${name}" = mkMicrovm [ ./modules/microvm/work-slots.nix ];
             "microvm-${name}-tcg" = mkMicrovm [
               ./modules/microvm/work-slots.nix
-              {
-                microvm.cpu = "max";
-                microvm.qemu.machineOpts = {
-                  accel = "tcg";
-                  acpi = "on";
-                  "mem-merge" = "on";
-                  pcie = "on";
-                  pit = "on";
-                  pic = "on";
-                  rtc = "on";
-                  usb = "off";
-                };
-              }
+              ./modules/microvm/disposable-tcg.nix
             ];
           }
         ) (import ./data/microvm-templates.nix)
@@ -2514,6 +2492,11 @@
             pkgs = pkgsFor.${system};
           };
 
+          terminal-config-activation = import ./tests/terminal-config-activation.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
+
           # Why: tests/mise-launchers.nix
           mise-launchers = import ./tests/mise-launchers.nix {
             pkgs = pkgsFor.${system};
@@ -3011,21 +2994,49 @@
             inherit (self.lib) refusedShare;
           };
 
+          microvm-mount-order = import ./tests/microvm-mount-order.nix {
+            pkgs = pkgsFor.${system};
+            reference = self.nixosConfigurations.reference;
+            disposable =
+              (mkMicrovmSystem inputs {
+                inherit system;
+                template = (import ./data/microvm-templates.nix).persistent.module;
+                modules = [ ./modules/microvm/work-slots.nix ];
+              }).config;
+          };
+
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix
           # for what that can and cannot prove. Costs about what reference-toplevel
           # above does: a runCommand plus a ~1-1.5 GB guest closure from
           # cache.nixos.org. This step is also how the templates reach
           # nixarchy.cachix.org: cachix-action pushes what this job builds.
-          microvm-template = import ./tests/microvm-template.nix {
-            pkgs = pkgsFor.${system};
-            inherit lib;
-            reference = inputs.self.nixosConfigurations.reference;
-            templates = lib.mapAttrs (name: _: {
-              kvm = inputs.self.packages.${system}."microvm-${name}";
-              tcg = inputs.self.packages.${system}."microvm-${name}-tcg";
-            }) (import ./data/microvm-templates.nix);
-            nixarchyVm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit (inputs) self; };
-          };
+          microvm-template =
+            let
+              hasSerialDeviceUnit =
+                system: serialConsole:
+                (mkMicrovmSystem inputs {
+                  inherit system;
+                  template = (import ./data/microvm-templates.nix).shell.module;
+                  modules = [
+                    ./modules/microvm/work-slots.nix
+                    ./modules/microvm/disposable-tcg.nix
+                    { microvm.qemu.serialConsole = serialConsole; }
+                  ];
+                }).config.systemd.units
+                  ? "dev-ttyS0.device";
+            in
+            import ./tests/microvm-template.nix {
+              pkgs = pkgsFor.${system};
+              inherit lib;
+              reference = inputs.self.nixosConfigurations.reference;
+              serialDisabledHasUnit = hasSerialDeviceUnit "x86_64-linux" false;
+              nonX86HasUnit = hasSerialDeviceUnit "aarch64-linux" true;
+              templates = lib.mapAttrs (name: _: {
+                kvm = inputs.self.packages.${system}."microvm-${name}";
+                tcg = inputs.self.packages.${system}."microvm-${name}-tcg";
+              }) (import ./data/microvm-templates.nix);
+              nixarchyVm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit (inputs) self; };
+            };
 
           # Reads the box catalogue structurally -- see
           # tests/box-template.nix for what that can and cannot prove. The

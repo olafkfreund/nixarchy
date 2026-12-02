@@ -112,7 +112,22 @@ in
     # profile and reintroduce this. `nixarchy box` was the script this was
     # written for; #801 retired it, and the rule outlived it.
     # lowPrio: a user's own copy wins any binary it shares (#1167, as #809).
-    environment.systemPackages = map lib.lowPrio [ pkgs.distrobox ];
+    environment.systemPackages = map lib.lowPrio [
+      # Backport the mount flag fix for Podman 6.2 until nixpkgs#595737 lands.
+      (
+        if pkgs.distrobox.version == "1.8.2.5" then
+          pkgs.distrobox.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [
+              (pkgs.fetchpatch {
+                url = "https://github.com/89luca89/distrobox/commit/892f93baaa066ea36b31b2f721332ca49c9e5ad7.patch";
+                hash = "sha256-ObbNeHoasVeoeN1KFAyCsabrSjPAdLppUgnhg0eOJhs=";
+              })
+            ];
+          })
+        else
+          pkgs.distrobox
+      )
+    ];
 
     # The Distrobox panel's templates, in the `distrobox assemble` shape its
     # templatesFile reads (#766): one section per template, from

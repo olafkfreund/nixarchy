@@ -44,6 +44,16 @@ Guest workloads can read staged files and any credentials you grant them.
 Stage only task-specific files and give authorized workloads narrowly scoped,
 short-lived credentials.
 
+## Giving a workload a credential
+
+For an authorized credential, import into the named disposable VM before
+launch, for example `nixarchy vm secret import "$vm" API_TOKEN --stdin < "$token_file"`.
+Use `--op FIELD` or `--agenix ABSOLUTE_PATH` when host policy grants that
+source. In the guest, start the workload as `dev` with
+`nixarchy-secrets-shell -c 'exec my-tool'`. Inspect names on the host with
+`nixarchy vm secret list "$vm"`. Clearing with `nixarchy vm secret clear "$vm"`
+takes effect on the next launch. The workload can retain a copy.
+
 ## Run and clean up a task
 
 Use a unique task name that starts with an ASCII letter and contains only
@@ -107,3 +117,9 @@ overlap `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`,
 paths hold credentials or host-owned VM state. A VM does not protect
 what you share. Check the worktree for credentials before exposing it,
 even read-only.
+
+The guest path must be absolute, use only letters, digits, `.`, `_`, `-`
+and `/`, and contain no `..`. It may not be, sit inside, or contain `/nix`,
+`/mnt/host`, `/mnt/.work`, `/mnt/.share`, `/proc`, `/sys`, `/dev`, `/run` or
+`/etc`. A running VM has one `virtiofsd` per slot, all four, even when fewer
+folders are shared: the unused slots serve an empty folder.

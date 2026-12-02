@@ -4,6 +4,7 @@
   config,
   lib,
   pkgs,
+  utils,
   ...
 }:
 {
@@ -17,7 +18,22 @@
 
   config.systemd.services.nixarchy-work-mounts = {
     description = "Mount the host folders shared with this guest";
-    wantedBy = [ "multi-user.target" ];
+    wantedBy = [ "local-fs.target" ];
+    # A volume mounted after us could hide a share under it (e.g. /home).
+    # local-fs-pre: with no default dependencies, wait for root to be writable.
+    after = [
+      "local-fs-pre.target"
+    ]
+    ++ lib.concatMap (
+      volume:
+      lib.optional (volume.mountPoint != null) "${utils.escapeSystemdPath volume.mountPoint}.mount"
+    ) config.microvm.volumes;
+    before = [
+      "local-fs.target"
+      "umount.target"
+    ];
+    conflicts = [ "umount.target" ];
+    unitConfig.DefaultDependencies = false;
     path = [ pkgs.util-linux ];
     serviceConfig = {
       Type = "oneshot";
@@ -83,7 +99,7 @@
         id=$((id + 1))
         mount_one "$id" "$lower" "$target" "$mode" ||
           echo "share $id ($target) was not mounted" >&2
-      done < "$manifest"
+      done < "$manifest" || exit 0
     '';
   };
 }

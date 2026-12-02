@@ -420,15 +420,23 @@ in
           ++ m.modules
           ++ lib.optional (m.shares != [ ]) (
             { utils, ... }:
+            let
+              mounts = map lowerMount m.shares;
+              mountUnits = map (path: "${utils.escapeSystemdPath path}.mount") mounts;
+            in
             {
               imports = [ ../microvm/work-mounts.nix ];
               nixarchy.workMounts.manifest = "/etc/nixarchy/work";
               environment.etc."nixarchy/work".text = lib.concatMapStrings (
                 share: "${lowerMount share} ${share.mountPoint} ${if share.readOnly then "ro" else "rw"}\n"
               ) m.shares;
-              systemd.services.nixarchy-work-mounts.after = map (
-                share: "${utils.escapeSystemdPath (lowerMount share)}.mount"
-              ) m.shares;
+              fileSystems = lib.genAttrs mounts (_: {
+                options = [ "nofail" ];
+              });
+              systemd.services.nixarchy-work-mounts = {
+                wants = mountUnits;
+                after = mountUnits;
+              };
             }
           );
 

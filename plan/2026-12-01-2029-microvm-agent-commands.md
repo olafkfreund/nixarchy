@@ -142,10 +142,10 @@ by the service run with `NoNewPrivileges`, including on templates that give
 the interactive console passwordless sudo. Test readiness across a console
 logout with forwarding disabled as part of the live matrix.
 
-None. This draft was prepared from local files. Prerequisite integration, exporter binding, live runner behavior and red/green results remain to be verified during implementation.
-
 ## Evidence
 
+- 2 red: Run the disposable exporter swap fixture with a pathname reopened by virtiofsd → the targeted guest cannot find the original marker and never writes `guest-write` to the verified directory.
+- 2: Run the same TCG guest with the verified directory bound before the swap → the original directory receives `guest-write`, the replacement retains `outside`, and the guest cannot write to its implicit metadata share.
 - 3 red: `python3 -IB tests/microvm-commands.py` → a guest template variable overrode an explicitly scoped `KUBECONFIG` before correcting environment precedence.
 - 3: `python3 -IB tests/microvm-commands.py` → 19 checks exercise the guest-side key, host CID, environment, framing and binary streams. `checks.microvm-template` invokes the same suite against the store copy.
 

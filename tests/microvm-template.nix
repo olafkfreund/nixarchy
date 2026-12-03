@@ -162,6 +162,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     nativeBuildInputs = with pkgs; [
       gnugrep
       coreutils
+      git # disposable linked-worktree fixtures
       util-linux # flock, for the CLI half below
       bash
       jq # reads the guest's users-groups.json, for the uid cross-check below

@@ -33,7 +33,9 @@
   writeShellApplication,
   writeText,
   runCommandLocal,
+  bash,
   coreutils,
+  git,
   gnugrep,
   gnupg,
   util-linux,
@@ -83,6 +85,7 @@ let
     import re
     import runpy
     import secrets
+    import subprocess
     import sys
     from contextlib import ExitStack
     from pathlib import Path
@@ -90,10 +93,38 @@ let
     private = runpy.run_path("${./microvm-secrets.py}")
     operation, root, name, *args = sys.argv[1:]
     require = private["require"]
+
+    def worktree(stack, root):
+        require(root and os.path.isabs(root), "labeled writable shares require --worktree")
+        fd = private["opened"](stack, root, private["DIRECTORY"])
+        os.fchdir(fd)
+        def git(*args):
+            result = subprocess.run(["${git}/bin/git", "--literal-pathspecs", *args],
+                env={"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"},
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            require(result.returncode == 0, "invalid Git worktree")
+            return result.stdout
+        path = os.fsencode(root)
+        require(git("rev-parse", "--is-inside-work-tree", "--show-toplevel") == b"true\n" + path + b"\n",
+                "expected the exact Git worktree root")
+        entries = git("worktree", "list", "--porcelain", "-z").split(b"\0\0")
+        require(any(entry.split(b"\0", 1)[0] == b"worktree " + path for entry in entries),
+                "unregistered Git worktree")
+        return fd
+
+    def contained(root, source):
+        require(source == os.path.realpath(source, strict=True), "writable share source changed")
+        require(root and os.path.commonpath([root, source]) == root, "writable share outside selected worktree")
+
     try:
         with ExitStack() as stack:
-            state = private["state_directory"](stack, root)
-            if operation == "lock":
+            if operation != "select":
+                state = private["state_directory"](stack, root)
+            if operation == "select":
+                worktree(stack, args[0])
+                for source in args[1:]:
+                    contained(args[0], source)
+            elif operation == "lock":
                 locks = private["directory"](stack, state, ".locks", create=True)
                 for suffix in (".lifecycle", ".launch"):
                     fd = private["opened"](stack, name + suffix,
@@ -105,6 +136,8 @@ let
                 owner = os.fsencode(args[0]).decode("utf-8")
                 if owner:
                     (directory / "owner").write_text(owner, encoding="utf-8")
+                if args[1]:
+                    (directory / "worktree").write_bytes(os.fsencode(args[1]))
                 (directory / "instance").write_text(secrets.token_hex(16), encoding="ascii")
             else:
                 vm = private["opened"](stack, name, private["DIRECTORY"], state)
@@ -117,13 +150,24 @@ let
                     private["check_directory"](vm, private=True)
                     private["regular"](os.fstat(fd))
                     with os.fdopen(fd, "rb", closefd=False) as f:
-                        return f.read().decode("utf-8")
+                        return os.fsdecode(f.read()) if key == "worktree" else f.read().decode("utf-8")
 
                 owner, instance = record("owner"), record("instance")
                 require(instance is None or re.fullmatch("[0-9a-f]{32}", instance), "invalid VM instance")
                 require(owner is None or (instance and owner and not any(c in owner for c in "\0\r\n")),
                         "invalid VM owner")
-                print(json.dumps(owner))
+                if operation == "verify-worktree":
+                    selected = record("worktree")
+                    if selected or args:
+                        fd = worktree(stack, selected)
+                        if args:
+                            source, = args
+                            contained(selected, source)
+                            for part in Path(source).relative_to(selected).parts:
+                                fd = private["opened"](stack, part, private["DIRECTORY"], fd)
+                            require(os.path.samestat(os.fstat(fd), os.fstat(7)), "writable share identity changed")
+                else:
+                    print(json.dumps(owner))
     except (OSError, ValueError) as error:
         sys.exit("nixarchy-vm: " + str(error))
   '';
@@ -439,15 +483,21 @@ writeShellApplication {
         }
 
         create_vm() {
-          name="''${1?usage: nixarchy vm create <name> [--template t] [--owner agent-id] [--share host:guest[:ro|:rw]]}"
+          name="''${1?usage: nixarchy vm create <name> [--template t] [--owner agent-id] [--worktree root] [--share host:guest[:ro|:rw]]}"
           shift
           template=shell
-          local spec host guest mode count=0 owner=""
-          local -a shares=()
+          local spec host guest mode count=0 owner="" selected=""
+          local -a shares=() writable=()
           validate_name "$name"
           [ "''${#name}" -le 40 ] || share_error "name must be at most 40 characters."
           while [ $# -gt 0 ]; do
             case "$1" in
+              --worktree)
+                [[ -z $selected && -n ''${2:-} ]] || share_error "--worktree requires one existing directory"
+                IFS= read -r -d "" selected < <(realpath -ez -- "$2") ||
+                  share_error "--worktree requires one existing directory"
+                shift 2
+                ;;
               --owner)
                 [[ -z $owner && -n ''${2:-} && $2 != *[$'\r\n']* ]] || share_error "--owner requires one nonempty single-line label"
                 owner=$2
@@ -479,6 +529,7 @@ writeShellApplication {
                 fi
                 [[ $host != *[$'\t\n']* ]] || share_error "bad share source: $host"
                 check_share_source "$host"
+                if [ "$mode" = rw ]; then writable+=("$host"); fi
                 shares+=("work$count"$'\t'"$host"$'\t'"$guest"$'\t'"$mode")
                 count=$((count + 1))
                 shift 2
@@ -489,6 +540,11 @@ writeShellApplication {
                 ;;
             esac
           done
+
+          if [[ -n $selected || ( -n $owner && ''${#writable[@]} -gt 0 ) ]]; then
+            [ -n "$selected" ] || share_error "labeled writable shares require --worktree"
+            ${python3}/bin/python3 -I ${metadata} select "$stateDir" . "$selected" "''${writable[@]}"
+          fi
 
           if ! template_exists "$template"; then
             echo "nixarchy-vm: no template '$template'." >&2
@@ -512,7 +568,7 @@ writeShellApplication {
           if [ "$count" -gt 0 ]; then
             printf '%s\n' "''${shares[@]}" > "$pending/work"
           fi
-          ${python3}/bin/python3 -I ${metadata} initialize "$stateDir" "''${pending##*/}" "$owner"
+          ${python3}/bin/python3 -I ${metadata} initialize "$stateDir" "''${pending##*/}" "$owner" "$selected"
           mv -T -- "$pending" "$dir"
           trap - EXIT
 
@@ -640,6 +696,7 @@ writeShellApplication {
           if [ -n "$runner_pid" ]; then
             wait "$runner_pid" 2>/dev/null || true
           fi
+          if [[ -n ''${serving_dir:-} ]]; then rm -rf -- "$serving_dir"; fi
           if [ -n "$snapshot_id" ]; then
             exec 9>&-
             secret_state finish "$name" "$snapshot_id" || exit 1
@@ -674,6 +731,18 @@ writeShellApplication {
             done < work
           fi
 
+          if [[ $launch_owner != null ]]; then
+            for slot in "''${slots[@]}"; do
+              [[ ''${modes[$slot]:-ro} == rw ]] || continue
+              source=''${sources[$slot]}
+              exec {fd}<"$source/."
+              ${python3}/bin/python3 -I ${metadata} verify-worktree "$stateDir" "$name" "$source" 7<&"$fd"
+              ${python3}/bin/python3 -I ${./microvm-secrets.py} verify-source "$source" 8<&"$fd"
+              check_share_source "$source"
+              check_private_overlap "$source"
+              exec {fd}<&-
+            done
+          fi
           mkdir -p work-empty
           uid=$(id -u)
           gid=$(id -g)
@@ -697,7 +766,6 @@ writeShellApplication {
               check_private_overlap "$path"
               if [ -n "''${sources[$slot]+defined}" ]; then check_share_source "$path"; fi
             fi
-            # shortcut: namespace setup replaces /proc before opening the root; pass the checked path until virtiofsd supports an fd.
             # Map the caller to namespace root for setup, then present it as dev in the guest.
             flags+=(--shared-dir="$path" --socket-path="$slot.sock" --sandbox=namespace
               --uid-map=":0:$uid:1:" --gid-map=":0:$gid:1:"
@@ -706,6 +774,17 @@ writeShellApplication {
             if [ "$slot" = secrets ]; then
               ${python3}/bin/python3 -I ${./microvm-secrets.py} export "$path" "$snapshot_id" \
                 ${virtiofsd}/bin/virtiofsd "''${flags[@]}" 7<&"$fd" {fd}<&- 9>&- &
+            elif [[ $launch_owner != null && ''${modes[$slot]:-ro} == rw ]]; then
+              ${python3}/bin/python3 -I ${metadata} verify-worktree "$stateDir" "$name" "$source" 7<&"$fd"
+              # shellcheck disable=SC2016 # Expanded in the private mount namespace.
+              ${util-linux}/bin/unshare --user --map-root-user --mount --propagation private ${bash}/bin/bash -euc '
+                exec 6<"$1/."
+                [[ /proc/self/fd/6 -ef /proc/self/fd/7 ]] || { echo "writable share identity changed" >&2; exit 1; }
+                ${util-linux}/bin/mount --no-canonicalize --bind /proc/self/fd/6 "$2"
+                exec 6<&- 7<&-
+                exec ${virtiofsd}/bin/virtiofsd --shared-dir="$2" --socket-path="$3.sock" --sandbox=namespace \
+                  --translate-uid=map:1000:0:1 --translate-gid=map:100:0:1
+              ' _ "$source" "$serving_dir/pin" "$slot" 7<&"$fd" {fd}<&- 9>&- &
             else
               virtiofsd "''${flags[@]}" {fd}<&- 9>&- &
             fi
@@ -726,14 +805,18 @@ writeShellApplication {
           if [ -n "$snapshot_id" ]; then secret_state leased "$name" "$snapshot_id"; fi
 
           # The previous guest could have planted a symlink at this path (#1076).
-          rm -f share/work
+          rm -f "$exchange/work"
           if [ "''${#manifest[@]}" -gt 0 ]; then
-            printf '%s\n' "''${manifest[@]}" > share/work
+            printf '%s\n' "''${manifest[@]}" > "$exchange/work"
           fi
         }
 
         exec_vm() {
           # The guest sees share/ only (#1076); made here too, for VMs created before it.
+          local launch_owner exchange serving_dir=""
+          local -a runner=(./current/bin/microvm-run)
+          launch_owner=$(vm_owner "$name") || exit 1
+          exchange="$dir/share"
           snapshot_id=
           daemon_pids=()
           runner_pid=
@@ -760,20 +843,34 @@ writeShellApplication {
           if [ -e "$dir/share/allow-hosts" ]; then
             echo "nixarchy-vm: ignoring legacy '$dir/share/allow-hosts'; copy reviewed entries to '$dir/policy/allow-hosts' on the host." >&2
           fi
+          if [[ $launch_owner != null ]]; then
+            ${python3}/bin/python3 -I ${metadata} verify-worktree "$stateDir" "$name"
+            serving_dir=$(mktemp -d -- "$dir/.serving.XXXXXXXXXX")
+            exchange="$serving_dir/metadata"
+            mkdir -- "$exchange" "$serving_dir/pin"
+            # The runner (including older prebuilt runners) resolves its 9p source as ./share.
+            # shellcheck disable=SC2016 # Expanded in the private mount namespace.
+            runner=(${util-linux}/bin/unshare --user --map-current-user --keep-caps --mount --propagation private ${bash}/bin/bash -euc '
+              ${util-linux}/bin/mount --bind "$1" share
+              ${util-linux}/bin/mount -o remount,bind,ro share
+              exec ${util-linux}/bin/setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all ./current/bin/microvm-run
+            ' _ "$exchange")
+          fi
           # #1076: rm first -- a previous guest could have planted
           # share/hostname as a symlink (no security_model on the 9p share),
           # and we hold the flock here, so there is no race to overwrite it.
-          rm -f "$dir/share/hostname"
-          echo "$name" > "$dir/share/hostname"
+          rm -f "$exchange/hostname"
+          echo "$name" > "$exchange/hostname"
           cd -P -- "$dir"
           if [ ! -f current/share/microvm/virtiofs/work0/socket ]; then
             [ ! -f work ] || share_error "this runner does not support work shares."
             [ -z "$snapshot_id" ] || share_error "incomplete runner; rebuild the disposable runner"
-            exec ./current/bin/microvm-run
+            if [[ $launch_owner == null ]]; then exec ./current/bin/microvm-run; fi
+          else
+            start_share_daemons
           fi
-          start_share_daemons
           spawning=1
-          env --default-signal=INT,QUIT ./current/bin/microvm-run <&0 &
+          env --default-signal=INT,QUIT "''${runner[@]}" <&0 &
           runner_pid=$!
           finish_spawn
           local status=0
@@ -1032,7 +1129,7 @@ writeShellApplication {
           -h|--help)
             case "''${1:-}" in
               templates|list) operands='[--json]' ;;
-              create) operands='<name> [--template t] [--owner agent-id] [--share host:guest[:ro|:rw]]' ;;
+              create) operands='<name> [--template t] [--owner agent-id] [--worktree root] [--share host:guest[:ro|:rw]]' ;;
               run) operands='[--detach] [--ssh-agent] [--gpg-agent] <name>' ;;
               wait-ready) operands='<name> [--timeout s]' ;;
               exec) operands='<name> [--result-fd N] -- <program> [arg ...]' ;;
@@ -1081,7 +1178,7 @@ writeShellApplication {
 
       nixarchy vm templates [--json] List what's available
       nixarchy vm list [--json]       List VMs you have created
-      nixarchy vm create <name> [--template t] [--owner agent-id] [--share host:guest[:ro|:rw]]
+      nixarchy vm create <name> [--template t] [--owner agent-id] [--worktree root] [--share host:guest[:ro|:rw]]
                                       Make one (default template: shell)
       nixarchy vm run [--detach] [--ssh-agent] [--gpg-agent] <name>
                                       Build (if needed) and attach -- Ctrl-A X to

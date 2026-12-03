@@ -221,6 +221,44 @@ reject_share_create() {
 mkdir -p "$HOME/src" "$work/"$'tab\tdir' "$work/"$'line\ndir'
 touch "$work/file"
 ln -s "$work/"$'line\ndir' "$work/line-alias"
+repo="$HOME/fixture"
+linked="$HOME/linked checkout"
+git init -q "$repo"
+git -C "$repo" worktree add -q --orphan -b linked "$linked"
+mkdir -p "$linked/sub" "$linked-sibling" "$HOME/fake/.git"
+git init -q --bare "$HOME/bare"
+ln -s "$linked-sibling" "$linked/escape"
+reject_share_create reject 'require --worktree' --owner agent --share "$linked:/work:rw"
+for root in "$HOME/fake" "$HOME/src" "$HOME/bare" "$linked/sub"; do
+  GIT_DIR="$repo/.git" GIT_WORK_TREE="$repo" \
+    reject_share_create reject 'Git worktree' --owner agent --worktree "$root" --share "$root:/work:rw"
+done
+for source in "$linked-sibling" "$linked/escape"; do
+  reject_share_create reject 'outside selected worktree' --owner agent --worktree "$linked" --share "$source:/work:rw"
+done
+mkdir -p "$HOME/.ssh"
+git init -q "$HOME/.ssh"
+reject_share_create reject 'overlaps protected path' --owner agent --worktree "$HOME/.ssh" --share "$HOME/.ssh:/work:rw"
+for root in "$repo" "$linked"; do
+  GIT_DIR="$HOME/bare" GIT_WORK_TREE="$HOME/fake" \
+    "$vm" create selected --worktree "$root" --share "$root:/work:rw" --owner agent >/dev/null
+  [[ $(stat -c %a "$state/selected/worktree") == 600 ]]
+  cmp "$state/selected/worktree" <(printf '%s' "$root")
+  "$vm" rm selected >/dev/null
+done
+"$vm" create guarded --owner agent --worktree "$linked" --share "$linked/sub:/work:rw" >/dev/null
+mkdir -p "$state/guarded/current/share/microvm/virtiofs/work0"
+touch "$state/guarded/current/share/microvm/virtiofs/work0/socket"
+mv "$linked/sub" "$linked/saved"
+ln -s "$linked-sibling" "$linked/sub"
+if "$vm" run --prebuilt guarded >"$work/error" 2>&1; then exit 1; fi
+grep -Eq 'Not a directory|refusing|changed' "$work/error"
+test ! -S "$state/guarded/work0.sock"
+git -C "$repo" worktree move "$linked" "$HOME/moved"
+if GIT_WORK_TREE="$repo" "$vm" run --prebuilt guarded >"$work/error" 2>&1; then exit 1; fi
+grep -Fq "$linked" "$work/error"
+"$vm" rm guarded >/dev/null
+
 reject_share_create reject '--share needs host:guest[:ro|:rw]' --share
 reject_share_create reject '--share needs host:guest[:ro|:rw]' --share "$HOME/src"
 reject_share_create reject 'bad share mode: rx' --share "$HOME/src:/work:rx"

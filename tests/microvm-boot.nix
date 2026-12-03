@@ -125,6 +125,9 @@ pkgs.testers.runNixOSTest {
             ../modules/microvm/disposable-tcg.nix
             selected
             {
+              # Make the repeated early TCG stall diagnosable in the test guest.
+              boot.consoleLogLevel = 7;
+              boot.kernelParams = [ "nokaslr" ];
               users.users.dev = {
                 uid = 1000;
                 openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];

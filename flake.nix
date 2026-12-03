@@ -28,7 +28,7 @@
     # stays pinned so the network image and installed systems agree on the
     # plugin manifest and module interface.
     nixarchy-omatheme = {
-      url = "github:olafkfreund/nixarchy-omatheme/f2d5bb63e5894a60c9b0431b0ce28668264ddaec";
+      url = "github:olafkfreund/nixarchy-omatheme/5419940937d3d03e7778424348f0bfea7d4922dd";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
@@ -1923,6 +1923,8 @@
             "grep-q-pipefail"
             # Every Why: pointer opens the section it names (#2065).
             "why-pointers"
+            # The pinned theme engine renders every terminal's colors right (#2071).
+            "omatheme-runtime"
             # The post-boot dock repair survives a shell that rewrites shell.json (#2068).
             "dock-pins"
             "hardware-modules"

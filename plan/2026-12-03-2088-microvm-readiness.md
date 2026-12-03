@@ -69,7 +69,14 @@ None.
 
 ## Evidence
 
-Pending implementation. Record observed red and green output, disposable GC evidence, and measured results here. No build, boot, collection, or benchmark was performed for this draft.
+- 1: `nix eval --json .#checks.x86_64-linux.options-microvm.registryFixtureIdentity` → matched the nested lock graph in pure evaluation, returned null for the same fixture in impure evaluation, and incorrectly returned an identity under impure evaluation after removing the guard.
+- 1: `nix eval --json .#lib --apply 'lib: (lib.mkMicrovmRegistry { selection.shell = [ "kvm" ]; system = "x86_64-linux"; }).identity'` → a clean real lock graph returned a runner identity at `f56a3b44`. The earlier tree missed because Nix also exposes sourceInfo for non-flake leaves.
+- 2: `nix build --no-link .#checks.x86_64-linux.options-microvm .#checks.x86_64-linux.microvm-template` → passed at `5dd49d66`, including packaged runner selection, stale root rejection, and impurity bypass. Expanded coverage at `383b4ff9` is queued separately.
+- 2: `nix-store --realise "$runner" --add-root "$scratch/current" --indirect` → replaced an existing store out-link under the fixture directory. Nix reported the exact new GC root, which was then removed with the fixture link.
+- 3: `python3 -I tests/microvm-readiness.py self-test` → accepted only a complete current response line and rejected both echo and partial response.
+- 3: `nix eval --json --expr <readiness-host fixture>` → the registered VM configuration uses a writable store and has no shared host directories.
+
+The timed launch matrix, full disposable GC proof, and peak memory sample remain pending.
 
 ## Review triage
 
@@ -81,3 +88,14 @@ Pending implementation. Record observed red and green output, disposable GC evid
 - claude-plan r1 F4 Lookup timer includes Python startup => fixed (document measurement boundary)
 - claude-plan r1 F5 Options memory impact is unverified => fixed (measure before and after)
 - claude-plan r1 F6 Manager build responsibility is missing => fixed (steps 1 and 3)
+
+- claude-diff r1: 9 findings
+- claude-diff r1 F1 Required acceptance evidence missing => fixed (record completed checks above and continue the remaining experiments)
+- claude-diff r1 F2 Real immutable registry never shown to match => fixed (pure evaluation on the real lock graph)
+- claude-diff r1 F3 Launcher fixture misses several cases => fixed (detached hits and failed roots, pin and variant mismatches, incomplete executable, fallback order, and both-builds failure)
+- claude-diff r1 F4 Active-unit mutation fixture was not expanded => rejected: the existing prepared-runner test remains unchanged and the registered-runner fixture now drives both real launcher entry points directly
+- claude-diff r1 F5 Break proofs were missing => fixed (impurity break completed and remaining independent guard removals queued)
+- claude-diff r1 F6 Entry graph mismatch is synthetic => rejected: the fixture intentionally proves exact entry identity matching independently of the producer's lock verification
+- claude-diff r1 F7 Evaluation cost and actual graph walk were unverified => fixed (real lock graph evaluated; memory remains part of the acceptance run)
+- claude-diff r1 F8 Cleanup can replace the primary benchmark error => fixed (retain the primary failure and record a cleanup note)
+- claude-diff r1 F9 Manual no longer says why nix run is avoided => fixed (restore explicit root rationale)

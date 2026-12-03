@@ -63,6 +63,8 @@ pkgs.runCommand "nixarchy-menu-guidance"
     fails=()
     ok=()
 
+    bash ${./quattro-drive.sh} "$bin" "$rawBin"
+
     # case <label> <stubdir> <marker-file> <marker> <script> [args...]
     run_case() {
       local label=$1 stubs=$2 where=$3 marker=$4 script=$5

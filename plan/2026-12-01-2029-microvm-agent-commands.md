@@ -151,3 +151,7 @@ logout with forwarding disabled as part of the live matrix.
 
 - 3: `python3 -IB tests/microvm-commands.py` → all 12 standalone socketpair tests passed with synthetic keys, including simultaneous large streams, literal argv and transport status. The packaged integration remains dependent on #2027.
 - 3 red: the same command against a disposable copy with host proof comparison removed → failed with `guest accepted an invalid host proof`.
+- 4 red: Remove the immediate pre-send launch verification in the synthetic CLI fixture → a revoked launch returned guest exit 0 instead of a pre-dispatch transport result.
+- 4 red: Replace the authenticated readiness probe with supervisor liveness → the stalled guest fixture reported ready.
+- 4: Packaged `microvm-template` log on razer at `7ad02c8c` → all 28 forwarding and lifecycle tests and all 19 command protocol tests passed. The same run exposed the stale public JSON key assertion, now updated to check the added owner and unlabeled null.
+- 5: `bash tests/microvm-commands-live.sh kvm <cli> <runner>` → the actual razer KVM runner and CLI from `7ad02c8c` passed scoped secrets, literal argv, separate binary streams, guest exit records, one vsock device per command-only and combined guest, old-key rejection and readiness after a console logout.

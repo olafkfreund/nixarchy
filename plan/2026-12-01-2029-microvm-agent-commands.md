@@ -142,6 +142,11 @@ by the service run with `NoNewPrivileges`, including on templates that give
 the interactive console passwordless sudo. Test readiness across a console
 logout with forwarding disabled as part of the live matrix.
 
+The attached/detached lock fixture substitutes only the test runner's
+namespace adapter. Hosted Nix sandboxes refuse the nested UID mapping.
+The work-slot check and the live guest rehearsal still use the actual
+labeled launch and exporter.
+
 ## Evidence
 
 - 2 red: Run the disposable exporter swap fixture with a pathname reopened by virtiofsd → the targeted guest cannot find the original marker and never writes `guest-write` to the verified directory.

@@ -68,6 +68,7 @@ let
     cat > "$out/bin/microvm-run" <<'RUNNER'
     #!${pkgs.bash}/bin/bash
     touch registered.marker
+    while [ -f hold-registered ]; do sleep 0.1; done
     RUNNER
     printf '%s\n' '#!${pkgs.bash}/bin/bash' 'exit 0' > "$out/bin/microvm-shutdown"
     chmod +x "$out/bin/"*
@@ -98,6 +99,13 @@ let
   missingRegistryVm =
     registryVm registryIdentity registryIdentity
       "/nix/store/00000000000000000000000000000000-missing-runner";
+  wrongPinIdentity = registryIdentity // {
+    rev = dirtyRev;
+  };
+  wrongPinVm = registryVm wrongPinIdentity wrongPinIdentity fixtureRunner;
+  incompleteRunnerVm = registryVm registryIdentity registryIdentity (
+    pkgs.writeShellScriptBin "microvm-run" "exit 1"
+  );
 
   permanentHost =
     user: machines:
@@ -920,11 +928,18 @@ pkgs.runCommand "nixarchy-microvm-template"
         grep -q 'could not root the registered runner' registry-failure.log
         [[ ! -e $dir/registered.marker && ! -e $dir/stale.marker && ! -e $REGISTRY_BUILD_LOG ]]
       done
+      systemd-run() { touch "$HOME/unexpected-unit"; }
+      export -f systemd-run
+      if REGISTRY_ROOT_MODE=fail "$cli" run --detach registered > registry-failure.log 2>&1; then exit 1; fi
+      grep -q 'could not root the registered runner' registry-failure.log
+      [[ ! -e $HOME/unexpected-unit ]]
+      unset -f systemd-run
       rm -f "$NIXARCHY_VM_TIMING_FILE" "$REGISTRY_ROOT_LOG"
       "$cli" run --prebuilt registered
       [[ -f $dir/stale.marker && ! -e $REGISTRY_ROOT_LOG && ! -e $REGISTRY_BUILD_LOG && ! -e $NIXARCHY_VM_TIMING_FILE ]]
 
-      for miss in ${wrongRegistryVm}/bin/nixarchy-vm ${missingRegistryVm}/bin/nixarchy-vm; do
+      for miss in ${wrongRegistryVm}/bin/nixarchy-vm ${missingRegistryVm}/bin/nixarchy-vm \
+          ${wrongPinVm}/bin/nixarchy-vm ${incompleteRunnerVm}/bin/nixarchy-vm; do
         REGISTRY_ALLOW_BUILD=1 "$miss" run registered
       done
       for unfree in 0 1; do
@@ -936,6 +951,24 @@ pkgs.runCommand "nixarchy-microvm-template"
       grep -Eq '#microvm-python(-tcg)?$' "$REGISTRY_BUILD_LOG"
       read -r started finished route < "$NIXARCHY_VM_TIMING_FILE"
       [[ $route == build && $started -lt $finished ]]
+
+      systemd-run() {
+        while [ "$1" != -- ]; do shift; done
+        shift 5
+        "$@" > "$HOME/registered-detach-unit.log" 2>&1 &
+      }
+      export -f systemd-run
+      "$cli" create registered-detach
+      detached_dir=$XDG_STATE_HOME/nixarchy/microvm/registered-detach
+      touch "$detached_dir/hold-registered"
+      trap 'rm -f -- "$detached_dir/hold-registered"' EXIT
+      "$cli" run --detach registered-detach
+      [[ $(readlink -f "$detached_dir/current") == ${fixtureRunner} ]]
+      for _ in $(seq 1 30); do
+        [[ -f $detached_dir/registered.marker ]] && break
+        sleep 0.1
+      done
+      [[ -f $detached_dir/registered.marker && ! -e $detached_dir/stale.marker ]]
     )
     if [ "$?" -ne 0 ]; then
       echo 'FAIL: registered runner selection or GC root guard' >&2

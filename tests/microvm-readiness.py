@@ -11,6 +11,7 @@ import secrets
 import select
 import shlex
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -82,11 +83,16 @@ def measure(args, vm, timing, transcript_path):
                                 "runner": str(resolved), "route": route}
             raise RuntimeError("guest readiness probe timed out")
     finally:
+        primary_error = sys.exception()
         try:
             stop = subprocess.run([*VM, "stop", vm], capture_output=True, text=True, timeout=45)
             if stop.returncode != 0:
                 raise RuntimeError(f"stop failed for {vm}: {stop.stderr.strip()}")
             runner.wait(timeout=10)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as cleanup_error:
+            if primary_error is None:
+                raise
+            primary_error.add_note(f"cleanup: {cleanup_error}")
         finally:
             os.close(parent)
 
@@ -126,6 +132,8 @@ def main():
         result.update(measure(args, vm, timing, directory / "serial.log"))
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
         result["error"] = str(error)
+        if notes := getattr(error, "__notes__", None):
+            result["cleanup_errors"] = notes
     finally:
         if created:
             try:

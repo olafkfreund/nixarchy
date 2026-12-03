@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,7 @@ mutations = {}
 if len(sys.argv) > 2:
     mutations = {
         "scope": ('if not APP.fullmatch(path) or old_mode != "100644" or new_mode != "100644":', 'if old_mode != "100644" or new_mode != "100644":'),
+        "publish-attempt": ("if not manual and attempt == current:", "if not manual:"),
         "split-routing": ('if kind in ("cli", "gui"):', 'if kind in ("cli", "gui", "manual"):'),
         "settle": ('and any(now.get("address") == address and now.get("pid") == client["pid"]\n                        for now in settled)', 'and True'),
         "readiness-once": ('time.sleep(min(1, remaining))', 'break'),
@@ -64,7 +66,12 @@ if len(sys.argv) > 2:
 spec = importlib.util.spec_from_file_location("update_launch", source)
 launch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(launch)
-sys.argv = [sys.argv[0]]
+# Each mutation only needs the fixture class that covers that guard.
+if len(sys.argv) > 2:
+    suite = "Publication" if sys.argv[2].startswith("publish-") else "Fixture"
+    sys.argv = [sys.argv[0], suite]
+else:
+    sys.argv = [sys.argv[0]]
 
 QT = b'''version = "0.1.0";
 src = fetchFromGitHub {
@@ -96,6 +103,200 @@ class ReadinessClock:
     def sleep(self, seconds):
         self.sleeps.append(seconds)
         self.now += seconds
+
+
+class Publication(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = Path(temp.name)
+        self.state = self.dir / "prs"
+        self.state.write_text("[]")
+        self.output = self.dir / "outputs"
+        self.summary = self.dir / "summary"
+        self.script = Path(source).resolve()
+        self.env = {"PATH": f"{self.dir}:{os.environ['PATH']}", "GIT_CONFIG_GLOBAL": os.devnull,
+                    "GIT_CONFIG_NOSYSTEM": "1", "READ_TOKEN": "fixture", "GH_REPO": "owner/repo", "BOT": "updater[bot]",
+                    "RUNNER_TEMP": str(self.dir), "GITHUB_SERVER_URL": "https://example.test",
+                    "GITHUB_OUTPUT": str(self.output), "GITHUB_STEP_SUMMARY": str(self.summary),
+                    "GITHUB_RUN_ID": "42", "GITHUB_RUN_ATTEMPT": "1", "BUMP_ATTEMPT": "1", "ARTIFACT_ID": "77"}
+        self.git("init", "-q")
+        self.git("config", "user.name", "Fixture")
+        self.git("config", "user.email", "fixture@example.test")
+        self.git("init", "-q", "--bare", "remote")
+        self.git("remote", "add", "origin", str(self.dir / "remote"))
+        apps = self.dir / "pkgs/apps"
+        apps.mkdir(parents=True)
+        catalog = self.dir / "data/update-launch.json"
+        catalog.parent.mkdir()
+        catalog.write_text(json.dumps({"once": {"kind": "cli"}, "cards": {"kind": "manual", "reason": "game startup"}}))
+        for name in ("once", "cards"):
+            (apps / f"{name}.nix").write_bytes(QT)
+        self.git("add", "data", "pkgs")
+        base = self.git("commit-tree", self.git("write-tree"), "-m", "base")
+        self.env["GITHUB_SHA"] = base
+        for path in apps.iterdir():
+            path.write_bytes(QT.replace(b"0.1.0", b"0.2.0"))
+        self.git("add", "pkgs")
+        subsets = subprocess.check_output([sys.executable, self.script, "split", "--base", base,
+                                           "--head", self.git("write-tree")], cwd=self.dir, env=self.env)
+        self.subsets = self.dir / "subsets.json"
+        self.subsets.write_bytes(subsets)
+        self.outcome = self.dir / "update-candidate/outcome.json"
+        self.outcome.parent.mkdir()
+        self.outcome.write_text('{"update_failed":false,"build_failed":[]}')
+        gh = self.dir / "gh"
+        gh.write_text(f"#!{sys.executable}\n" + FAKE_GH)
+        gh.chmod(0o755)
+
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.dir, env=self.env, text=True).strip()
+
+    def publish(self, error=None, **env):
+        self.output.write_text("")
+        self.summary.write_text("")
+        result = subprocess.run([sys.executable, self.script, "publish"], cwd=self.dir, env=self.env | env,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1 if error else 0, result.stderr)
+        if error:
+            self.assertIn(error, self.summary.read_text())
+            self.assertEqual(self.output.read_text(), "")
+        return self.output.read_text()
+
+    def heads(self):
+        return self.git("ls-remote", "--heads", "origin")
+
+    def test_manual_hold_and_protected_hold(self):
+        mixed = self.subsets.read_text()
+        self.subsets.write_text(json.dumps(json.loads(mixed) | {"protected_tree": None}))
+        self.assertEqual(self.publish(), "")
+        manual = self.heads()
+        self.assertEqual(len(manual.splitlines()), 1)
+        self.assertTrue(manual.endswith("-manual"))
+        self.subsets.write_text(mixed)
+        self.env["GITHUB_RUN_ID"] = "43"
+        self.assertIn("pr=2\n", self.publish())
+        self.assertIn(manual, self.heads())
+        self.assertIn("pkgs/apps/cards.nix: game startup", self.summary.read_text())
+        heads = self.heads()
+        self.assertEqual(self.publish(GITHUB_RUN_ID="44"), "")
+        self.assertIn("Holding update/pinned-packages PR #2", self.summary.read_text())
+        self.assertEqual(self.heads(), heads)
+        self.assertEqual(len(json.loads(self.state.read_text())), 2)
+
+    def test_incomplete_and_matching_retries(self):
+        self.outcome.write_text('{"update_failed":true,"build_failed":["bad"]}')
+        output = self.publish()
+        self.assertIn("pr=1\n", output)
+        for pr in json.loads(self.state.read_text()):
+            self.assertIn("Updater failed: True", pr["body"])
+            self.assertIn("Reverted, did not build: bad", pr["body"])
+            self.assertTrue(pr["draft"])
+        self.assertEqual(self.publish(), output)
+        self.assertEqual(self.publish(GITHUB_RUN_ATTEMPT="2"), "")
+        self.publish("producer artifact", ARTIFACT_ID="78")
+        self.assertEqual(len(json.loads(self.state.read_text())), 2)
+        workflow = Path(os.environ["UPDATE_WORKFLOW"]).read_text()
+        self.assertIn("steps.validate.outputs.clean == 'true' && needs.bump.result == 'success'", workflow)
+        self.assertIn('python3 .github/scripts/update-launch.py publish', workflow)
+
+    def test_ambiguous_writes_and_partial_publication(self):
+        # post-receive cannot change push's exit status. Wrap the real transport to lose its reply.
+        wrapper = self.dir / "git"
+        real = shutil.which("git")
+        wrapper.write_text(f"#!{sys.executable}\nimport subprocess, sys\n"
+                           f"rc = subprocess.call([{real!r}, *sys.argv[1:]])\n"
+                           "sys.exit(1 if sys.argv[1] == 'push' else rc)\n")
+        wrapper.chmod(0o755)
+        self.publish("missing expected PR", FAIL_MANUAL="1", LOST_CREATE="1")
+        self.assertEqual(len(json.loads(self.state.read_text())), 1)
+        heads = self.heads()
+        self.assertEqual(len(heads.splitlines()), 2)
+        self.assertIn("PR #1 at", self.summary.read_text())
+        self.assertIn("pr=1\n", self.publish(LOST_CREATE="1"))
+        self.assertEqual(self.heads(), heads)
+        self.assertEqual(len(json.loads(self.state.read_text())), 2)
+
+    def test_wrong_app_and_unrelated_orphan(self):
+        self.publish("PR identity", WRONG_APP="1")
+        heads = self.heads()
+        self.publish("PR identity")
+        self.assertEqual(self.heads(), heads)
+        self.state.write_text("[]")
+        self.publish("unrelated orphan", GITHUB_RUN_ID="43")
+        self.assertEqual(self.heads(), heads)
+
+    def test_closed_pr_and_changed_creation_response(self):
+        self.publish()
+        prs = json.loads(self.state.read_text())
+        prs[0]["state"] = "closed"
+        self.state.write_text(json.dumps(prs))
+        heads = self.heads()
+        self.publish("already closed")
+        self.assertEqual(self.heads(), heads)
+        self.assertEqual(len(json.loads(self.state.read_text())), 2)
+        self.publish("PR changed", GITHUB_RUN_ID="43", WRONG_NUMBER="1")
+        self.assertEqual(len(json.loads(self.state.read_text())), 3)
+
+    def test_ref_race(self):
+        self.publish("push readback", RACE="1")
+        self.assertEqual(json.loads(self.state.read_text()), [])
+        self.assertEqual(self.heads().split()[0], self.env["GITHUB_SHA"])
+
+
+FAKE_GH = r'''
+import json, os, subprocess, sys
+from pathlib import Path
+from urllib.parse import parse_qs
+
+env = os.environ
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
+assert sys.argv[1] == "api"
+endpoint = sys.argv[2]
+if endpoint.startswith("users/"):
+    print(123)
+    sys.exit()
+endpoint = endpoint.removeprefix("repos/owner/repo/")
+store = Path("prs")
+prs = json.loads(store.read_text())
+if endpoint.startswith("pulls?"):
+    query = parse_qs(endpoint.split("?")[1])
+    branch = query["head"][0].split(":")[1]
+    result = [p for p in prs if p["head"]["ref"] == branch and p["state"] == query["state"][0]]
+    if env.get("RACE"):
+        # Insert a competing ref after the last pre-push read took its snapshot.
+        counter = Path("queries")
+        count = int(counter.read_text()) + 1 if counter.exists() else 1
+        counter.write_text(str(count))
+        if count == 2:
+            git("push", "origin", env["GITHUB_SHA"] + ":refs/heads/" + branch)
+elif endpoint == "pulls":
+    fields = dict(arg.split("=", 1) for arg in sys.argv[3:] if "=" in arg)
+    branch = fields["head"]
+    if branch.endswith("-manual") and env.get("FAIL_MANUAL"):
+        sys.exit(1)
+    head = git("ls-remote", "origin", "refs/heads/" + branch).split()[0]
+    number = len(prs) + 1
+    repo = {"full_name": env["GH_REPO"]}
+    prs.append({"number": number, "state": "open", "auto_merge": None, "draft": fields["draft"] == "true",
+                "commits": 1, "user": {"login": "other" if env.get("WRONG_APP") else env["BOT"], "type": "Bot"},
+                "base": {"repo":repo, "ref":fields["base"]}, "head":{"repo":repo, "ref":branch, "sha":head},
+                "body":fields["body"]})
+    store.write_text(json.dumps(prs))
+    print(number + 1 if env.get("WRONG_NUMBER") else number)
+    sys.exit(1 if env.get("LOST_CREATE") else 0)
+elif endpoint.startswith("pulls/"):
+    result = prs[int(endpoint.split("/")[1]) - 1]
+elif endpoint.startswith("commits/"):
+    sha = endpoint.split("/")[1]
+    result = {"sha":sha, "parents":[{"sha":git("rev-parse", sha + "^")}],
+              "commit":{"message":git("show", "-s", "--format=%B", sha)}}
+else:
+    assert endpoint.endswith("/labels")
+    result = []
+print(json.dumps(result))
+'''
 
 
 class Fixture(unittest.TestCase):

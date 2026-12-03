@@ -453,6 +453,7 @@ let
     package.loaded["default.hypr.paths"] = { config_home = config }
     package.loaded["default.hypr.keyboard"] = { altgr = function() return false end }
     o = {
+      tiny = function() return false end, -- omarchy.lua loads the Tiny helper before normal dictation bindings.
       cmd_missing = function() return missing end,
       bind = function(key, _, command) binds[key] = command end,
       bind_hold = function(key) binds[key] = "hold" end,

@@ -99,6 +99,9 @@ publish a new corrective commit through the existing Edge workflow.
 - 3 red: Insert the vendored unlock-hook path into a disposable initrd copy → the archive fixture detected it.
 - 3: `nix build .#checks.x86_64-linux.reference-initrd` → both display-manager variants retained the NixOS Plymouth client in the packaged initrd and excluded the vendored unlock hook.
 
+- 4 red: The claim on razer reached coexistence and failed both dictation probes when the stub lacked the Tiny predicate. The same packaged bindings failed in a standalone copy of the original Lua fixture.
+- 4: Supply the normal-login Tiny predicate in the fixture → the exact packaged bindings toggled Voxtype and left the keys unbound when the selected backend was missing.
+
 ## Deviations
 
 The claimed plugin check now observes the completed login before explicitly
@@ -106,6 +109,9 @@ restarting Home Manager in its activation test. The old fixture could
 recreate the removed Game Vibes desktop entry while dock repair was
 evaluating it. Both guests also wait for the same post-boot marker before
 their first settled-shell assertions.
+
+The coexistence fixture models the normal-login Tiny predicate that the real
+Hyprland module loads before its dictation bindings.
 
 ## Review triage
 

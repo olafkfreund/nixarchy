@@ -83,6 +83,21 @@
     follow = true;
     reason = "copies .desktop launchers into ~/.local/share/applications/";
   };
+  "omarchy-install-ai-cli" = {
+    edge = "only";
+    follow = false;
+    reason = "migrations only call it with --check, which looks for the CLI on PATH and writes nothing; installing goes through the agent packages (#2070)";
+  };
+  "omarchy-install-ai-cli-agy" = {
+    edge = "only";
+    follow = true;
+    reason = "writes altScreenMode into ~/.gemini/antigravity-cli/settings.json where the user has not chosen, through a link if the file is one (#2070)";
+  };
+  "omarchy-theme-set-icons" = {
+    edge = "only";
+    follow = true;
+    reason = "draws the active icon set under ~/.local/state/omarchy/current/icons and links it over the packaged icons in ~/.local/share/icons";
+  };
   "omarchy-state" = {
     follow = false;
     reason = "writes and removes only state markers in ~/.local/state/omarchy";

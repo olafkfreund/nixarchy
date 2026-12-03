@@ -34,14 +34,16 @@ stopped() {
   nixarchy vm list --json | jq -e --arg n "$1" 'any(.[]; .name == $n and .running == false)' > /dev/null
 }
 
-# A stop right after start can land before the guest handles it: ask again,
-# outside the measured interval, until the limit.
+# A stop right after start can land before the guest handles it, and
+# `nixarchy vm stop` waits for QEMU to exit, so each ask is under a timeout:
+# ask again, outside the measured interval, until the limit.
+ask_stop() { timeout 15 nixarchy vm stop "$1" > /dev/null 2>&1 || true; }
 stop_bounded() {
   local name=$1
-  nixarchy vm stop "$name" > /dev/null 2>&1 || true
+  ask_stop "$name"
   for i in $(seq 1 "$stop_limit"); do
     stopped "$name" && return 0
-    if [ $((i % 15)) -eq 0 ]; then nixarchy vm stop "$name" > /dev/null 2>&1 || true; fi
+    if [ $((i % 15)) -eq 0 ]; then ask_stop "$name"; fi
     sleep 1
   done
   echo "microvm-start: $name did not stop within ${stop_limit}s." >&2

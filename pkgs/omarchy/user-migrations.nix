@@ -16,6 +16,29 @@ let
     )
   );
   tree = "${omarchy}/share/omarchy";
+  iconGuard = ''
+    . ${tree}/lib/nixarchy-store-owned.sh
+    data="''${XDG_DATA_HOME:-$HOME/.local/share}"
+    apps="$data/applications"
+    links="$data/icons/hicolor/scalable/apps"
+    current="$HOME/.local/state/omarchy/current"
+    shopt -s nullglob
+    safe_paths() {
+      local dir file
+      for dir in "$apps" "$data/icons" "$data/icons/hicolor" "$data/icons/hicolor/scalable" "$links" "$current"; do
+        [[ -d $dir && -w $dir && $(realpath -e -- "$dir") == "$dir" ]] && ! store_owned "$dir" || return 1
+      done
+      dir="$current/icons"
+      [[ ! -L $dir && ( ! -e $dir || ( -d $dir && -w $dir ) ) ]] || return 1
+      for file in "$current/icons.revision" "$current/.icons.lock"; do
+        [[ ! -L $file && ( ! -e $file || ( -f $file && -O $file && -w $file && $(stat -c %h -- "$file") == 1 ) ) ]] || return 1
+      done
+      # The theme writer replaces rendered entries and relinks dangling hicolor entries.
+      for file in "$dir"/*.svg; do [[ -f $file && -O $file && ! -L $file ]] || return 1; done
+      for file in "$links"/*.svg; do [[ ! -L $file || -e $file ]] || return 1; done
+    }
+    safe_paths || exit 0
+  '';
 in
 runCommand "nixarchy-user-migrations"
   {
@@ -249,6 +272,11 @@ runCommand "nixarchy-user-migrations"
                   fi
                 ''} >> "$script"
               fi
+              ;;
+            1796124612)
+              printf '%s\n' ${lib.escapeShellArg iconGuard} > "$script"
+              cat ${./user-migrations/1796124612.sh} >> "$script"
+              substituteInPlace "$script" --replace-fail '@modelLib@' '${tree}/lib'
               ;;
             *) echo "no edit defined for $id" >&2; exit 1 ;;
           esac

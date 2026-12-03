@@ -565,6 +565,24 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     ${lib.optionalString isEdge ". ${./quattro-boot-refuse.sh}"}
                     # Shared ownership guard for scripts that edit user files (#1304).
                     install -Dm644 ${./nixarchy-store-owned.sh} $out/share/omarchy/lib/nixarchy-store-owned.sh
+                    root=$out/share/omarchy
+                    helper=$root/bin/omarchy-models-launchers
+                    if [[ -e $helper || -L $helper ]]; then
+                      direct=$(grep -Fxc '    draw_icon "$vendor" "$ICONS/$icon.svg" || icon="omarchy-agent"' "$helper" || :)
+                      fallback=$(grep -Fxc '    if draw_icon "$vendor" "$FALLBACK_ICONS/$icon.svg"; then' "$helper" || :)
+                      case "$direct:$fallback" in
+                        1:0) icon_patch=${./2085-model-icons-direct.patch} ;;
+                        0:1) icon_patch=${./2085-model-icons-fallback.patch} ;;
+                        *) echo "omarchy-models-launchers: unknown or ambiguous icon write sites" >&2; exit 1 ;;
+                      esac
+                      patch -d "$root" -p1 --forward --fuzz=0 < "$icon_patch"
+                      install -m644 ${./user-migrations/legacy-model-icons.sha256} "$root/lib/legacy-model-icons.sha256"
+                      substitute ${./model-icon-guards.sh} "$root/lib/model-icon-guards.sh" \
+                        --replace-fail '@python@' '${python3}/bin/python3' \
+                        --replace-fail '@lib@' "$root/lib"
+                      substituteInPlace "$helper" --replace-fail '@omarchy@' "$root"
+                    fi
+
 
 
                     # Why: pkgs/AGENTS.md#osaka-jade-is-bundled-again-1698

@@ -118,11 +118,21 @@ Revert the #2085 helper patches and their packaging/ledger hunks together on the
 
 ## Deviations
 
-None at draft.
+Directory descriptors pin the inspected parent and the fixtures cover changes before the final identity check. A writer that ignores the locks can still swap a leaf between that check and the final filesystem operation.
 
 ## Evidence
 
 Draft inspection verified the three upstream helper hashes and the vendor digest inventory above. Implementation builds, mutation failures and runner results belong here after plan approval.
+
+- 1: `python3 -I /mnt/data/vmtest/codex-next-wave-checks.MjaKbP/2085-smoke.py` → selected and applied each exact-context patch to disposable copies of all three pins. Preserved a custom public Qwen tile across create, refresh and prune. Generated and later cleaned a logo-less vendor, including its exact RC3 fallback link. The sandboxed package and full fixture still need to run.
+- 1 red: `python3 -I /mnt/data/vmtest/codex-next-wave-checks.MjaKbP/2085-smoke-break.py` → bypassing only generated-content authorization caused the isolated Qwen sentinel assertion to fail. The restored helper passed all three pins.
+- 2: `python3 -I /mnt/data/vmtest/codex-next-wave-checks.MjaKbP/2085-migration-smoke.py` → the isolated RC3 script and theme writer converted an eligible tile, resolved its fallback under Original, and preserved a custom fallback and a managed render path. The fixture separates the positive round trip from deliberately wrong-vendor fallbacks.
+- 2 red: `python3 -I /mnt/data/vmtest/codex-next-wave-checks.MjaKbP/2085-migration-break.py` → bypassing the verified fallback caused the legacy tile preservation assertion to fail. The restored script passed.
+- 3: `python3 -I /mnt/data/vmtest/codex-next-wave-checks.MjaKbP/2085-inventory-smoke.py` → the guarded helper generated 50 vendor tiles on each of the three pins and every vendor/digest pair matched the inventory. Shipped assets the upstream drawer cannot render kept the default icon.
+- 3 red: `python3 -I /mnt/data/vmtest/codex-next-wave-checks.MjaKbP/2085-inventory-break.py` → removing the expected local digest failed the generated tile's inventory assertion on RC2.
+- 3: `nix eval --no-write-lock-file --raw .#checks.x86_64-linux.home-links-quattro.buildCommand` → RC2 `89386f6b` and Quattro `f7301b2f` select the direct helper fixture. RC3 `4573a2e7` selects the fallback helper and includes the migration fixture.
+- 3: `nix build --no-link -L .#checks.x86_64-linux.home-links-quattro` → passed in both XDG layouts on RC2 `d4016cb1`, RC3 `1d4694b2`, and Quattro `595e3863`. The arrival and parent race hooks inject during inspection of the staging inode, after the Python helper creates it.
+- 3 red: `nix build --no-link -L .#checks.x86_64-linux.home-links-quattro` → the old fixture hook failed with `injection missed arrival` on all three pins. The rerun used the corrected hook and required every swap marker.
 
 ## Review triage
 
@@ -133,4 +143,10 @@ Draft inspection verified the three upstream helper hashes and the vendor digest
 - claude-plan r1 F3 Make the manager responsible for builds and mutations => fixed (Tests)
 - claude-plan r1 F4 Assert the runner marker on a conservative whole-migration skip => fixed (step 4 and runner inspection)
 - claude-plan r1 F5 The old model port checked the digest independently of the vendor => fixed (retain vendor-plus-digest comparison and wrong-vendor red probe)
-- claude-diff r1: pending implementation.
+- claude-diff r1: 6 findings
+- claude-diff r1 F1 [blocker] Later pins with the same helper shape would skip the fixture => fixed (select the fixture by the upstream write sites and use pinned hashes for identity)
+- claude-diff r1 F2 [blocker] An older Edge pin without the helper would fail packaging => fixed (select a patch only when the helper ships)
+- claude-diff r1 F3 [blocker] The digest fixture could miss upstream vendor asset changes => fixed (run the helper for every shipped logo and verify each generated vendor tile)
+- claude-diff r1 F4 Earlier callers can record completion on a protective skip => rejected: model setup returns the provider command's status independently of launcher generation. The old migrations run a best-effort launcher refresh. A protected path is an intentional skip and retrying it at every login would not resolve that ownership boundary.
+- claude-diff r1 F5 An uncooperative writer can still race the final leaf check and syscall => fixed (record the residual race under Deviations)
+- claude-diff r1 F6 The migration row cites the integration issue => fixed (cite #2085)

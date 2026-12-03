@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2090
 intent: intent/2026-12-03-2090-drop-nixconfig.md
 ---

@@ -127,6 +127,10 @@ pkgs.runCommand "nixarchy-menu-guidance"
       fi
     fi
 
+    if [ -f "$rawBin/omarchy-install-gaming-epic" ]; then
+      run_case 'Epic installer' "$rec" out 'Manage game software declaratively' omarchy-install-gaming-epic
+    fi
+
     for action in install remove; do
       name=omarchy-$action-gaming-xbox-controllers
       if [ -f "$rawBin/$name" ]; then

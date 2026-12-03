@@ -10,10 +10,13 @@ for game in heroic lutris minecraft moonlight retroarch steam; do
 done
 delegate omarchy-remove-gaming-battlenet 'echo "Manage Battle.net in your NixOS configuration." >&2
 exit 1'
-if [ -e "${src:?}/bin/omarchy-remove-gaming-epic" ]; then
-  delegate omarchy-remove-gaming-epic 'echo "Manage game software declaratively in your NixOS configuration." >&2
+for action in install remove; do
+  name=omarchy-$action-gaming-epic
+  if [ -e "${src:?}/bin/$name" ]; then
+    delegate "$name" 'echo "Manage game software declaratively in your NixOS configuration." >&2
 exit 1'
-fi
+  fi
+done
 
 tree=$out/share/omarchy
 if [ -f "${src:?}/etc/sudoers.d/omarchy-bluetooth" ]; then

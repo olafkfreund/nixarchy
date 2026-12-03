@@ -135,3 +135,8 @@ Revert the #2029 implementation, tests and guidance together on top of the integ
 ## Deviations
 
 None. This draft was prepared from local files. Prerequisite integration, exporter binding, live runner behavior and red/green results remain to be verified during implementation.
+
+## Evidence
+
+- 3: `python3 -IB tests/microvm-commands.py` → all 12 standalone socketpair tests passed with synthetic keys, including simultaneous large streams, literal argv and transport status. The packaged integration remains dependent on #2027.
+- 3 red: the same command against a disposable copy with host proof comparison removed → failed with `guest accepted an invalid host proof`.

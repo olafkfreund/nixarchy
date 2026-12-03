@@ -193,15 +193,11 @@ runCommand "nixarchy-user-migrations"
                 'if [[ -f $installed ]] &&' 'if [[ -f $installed && ! -L $installed ]] &&'
               ;;
             1796128215)
-              # A settings file Home Manager links into the store cannot take agy's temp file; failing here stops every later migration.
+              # A settings file Home Manager links through the store cannot take agy's temp file; failing here stops every later migration.
               substituteInPlace "$script" --replace-fail \
                 'if omarchy-install-ai-cli --check agy; then' \
-                'if omarchy-install-ai-cli --check agy && [[ $(realpath -m "''${AGY_DIR:-$HOME/.gemini/antigravity-cli}/settings.json") != /nix/store/* ]]; then'
-              ;;
-            1796163594)
-              # A store file is read-only, and a copy of it would be too; cliamp writes its own config.
-              substituteInPlace "$script" --replace-fail \
-                'cp "$shipped" "$staging/config.toml"' 'install -m 0644 "$shipped" "$staging/config.toml"'
+                '. ${tree}/lib/nixarchy-store-owned.sh
+              if omarchy-install-ai-cli --check agy && ! store_owned "''${AGY_DIR:-$HOME/.gemini/antigravity-cli}/settings.json"; then'
               ;;
             1795961905|1795963011)
               # A launcher that is a link is left alone: appending through one into the store

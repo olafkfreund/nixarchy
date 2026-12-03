@@ -695,7 +695,7 @@
     edge = "only";
     decision = "ported";
     run = "edited";
-    reason = "when agy is already installed, fills in altScreenMode in ~/.gemini/antigravity-cli/settings.json without overwriting a choice; edited to skip a settings file linked into the store, where the installer's temp file cannot be made (#2070)";
+    reason = "when agy is already installed, fills in altScreenMode in ~/.gemini/antigravity-cli/settings.json without overwriting a choice; edited to skip a settings file Home Manager links through the store (store_owned), where the installer's temp file cannot be made (#2070)";
   };
   "1796159873" = {
     edge = "only";
@@ -704,9 +704,8 @@
   };
   "1796163594" = {
     edge = "only";
-    decision = "ported";
-    run = "edited";
-    reason = "seeds ~/.config/cliamp/config.toml once, for a cliamp never opened; edited to install the copy writable, because a plain cp from the store leaves it read-only (#2070)";
+    decision = "not-needed";
+    reason = "seeds ~/.config/cliamp/config.toml with welcome_track, which nixpkgs' cliamp 2.4.0 does not read; port it when cliamp reads the key (#2070)";
   };
   "1796126326" = {
     edge = "only";

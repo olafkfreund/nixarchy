@@ -101,6 +101,11 @@ pkgs.runCommand "nixarchy-agent-account-routing"
       ${omarchy}/share/omarchy/bin/omarchy-agent-real-path)
     test "$got" = /real || bad "case 7b: got '$got'"
 
+    # Case 7c: a Claude sign-in does not run the root extension installer, which would raise polkit (#2070).
+    if grep -q 'omarchy-install-chromium-claude' ${omarchy}/share/omarchy/bin/omarchy-agent-account-add; then
+      bad "case 7c: omarchy-agent-account-add still runs omarchy-install-chromium-claude"
+    fi
+
     # Case 8: stale mise command wrappers still lose to dispatch after config removal.
     export D MISE_BIN=${pkgs.mise}/bin/mise
     printf '%s\n' '[wrappers.claude]' 'command = "omarchy-agent-account-exec"' 'args = ["claude"]' \

@@ -50,7 +50,9 @@
 #
 # `allow`, `edge_allow` and `tag_allow` are space-separated strings of distinct
 # groups. `edge_allow` applies only to an edge pin; `tag_allow` applies only to
-# a non-edge pin. `edge = "only"` keeps a whole row only on edge, while
+# a non-edge pin. `pending_allow` permits a group without requiring it, for a
+# call one supported pin makes and an older one does not yet; move it to
+# `allow` or `edge_allow` once every pin makes it. `edge = "only"` keeps a whole row only on edge, while
 # `edge = "absent"` keeps it only off edge. Every field is checked before a row
 # is filtered; unknown fields and non-string values are errors. `adopted` names
 # the quattro commit that ships the file unchanged: on an edge pin where it
@@ -251,8 +253,8 @@
   };
   "omarchy-crash-watch" = {
     class = "vendor";
-    edge_allow = "systemctl-user";
-    reason = "Vendored unchanged. Quattro rc3 asks the user manager whether a terminal scope survived an OOM kill; it reads unit state and starts or stops nothing.";
+    pending_allow = "systemctl-user";
+    reason = "Vendored unchanged. Quattro rc3 asks the user manager whether a terminal scope survived an OOM kill; it reads unit state and starts or stops nothing. Pending because edge's 885482a predates the call.";
   };
   "omarchy-cursor-set" = {
     class = "new";

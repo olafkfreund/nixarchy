@@ -163,6 +163,12 @@ let
       builtins.readFile "${src}/bin/omarchy-agent-account-dispatch"
     );
   # rc3's activate() resets raiseUntil first, which moves 903's context (#2070).
+  # Claude sign-in seeds a browser extension through a root installer (#2070).
+  hasChromiumClaude =
+    builtins.pathExists "${src}/bin/omarchy-agent-account-add"
+    && lib.hasInfix "interruptible omarchy-install-chromium-claude" (
+      builtins.readFile "${src}/bin/omarchy-agent-account-add"
+    );
   hasRaiseReset = lib.hasInfix "A newer choice outranks the answer still owed" (
     builtins.readFile "${src}/shell/plugins/notifications/Service.qml"
   );
@@ -2434,6 +2440,15 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --replace-fail '@coreutils@' "${coreutils}" \
       --replace-fail '@greeterLua@' "$out/share/omarchy/default/splash/greeter.lua"
     chmod 0755 "$out/libexec/nixarchy-greetd"
+    ${lib.optionalString hasChromiumClaude ''
+      # Its installer writes /usr/share as root, so a Claude sign-in would raise polkit (#2070).
+      # Last, and skipped when gone: edge's carry removes the same block earlier, with its comment.
+      bin=$out/share/omarchy/bin
+      if grep -qF 'interruptible omarchy-install-chromium-claude' "$bin/omarchy-agent-account-add"; then
+        substituteInPlace "$bin/omarchy-agent-account-add" \
+          --replace-fail 'interruptible omarchy-install-chromium-claude </dev/null >/dev/null 2>&1 || true' ':'
+      fi
+    ''}
   '';
 
   # Upstream ships `#!/bin/bash`, which does not exist on NixOS.

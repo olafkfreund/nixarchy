@@ -237,6 +237,10 @@ pkgs.runCommand "nixarchy-microvm-template"
         echo "${name}: bin/microvm-run has no ro-store 9p share -- the host store is not shared" >&2
         fail=1
       fi
+      if ! grep -qE 'path=/nix/store,[^[:space:]]*readonly=true' "$run"; then
+        echo "${name}: bin/microvm-run does not export the host store read-only" >&2
+        fail=1
+      fi
       # #1076: the read-write share is share/, never the VM directory holding current.
       if ! grep -qF 'path=share,' "$run"; then
         echo "${name}: bin/microvm-run's hostdir share is not path=share -- the guest could write current" >&2

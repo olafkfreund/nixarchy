@@ -114,6 +114,11 @@ The private Step 2 preview keeps its direct host evaluation in
 `tests/microvm-profiles.nix`. Integrate that fixture with the shipped
 checks when wiring the launcher.
 
+Step 4 makes the backing store read-only both in QEMU and in the guest.
+The existing read-only bind of `/nix/store` does not constrain the backing
+9p mount. The fixture asks the Nix daemon for the roots of the specific
+synthetic runner with `nix-store --query --roots`.
+
 ## Evidence
 
 - 2 red: Direct registry evaluation on the baseline → the host module did not expose `profiles`.

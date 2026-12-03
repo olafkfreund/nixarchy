@@ -50,6 +50,7 @@ in
         source = "/nix/store";
         mountPoint = "/nix/.ro-store";
         proto = "9p";
+        readOnly = true;
       }
 
       # The per-VM share, and NOT the VM's own directory (#1076). That
@@ -83,6 +84,8 @@ in
       }
     ];
   };
+
+  fileSystems."/nix/.ro-store".options = lib.mkIf (!config.microvm.storeOnDisk) [ "ro" ];
 
   systemd.services = {
     nixarchy-launch-data = {

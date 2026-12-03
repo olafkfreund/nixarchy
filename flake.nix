@@ -1828,6 +1828,10 @@
         let
           inputs = checkInputs;
           images = boxImages.${system};
+          twinFixture = import ./tests/microvm-dev-twin.nix {
+            inherit inputs stableInputs mkMicrovmSystem;
+            pkgs = pkgsFor.${system};
+          };
           # Checks whose file takes { inputs, pkgs } and whose name is the
           # file's. test-registration is handed this list (#1048), so a name
           # here counts as registered; one that needs other arguments stays
@@ -1991,11 +1995,6 @@
             "install-font-terminal"
             # Every visible menu row's action, followed into its scripts (#1304).
             "menu-actions"
-            # The other half of that: a declared machine actually boots, on the
-            # -tcg runner, and the ro-store mount is asserted from inside the
-            # running guest. See tests/microvm-boot.nix for why the KVM runner --
-            # the one nearly every user runs -- cannot be proved here.
-            "microvm-boot"
             # The per-VM vsock CID and the autoconfirm loop of hyprland-ai-mirror; boots nothing (#1508).
             "microvm-ai-mirror"
             # Evaluation against stable, ~20s and no VM (#527). `stableVm` is
@@ -3002,11 +3001,11 @@
               }).config;
           };
 
-          microvm-dev-twin =
-            (import ./tests/microvm-dev-twin.nix {
-              inherit inputs stableInputs mkMicrovmSystem;
-              pkgs = pkgsFor.${system};
-            }).check;
+          microvm-dev-twin = twinFixture.check;
+          microvm-boot = import ./tests/microvm-boot.nix {
+            inherit inputs twinFixture;
+            pkgs = pkgsFor.${system};
+          };
 
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix
           # for what that can and cannot prove. Costs about what reference-toplevel

@@ -210,6 +210,8 @@ programs.nixarchy.services.microvm = {
 
 For a throwaway VM, or sharing a folder with one, use the `microvm-sandbox`
 skill (`nixarchy vm create --share`), which needs no rebuild.
+For one disposable run, `nixarchy vm run --ssh-agent` and `--gpg-agent`
+grant the guest access to the invoking user's signing agents. See the sandbox skill.
 
 For disposable VM credential imports, declare host provider grants under
 `programs.nixarchy.services.microvm.secretProviders`. Set `opExecutable`

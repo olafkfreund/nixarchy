@@ -16,14 +16,8 @@
 let
   am = inputs.ai-mirror.packages.${pkgs.stdenv.hostPlatform.system};
   path = [ "/run/current-system/sw" ];
-  vsockCid = pkgs.writeShellApplication {
-    name = "nixarchy-vsock-cid";
-    runtimeInputs = [ pkgs.coreutils ];
-    text = builtins.readFile ./vsock-cid.sh;
-  };
 in
 {
-  microvm.extraArgsScript = "${vsockCid}/bin/nixarchy-vsock-cid";
   environment.systemPackages = [
     am.ai-mirror
     am.ai-mirror-input

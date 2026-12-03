@@ -972,12 +972,38 @@ and the timeout are real. But a real `systemd --user` unit, a real dtach
 socket and a real guest behind them are not: a sandboxed derivation has no
 user manager.
 
-**Nothing exercises a real detach yet, nightly included.** `microvm-boot`
-boots a *declared* machine as root, with no session user (`user = null`) and
-no network for `run`'s `nix build github:...`, so it cannot host this without
-a redesign. A detached VM that stops starting is found by hand, on real
-hardware: `nixarchy vm run --detach <n>`, then `nixarchy vm list --json`
-shows `running: true`, and `nixarchy vm console <n>` attaches.
+`microvm-boot` boots a declared machine as root. The standalone
+`tests/microvm-agent-forwarding-live.sh` exercises the operator CLI's own
+attached and detached launches. Run it on an **idle** x86_64 Linux host with
+a working user systemd manager and session bus, unprivileged user namespaces,
+space for two concurrent shell guests under `/mnt/data/vmtest`, and the
+candidate outputs already built and GC-rooted. The host needs dtach, jq,
+store-backed Python 3, util-linux, GnuPG and OpenSSH on PATH. Both variants
+require permission to open `/dev/vhost-vsock` and to bind an AF_VSOCK listener.
+KVM also requires usable `/dev/kvm`. TCG still needs host vsock.
+
+```bash
+bash tests/microvm-agent-forwarding-live.sh kvm "$cli_output" "$microvm_shell_output"
+bash tests/microvm-agent-forwarding-live.sh tcg "$cli_output" "$microvm_shell_tcg_output"
+```
+
+Pass the output directories of `nixarchy-vm`, `microvm-shell` and
+`microvm-shell-tcg` from the same candidate. The harness intercepts the
+build/out-link request to select the supplied real runner. On a KVM host the
+TCG invocation deliberately substitutes TCG for the normal KVM selection.
+Serial autologin as dev and a fresh workspace response witness guest startup.
+The harness generates both signing keys and uses separate counted responders
+for the simultaneous guests. A test-only shutdown wrapper holds the real
+guest up while the test checks stream closure and both listings.
+
+Record the host, kernel, candidate revision, runner variant and exit status
+for each invocation separately. Exit 77 leaves that variant outstanding.
+For the red/green evidence, repeat the concurrent-guest case on an isolated
+test candidate with the host peer-CID check removed, capture its failing
+assertion, then restore the guard and rerun. The shell runners do not contain
+the AI Mirror desktop listener or the agent template's egress policy.
+Their port-7000 and controlled SSH-destination probes require those respective
+templates. A passing shell run cannot supply that evidence.
 
 ## A detached rebuild is proven failing, never succeeding
 

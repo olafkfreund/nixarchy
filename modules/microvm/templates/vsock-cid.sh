@@ -1,4 +1,16 @@
 # cwd is the VM's directory (pkgs/microvm.nix exec_vm); never read share/.
+# The runner word-splits stdout. Accept only a private direct child with a safe basename.
+launch=${NIXARCHY_VM_LAUNCH_DIR-}
+if [[ -v NIXARCHY_VM_LAUNCH_DIR ]]; then
+  if [[ ! $launch =~ ^[.]launch-[a-zA-Z0-9_-]+$ || ! -d $launch || -L $launch || ! -O $launch ]] ||
+     [[ $(stat -c %a -- "$launch") != 700 ]]; then
+    echo "nixarchy-microvm-args: expected a private .launch-* directory in the VM directory" >&2
+    exit 1
+  fi
+elif [[ $desktopVsock != true ]]; then
+  exit 0
+fi
+
 f=./vsock-cid
 if [ -L "$f" ]; then
   echo "nixarchy-vsock-cid: $f is a symlink; refusing" >&2
@@ -22,3 +34,7 @@ if [ "$cid" -lt 3 ] || [ "$cid" -gt 4294967294 ]; then
   exit 1
 fi
 printf -- '-device vhost-vsock-pci,guest-cid=%s\n' "$cid"
+if [[ -n $launch ]]; then
+  printf -- '-fsdev local,id=launch,path=%s,security_model=none,readonly=on\n' "$launch"
+  printf -- '-device virtio-9p-pci,fsdev=launch,mount_tag=nixarchy-launch\n'
+fi

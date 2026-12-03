@@ -371,7 +371,7 @@ for arm in off on; do
   if [[ $arm == on ]]; then registered=true; fi
   nix build --out-link "readiness-$arm" --expr "
     let nixarchy = builtins.getFlake \"github:olafkfreund/nixarchy/$rev\";
-    in (import (nixarchy.outPath + \"/tests/microvm-readiness-host.nix\") {
+    in (import (nixarchy.outPath + \"/tests/bench/microvm-readiness-host.nix\") {
       inherit nixarchy;
       registered = $registered;
     }).config.system.build.vm"

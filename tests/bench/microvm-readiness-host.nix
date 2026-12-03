@@ -1,4 +1,4 @@
-# Opt-in harness for tests/microvm-readiness.py, never a CI check.
+# Opt-in harness for tests/bench/microvm-readiness.py, never a CI check.
 {
   nixarchy,
   system ? "x86_64-linux",

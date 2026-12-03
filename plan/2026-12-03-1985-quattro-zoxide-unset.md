@@ -16,7 +16,7 @@ Approved decisions:
 - **Build:** remove `_omarchy_transform_mise_init` from `default/bash/init` with one word-level `substituteInPlace --replace-fail`. It goes in the existing `lib.optionalString (isEdge && hasAccountDispatch)` block after the 1625 patch, whose condition is exactly the two variants that carried the hunk.
 - **Rejected:**
   - a fifth patch variant, which would be a whole file for one word;
-  - leaving the name on the line, because `mise-free` counts it.
+  - leaving the name on the line. `unset -f` of an undefined function is harmless, and `mise-free` would not catch it (`\bmise\b` does not match inside the identifier). The substitution is kept so the shipped file names no function the patch removed, and so `--replace-fail` reports the next upstream change to this line. The spec's reason for rejecting this was wrong; Codex's review corrected it.
 
 ## Steps
 
@@ -43,8 +43,16 @@ Approved decisions:
   - After step 1, it passes.
 - **The other pins:** `.#omarchy` passes on `main`'s own pin (rc3) and on edge's `885482a`, the `edge-share` variant, in the `edge-candidate` scratch tree.
 - **mise-free:** `checks.mise-free` passes on all three pins.
-- **The line:** each build's `share/omarchy/default/bash/init` has no `transform_mise_init` on its `unset -f` line.
+- **The line:** in each build's `share/omarchy/default/bash/init`, the `unset -f` line has no `transform_mise_init`. On quattro `15a2294` it still lists `_omarchy_transform_zoxide_init`. Each passes `bash -n`.
 - **Lint:** `nix fmt -- --ci`, statix and deadnix are clean.
+
+## Plan review (Codex)
+
+Codex reviewed read-only. It confirmed that the guard covers exactly rc3 and quattro, which use the `edge` variant, and `885482a`, which uses `edge-share`. It also confirmed that the word-level match hits once per pin and leaves the zoxide name in place.
+
+| Finding | Severity | Verdict | Change |
+|---|---|---|---|
+| `mise-free` cannot catch the leftover name, so the reason given for rejecting "leave it" is wrong | Low | Confirmed | The reason is corrected; the line assertion now also checks the zoxide name and `bash -n` |
 
 ## Rollback
 

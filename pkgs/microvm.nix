@@ -120,7 +120,37 @@ let
 
     try:
         with ExitStack() as stack:
-            if operation != "select":
+            if operation == "init-mcp-owner":
+                require(name in ("claude", "codex", "opencode", "pi"), "invalid client")
+                path = Path(root) / "nixarchy"
+                require(path.is_absolute() and ".." not in path.parts, "invalid state path")
+                missing = []
+                while not os.path.lexists(path):
+                    missing.append(path.name)
+                    path = path.parent
+                parent = private["state_directory"](stack, path)
+                for part in reversed(missing):
+                    try:
+                        os.mkdir(part, 0o700, dir_fd=parent)
+                    except FileExistsError:
+                        pass
+                    parent = private["opened"](stack, part, private["DIRECTORY"], parent)
+                    private["check_directory"](parent)
+                area = private["directory"](stack, parent, "vm-mcp", create=True)
+                state = private["directory"](stack, area, "owners", create=True)
+                if not os.path.lexists(f"/proc/self/fd/{state}/{name}"):
+                    # An unnamed inode has no incomplete or stale public name, even on interruption.
+                    fd = private["opened"](stack, ".", os.O_TMPFILE | os.O_RDWR, state)
+                    os.fchmod(fd, 0o600)
+                    generation = secrets.token_hex(32).encode()
+                    require(os.write(fd, generation) == len(generation), "short owner write")
+                    os.fsync(fd)
+                    try:
+                        os.link(f"/proc/self/fd/{fd}", name, dst_dir_fd=state)
+                        os.fsync(state)
+                    except FileExistsError:
+                        pass
+            elif operation != "select":
                 state = private["state_directory"](stack, root)
             if operation == "select":
                 worktree(stack, args[0])
@@ -132,14 +162,20 @@ let
                     fd = private["opened"](stack, name + suffix,
                         os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, locks)
                     private["regular"](os.fstat(fd))
-            elif operation == "read-owner":
+            elif operation in ("read-owner", "init-mcp-owner"):
                 private["check_directory"](state, private=True)
                 fd = private["opened"](stack, name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, state)
                 private["regular"](os.fstat(fd))
+                if operation == "init-mcp-owner":
+                    require(os.fstat(fd).st_size == 64, "invalid owner generation")
                 with os.fdopen(fd, "r", encoding="utf-8", newline="", closefd=False) as stream:
                     owner = stream.read()
                 require(owner and not any(c in owner for c in "\0\r\n"), "invalid launcher owner")
-                print(json.dumps(owner))
+                private["still_named"](state, name, fd)
+                if operation == "init-mcp-owner":
+                    require(re.fullmatch("[0-9a-f]{64}", owner), "invalid owner generation")
+                else:
+                    print(json.dumps(owner))
             elif operation == "initialize":
                 os.umask(0o077)
                 directory = Path(root, name)
@@ -1203,6 +1239,9 @@ writeShellApplication {
         esac
 
         case "''${1:-}" in
+          --init-mcp-owner)
+            [[ $# == 3 ]] || exit 1
+            exec ${python3}/bin/python3 -I ${metadata} init-mcp-owner "$2" "$3" ;;
           --read-owner)
             [[ $# == 2 && $2 == /* ]] || exit 1
             exec ${python3}/bin/python3 -I ${metadata} read-owner "''${2%/*}" "''${2##*/}" ;;

@@ -68,6 +68,63 @@ let
   # NixOS module to have set any of them and every block below must then be
   # inert.
   mcpEnabled = osConfig.programs.nixarchy.mcp or false;
+  vmMcp = mcpEnabled && (osConfig.programs.nixarchy.enable or false);
+  vmClients = [
+    "claude"
+    "codex"
+    "opencode"
+  ]
+  ++ lib.optional piMcp "pi";
+  vmRegistration = lib.getExe (pkgs.callPackage ../pkgs/microvm-mcp-remove.nix { });
+  vmWriter =
+    client:
+    let
+      what = "the nixarchy VM MCP server";
+      file =
+        {
+          claude = "${config.home.homeDirectory}/.claude.json";
+          codex = "${config.home.homeDirectory}/.codex/config.toml";
+          opencode = "${config.xdg.configHome}/opencode/opencode.json";
+          pi = "$HOME/.pi/agent/mcp.json";
+        }
+        .${client};
+      command = "${config.home.profileDirectory}/bin/nixarchy-vm-mcp-${client}";
+      section =
+        if client == "opencode" then
+          "mcp"
+        else if client == "codex" then
+          "mcp_servers"
+        else
+          "mcpServers";
+      entry =
+        if client == "opencode" then
+          {
+            type = "local";
+            command = [ command ];
+          }
+        else
+          { inherit command; };
+      json = pkgs.writeText "vm-mcp-${client}.json" (builtins.toJSON { ${section}.nixarchy-vm = entry; });
+      toml = pkgs.writeText "vm-mcp-codex.toml" ''
+        [mcp_servers.nixarchy-vm]
+        command = ${builtins.toJSON command}
+      '';
+    in
+    if !(vmMcp && builtins.elem client vmClients) then
+      lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        run ${vmRegistration} remove "${file}" ${section} ${if client == "codex" then toml else json}
+      ''
+    else if client == "codex" then
+      appendToml {
+        inherit what file toml;
+        table = "mcp_servers.nixarchy-vm";
+        canAppend = "${vmRegistration} can-append \"$conf\" ${section} ${toml}";
+      }
+    else
+      mergeJson {
+        inherit what file json;
+        canMerge = "${vmRegistration} can-merge \"$conf\" ${section} ${json}";
+      };
   # #773: off unless asked for, and taken back out when turned off again.
   aiMirrorMcp = osConfig.programs.nixarchy.aiMirror.mcp or false;
   # pi is installed only through programs.nixarchy.localAi.agents -- it has no
@@ -268,6 +325,7 @@ let
       what,
       file,
       json,
+      canMerge ? null,
     }:
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       conf="${file}"
@@ -277,6 +335,10 @@ let
         run mkdir -p "$(dirname "$conf")"
         if [ -L "$conf" ]; then
           echo "nixarchy: $conf is a symlink; declare ${what} in Home Manager or make the file user-owned" >&2
+        ${lib.optionalString (canMerge != null) ''
+          elif [ -e "$conf" ] && ! ${canMerge}; then
+            echo "nixarchy: leaving existing VM MCP configuration in $conf"
+        ''}
         else
           [ -s "$conf" ] || echo '{}' > "$conf"
           # Beside the file, so the mv is an atomic rename on one filesystem
@@ -309,6 +371,7 @@ let
       file,
       table,
       toml,
+      canAppend ? null,
     }:
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       conf="${file}"
@@ -320,7 +383,12 @@ let
           echo "nixarchy: $conf is a symlink; declare ${what} in Home Manager or make the file user-owned" >&2
         else
           [ -e "$conf" ] || : > "$conf"
-          if ${pkgs.gnugrep}/bin/grep -qF '[${table}]' "$conf"; then
+          if ${
+            if canAppend == null then
+              "${pkgs.gnugrep}/bin/grep -qF '[${table}]' \"$conf\""
+            else
+              "! ${canAppend}"
+          }; then
             echo "nixarchy: $conf already declares [${table}]; leaving it alone"
           else
             {
@@ -1135,6 +1203,9 @@ in
       # #1153: owed, the renderer and the owe CLI, only when the NixOS module
       # turned the option on. Inert (owe = osConfig... or false) on standalone
       # home-manager, exactly like ai-mirror above.
+      ++ lib.optionals vmMcp (
+        map (client: pkgs.callPackage ../pkgs/microvm-mcp-launcher.nix { inherit client; }) vmClients
+      )
       ++ lib.optional oweOn owe;
 
       sessionVariables.OMARCHY_PATH = omarchyPath;
@@ -1854,6 +1925,11 @@ in
         fileName = "nixarchy-mcp-pi.json";
       };
     });
+
+    home.activation.nixarchyVmMcpClaude = vmWriter "claude";
+    home.activation.nixarchyVmMcpCodex = vmWriter "codex";
+    home.activation.nixarchyVmMcpOpencode = vmWriter "opencode";
+    home.activation.nixarchyVmMcpPi = vmWriter "pi";
 
     # ---- #773: ai-mirror's MCP server, only when asked for -------------------
     #

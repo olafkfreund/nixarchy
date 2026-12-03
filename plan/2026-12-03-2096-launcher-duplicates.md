@@ -66,3 +66,8 @@ Revert the classifier and refresh change together. Existing aliases and managed 
 Moved the existing desktop-prefix validation to `postInstall` with the scanner patches to stay within the install phase byte budget. It still rejects an unprefixed system desktop file.
 
 Keep the JavaScript visibility fixture in `tests/2096-launcher-visibility.cjs` and invoke it from `checks.provision-launchers`. This keeps the nested JavaScript out of the Nix indented shell string.
+
+The hosted plugin VM hit a shell exit after the default plugin's enablement had
+already succeeded. Share the existing end-of-post-boot sentinel across both
+guests so the defaults test starts from the shell left by all login hooks,
+including the dock repair. Keep the one-shot disable and its IPC assertions.

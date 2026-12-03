@@ -432,6 +432,8 @@ pkgs.testers.runNixOSTest {
     machine.succeed("systemctl stop microvm-virtiofsd@sandbox.service")
 
     state = "/srv/twin-state/nixarchy/microvm"
+    # Hosts that expose nested KVM still exercise the disposable TCG path.
+    machine.succeed("if test -e /dev/kvm; then chmod 0600 /dev/kvm; fi")
     machine.fail("runuser -u owner -- test -w /dev/kvm")
     env = ("env HOME=/home/owner XDG_STATE_HOME=/srv/twin-state XDG_CACHE_HOME=/srv/twin-state/cache "
            "SSH_AUTH_SOCK=/home/owner/.ssh/agent GNUPGHOME=/home/owner/.gnupg NIX_REMOTE=daemon "

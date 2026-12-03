@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2028
 spec: spec/2026-12-01-2028-microvm-dev-twin.md
 coders:
@@ -29,6 +29,9 @@ files:
   - tests/microvm-profiles.nix # Fold the private registry fixture into the generated dev-twin check.
   - tests/microvm-template.nix
   - tests/microvm-boot.nix
+  - tests/microvm-dev-twin-boot.nix
+  - .github/scripts/generated-checks.sh
+  - .github/workflows/nightly.yml
   - README.md
   - docs/manual/sandboxes.md
   - docs/internals/flake.md
@@ -70,7 +73,9 @@ The isolated module-selection constructor in Step 1 and the host registry and di
 
    **Traps.** `run --prebuilt` is the internal second half of detach. Keep it behind the existing lock and launch the `current` prepared by the parent. Preserve the stage 2–4 runtime setup around `exec_vm`, including explicit per-run grants. A plain symlink in the VM directory alone does not register a GC root.
 
-4. **Boot the permanent and disposable fixtures and prove the isolation boundary.** Extend `tests/microvm-boot.nix` around lines 51–157, reusing its TCG host, readiness waits and sequential guest boots. Import the step 1 fixture through `machines.<name>.modules` for the permanent guest. For the disposable guest, build a runner with `lib.mkMicrovm { system, template, modules }` using the same fixture and the TCG settings around `flake.nix` lines 1773–1797. Register it on the test host, create it through `nixarchy vm create twin --template <profile>` and launch it through the installed CLI. Use stage 4 guest access or the existing test-only SSH transport for probes.
+4. **Boot the permanent and disposable fixtures and prove the isolation boundary.** Move the dev-twin probes into `tests/microvm-dev-twin-boot.nix`, using the existing TCG host and test SSH transport. Keep the existing ordinary boot, share restart and agent egress tests in `tests/microvm-boot.nix`. Import the Step 1 fixture through `machines.<name>.modules` for the permanent guest. Register the same selection as a disposable TCG profile built with `lib.mkMicrovm` and launch it through the packaged CLI. Run one permanent boot and three disposable boots in sequence, including the one unexcluded control and the project-share case. Keep the real daemon-root check.
+
+   The combined rehearsal took more than 20 minutes before the first disposable guest reached SSH. Register the dedicated check as a third step in the existing self-hosted nightly MicroVM job, with its own 30-minute measurement window and an overall 55-minute job cap. Keep both existing per-check deadlines and the same failure report. Verify the exclusion control, exact source/lint checks, and the separately measured dev-twin duration before promotion.
 
    **Acceptance.** Run the same assertions against both guests.
 

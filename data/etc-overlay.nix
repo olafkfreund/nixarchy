@@ -350,6 +350,12 @@
     reason = "Raises Arch's three failed passwords before a lockout to ten. NixOS' pam stack wires pam_faillock only as the logFailures audit module, never the preauth/authfail pair that locks an account, so there is no lockout limit to raise.";
   };
 
+  "sudoers.d/omarchy-chromium-claude" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Grants passwordless root execution of /usr/bin/omarchy-install-chromium-claude to write Chromium external-extension files; NixOS does not grant sudo over envfs paths or manage extensions imperatively.";
+  };
+
   "sudoers.d/omarchy-dns" = {
     class = "divergent";
     reason = "NOPASSWD for `/usr/bin/omarchy-dns Cloudflare|Google|DHCP`. Not adopted, for two measured reasons: /usr/bin here is envfs, which resolves each name through the CALLING process's PATH, so a passwordless rule on that path would run whatever the user's PATH puts first as root; and the script writes /etc/systemd/resolved.conf, which services.resolved regenerates, so the switch does not survive a rebuild (data/bin-ledger.nix). `omarchy dns` keeps its password prompt.";

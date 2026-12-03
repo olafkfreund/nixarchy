@@ -3125,6 +3125,99 @@ pkgs.testers.runNixOSTest {
     print("ai-mirror: widget on, MCP cannot self-answer, requests lapse and end "
           "with their server, and the kill switch is bound and works")
 
+    # ---- cursor zoom and monitor scale (#2056) ----------------------------
+    from math import gcd, isfinite
+
+    print("cursor zoom guest Hyprland version:", aim("hyprctl version").strip())
+    zoom_bindings = (
+        ("Zoom in", "meta_l-ctrl-z", 68, "Z", 52),
+        ("Monitor scaling up", "meta_l-slash", 64, "SLASH", 61),
+        ("Reset zoom", "meta_l-ctrl-alt-z", 76, "Z", 52),
+        ("Monitor scaling down", "meta_l-alt-slash", 72, "SLASH", 61),
+    )
+    for description, chord, _, _, _ in zoom_bindings:
+        rows = [(b.get("description"), b.get("modmask"),
+                 b.get("key"), b.get("keycode")) for b in binds
+                if b.get("description") == description]
+        print(f"cursor and scale bind {chord} {description!r} "
+              f"(description, modmask, key, keycode): {rows}")
+
+    def observe_zoom_and_scale(context, expected_output=None):
+        try:
+            factor = json.loads(aim("hyprctl getoption cursor:zoom_factor -j"))["float"]
+            focused = [m for m in json.loads(aim("hyprctl monitors -j")) if m["focused"] is True]
+            assert len(focused) == 1, f"expected one focused output, got {focused!r}"
+            monitor, = focused
+            name = monitor["name"]
+            mode = (monitor["width"], monitor["height"], monitor["refreshRate"])
+            scale = monitor["scale"]
+        except (KeyError, TypeError, ValueError, AssertionError) as e:
+            raise AssertionError(f"{context}: invalid zoom or focused-monitor observation: {e}") from e
+        assert all(type(value) in (int, float) and isfinite(value)
+                   for value in (factor, scale, *mode)), (
+            f"{context}: expected numeric zoom, scale and mode, got {(factor, scale, mode)!r}")
+        assert expected_output is None or name == expected_output, (
+            f"{context}: focused output changed from {expected_output!r} to {name!r} "
+            f"with (zoom, scale) {(factor, scale)}")
+        return name, mode, (factor, scale)
+
+    output, mode, baseline = observe_zoom_and_scale("cursor and scale baseline")
+    print(f"cursor and scale baseline on {output} at {mode} (zoom, scale): {baseline}")
+    assert baseline[0] == 1, f"expected baseline cursor factor 1, got {baseline[0]}"
+    width, height, _ = mode
+    assert type(width) is int and type(height) is int and width > 0 and height > 0, (
+        f"{output}: invalid monitor mode {mode}")
+    # Omarchy rounds its presets up to scales that divide the mode in 1/120 steps.
+    scale_grid = gcd(width * 120, height * 120)
+    scale_steps = sorted({
+        next(ticks for ticks in range(min(preset, scale_grid), scale_grid + 1)
+             if scale_grid % ticks == 0) / 120
+        for preset in (120, 150, 192, 240, 360, 480)
+    })
+    current_step = min(scale_steps, key=lambda step: abs(step - baseline[1]))
+    assert current_step < scale_steps[-1] and scale_steps[-1] > baseline[1], (
+        f"{output} at {mode}: scale {baseline[1]} has no distinct higher step "
+        f"with room to step back down among {scale_steps}")
+
+    def press_zoom_or_scale(chord, before, expected, matches):
+        _, _, observed = observe_zoom_and_scale(f"before {chord}", output)
+        print(f"cursor and scale {chord} on {output}: before (zoom, scale) {observed}; "
+              f"expected {expected}")
+        assert observed == before, (
+            f"{chord}: (zoom, scale) changed from {before} to {observed} before the key")
+        machine.send_key(chord)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            _, _, observed = observe_zoom_and_scale(chord, output)
+            if matches(*observed) and time.monotonic() <= deadline:
+                print(f"cursor and scale {chord} on {output}: observed (zoom, scale) {observed}")
+                return observed
+            time.sleep(0.2)
+        raise AssertionError(
+            f"{chord} on {output} timed out after 10s: from (zoom, scale) {before} "
+            f"expected {expected}; last observed (zoom, scale) {observed}")
+
+    start_scale = baseline[1]
+    zoomed = press_zoom_or_scale(
+        "meta_l-ctrl-z", baseline, f"zoom > 1, scale = {start_scale}",
+        lambda factor, scale: factor > 1 and scale == start_scale)
+    zoom_factor = zoomed[0]
+    scaled = press_zoom_or_scale(
+        "meta_l-slash", zoomed, f"zoom = {zoom_factor}, scale > {start_scale}",
+        lambda factor, scale: factor == zoom_factor and scale > start_scale)
+    higher_scale = scaled[1]
+    reset = press_zoom_or_scale(
+        "meta_l-ctrl-alt-z", scaled, f"zoom = 1, scale = {higher_scale}",
+        lambda factor, scale: factor == 1 and scale == higher_scale)
+    press_zoom_or_scale(
+        "meta_l-alt-slash", reset, f"zoom = 1, scale < {higher_scale}",
+        lambda factor, scale: factor == 1 and scale < higher_scale)
+
+    for description, chord, modifiers, key, keycode in zoom_bindings:
+        assert any(b.get("description") == description and b.get("modmask") == modifiers
+                   and ((b.get("key") or "").upper() == key or b.get("keycode") == keycode)
+                   for b in binds), f"missing stock bind {chord} ({description})"
+
     # ---- owe (#1153): video and GIF desktop backgrounds and a lock poster --
     # Nix-interpolated here, once: a Python f-string brace around the
     # attribute name would be literal text, not the Nix antiquotation that

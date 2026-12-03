@@ -15,10 +15,13 @@
 # package alone can prove.
 {
   pkgs,
+  fixturePkgs,
   lib,
   reference,
   templates,
   nixarchyVm,
+  serialDisabledHasUnit,
+  nonX86HasUnit,
 }:
 let
   # One template is enough to prove the runner's shape -- data/microvm-templates.nix
@@ -52,6 +55,41 @@ let
     self = {
       dirtyRev = "${dirtyRev}-dirty";
     };
+  };
+
+  # The host can resolve its prebuilt runner against a different nixpkgs pin.
+  stubRunner = fixturePkgs.runCommandLocal "microvm-stub-runner" { } ''
+    mkdir -p "$out/bin"
+    cat > "$out/bin/microvm-run" <<'RUNNER'
+    #!${pkgs.bash}/bin/bash
+    echo "stub guest running" > run.marker
+    exec sleep "''${STUB_RUN_SECONDS:-30}"
+    RUNNER
+    printf '%s\n' '#!${pkgs.bash}/bin/bash' true > "$out/bin/microvm-shutdown"
+    chmod +x "$out/bin/"*
+  '';
+  prebuiltVm =
+    variantForTest:
+    pkgs.callPackage ../pkgs/microvm.nix {
+      inherit variantForTest;
+      self.rev = dirtyRev;
+      prebuilt.shell = stubRunner;
+    };
+  # A separate store path, so the test sees which runner an unfree run took.
+  stubRunnerUnfree = fixturePkgs.runCommandLocal "microvm-stub-runner-unfree" { } ''
+    cp -r ${stubRunner} "$out"
+  '';
+  prebuiltVmUnfree = pkgs.callPackage ../pkgs/microvm.nix {
+    variantForTest = "kvm";
+    self.rev = dirtyRev;
+    prebuilt.shell = stubRunner;
+    prebuiltUnfree.shell = stubRunnerUnfree;
+  };
+  # A dirty tree has no `rev`: the prebuilt runner is never used (#2088 review).
+  prebuiltVmNoRev = pkgs.callPackage ../pkgs/microvm.nix {
+    variantForTest = "kvm";
+    self.dirtyRev = "${dirtyRev}-dirty";
+    prebuilt.shell = stubRunner;
   };
 
   permanentHost =
@@ -99,8 +137,17 @@ assert lib.assertMsg (
   && allowedShare.mountPoint == "/mnt/.share/project"
 ) "permanent share needs a read-only virtiofs lower at /mnt/.share/project";
 assert lib.assertMsg (lib.all (
-  share: builtins.match "work[0-3]" share.tag == null
-) allowedGuest.microvm.shares) "permanent guest unexpectedly has a disposable work slot";
+  share: builtins.match "work[0-3]|secrets" share.tag == null
+) allowedGuest.microvm.shares) "permanent guest unexpectedly has a disposable export";
+assert lib.assertMsg (
+  !(allowedGuest.systemd.units ? "dev-ttyS0.device")
+) "permanent shell guest unexpectedly configures dev-ttyS0.device";
+assert lib.assertMsg (
+  !serialDisabledHasUnit
+) "serial-disabled x86 disposable shell unexpectedly configures dev-ttyS0.device";
+assert lib.assertMsg (
+  !nonX86HasUnit
+) "serial-enabled aarch64 disposable shell unexpectedly configures dev-ttyS0.device";
 assert lib.assertMsg
   (lib.all (reason: lib.any (lib.hasInfix reason) refusedAssertions) [
     "share source /home/alice/.ssh overlaps protected path /home/alice/.ssh"
@@ -125,6 +172,9 @@ pkgs.runCommand "nixarchy-microvm-template"
   }
   ''
     fail=0
+    serialDir=dev-ttyS0.device.d
+    serialDropIn=$serialDir/overrides.conf
+    printf '%s\n' '[Unit]' 'JobRunningTimeoutSec=180s' > expected-serial-drop-in
 
     ${lib.concatMapStrings (name: ''
       echo "== template: ${name} =="
@@ -154,7 +204,7 @@ pkgs.runCommand "nixarchy-microvm-template"
       done
 
       for variant in "$kvm" "$tcg"; do
-        for slot in work0 work1 work2 work3; do
+        for slot in work0 work1 work2 work3 secrets; do
           socket="$variant/share/microvm/virtiofs/$slot/socket"
           if [ "$(cat "$socket" 2>/dev/null)" != "$slot.sock" ]; then
             echo "${name}: $socket must name $slot.sock" >&2
@@ -210,16 +260,90 @@ pkgs.runCommand "nixarchy-microvm-template"
         fi
       ''}
 
-      # The KVM and -tcg runners share one share/microvm/system: the guest
-      # closure the -cpu flag differs, not the guest itself. Breaking this
-      # looks like a -tcg build that quietly diverged into a second guest.
-      kvmSys=$(readlink -f "$kvm/share/microvm/system")
-      tcgSys=$(readlink -f "$tcg/share/microvm/system")
-      if [ "$kvmSys" != "$tcgSys" ]; then
-        echo "${name}: KVM and -tcg runners do not share one guest system:" >&2
-        echo "  kvm: $kvmSys" >&2
-        echo "  tcg: $tcgSys" >&2
+      for variant in kvm tcg; do
+        units="''${!variant}/share/microvm/system/etc/systemd/system"
+        if [ ! -d "$units" ]; then
+          echo "${name} $variant: cannot resolve unit tree $units" >&2
+          exit 1
+        fi
+      done
+      kvmSys=$(readlink -e "$kvm/share/microvm/system")
+      tcgSys=$(readlink -e "$tcg/share/microvm/system")
+      kvmUnits=$(readlink -e "$kvmSys/etc/systemd/system")
+      tcgUnits=$(readlink -e "$tcgSys/etc/systemd/system")
+
+      for variant in kvm tcg; do
+        if [ "$variant" = kvm ]; then system="$kvmSys"; else system="$tcgSys"; fi
+        if [ ! -x "$system/sw/bin/nixarchy-secrets-shell" ] ||
+           ! grep -Eq '^secrets[[:space:]]+/run/nixarchy-secrets[[:space:]]+virtiofs[[:space:]]+([^[:space:]]+,)?ro(,|[[:space:]])' "$system/etc/fstab"; then
+          echo "${name} $variant: missing secrets shell or direct read-only secrets mount" >&2
+          fail=1
+        fi
+      done
+
+      if [ -e "$kvmUnits/$serialDropIn" ] || [ -L "$kvmUnits/$serialDropIn" ]; then
+        echo "${name} kvm: unexpected $kvmUnits/$serialDropIn" >&2
         fail=1
+      fi
+      kvmSerial=$(grep -oF -- '-serial chardev:stdio' "$kvm/bin/microvm-run" || true)
+      tcgSerial=$(grep -oF -- '-serial chardev:stdio' "$tcg/bin/microvm-run" || true)
+      if [ "$kvmSerial" != "$tcgSerial" ]; then
+        echo "${name} kvm/tcg: serial consoles differ in $kvm/bin/microvm-run and $tcg/bin/microvm-run" >&2
+        fail=1
+      fi
+      if ${lib.boolToString pkgs.stdenv.hostPlatform.isx86} && [ -n "$tcgSerial" ]; then
+        if [ -L "$tcgUnits/$serialDir" ] ||
+           ! cmp -s expected-serial-drop-in "$tcgUnits/$serialDropIn"; then
+          echo "${name} tcg: missing or incorrect $tcgUnits/$serialDropIn" >&2
+          fail=1
+        else
+          # Preserve the tree's links and exclude only this file and its empty directory.
+          tcgUnitFixture=$(mktemp -d)
+          cp -a "$tcgUnits/." "$tcgUnitFixture/"
+          chmod u+w "$tcgUnitFixture" "$tcgUnitFixture/$serialDir"
+          rm -- "$tcgUnitFixture/$serialDropIn"
+          if [ ! -d "$kvmUnits/$serialDir" ]; then
+            rmdir --ignore-fail-on-non-empty "$tcgUnitFixture/$serialDir"
+          fi
+          if ! diff -qr --no-dereference "$kvmUnits" "$tcgUnitFixture"; then
+            echo "${name} kvm/tcg: unit trees differ at $kvmUnits and $tcgUnits beyond $serialDropIn" >&2
+            fail=1
+          fi
+
+          ${lib.optionalString (name == "shell") ''
+            extraUnit=$(mktemp "$tcgUnitFixture/microvm-template-extra.XXXXXX.service")
+            printf '%s\n' '[Unit]' 'Description=Extra unit for tree comparison' > "$extraUnit"
+            unitDiffStatus=0
+            diff -qr --no-dereference "$kvmUnits" "$tcgUnitFixture" > unit-diff || unitDiffStatus=$?
+            if [ "$unitDiffStatus" -ne 1 ] || ! grep -qF -- "$(basename "$extraUnit")" unit-diff; then
+              echo "${name} tcg: unit comparison did not reject the extra $extraUnit" >&2
+              cat unit-diff >&2
+              fail=1
+            fi
+          ''}
+        fi
+
+        for entry in sw kernel initrd; do
+          if ! kvmEntry=$(readlink -e "$kvmSys/$entry") ||
+             ! tcgEntry=$(readlink -e "$tcgSys/$entry") ||
+             [ "$kvmEntry" != "$tcgEntry" ]; then
+            echo "${name} kvm/tcg: missing or different $kvmSys/$entry and $tcgSys/$entry" >&2
+            fail=1
+          fi
+        done
+        if ! cmp -s "$kvmSys/kernel-params" "$tcgSys/kernel-params"; then
+          echo "${name} kvm/tcg: missing or different $kvmSys/kernel-params and $tcgSys/kernel-params" >&2
+          fail=1
+        fi
+      else
+        if [ -e "$tcgUnits/$serialDropIn" ] || [ -L "$tcgUnits/$serialDropIn" ]; then
+          echo "${name} tcg: unexpected $tcgUnits/$serialDropIn" >&2
+          fail=1
+        fi
+        if [ "$kvmSys" != "$tcgSys" ]; then
+          echo "${name} kvm/tcg: guest systems differ at $kvmSys and $tcgSys" >&2
+          fail=1
+        fi
       fi
 
       # -enable-kvm only on the KVM runner, -cpu max only on -tcg -- the one
@@ -303,183 +427,187 @@ pkgs.runCommand "nixarchy-microvm-template"
             echo "${name}: work share/ is not distinct and writable" >&2
             fail=1
           fi
-        done
 
-        # Everything below reads the guest CLOSURE rather than the qemu command
-        # line: an egress policy lives inside the guest, so the assertions the
-        # rest of this file makes against bin/microvm-run cannot see any of it.
-        # Nothing here boots -- see the header for why that matters.
-        sys=$(readlink -f ${templates.${name}.kvm}/share/microvm/system)
-        units=$sys/etc/systemd/system
+          # Everything below reads the guest CLOSURE rather than the qemu command
+          # line: an egress policy lives inside the guest, so the assertions the
+          # rest of this file makes against bin/microvm-run cannot see any of it.
+          # Nothing here boots -- see the header for why that matters.
+          sys=$(readlink -e "$variant/share/microvm/system")
+          units=$sys/etc/systemd/system
 
-        policyUnit=$units/nixarchy-agent-allowlist.service
-        if ! grep -qF 'RequiresMountsFor=/mnt/agent-policy' "$policyUnit"; then
-          echo "${name}: allowlist service does not wait for the policy mount" >&2
-          fail=1
-        fi
-        policyScript=$(sed -n 's/^ExecStart=//p' "$policyUnit")
-        policyScript=''${policyScript%% *}
-        if [ ! -f "$policyScript" ]; then
-          echo "${name}: cannot inspect the built allowlist script" >&2
-          fail=1
-        else
-          if ! grep -qF 'for src in /etc/nixarchy-agent/allow-hosts /mnt/agent-policy/allow-hosts' "$policyScript"; then
-            echo "${name}: allowlist does not read the protected policy path" >&2
+          policyUnit=$units/nixarchy-agent-allowlist.service
+          if ! grep -qF 'RequiresMountsFor=/mnt/agent-policy' "$policyUnit"; then
+            echo "${name}: allowlist service does not wait for the policy mount" >&2
             fail=1
           fi
-          if ! grep -qF 'if [ "$src" = /mnt/agent-policy/allow-hosts ] && [ -L "$src" ]; then' "$policyScript" || ! grep -qF 'allow-hosts: refusing symlink $src' "$policyScript"; then
-            echo "${name}: allowlist does not scope symlink refusal to the host policy file" >&2
+          policyScript=$(sed -n 's/^ExecStart=//p' "$policyUnit")
+          policyScript=''${policyScript%% *}
+          if [ ! -f "$policyScript" ]; then
+            echo "${name}: cannot inspect the built allowlist script" >&2
             fail=1
+          else
+            if ! grep -qF 'for src in /etc/nixarchy-agent/allow-hosts /mnt/agent-policy/allow-hosts' "$policyScript"; then
+              echo "${name}: allowlist does not read the protected policy path" >&2
+              fail=1
+            fi
+            if ! grep -qF 'if [ "$src" = /mnt/agent-policy/allow-hosts ] && [ -L "$src" ]; then' "$policyScript" || ! grep -qF 'allow-hosts: refusing symlink $src' "$policyScript"; then
+              echo "${name}: allowlist does not scope symlink refusal to the host policy file" >&2
+              fail=1
+            fi
+            if [ "${name}" = agent-claude ] && grep -qF 'if [ -L "$src" ]; then' "$policyScript"; then
+              echo "agent-claude: built closure allowlist symlink is refused" >&2
+              fail=1
+            fi
+            if ! grep -qF 'if [ -e /mnt/host/allow-hosts ]; then' "$policyScript" || ! grep -qF 'ignoring legacy /mnt/host/allow-hosts' "$policyScript"; then
+              echo "${name}: allowlist does not warn that the legacy list is ignored" >&2
+              fail=1
+            fi
+            if grep -qF 'cat /mnt/host/allow-hosts' "$policyScript" || grep -qF 'for src in /etc/nixarchy-agent/allow-hosts /mnt/host/allow-hosts' "$policyScript"; then
+              echo "${name}: allowlist still reads the guest-writable path" >&2
+              fail=1
+            fi
           fi
-          if [ "${name}" = agent-claude ] && grep -qF 'if [ -L "$src" ]; then' "$policyScript"; then
-            echo "agent-claude: built closure allowlist symlink is refused" >&2
-            fail=1
-          fi
-          if ! grep -qF 'if [ -e /mnt/host/allow-hosts ]; then' "$policyScript" || ! grep -qF 'ignoring legacy /mnt/host/allow-hosts' "$policyScript"; then
-            echo "${name}: allowlist does not warn that the legacy list is ignored" >&2
-            fail=1
-          fi
-          if grep -qF 'cat /mnt/host/allow-hosts' "$policyScript" || grep -qF 'for src in /etc/nixarchy-agent/allow-hosts /mnt/host/allow-hosts' "$policyScript"; then
-            echo "${name}: allowlist still reads the guest-writable path" >&2
-            fail=1
-          fi
-        fi
-        if ! grep -E '/mnt/agent-policy[[:space:]]+9p[[:space:]]+([^[:space:]]+,)?ro(,|[[:space:]])' "$sys/etc/fstab" >/dev/null; then
-          echo "${name}: guest policy mount is not read-only" >&2
-          fail=1
-        fi
-
-        for unit in nftables.service tinyproxy.service nixarchy-agent-allowlist.service; do
-          if [ ! -e "$units/$unit" ]; then
-            echo "${name}: $unit is not in the guest closure -- the egress restriction is not there" >&2
-            fail=1
-          fi
-        done
-
-        # The allowlist generator runs BEFORE tinyproxy, and tinyproxy does not
-        # start without it. tinyproxy reads its filter file once, at start: a
-        # tinyproxy that came up first would be enforcing the previous boot's
-        # allowlist, or none.
-        if [ ! -e "$units/tinyproxy.service.requires/nixarchy-agent-allowlist.service" ]; then
-          echo "${name}: tinyproxy does not require nixarchy-agent-allowlist -- it can start without an allowlist" >&2
-          fail=1
-        fi
-
-        rules=$(grep -oE '/nix/store/[a-z0-9]+-nftables-rules' "$units/nftables.service" | head -1)
-        if [ -z "$rules" ] || [ ! -r "$rules" ]; then
-          echo "${name}: could not find the nftables ruleset the guest loads at boot" >&2
-          fail=1
-        else
-          if ! grep -q 'table inet nixarchy-agent' "$rules"; then
-            echo "${name}: the guest's ruleset has no nixarchy-agent table" >&2
-            fail=1
-          fi
-          # The whole restriction in one line. Without `policy drop` this is an
-          # ordinary machine with some accept rules on it.
-          if ! grep -qE 'hook output .*policy drop' "$rules"; then
-            echo "${name}: the output chain does not default to drop -- egress is unrestricted" >&2
+          if ! grep -E '/mnt/agent-policy[[:space:]]+9p[[:space:]]+([^[:space:]]+,)?ro(,|[[:space:]])' "$sys/etc/fstab" >/dev/null; then
+            echo "${name}: guest policy mount is not read-only" >&2
             fail=1
           fi
 
-          # And the accepts are all uid-qualified. An unqualified `dport 53
-          # accept` would hand every process in the guest a DNS socket, which is
-          # an exfiltration channel needing no allowed host at all -- and it
-          # would still LOOK like a locked-down ruleset.
-          bare=$(grep -vE '^[[:space:]]*#' "$rules" \
-            | grep -E 'dport[^#]*(53|80|443)' \
-            | grep -v skuid || true)
-          if [ -n "$bare" ]; then
-            echo "${name}: these ruleset lines accept traffic from any uid, not just the proxy's:" >&2
-            echo "$bare" >&2
+          for unit in nftables.service tinyproxy.service nixarchy-agent-allowlist.service; do
+            if [ ! -e "$units/$unit" ]; then
+              echo "${name}: $unit is not in the guest closure -- the egress restriction is not there" >&2
+              fail=1
+            fi
+          done
+
+          # The allowlist generator runs BEFORE tinyproxy, and tinyproxy does not
+          # start without it. tinyproxy reads its filter file once, at start: a
+          # tinyproxy that came up first would be enforcing the previous boot's
+          # allowlist, or none.
+          if [ ! -e "$units/tinyproxy.service.requires/nixarchy-agent-allowlist.service" ]; then
+            echo "${name}: tinyproxy does not require nixarchy-agent-allowlist -- it can start without an allowlist" >&2
             fail=1
           fi
 
-          # The uid in the ruleset is the uid tinyproxy actually gets. Dropping
-          # `users.users.tinyproxy.uid` is the quiet version of this bug: the
-          # rules still read correctly and permit a uid nothing runs as.
-          ruleUid=$(grep -oE 'skuid [0-9]+' "$rules" | head -1 | cut -d' ' -f2)
-          usersJson=$(grep -oE '/nix/store/[a-z0-9]+-users-groups.json' "$sys/activate" | head -1)
-          realUid=$(jq -r '.users[] | select(.name == "tinyproxy") | .uid' "$usersJson")
-          if [ "$ruleUid" != "$realUid" ]; then
-            echo "${name}: the ruleset permits uid '$ruleUid' and tinyproxy runs as uid '$realUid'" >&2
-            echo "-- the proxy cannot egress, so nothing in this guest can" >&2
+          rules=$(grep -oE '/nix/store/[a-z0-9]+-nftables-rules' "$units/nftables.service" | head -1)
+          if [ -z "$rules" ] || [ ! -r "$rules" ]; then
+            echo "${name}: could not find the nftables ruleset the guest loads at boot" >&2
             fail=1
-          fi
-        fi
+          else
+            if ! grep -q 'table inet nixarchy-agent' "$rules"; then
+              echo "${name}: the guest's ruleset has no nixarchy-agent table" >&2
+              fail=1
+            fi
+            # The whole restriction in one line. Without `policy drop` this is an
+            # ordinary machine with some accept rules on it.
+            if ! grep -qE 'hook output .*policy drop' "$rules"; then
+              echo "${name}: the output chain does not default to drop -- egress is unrestricted" >&2
+              fail=1
+            fi
 
-        conf=$(grep -oE '\-c /nix/store/[^ ]+' "$units/tinyproxy.service" | head -1 | cut -d' ' -f2)
-        if [ -z "$conf" ] || [ ! -r "$conf" ]; then
-          echo "${name}: could not find tinyproxy's generated configuration" >&2
-          fail=1
-        else
-          # FilterDefaultDeny is what makes the filter file an ALLOWlist. Without
-          # it the same file names hosts to refuse and everything else goes
-          # through -- the exact inversion of what this template promises, with
-          # no other visible difference.
-          if ! grep -q '^FilterDefaultDeny yes' "$conf"; then
-            echo "${name}: tinyproxy has no FilterDefaultDeny -- the allowlist is a blocklist" >&2
-            fail=1
-          fi
-          # The filter is a runtime path, not a store path: the allowlist is
-          # per-VM (data/microvm-templates.nix's rule -- one closure serves every
-          # VM of a template), written at boot from /mnt/agent-policy/allow-hosts.
-          if ! grep -q '^Filter "/run/nixarchy-agent/allow.filter"' "$conf"; then
-            echo "${name}: tinyproxy's Filter is not the per-VM file written at boot:" >&2
-            grep '^Filter' "$conf" >&2 || echo "  (no Filter line at all)" >&2
-            fail=1
-          fi
-          if ! grep -q '^ConnectPort 443' "$conf"; then
-            echo "${name}: tinyproxy does not restrict CONNECT to 443 -- an allowed host is a tunnel to any port on it" >&2
-            fail=1
-          fi
-          if ! grep -q '^Listen 127.0.0.1' "$conf"; then
-            echo "${name}: tinyproxy does not listen on loopback only" >&2
-            fail=1
-          fi
-        fi
+            # And the accepts are all uid-qualified. An unqualified `dport 53
+            # accept` would hand every process in the guest a DNS socket, which is
+            # an exfiltration channel needing no allowed host at all -- and it
+            # would still LOOK like a locked-down ruleset.
+            bare=$(grep -vE '^[[:space:]]*#' "$rules" \
+              | grep -E 'dport[^#]*(53|80|443)' \
+              | grep -v skuid || true)
+            if [ -n "$bare" ]; then
+              echo "${name}: these ruleset lines accept traffic from any uid, not just the proxy's:" >&2
+              echo "$bare" >&2
+              fail=1
+            fi
 
-        # And the guest tells its own processes where the proxy is, in both
-        # spellings -- a tool reading only the uppercase pair would otherwise get
-        # a dropped connection and no explanation.
-        for var in http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; do
-          if ! grep -q "^export $var=\"http://127.0.0.1:8888\"" "$sys/etc/set-environment"; then
-            echo "${name}: the guest does not export $var -- nothing in it will find the proxy" >&2
-            fail=1
+            # The uid in the ruleset is the uid tinyproxy actually gets. Dropping
+            # `users.users.tinyproxy.uid` is the quiet version of this bug: the
+            # rules still read correctly and permit a uid nothing runs as.
+            ruleUid=$(grep -oE 'skuid [0-9]+' "$rules" | head -1 | cut -d' ' -f2)
+            usersJson=$(grep -oE '/nix/store/[a-z0-9]+-users-groups.json' "$sys/activate" | head -1)
+            realUid=$(jq -r '.users[] | select(.name == "tinyproxy") | .uid' "$usersJson")
+            if [ "$ruleUid" != "$realUid" ]; then
+              echo "${name}: the ruleset permits uid '$ruleUid' and tinyproxy runs as uid '$realUid'" >&2
+              echo "-- the proxy cannot egress, so nothing in this guest can" >&2
+              fail=1
+            fi
           fi
+
+          conf=$(grep -oE '\-c /nix/store/[^ ]+' "$units/tinyproxy.service" | head -1 | cut -d' ' -f2)
+          if [ -z "$conf" ] || [ ! -r "$conf" ]; then
+            echo "${name}: could not find tinyproxy's generated configuration" >&2
+            fail=1
+          else
+            # FilterDefaultDeny is what makes the filter file an ALLOWlist. Without
+            # it the same file names hosts to refuse and everything else goes
+            # through -- the exact inversion of what this template promises, with
+            # no other visible difference.
+            if ! grep -q '^FilterDefaultDeny yes' "$conf"; then
+              echo "${name}: tinyproxy has no FilterDefaultDeny -- the allowlist is a blocklist" >&2
+              fail=1
+            fi
+            # The filter is a runtime path, not a store path: the allowlist is
+            # per-VM (data/microvm-templates.nix's rule -- one closure serves every
+            # VM of a template), written at boot from /mnt/agent-policy/allow-hosts.
+            if ! grep -q '^Filter "/run/nixarchy-agent/allow.filter"' "$conf"; then
+              echo "${name}: tinyproxy's Filter is not the per-VM file written at boot:" >&2
+              grep '^Filter' "$conf" >&2 || echo "  (no Filter line at all)" >&2
+              fail=1
+            fi
+            if ! grep -q '^ConnectPort 443' "$conf"; then
+              echo "${name}: tinyproxy does not restrict CONNECT to 443 -- an allowed host is a tunnel to any port on it" >&2
+              fail=1
+            fi
+            if ! grep -q '^Listen 127.0.0.1' "$conf"; then
+              echo "${name}: tinyproxy does not listen on loopback only" >&2
+              fail=1
+            fi
+          fi
+
+          # And the guest tells its own processes where the proxy is, in both
+          # spellings -- a tool reading only the uppercase pair would otherwise get
+          # a dropped connection and no explanation.
+          for var in http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; do
+            if ! grep -q "^export $var=\"http://127.0.0.1:8888\"" "$sys/etc/set-environment"; then
+              echo "${name}: the guest does not export $var -- nothing in it will find the proxy" >&2
+              fail=1
+            fi
+          done
         done
       ''
     ) names}
     ${lib.optionalString (templates ? agent-claude) ''
       echo "== agent-claude: default hosts in the closure, nothing unfree in it =="
-      sys=$(readlink -f ${templates.agent-claude.kvm}/share/microvm/system)
-      for host in api.anthropic.com api.openai.com github.com codeload.github.com; do
-        if ! grep -qx "$host" "$sys/etc/nixarchy-agent/allow-hosts"; then
-          echo "agent-claude: $host is not in the closure-side allowlist" >&2
+      for variant in ${templates.agent-claude.kvm} ${templates.agent-claude.tcg}; do
+        sys=$(readlink -e "$variant/share/microvm/system")
+        for host in api.anthropic.com api.openai.com github.com codeload.github.com; do
+          if ! grep -qx "$host" "$sys/etc/nixarchy-agent/allow-hosts"; then
+            echo "agent-claude: $host is not in the closure-side allowlist" >&2
+            fail=1
+          fi
+        done
+        for bin in codex opencode; do
+          if [ ! -e "$sys/sw/bin/$bin" ]; then
+            echo "agent-claude: $bin is not on the guest's PATH" >&2
+            fail=1
+          fi
+        done
+        # CI is a pure evaluation, so this is the public runner. A `claude`
+        # here means an unfree package is about to be pushed to a public cache.
+        if [ -e "$sys/sw/bin/claude" ]; then
+          echo "agent-claude: claude-code is in the runner CI builds -- it must never reach the public cache" >&2
           fail=1
         fi
       done
-      for bin in codex opencode; do
-        if [ ! -e "$sys/sw/bin/$bin" ]; then
-          echo "agent-claude: $bin is not on the guest's PATH" >&2
-          fail=1
-        fi
-      done
-      # CI is a pure evaluation, so this is the public runner. A `claude`
-      # here means an unfree package is about to be pushed to a public cache.
-      if [ -e "$sys/sw/bin/claude" ]; then
-        echo "agent-claude: claude-code is in the runner CI builds -- it must never reach the public cache" >&2
-        fail=1
-      fi
     ''}
     ${lib.optionalString (templates ? nixarchy-desktop) ''
       echo "== nixarchy-desktop: the power key powers off =="
       # nixosModules.nixarchy sets the power key to "ignore" for Omarchy's menu;
       # in the guest the only press is 'nixarchy vm stop', which then hangs (#1516).
-      sys=$(readlink -f ${templates.nixarchy-desktop.kvm}/share/microvm/system)
-      if ! grep -qx 'HandlePowerKey=poweroff' "$sys/etc/systemd/logind.conf"; then
-        echo "nixarchy-desktop: logind does not power off on the power key: $(grep HandlePowerKey "$sys/etc/systemd/logind.conf" || echo unset)" >&2
-        fail=1
-      fi
+      for variant in ${templates.nixarchy-desktop.kvm} ${templates.nixarchy-desktop.tcg}; do
+        sys=$(readlink -e "$variant/share/microvm/system")
+        if ! grep -qx 'HandlePowerKey=poweroff' "$sys/etc/systemd/logind.conf"; then
+          echo "nixarchy-desktop: logind does not power off on the power key: $(grep HandlePowerKey "$sys/etc/systemd/logind.conf" || echo unset)" >&2
+          fail=1
+        fi
+      done
     ''}
 
     echo "== nixarchy vm: launch and locking =="
@@ -491,33 +619,33 @@ pkgs.runCommand "nixarchy-microvm-template"
     # does that above, on the real packages.
     mkdir -p bin
     calls=$PWD/nix-calls.log
-    cat > bin/nix <<STUB
+    export calls
+    cat > bin/nix <<'STUB'
     #!${pkgs.bash}/bin/bash
-    echo "\$*" >> $calls
-    if [ "\$1" = build ]; then
-      out=""
-      prev=""
-      for a in "\$@"; do
-        if [ "\$prev" = --out-link ]; then out="\$a"; fi
-        prev="\$a"
-      done
-      if [ -z "\$out" ]; then echo "stub nix build: no --out-link seen" >&2; exit 1; fi
-      mkdir -p "\$out/bin"
-      cat > "\$out/bin/microvm-run" <<'RUNNER'
-    #!${pkgs.bash}/bin/bash
-    echo "stub guest running" > run.marker
-    sleep 30
-    RUNNER
-      chmod +x "\$out/bin/microvm-run"
-      cat > "\$out/bin/microvm-shutdown" <<'SHUT'
-    #!${pkgs.bash}/bin/bash
-    true
-    SHUT
-      chmod +x "\$out/bin/microvm-shutdown"
-      exit 0
+    echo "$*" >> "$calls"
+    if [ "$1" != build ]; then
+      echo "stub nix: unexpected subcommand '$1'" >&2
+      exit 1
     fi
-    echo "stub nix: unexpected subcommand '\$1'" >&2
-    exit 1
+    shift
+    if [ "$1" = --impure ]; then shift; fi
+    if [ "$#" != 3 ] || [ "$2" != --out-link ]; then
+      echo "stub nix build: expected an installable and --out-link" >&2
+      exit 1
+    fi
+    [ "''${STUB_BUILD_FAILURE:-}" != all ] || exit 1
+    case "$1" in
+      /nix/store/*)
+        [ "''${STUB_BUILD_FAILURE:-}" != store ] || exit 1
+        ln -sfnT -- "$1" "$3"
+        ;;
+      github:*)
+        mkdir -p "$3.fixture/bin"
+        install -m755 -- ${stubRunner}/bin/* "$3.fixture/bin/"
+        ln -sfnT -- "$3.fixture" "$3"
+        ;;
+      *) echo "stub nix build: unexpected installable '$1'" >&2; exit 1 ;;
+    esac
     STUB
     chmod +x bin/nix
     export PATH="$PWD/bin:$PATH"
@@ -757,7 +885,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     systemctl() { echo systemctl >> "$cli_calls"; echo inactive; }
     flock() { echo flock >> "$cli_calls"; command flock "$@"; }
     export -f nix systemd-run dtach systemctl flock
-    for op in templates list create run console set-template stop rm; do
+    for op in templates list create run console set-template stop rm secret; do
       for flag in --help -h; do
         export XDG_STATE_HOME="$PWD/help-$op-$flag"
         : > "$cli_calls"
@@ -979,8 +1107,12 @@ pkgs.runCommand "nixarchy-microvm-template"
     # (b) Exactly these keys (shares added by #2024; fields are only ever added), and running follows the lock.
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
-    if [ "$keys" != '["dir","name","running","shares","template"]' ]; then
-      echo "(b) 'list --json' must report dir, name, running, shares and template (got $keys)" >&2
+    if [ "$keys" != '["dir","name","running","secrets","shares","template","timing"]' ]; then
+      echo "(b) 'list --json' must report dir, name, running, secrets, shares, template and timing (got $keys)" >&2
+      fail=1
+    fi
+    if ! $vm list --json | jq -e '.[0] | has("timing") and .timing == null' > /dev/null; then
+      echo "(b) a never-run VM does not read timing=null" >&2
       fail=1
     fi
     if [ "$($vm list --json 2>/dev/null | jq -r '.[0].running' 2>/dev/null)" != false ]; then
@@ -1048,7 +1180,7 @@ pkgs.runCommand "nixarchy-microvm-template"
       while [ "$1" != -- ]; do shift; done
       shift
       shift # the dtach binary
-      dtach "$@" > "$T/detached.log" 2>&1 &
+      dtach "$@" 9>&- > "$T/detached.log" 2>&1 &
       echo $! > "$T/detached.pid"
     }
     dtach() {
@@ -1058,6 +1190,112 @@ pkgs.runCommand "nixarchy-microvm-template"
       esac
     }
     export -f systemd-run dtach
+    echo "== nixarchy vm: prebuilt runner and timings (#2088) =="
+    kvm_vm=${prebuiltVm "kvm"}/bin/nixarchy-vm
+    tcg_vm=${prebuiltVm "tcg"}/bin/nixarchy-vm
+    norev_vm=${prebuiltVmNoRev}/bin/nixarchy-vm
+    unfree_vm=${prebuiltVmUnfree}/bin/nixarchy-vm
+    unfree_runner=${stubRunnerUnfree}
+    pinned=github:olafkfreund/nixarchy/${dirtyRev}#microvm-shell
+    store_runner=${stubRunner}
+    unset NIXPKGS_ALLOW_UNFREE
+
+    check_calls() {
+      local fixture=$1
+      shift
+      if ! diff -u --label "$fixture expected nix calls" <(printf '%s\n' "$@") "$calls"; then
+        fail=1
+      fi
+    }
+    check_timing() {
+      if ! jq -e --arg source "$2" --arg start_type "$3" '
+        .source == $source and (.build_ms | type) == "number"
+        and has("start_ms") and (.start_ms | type) == $start_type
+        and (.at | type) == "number"
+      ' "$vmdir/$1/timing" > /dev/null; then
+        echo "$1: expected $2 timing with numeric build_ms and $3 start_ms" >&2
+        fail=1
+      fi
+    }
+
+    : > "$calls"
+    "$kvm_vm" create prebuilt > /dev/null
+    if ! "$kvm_vm" run --detach prebuilt > prebuilt.log 2>&1; then
+      cat prebuilt.log >&2
+      fail=1
+    fi
+    check_calls prebuilt "build $store_runner --out-link $vmdir/prebuilt/current"
+    if [ "$(readlink -f "$vmdir/prebuilt/current")" != "$store_runner" ]; then
+      echo "prebuilt: current does not point at the requested runner" >&2
+      fail=1
+    fi
+    check_timing prebuilt prebuilt number
+    if ! "$kvm_vm" list --json | jq -e --slurpfile timing "$vmdir/prebuilt/timing" '
+      any(.[]; .name == "prebuilt" and .timing == $timing[0])
+    ' > /dev/null; then
+      echo "prebuilt: list --json did not return the recorded timing" >&2
+      fail=1
+    fi
+    if [ -s "$T/detached.pid" ]; then
+      pkill -P "$(cat "$T/detached.pid")" 2>/dev/null || true
+      kill "$(cat "$T/detached.pid")" 2>/dev/null || true
+    fi
+
+    : > "$calls"
+    "$tcg_vm" create software > /dev/null
+    STUB_RUN_SECONDS=0 "$tcg_vm" run software || fail=1
+    check_calls software "build $pinned-tcg --out-link $vmdir/software/current"
+    check_timing software flake null
+
+    : > "$calls"
+    "$norev_vm" create dirtytree > /dev/null
+    STUB_RUN_SECONDS=0 "$norev_vm" run dirtytree || fail=1
+    check_calls dirtytree "build $pinned --out-link $vmdir/dirtytree/current"
+    check_timing dirtytree flake null
+
+    : > "$calls"
+    "$kvm_vm" create unfree > /dev/null
+    NIXPKGS_ALLOW_UNFREE=1 STUB_RUN_SECONDS=0 "$kvm_vm" run unfree || fail=1
+    check_calls unfree "build --impure $pinned --out-link $vmdir/unfree/current"
+    check_timing unfree flake null
+
+    : > "$calls"
+    "$unfree_vm" create unfree-prebuilt > /dev/null
+    NIXPKGS_ALLOW_UNFREE=1 STUB_RUN_SECONDS=0 "$unfree_vm" run unfree-prebuilt || fail=1
+    check_calls unfree-prebuilt "build $unfree_runner --out-link $vmdir/unfree-prebuilt/current"
+    check_timing unfree-prebuilt prebuilt null
+
+    : > "$calls"
+    "$kvm_vm" create fallback > /dev/null
+    STUB_BUILD_FAILURE=store STUB_RUN_SECONDS=0 "$kvm_vm" run fallback || fail=1
+    check_calls fallback "build $store_runner --out-link $vmdir/fallback/current" \
+      "build $pinned --out-link $vmdir/fallback/current"
+    check_timing fallback flake null
+
+    "$kvm_vm" create failed-build > /dev/null
+    STUB_RUN_SECONDS=0 "$kvm_vm" run failed-build || fail=1
+    check_timing failed-build prebuilt null
+    failed_vm=$vmdir/failed-build
+    jq '.at = 1' "$failed_vm/timing" > earlier-timing
+    cp earlier-timing "$failed_vm/timing"
+    rm -f "$failed_vm/run.marker" "$T/systemd-run.args"
+    : > "$calls"
+    if STUB_BUILD_FAILURE=all STUB_RUN_SECONDS=0 "$kvm_vm" run --detach failed-build > failed-build.log 2>&1; then
+      echo "failed-build: run --detach succeeded after all builds failed" >&2
+      fail=1
+    fi
+    check_calls failed-build "build $store_runner --out-link $failed_vm/current" \
+      "build $pinned --out-link $failed_vm/current" \
+      "build github:olafkfreund/nixarchy/main#microvm-shell --out-link $failed_vm/current"
+    if [ -e "$T/systemd-run.args" ] || [ -e "$failed_vm/run.marker" ]; then
+      echo "failed-build: attempted to launch after all builds failed" >&2
+      fail=1
+    fi
+    if ! cmp earlier-timing "$failed_vm/timing"; then
+      echo "failed-build: changed earlier timing after all builds failed" >&2
+      fail=1
+    fi
+
     $vm create detached > /dev/null
     if ! $vm run --detach detached > detach.log 2>&1; then
       echo "(e) 'run --detach' failed:" >&2
@@ -1237,11 +1475,12 @@ pkgs.runCommand "nixarchy-microvm-template"
         sys.exit("\n".join(f"(h) {error}" for error in errors))
     PY
 
+    python3 ${./microvm-secrets.py} ${nixarchyVm}/bin/nixarchy-vm
     bash ${./microvm-mutations.sh} ${nixarchyVm}/bin/nixarchy-vm
 
     [ "$fail" -eq 0 ] || exit 1
     echo "every template's runner is qemu, shares the host store read-only," \
-         "uses user networking, and the KVM/-tcg pair share one guest --" \
+         "uses user networking, and preserves KVM/TCG parity outside the scoped serial drop-in --" \
          "and nixarchy-vm launches it with an out-link, under a flock."
     touch $out
   ''

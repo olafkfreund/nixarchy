@@ -2087,8 +2087,6 @@ the selection, because deselecting is the only removal
 nixarchy is allowed to perform -- an app that arrived from
 the user's own configuration is not this menu's to take away.
 
-<a id="the-services-catalogue-as-menu-rows"></a>
-
 ### Why agent-local is a service and not under `localAi`
 
 `programs.nixarchy.services.agent-local` (#1577) is the container route for
@@ -2096,6 +2094,8 @@ Omarchy's `omarchy-local-ai`; `localAi` is Ollama and the agents' provider
 files. They share nothing -- different runtime, different catalog (38 GiB GPU
 memory at the smallest, against Ollama's 8 GB cards), and an option under
 `localAi` would read as a flavour of Ollama and switch on the wrong half.
+
+<a id="the-services-catalogue-as-menu-rows"></a>
 
 ### The services catalogue, as menu rows
 
@@ -2507,3 +2507,48 @@ key is now `09-nixarchy-microvm`, and `checks.microvm-tmpfiles-order` fails if
 any earlier key declares one of its paths. A nixarchy tmpfiles entry that has
 to beat upstream's sorts first, and it needs a check, because the loss is silent.
 
+
+<a id="dock-pins-2068"></a>
+
+## The dock repair is checked against the running shell (#2068)
+
+`dock-pins` (`modules/dock-pins.sh`, run as a post-boot hook) rewrites a dock
+pin from before #1777 to the name nixarchy installs. It writes with
+`omarchy-dock pinned`, a file write beneath a running shell. The shell keeps
+`shell.json` in memory and rewrites the whole file whenever it persists a
+change. Plugin enables and plugin loading cause such persists. So the
+outgoing shell can put the old pin back before it exits, and a replacement
+that loaded before the write keeps the old pin in memory. Edge run
+47010664871 failed `checks.plugin` on exactly that, after the shell had
+restarted.
+
+So the hook writes, restarts the shell, and then checks two things: the file
+needs no further repair, and the running shell's own copy
+(`shell listShellConfig`) matches it. It tries at most three times. Each
+retry re-reads the pins and repairs only what is still stale, so a pin the
+user changed meanwhile is kept. A refused restart (a locked session, or a
+shell that is not ready) is logged with the restart's own reason, then the
+hook waits for the shell and retries. After the third attempt, it says so in
+the journal as `nixarchy-dock-pins` and lets post-boot carry on.
+
+The refused-restart retry exists because the first CI run of this fix
+failed that way on a hosted runner. The PR's own `checks.plugin` logged
+`the shell did not restart`, then the stale pin came back, while the same
+derivation passed on p620.
+
+`checks.dock-pins` runs the same file against stub shells, in eleven cases:
+- a shell that clobbers once, one that clobbers always, and one that clobbers
+  during the verify read;
+- one that loads stale, one that refuses to restart once, and one that
+  always refuses;
+- a writer that fails;
+- a duplicate pin, a `shell.json` that names no pins, and a home with nothing
+  to repair.
+
+It also points `XDG_CONFIG_HOME` elsewhere, because `omarchy-dock` writes
+`~/.config/omarchy/shell.json` and the shell loads it from there, whatever
+that variable says. A one-attempt version of the hook fails four cases.
+
+No new attempt starts once two minutes have passed: a restart can take
+minutes on a slow machine, and post-boot waits for this hook (the plugin
+check gives the hooks 360 s).

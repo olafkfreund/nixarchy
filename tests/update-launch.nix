@@ -23,6 +23,7 @@ assert pkgs.lib.assertMsg (misplaced == [ ]) (
 pkgs.runCommand "nixarchy-update-launch"
   {
     nativeBuildInputs = [
+      pkgs.git
       pkgs.python3
       pkgs.jq
     ];

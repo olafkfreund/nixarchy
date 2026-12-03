@@ -489,6 +489,7 @@ jobs:
     outputs:
       failed: ${{ steps.build.outputs.failed }}
       digest: ${{ steps.digest.outputs.report }}
+      work_slots_drv: ${{ steps.build.outputs.work_slots_drv }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -549,11 +550,19 @@ jobs:
             echo "::error::main-pin red: the omarchy package does not build under main's pin; the checks that depend on it were not run"
             exit 1
           fi
+          if work_slots_drv=$(nix eval --raw .#checks.x86_64-linux.microvm-work-slots.drvPath) &&
+            [[ "$work_slots_drv" =~ ^/nix/store/[0-9a-z]{32}-nixarchy-microvm-work-slots\.drv$ ]]; then
+            printf 'work_slots_drv=%s\n' "$work_slots_drv" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::could not evaluate stable microvm-work-slots derivation"
+            failed="$failed microvm-work-slots"
+          fi
+          # Work-slots boots QEMU directly, so it has no driverInteractive.
           # Every check that is not a VM test (generated and claimed alike): the VM
           # tier is verify's, on p620. The options shards and toplevels follow.
           # shellcheck disable=SC2016 # ${n} is Nix interpolation, not shell
           cheap=$(nix eval .#checks.x86_64-linux --raw --apply \
-            'c: builtins.concatStringsSep " " (builtins.filter (n: !(c.${n} ? driverInteractive) && builtins.substring 0 8 n != "options-" && n != "vm-toplevel" && n != "reference-toplevel") (builtins.attrNames c))') || {
+            'c: builtins.concatStringsSep " " (builtins.filter (n: !(c.${n} ? driverInteractive) && builtins.substring 0 8 n != "options-" && n != "vm-toplevel" && n != "reference-toplevel" && n != "microvm-work-slots") (builtins.attrNames c))') || {
             echo "::error::could not list the non-VM checks"
             failed="$failed check-list"; cheap=""; }
           [ -n "$cheap" ] || failed="$failed empty-check-list"
@@ -643,6 +652,7 @@ jobs:
         id: vms
         env:
           GH_TOKEN: ${{ github.token }}
+          STABLE_WORK_SLOTS_DRV: ${{ needs.main-pin.outputs.work_slots_drv }}
         run: |
           set -uo pipefail
           # Keep a copy for the Failure digest step (#1384); not `| tee`, which
@@ -670,7 +680,7 @@ jobs:
             echo "::error::could not list the options-* checks"
             echo "failed=options-list" >> "$GITHUB_OUTPUT"; exit 1; }
           [ -n "$opts" ] || { echo "::error::no options-* checks in the flake"; echo "failed=options-list" >> "$GITHUB_OUTPUT"; exit 1; }
-          for c in $opts session greetd coexist plugin omarchy-package-ledger; do
+          for c in $opts session greetd coexist plugin omarchy-package-ledger microvm-work-slots; do
             if [ "${c#options-}" = "$c" ] && ! host_free; then
               echo "::error::$c failed: the host never freed up"
               failed="$failed $c"
@@ -678,7 +688,12 @@ jobs:
               continue
             fi
             echo "::group::$c"
-            if .github/scripts/vm-host-sample.sh --quiet 1200 --label "$c" -- nix build ".#checks.x86_64-linux.$c" --print-build-logs --log-format raw-with-logs; then echo "::endgroup::"; else
+            if [ "$c" = microvm-work-slots ]; then
+              build=(.github/scripts/edge-work-slots.sh)
+            else
+              build=(nix build ".#checks.x86_64-linux.$c" --print-build-logs --log-format raw-with-logs)
+            fi
+            if .github/scripts/vm-host-sample.sh --quiet 1200 --label "$c" -- "${build[@]}"; then echo "::endgroup::"; else
               echo "::endgroup::"
               echo "::error::$c failed"
               failed="$failed $c"
@@ -690,7 +705,7 @@ jobs:
 
       - name: Promote the candidate to edge
         id: promote
-        if: needs.main-pin.result == 'success' && inputs.dry_run != true && github.ref == 'refs/heads/main'
+        if: steps.vms.outcome == 'success' && needs.main-pin.result == 'success' && inputs.dry_run != true && github.ref == 'refs/heads/main'
         env:
           CANDIDATE: ${{ needs.prepare.outputs.candidate }}
           EXPECTED: ${{ needs.prepare.outputs.expected }}

@@ -1,17 +1,7 @@
 {
   description = "Nixarchy - Omarchy, vendored for NixOS";
 
-  # Why: docs/internals/flake.md#for-the-person-who-has-never-seen-this-repository-
-  nixConfig = {
-    extra-substituters = [
-      "https://nixarchy.cachix.org"
-      "https://hyprland.cachix.org"
-    ];
-    extra-trusted-public-keys = [
-      "nixarchy.cachix.org-1:05JOuIlsQOWY2/5DQMq7JEA1hwlhgvmMWowMfka8mMM="
-      "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
-    ];
-  };
+  # No nixConfig: the daemon drops its keys for untrusted users, so it only warned (#2090).
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -28,7 +18,7 @@
     # stays pinned so the network image and installed systems agree on the
     # plugin manifest and module interface.
     nixarchy-omatheme = {
-      url = "github:olafkfreund/nixarchy-omatheme/51fb12943b66389da778af42926e06e80691dd53";
+      url = "github:olafkfreund/nixarchy-omatheme/5419940937d3d03e7778424348f0bfea7d4922dd";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
@@ -79,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/v4.6.0-rc2";
+      url = "github:basecamp/omarchy/v4.6.0-rc3";
       flake = false;
     };
 
@@ -119,7 +109,7 @@
 
     # Why: docs/internals/flake.md#zen-is-not-in-nixpkgs-and-upstream-maintains-its-o
     zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake/837e3a1bc8229981aa912bfaf1b90c797687150d";
+      url = "github:0xc000022070/zen-browser-flake/97727b732476f0eb8a4b92a40f95beea8089ccfc";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -433,7 +423,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "4.6.0-rc2";
+      omarchyVersion = "4.6.0-rc3";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).
@@ -927,14 +917,16 @@
           iso.config.system.build.isoImage // { inherit (iso.config.system.build) installerLauncher; }
         );
 
-      mkMicrovmWith =
+      mkMicrovmWith = inputs: args: (mkMicrovmSystem inputs args).config.microvm.declaredRunner;
+
+      mkMicrovmSystem =
         inputs:
         {
           template,
           system,
           modules ? [ ],
         }:
-        (nixpkgs.lib.nixosSystem {
+        nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = { inherit inputs; };
           modules = [
@@ -943,7 +935,7 @@
             template
           ]
           ++ modules;
-        }).config.microvm.declaredRunner;
+        };
 
       realInputs = inputs;
       commitBound = import ./data/commit-bound-checks.nix;
@@ -989,19 +981,7 @@
                   template = template.module;
                   modules = [
                     ./modules/microvm/work-slots.nix
-                    {
-                      microvm.cpu = "max";
-                      microvm.qemu.machineOpts = {
-                        accel = "tcg";
-                        acpi = "on";
-                        "mem-merge" = "on";
-                        pcie = "on";
-                        pit = "on";
-                        pic = "on";
-                        rtc = "on";
-                        usb = "off";
-                      };
-                    }
+                    ./modules/microvm/disposable-tcg.nix
                   ];
                 };
               }) (import ./data/microvm-templates.nix)
@@ -1783,19 +1763,7 @@
             "microvm-${name}" = mkMicrovm [ ./modules/microvm/work-slots.nix ];
             "microvm-${name}-tcg" = mkMicrovm [
               ./modules/microvm/work-slots.nix
-              {
-                microvm.cpu = "max";
-                microvm.qemu.machineOpts = {
-                  accel = "tcg";
-                  acpi = "on";
-                  "mem-merge" = "on";
-                  pcie = "on";
-                  pit = "on";
-                  pic = "on";
-                  rtc = "on";
-                  usb = "off";
-                };
-              }
+              ./modules/microvm/disposable-tcg.nix
             ];
           }
         ) (import ./data/microvm-templates.nix)
@@ -1943,6 +1911,12 @@
             "gliff-runpath"
             # Every pipe into grep -q is rewritten or allowlisted with a reason (#1060).
             "grep-q-pipefail"
+            # Every Why: pointer opens the section it names (#2065).
+            "why-pointers"
+            # The pinned theme engine renders every terminal's colors right (#2071).
+            "omatheme-runtime"
+            # The post-boot dock repair survives a shell that rewrites shell.json (#2068).
+            "dock-pins"
             "hardware-modules"
             # A missing Hyprland user file loads its shipped default (#1950).
             "hypr-seedless"
@@ -2514,6 +2488,11 @@
             pkgs = pkgsFor.${system};
           };
 
+          terminal-config-activation = import ./tests/terminal-config-activation.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
+
           # Why: tests/mise-launchers.nix
           mise-launchers = import ./tests/mise-launchers.nix {
             pkgs = pkgsFor.${system};
@@ -3011,21 +2990,50 @@
             inherit (self.lib) refusedShare;
           };
 
+          microvm-mount-order = import ./tests/microvm-mount-order.nix {
+            pkgs = pkgsFor.${system};
+            reference = self.nixosConfigurations.reference;
+            disposable =
+              (mkMicrovmSystem inputs {
+                inherit system;
+                template = (import ./data/microvm-templates.nix).persistent.module;
+                modules = [ ./modules/microvm/work-slots.nix ];
+              }).config;
+          };
+
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix
           # for what that can and cannot prove. Costs about what reference-toplevel
           # above does: a runCommand plus a ~1-1.5 GB guest closure from
           # cache.nixos.org. This step is also how the templates reach
           # nixarchy.cachix.org: cachix-action pushes what this job builds.
-          microvm-template = import ./tests/microvm-template.nix {
-            pkgs = pkgsFor.${system};
-            inherit lib;
-            reference = inputs.self.nixosConfigurations.reference;
-            templates = lib.mapAttrs (name: _: {
-              kvm = inputs.self.packages.${system}."microvm-${name}";
-              tcg = inputs.self.packages.${system}."microvm-${name}-tcg";
-            }) (import ./data/microvm-templates.nix);
-            nixarchyVm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit (inputs) self; };
-          };
+          microvm-template =
+            let
+              hasSerialDeviceUnit =
+                system: serialConsole:
+                (mkMicrovmSystem inputs {
+                  inherit system;
+                  template = (import ./data/microvm-templates.nix).shell.module;
+                  modules = [
+                    ./modules/microvm/work-slots.nix
+                    ./modules/microvm/disposable-tcg.nix
+                    { microvm.qemu.serialConsole = serialConsole; }
+                  ];
+                }).config.systemd.units
+                  ? "dev-ttyS0.device";
+            in
+            import ./tests/microvm-template.nix {
+              pkgs = pkgsFor.${system};
+              fixturePkgs = nixpkgs-stable.legacyPackages.${system};
+              inherit lib;
+              reference = inputs.self.nixosConfigurations.reference;
+              serialDisabledHasUnit = hasSerialDeviceUnit "x86_64-linux" false;
+              nonX86HasUnit = hasSerialDeviceUnit "aarch64-linux" true;
+              templates = lib.mapAttrs (name: _: {
+                kvm = inputs.self.packages.${system}."microvm-${name}";
+                tcg = inputs.self.packages.${system}."microvm-${name}-tcg";
+              }) (import ./data/microvm-templates.nix);
+              nixarchyVm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit (inputs) self; };
+            };
 
           # Reads the box catalogue structurally -- see
           # tests/box-template.nix for what that can and cannot prove. The

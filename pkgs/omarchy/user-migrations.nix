@@ -210,11 +210,6 @@ runCommand "nixarchy-user-migrations"
                 --replace-fail 'omarchy-pkg-add omaview' "" \
                 --replace-fail 'omarchy-pkg-drop imv mpv-mpris' ""
               ;;
-            1796121281|1796123140)
-              # A launcher that is a link is left alone: rewriting through one into the store fails, and a failed migration stops every later one (#2070).
-              substituteInPlace "$script" --replace-fail \
-                'if [[ -f $installed ]] &&' 'if [[ -f $installed && ! -L $installed ]] &&'
-              ;;
             1796128215)
               # A settings file Home Manager links through the store cannot take agy's temp file; failing here stops every later migration.
               substituteInPlace "$script" --replace-fail \

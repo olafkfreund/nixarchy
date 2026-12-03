@@ -20,8 +20,11 @@ pkgs.runCommand "nixarchy-provision-launchers"
       pkgs.gawk
       pkgs.gnugrep
       pkgs.gnused
+      pkgs.nodejs
     ];
+    visibilityTest = ./2096-launcher-visibility.cjs;
     tree = "${shipped}/share/omarchy";
+    packagedShare = "${shipped}/share";
     refresh = "${shipped}/share/omarchy/bin/omarchy-refresh-applications";
     shell = pkgs.runtimeShell;
   }
@@ -35,6 +38,7 @@ pkgs.runCommand "nixarchy-provision-launchers"
     export XDG_CONFIG_HOME=$HOME/.config
     export XDG_CACHE_HOME=$HOME/.cache
     export OMARCHY_PATH=$tree
+    export XDG_DATA_DIRS=$TMPDIR/no-system-apps
 
     A=$HOME/.local/share/applications
     B=$HOME/.local/bin
@@ -63,7 +67,7 @@ pkgs.runCommand "nixarchy-provision-launchers"
     ln -s "$HM/claude" "$B/claude"
 
     state() {
-      (cd "$TMPDIR" && find home hm \( -type f -o -type l \) -print0 | sort -z) |
+      (cd "$TMPDIR" && find home hm "$@" \( -type f -o -type l \) -print0 | sort -z) |
         while IFS= read -r -d "" p; do
           if [ -L "$TMPDIR/$p" ]; then
             printf '%s\tL %s\n' "$p" "$(readlink "$TMPDIR/$p")"
@@ -155,22 +159,90 @@ pkgs.runCommand "nixarchy-provision-launchers"
     again=$(sed 's/\t/ /' delta | join)
     [ -z "$again" ] || fail "second run changed: $again"
 
-    # ---- Clean home ----
-    export HOME=$TMPDIR/clean
-    export XDG_DATA_HOME=$HOME/.local/share
-    export XDG_STATE_HOME=$HOME/.local/state
-    export XDG_CONFIG_HOME=$HOME/.config
-    export XDG_CACHE_HOME=$HOME/.cache
-    A=$HOME/.local/share/applications
-    mkdir -p "$HOME"
-    provision clean
-    for f in "$tree"/applications/*.desktop "$tree/default/alacritty/Alacritty.desktop"; do
-      n=''${f##*/}
-      cmp -s "$f" "$A/$n" || fail "clean home missing $n"
+    # A relative data directory cannot provide the canonical entry.
+    scan=$tree/shell/services/desktop-entries.sh
+    mkdir -p relative-data-dir/applications
+    cp "$tree/applications/YouTube.desktop" relative-data-dir/applications/omarchy-YouTube.desktop
+    for mode in absent relative; do
+      export HOME=$TMPDIR/clean-$mode
+      export XDG_STATE_HOME=$HOME/.local/state
+      export XDG_CONFIG_HOME=$HOME/.config
+      export XDG_CACHE_HOME=$HOME/.cache
+      unset XDG_DATA_HOME XDG_DATA_DIRS
+      if [ "$mode" = relative ]; then
+        export XDG_DATA_HOME=relative-data-home
+        export XDG_DATA_DIRS=relative-data-dir
+      fi
+      A=$HOME/.local/share/applications
+      mkdir -p "$HOME"
+      provision "clean-$mode"
+      for f in "$tree"/applications/*.desktop "$tree/default/alacritty/Alacritty.desktop"; do
+        n=''${f##*/}
+        cmp -s "$f" "$A/$n" || fail "clean home missing $n ($mode XDG_DATA_HOME)"
+      done
+      XDG_DATA_DIRS=$packagedShare bash "$scan" Hyprland > "clean-$mode-aliases"
+      grep -Fx $'stock-alias\tomarchy-YouTube\tYouTube' "clean-$mode-aliases" >/dev/null ||
+        fail "scanner missed YouTube in the default data home ($mode XDG_DATA_HOME)"
     done
+    test ! -e relative-data-home || fail "refresh wrote to relative XDG_DATA_HOME"
+
+    # Installed profile: refresh must use its canonical IDs. A legacy alias is
+    # eligible for display filtering only if its bytes are still the stock ones.
+    export HOME=$TMPDIR/installed
+    export XDG_DATA_HOME=$TMPDIR/redirected
+    export XDG_DATA_DIRS=$packagedShare
+    A=$XDG_DATA_HOME/applications
+    mkdir -p "$A" "$HOME"
+    for name in YouTube HEY "Activity Monitor" Herdr; do
+      test -f "$packagedShare/applications/omarchy-$name.desktop" ||
+        fail "missing fixture canonical desktop: $name"
+    done
+    provision installed
+    for name in YouTube HEY "Activity Monitor" Herdr; do
+      [[ ! -e "$A/$name.desktop" && ! -e "$HOME/.local/share/applications/$name.desktop" ]] ||
+        fail "installed refresh seeded the stock alias: $name"
+    done
+    state installed redirected > before
+    provision installed-again
+    state installed redirected > after
+    cmp -s before after || fail "second installed refresh changed files"
+    test ! -s installed-again-refresh.log || fail "second installed refresh printed output"
+
+    for name in YouTube HEY "Activity Monitor" Herdr; do
+      cp --no-preserve=mode "$tree/applications/$name.desktop" "$A/$name.desktop"
+    done
+    printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Herdr' 'Exec=herdr' > "$A/herdr.desktop"
+    ln -s "$tree/applications/Zoom.desktop" "$A/Zoom.desktop"
+    cp --no-preserve=mode "$tree/applications/omarchy-terminal.desktop" "$A/omarchy-terminal.desktop"
+    bash "$scan" Hyprland > aliases
+    for name in YouTube HEY "Activity Monitor" Herdr; do
+      line=$(printf 'stock-alias\tomarchy-%s\t%s' "$name" "$name")
+      grep -Fx "$line" aliases >/dev/null || fail "scanner missed the exact stock alias: $name"
+      cmp -s "$tree/applications/$name.desktop" "$A/$name.desktop" ||
+        fail "scanner modified the legacy file: $name"
+    done
+    for name in herdr Zoom omarchy-terminal; do
+      if awk -F '\t' -v id="$name" '$1 == "stock-alias" && $3 == id { found = 1 } END { exit !found }' aliases; then
+        fail "scanner suppressed a modified, linked or same-ID desktop: $name"
+      fi
+    done
+    test -L "$A/Zoom.desktop" || fail "scanner changed the managed Zoom link"
+
+    mkdir -p "$TMPDIR/precedence/applications"
+    sed '/^\[Desktop Entry\]$/a Hidden=true' "$tree/applications/YouTube.desktop" > "$TMPDIR/precedence/applications/omarchy-YouTube.desktop"
+    sed 's/^Name=.*/Name=Herdr (mine)/' "$tree/applications/Herdr.desktop" > "$A/Herdr.desktop"
+    XDG_DATA_DIRS="$TMPDIR/precedence:$packagedShare" bash "$scan" Hyprland > overridden
+    if grep -F "$(printf 'stock-alias\tomarchy-YouTube\tYouTube')" overridden >/dev/null; then
+      fail "scanner ignored the effective canonical override"
+    fi
+    if grep -E $'^stock-alias\t[^\t]+\tHerdr$' overridden >/dev/null; then
+      fail "scanner suppressed edited Herdr.desktop"
+    fi
+
+    node "$visibilityTest" "$tree/shell/services"
 
     [ ! -e "$real_home" ] || fail "wrote outside the fixture: $real_home"
-    for l in first-refresh.log second-refresh.log clean-refresh.log; do
+    for l in first-refresh.log second-refresh.log clean-{absent,relative}-refresh.log installed{,-again}-refresh.log; do
       if [ "''${#fails[@]}" -gt 0 ]; then echo "--- $l" >&2; cat "$l" >&2; fi
     done
     report

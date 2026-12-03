@@ -75,6 +75,12 @@ let
       self.rev = dirtyRev;
       prebuilt.shell = stubRunner;
     };
+  # A dirty tree has no `rev`: the prebuilt runner is never used (#2088 review).
+  prebuiltVmNoRev = pkgs.callPackage ../pkgs/microvm.nix {
+    variantForTest = "kvm";
+    self.dirtyRev = "${dirtyRev}-dirty";
+    prebuilt.shell = stubRunner;
+  };
 
   permanentHost =
     user: machines:
@@ -1177,6 +1183,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     echo "== nixarchy vm: prebuilt runner and timings (#2088) =="
     kvm_vm=${prebuiltVm "kvm"}/bin/nixarchy-vm
     tcg_vm=${prebuiltVm "tcg"}/bin/nixarchy-vm
+    norev_vm=${prebuiltVmNoRev}/bin/nixarchy-vm
     pinned=github:olafkfreund/nixarchy/${dirtyRev}#microvm-shell
     store_runner=${stubRunner}
     unset NIXPKGS_ALLOW_UNFREE
@@ -1192,6 +1199,7 @@ pkgs.runCommand "nixarchy-microvm-template"
       if ! jq -e --arg source "$2" --arg start_type "$3" '
         .source == $source and (.build_ms | type) == "number"
         and has("start_ms") and (.start_ms | type) == $start_type
+        and (.at | type) == "number"
       ' "$vmdir/$1/timing" > /dev/null; then
         echo "$1: expected $2 timing with numeric build_ms and $3 start_ms" >&2
         fail=1
@@ -1226,6 +1234,12 @@ pkgs.runCommand "nixarchy-microvm-template"
     STUB_RUN_SECONDS=0 "$tcg_vm" run software || fail=1
     check_calls software "build $pinned-tcg --out-link $vmdir/software/current"
     check_timing software flake null
+
+    : > "$calls"
+    "$norev_vm" create dirtytree > /dev/null
+    STUB_RUN_SECONDS=0 "$norev_vm" run dirtytree || fail=1
+    check_calls dirtytree "build $pinned --out-link $vmdir/dirtytree/current"
+    check_timing dirtytree flake null
 
     : > "$calls"
     "$kvm_vm" create unfree > /dev/null

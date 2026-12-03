@@ -22,15 +22,13 @@ fi
 created=""
 cleanup() {
   [ -n "$created" ] || return 0
-  nixarchy vm stop "$created" > /dev/null 2>&1 || true
-  for _ in $(seq 1 "$stop_limit"); do
-    stopped "$created" && break
-    sleep 1
-  done
+  stopped "$created" || stop_bounded "$created" || true
   nixarchy vm rm "$created" > /dev/null 2>&1 || echo "microvm-start: could not remove $created; remove it by hand." >&2
   created=""
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 stopped() {
   nixarchy vm list --json | jq -e --arg n "$1" 'any(.[]; .name == $n and .running == false)' > /dev/null

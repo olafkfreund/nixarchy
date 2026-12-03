@@ -130,6 +130,14 @@ let
                     fd = private["opened"](stack, name + suffix,
                         os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, locks)
                     private["regular"](os.fstat(fd))
+            elif operation == "read-owner":
+                private["check_directory"](state, private=True)
+                fd = private["opened"](stack, name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, state)
+                private["regular"](os.fstat(fd))
+                with os.fdopen(fd, "r", encoding="utf-8", newline="", closefd=False) as stream:
+                    owner = stream.read()
+                require(owner and not any(c in owner for c in "\0\r\n"), "invalid launcher owner")
+                print(json.dumps(owner))
             elif operation == "initialize":
                 os.umask(0o077)
                 directory = Path(root, name)
@@ -156,7 +164,13 @@ let
                 require(instance is None or re.fullmatch("[0-9a-f]{32}", instance), "invalid VM instance")
                 require(owner is None or (instance and owner and not any(c in owner for c in "\0\r\n")),
                         "invalid VM owner")
-                if operation == "verify-worktree":
+                if operation in ("snapshot", "authorize"):
+                    require(owner and owner == os.environ.get("NIXARCHY_VM_MCP_OWNER"), "VM owner mismatch")
+                    if operation == "authorize":
+                        require(args == [instance], "VM instance changed")
+                    else:
+                        print(instance)
+                elif operation == "verify-worktree":
                     selected = record("worktree")
                     if selected or args:
                         fd = worktree(stack, selected)
@@ -226,6 +240,7 @@ writeShellApplication {
         unset NIXARCHY_VM_LAUNCH_DIR snapshot_fd
         forward=(${python3}/bin/python3 -I ${agentForwarding})
         lanes=()
+        credential_refs=()
 
         list_templates() {
           if [ "''${1:-}" = --json ]; then
@@ -560,16 +575,23 @@ writeShellApplication {
             exit 1
           fi
 
-          pending=$(mktemp -d -- "$stateDir/.create.XXXXXXXXXX")
-          trap 'rm -rf -- "$pending"' EXIT
+          pending_root=$(mktemp -d -- "$stateDir/.create.XXXXXXXXXX")
+          trap 'rm -rf -- "$pending_root"' EXIT
+          pending="$pending_root/$name"
+          mkdir -m 700 "$pending"
+          local i
+          for ((i=0; i<''${#credential_refs[@]}; i+=3)); do
+            stateDir="$pending_root" secret_cmd import "$name" "''${credential_refs[@]:i:3}"
+          done
           mkdir "$pending/share" "$pending/policy"
           printf '%s\n' "$template" > "$pending/template"
           printf '%s\n' "$name" > "$pending/share/hostname"
           if [ "$count" -gt 0 ]; then
             printf '%s\n' "''${shares[@]}" > "$pending/work"
           fi
-          ${python3}/bin/python3 -I ${metadata} initialize "$stateDir" "''${pending##*/}" "$owner" "$selected"
+          ${python3}/bin/python3 -I ${metadata} initialize "$pending_root" "$name" "$owner" "$selected"
           mv -T -- "$pending" "$dir"
+          rm -rf -- "$pending_root"
           trap - EXIT
 
           echo "Created '$name' from the '$template' template."
@@ -1060,6 +1082,14 @@ writeShellApplication {
           echo "'$name' now uses the '$template' template; the next 'nixarchy vm run $name' rebuilds it."
         }
 
+        # Set only by --owned-action. Direct verbs keep their legacy behavior.
+        owned_action=false
+        authorize_action() {
+          if "$owned_action"; then
+            ${python3}/bin/python3 -I ${metadata} authorize "$stateDir" "$name" "$expected_instance"
+          fi
+        }
+
         stop_vm() {
           name="''${2?usage: nixarchy vm stop <name>}"
           validate_name "$name" "$1"
@@ -1070,6 +1100,7 @@ writeShellApplication {
             exit 1
           fi
           [[ ! -L $dir ]] || share_error "refusing redirected VM directory"
+          authorize_action
           cd -- "$dir"
           exec 6<.
           exec 7<"$stateDir/.locks/$name.launch"
@@ -1084,8 +1115,20 @@ writeShellApplication {
             generation=$(stat -Lc '%d:%i' /proc/self/fd/8)
           fi
           exec 7<&-
-          exec 5<&-
-          flock 6
+          if "$owned_action"; then
+            # A detach holding the directory gate may need lifecycle for its handoff.
+            # Wait outside lifecycle, then retake both in launch order before dispatch.
+            while ! flock -n 6; do
+              flock -u 5
+              flock 6
+              flock -u 6
+              flock 5
+            done
+            authorize_action
+          else
+            exec 5<&-
+            flock 6
+          fi
           [ "$generation" = "$(stat -c '%d:%i' .generation 2>/dev/null || true)" ] || share_error "VM launch changed during stop"
           [ -e current ] || share_error "no VM named '$name'."
           if "''${forward[@]}" stop; then exit 0; else rc=$?; fi
@@ -1103,6 +1146,7 @@ writeShellApplication {
             exit 1
           fi
           await_runner_slot
+          authorize_action
           export -f lock_stopped_fd flock_vm unit_busy
           secret_state remove "$name" "$BASH"
           echo "Removed '$name'."
@@ -1147,6 +1191,33 @@ writeShellApplication {
         esac
 
         case "''${1:-}" in
+          --read-owner)
+            [[ $# == 2 && $2 == /* ]] || exit 1
+            exec ${python3}/bin/python3 -I ${metadata} read-owner "''${2%/*}" "''${2##*/}" ;;
+          --owned-snapshot)
+            [[ $# == 2 ]] || exit 1
+            validate_name "$2"
+            lifecycle_lock "$2"
+            exec ${python3}/bin/python3 -I ${metadata} snapshot "$stateDir" "$2" ;;
+          --owned-action)
+            [[ $# == 4 && $4 =~ ^[0-9a-f]{32}$ ]] || exit 1
+            owned_action=true
+            expected_instance=$4
+            case "$2" in
+              stop) stop_vm false "$3" ;;
+              rm) rm_vm false "$3" ;;
+              *) exit 1 ;;
+            esac ;;
+          --create-with-refs)
+            shift
+            while [[ ''${1:-} != -- ]]; do
+              [[ $# -ge 3 && ( $2 == --op || $2 == --agenix ) ]] || exit 1
+              credential_refs+=("$1" "$2" "$3")
+              shift 3
+            done
+            [[ ''${2:-} == create ]] || exit 1
+            shift 2
+            create_vm "$@" ;;
           _forward-runner)
             need_vm unlocked "internal forwarding launch" "$2"
             [[ $3 =~ ^\.launch-[a-zA-Z0-9_-]+$ && $4 =~ ^[0-9]+$ ]] || exit 1

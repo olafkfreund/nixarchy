@@ -1,15 +1,21 @@
-"""Stdio protocol tests for pkgs/microvm_mcp.py (plan 2026-12-01-2030-microvm-mcp, step 1).
+"""Stdio negotiation and VM tool tests for pkgs/microvm_mcp.py.
 
 Run: python3 -I tests/microvm_mcp.py
 MICROVM_MCP_SERVER=<path> tests another copy of the server (used for break proofs).
-Each case starts a fresh server in an empty cwd with an empty environment.
+MICROVM_MCP_REAL_CLI=<built nixarchy-vm> also exercises the real private lifecycle.
 """
 
+import base64
+import fcntl
 import json
 import os
+import re
+import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -185,5 +191,287 @@ class Framing(unittest.TestCase):
         self.assertEqual(json.loads(p.stdout)["id"], 1)
 
 
+def until(ready):
+    deadline = time.monotonic() + 10
+    while not ready():
+        if time.monotonic() > deadline:
+            raise AssertionError("barrier timed out")
+        time.sleep(.02)
+
+
+def record(argv):
+    assert os.path.samefile("/proc/self/fd/0", "/dev/null")
+    with open("calls", "a") as log:
+        print(json.dumps(argv), file=log)
+    verb = argv[0]
+    if verb == "exec":
+        assert argv[2] == "--result-fd" and int(argv[3]) >= 3 and argv[4] == "--"
+        os.write(int(argv[3]), Path("record").read_bytes())
+        os.write(1, b"out\xff")
+        os.write(2, b"transport failed\x00")
+        return 125
+    if verb == "wait-ready" and "--timeout" in argv:
+        print("timeout", file=sys.stderr)
+        return 1
+    if verb in ("run", "wait-ready"):
+        return 0
+    if verb == "--owned-action" and Path("pause").exists():
+        Path("at-action").touch()
+        until(lambda: Path("resume").exists())
+    if "REAL_CLI" in os.environ:
+        cli = os.environ["REAL_CLI"]
+        os.execv(cli, [cli, *argv])
+    if verb == "--read-owner":
+        print(json.dumps(Path(argv[1]).read_text()))
+    elif verb in ("templates", "list"):
+        print('[{"name":"legacy","owner":null}]')
+    else:
+        assert verb in ("--create-with-refs", "create"), argv
+    return 0
+
+
+class ToolFixture(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.env = {"PATH": os.environ["PATH"], "BASH_FUNC_systemctl%%": "() { echo inactive; }"}
+        for key in ("HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME",
+                    "XDG_CACHE_HOME", "XDG_RUNTIME_DIR", "TMPDIR"):
+            path = self.root / key
+            path.mkdir(mode=0o700)
+            self.env[key] = str(path)
+        self.stub = self.root / "cli"
+        self.stub.write_text("#!" + shutil.which("sh") + "\nexec " +
+                             shlex.join([sys.executable, "-IB", str(Path(__file__).resolve()), "record"]) + ' "$@"\n')
+        self.stub.chmod(0o700)
+        for name in ("alice", "bob"):
+            file = self.root / name
+            file.write_text(name)
+            file.chmod(0o600)
+
+    def start(self, owner="alice"):
+        p = subprocess.Popen([sys.executable, "-IB", SERVER, "--cli", self.stub, "--owner-file", self.root / owner],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             cwd=self.root, env=self.env)
+        self.addCleanup(p.kill)
+        return p
+
+    def exchange(self, *requests, owner="alice"):
+        p = self.start(owner)
+        out, err = p.communicate("".join(json.dumps(r) + "\n" for r in requests), timeout=15)
+        self.assertEqual(p.returncode, 0, err)
+        return [json.loads(line) for line in out.splitlines()]
+
+    def call(self, tool, args, **meta):
+        return req(1, "tools/call", {"_meta": {**META, **meta}, "name": tool, "arguments": args})
+
+    def calls(self):
+        calls = map(json.loads, (self.root / "calls").read_text().splitlines())
+        return [a for a in calls if a[0] != "--read-owner"]
+
+
+class Binding(ToolFixture):
+    def test_bindings(self):
+        vm = {"name": "mine"}
+        args = {**vm, "template": "shell", "shares": ["src:/work"], "worktree": "/a b"}
+        refs = [{"name": "create", "source": "op", "ref": "op://test/field"},
+                {"name": "B", "source": "agenix", "ref": "/fixture/a"}]
+        messages = self.exchange(discover(), req(1, "tools/list", {"_meta": META}), self.call("templates", {}),
+                                 self.call("list", {}), self.call("create", args),
+                                 self.call("create", {**args, "credentials": refs}), self.call("run", vm),
+                                 self.call("run", {**vm, "forwarding": ["ssh", "gpg"]}), self.call("wait_ready", vm),
+                                 self.call("wait_ready", {**vm, "timeout": 3}))
+        results = [m["result"] for m in messages]
+        self.assertIn("tools", results[0]["capabilities"])
+        self.assertEqual({t["name"] for t in results[1]["tools"]},
+                         set("templates list create run wait_ready exec stop rm".split()))
+        self.assertEqual(json.loads(results[3]["content"][0]["text"]), [{"name": "legacy", "owner": None}])
+        self.assertTrue(all(not r["isError"] for r in results[2:-1]))
+        self.assertTrue(results[-1]["isError"])
+        self.assertIn("timeout", results[-1]["content"][0]["text"])
+        create = ["create", "mine", "--template", "shell", "--owner", "alice", "--worktree", "/a b", "--share", "src:/work"]
+        self.assertEqual(self.calls(), [["templates", "--json"], ["list", "--json"], create,
+                         ["--create-with-refs", "create", "--op", "op://test/field", "B", "--agenix",
+                          "/fixture/a", "--", *create], ["run", "--detach", "mine"],
+                         ["run", "--detach", "--ssh-agent", "--gpg-agent", "mine"], ["wait-ready", "mine"],
+                         ["wait-ready", "mine", "--timeout", "3"]])
+        legacy = self.exchange(req(1, "initialize", {"protocolVersion": "2025-11-25"}),
+                               req(2, "tools/call", {"name": "templates"}))
+        self.assertFalse(legacy[1]["result"]["isError"])
+
+    def test_invalid_arguments(self):
+        cases = [("stop", {"name": "../vm"}), ("rm", {"name": "vm", "confirm": True}),
+                 ("create", {"name": "vm", "template": "shell", "owner": "alice"}),
+                 ("exec", {"name": "vm", "argv": [""]}), ("exec", {"name": "vm", "argv": ["x", "a\0b"]}),
+                 ("run", {"name": "vm", "forwarding": ["sudo"]}),
+                 ("wait_ready", {"name": "vm", "timeout": True}), ("wait_ready", {"name": "vm", "timeout": 0})]
+        replies = self.exchange(*(self.call(t, a) for t, a in cases))
+        self.assertEqual([r["error"]["code"] for r in replies], [-32602] * len(cases))
+        self.assertEqual(self.calls(), [])
+
+    def test_exec(self):
+        argv = ["weird program", "", "-n", "--", "'quoted'", "$(false); *", "a\nb"]
+        records = [{"kind": "exit", "code": 125}, {"kind": "transport", "outcome": "unknown"},
+                   {"kind": "transport", "outcome": "not-started"}]
+        cases = [(json.dumps(r).encode() + b"\n", r) for r in records]
+        cases += [(raw, {"kind": "unconfirmed"}) for raw in
+                  (b"", b"{}", b'{"kind":"exit","code":0}', b'{"kind":"exit","code":false}\n',
+                   b'{"kind":"exit","code":0,"code":1}\n', b"{}\n{}\n")]
+        for raw, expected in cases:
+            (self.root / "record").write_bytes(raw)
+            result = self.exchange(self.call("exec", {"name": "vm", "argv": argv}))[0]["result"]
+            body = json.loads(result["content"][0]["text"])
+            self.assertEqual(body["result"], expected)
+            self.assertEqual(base64.b64decode(body["stdoutBase64"]), b"out\xff")
+            self.assertEqual(base64.b64decode(body["stderrBase64"]), b"transport failed\0")
+            self.assertTrue(result["isError"])
+        self.assertEqual(len(self.calls()), len(cases))
+        for call in self.calls():
+            self.assertEqual(call[:3], ["exec", "vm", "--result-fd"])
+            self.assertEqual(call[4:], ["--", *argv])
+
+
+@unittest.skipUnless(os.environ.get("MICROVM_MCP_REAL_CLI"), "set MICROVM_MCP_REAL_CLI to the built preview")
+class Ownership(ToolFixture):
+    def setUp(self):
+        super().setUp()
+        self.env["REAL_CLI"] = os.environ["MICROVM_MCP_REAL_CLI"]
+        self.vm = Path(self.env["XDG_STATE_HOME"]) / "nixarchy/microvm/mine"
+        self.create()
+
+    def create(self):
+        r = self.exchange(self.call("create", {"name": "mine", "template": "shell"}))[0]
+        self.assertFalse(r["result"]["isError"], r)
+        marker_script = self.vm / "current/bin/microvm-shutdown"
+        marker_script.parent.mkdir(parents=True)
+        marker_script.write_text("#!" + shutil.which("sh") +
+                                 '\nif flock -n ../.locks/mine.lifecycle true; then exit 1; fi\n'
+                                 'cat instance >> "$HOME/stopped"\n')
+        marker_script.chmod(0o700)
+
+    def test_owner(self):
+        inventory = self.exchange(self.call("list", {}))[0]["result"]["content"][0]["text"]
+        visible = json.loads(inventory)[0]["owner"]
+        instance = (self.vm / "instance").read_text()
+        for verb in ("stop", "rm"):
+            replies = self.exchange(self.call(verb, {"name": "mine"}, **{M+"clientInfo": {"name": visible, "version":"1"}}),
+                                    self.call(verb, {"name": "mine", "owner": visible}),
+                                    self.call(verb, {"name": "mine", "confirm": True}), owner="bob")
+            self.assertTrue(replies[0]["result"]["isError"])
+            self.assertEqual([r["error"]["code"] for r in replies[1:]], [-32602, -32602])
+            r = self.exchange(self.call(verb, {"name": "mine"}))[0]
+            self.assertFalse(r["result"]["isError"], r)
+        self.assertEqual((self.root / "HOME/stopped").read_text(), instance)
+        self.assertFalse(self.vm.exists())
+
+    def test_missing_or_unsafe_owner(self):
+        owner = self.vm / "owner"
+        for damage in (lambda: owner.chmod(0), owner.unlink):
+            damage()
+            for verb in ("stop", "rm"):
+                r = self.exchange(self.call(verb, {"name": "mine"}))[0]
+                self.assertTrue(r["result"]["isError"])
+        self.assertTrue(self.vm.exists())
+        self.assertFalse((self.root / "HOME/stopped").exists())
+
+    def test_launcher_identity_is_fixed_at_startup(self):
+        p = self.start()
+        p.stdin.write(json.dumps(discover()) + "\n")
+        p.stdin.flush()
+        self.assertIn("result", json.loads(p.stdout.readline()))
+        (self.root / "alice").write_text("bob")
+        out, err = p.communicate(json.dumps(self.call("rm", {"name": "mine"})) + "\n", timeout=10)
+        self.assertEqual(p.returncode, 0, err)
+        self.assertFalse(json.loads(out)["result"]["isError"])
+        self.assertFalse(self.vm.exists())
+        (self.root / "alice").chmod(0o644)
+        for path in ("alice", "absent"):
+            p = self.start(owner=path)
+            out, err = p.communicate(json.dumps(discover()) + "\n", timeout=10)
+            self.assertNotEqual(p.returncode, 0)
+            self.assertEqual(out, "")
+
+    def test_create_with_scoped_refs(self):
+        # Same disposable provider boundary as tests/microvm-secrets.py.
+        shell = Path(self.env["REAL_CLI"]).read_text()
+        helper = re.search(r" -I (\S*microvm-secrets\.py) ", shell)[1]
+        driver = self.root / "provider.py"
+        driver.write_text("import os, runpy\n" + f"main = runpy.run_path({helper!r})['main']\n" +
+                          f"main.__globals__.update(HOST_ROOT={str(self.root)!r}, HOST_UID=os.getuid())\nmain()\n")
+        cli = self.root / "vm"
+        cli.write_text(shell.replace(" -I " + helper + " ", " -I " + shlex.quote(str(driver)) + " "))
+        cli.chmod(0o700)
+        self.env["REAL_CLI"] = str(cli)
+        policy = self.root / "etc/nixarchy/microvm-secret-providers.json"
+        policy.parent.mkdir(parents=True)
+        policy.write_text(json.dumps({"agenixRoots": ["/fixtures"]}))
+        src = self.root / "fixtures/key"
+        src.parent.mkdir()
+        src.write_bytes(b"synthetic private value")
+        ref = {"name": "create", "source": "agenix", "ref": "/fixtures/key"}
+        for name, refs in (("good", [ref]), ("partial", [ref, {**ref, "name": "B", "ref": "/outside"}])):
+            r = self.exchange(self.call("create", {"name": name, "template": "shell", "credentials": refs}))[0]
+            self.assertEqual(r["result"]["isError"], name == "partial", r)
+            self.assertNotIn("synthetic private value", str(r))
+        self.assertEqual((self.vm.parent / "good/secrets/create").read_bytes(), src.read_bytes())
+        self.assertFalse((self.vm.parent / "partial").exists())
+        self.assertFalse(list(self.vm.parent.glob(".create.*")))
+
+    def race(self, verb, replace):
+        (self.root / "pause").touch()
+        p = self.start()
+        p.stdin.write(json.dumps(self.call(verb, {"name": "mine"})) + "\n")
+        p.stdin.flush()
+        until(lambda: (self.root / "at-action").exists())
+        original = (self.vm / "instance").read_text()
+        if replace:
+            subprocess.run([self.env["REAL_CLI"], "rm", "mine"], env=self.env, capture_output=True, check=True, timeout=10)
+            self.create()
+            self.assertNotEqual(original, (self.vm / "instance").read_text())
+        else:
+            (self.vm / "owner").write_text("bob")
+        (self.root / "resume").touch()
+        out, err = p.communicate(timeout=10)
+        self.assertEqual(p.returncode, 0, err)
+        self.assertTrue(json.loads(out)["result"]["isError"], out)
+        self.assertTrue(self.vm.is_dir())
+        self.assertFalse((self.root / "HOME/stopped").exists())
+        self.assertIn(["--owned-action", verb, "mine", original], self.calls())
+
+    def test_replaced_rm(self):
+        self.race("rm", True)
+
+    def test_replaced_stop(self):
+        self.race("stop", True)
+
+    def test_replaced_while_stop_waits_for_launch(self):
+        # Emulate the detached launcher's directory gate. Revocation marks the
+        # point after authorization at which stop must let go of lifecycle.
+        generation = self.vm / ".generation"
+        generation.write_text("starting")
+        fd = os.open(self.vm, os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            p = self.start()
+            p.stdin.write(json.dumps(self.call("stop", {"name": "mine"})) + "\n")
+            p.stdin.flush()
+            until(lambda: generation.read_text() == "stopped\n")
+            subprocess.run([self.env["REAL_CLI"], "rm", "mine"], env=self.env, capture_output=True, check=True, timeout=10)
+            self.create()
+        finally:
+            os.close(fd)
+        out, err = p.communicate(timeout=10)
+        self.assertEqual(p.returncode, 0, err)
+        self.assertIn("VM instance changed", json.loads(out)["result"]["content"][0]["text"])
+        self.assertTrue(self.vm.is_dir())
+        self.assertFalse((self.root / "HOME/stopped").exists())
+
+    def test_changed_owner_at_action(self):
+        self.race("rm", False)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["record"]:
+        sys.exit(record(sys.argv[2:]))
     unittest.main()

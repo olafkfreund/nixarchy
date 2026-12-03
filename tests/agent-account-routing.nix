@@ -96,6 +96,11 @@ pkgs.runCommand "nixarchy-agent-account-routing"
       || bad "case 7: dispatch exited $?: $(cat err)"
     test "$got" = "$expected" || bad "case 7: got '$got'"
 
+    # Case 7b: account dispatchers of either generation are not the real CLI (#2070).
+    got=$(PATH=/h/.local/share/omarchy/agent-accounts/bin:/h/.local/state/omarchy/agent-accounts/bin/:/real \
+      ${omarchy}/share/omarchy/bin/omarchy-agent-real-path)
+    test "$got" = /real || bad "case 7b: got '$got'"
+
     # Case 8: stale mise command wrappers still lose to dispatch after config removal.
     export D MISE_BIN=${pkgs.mise}/bin/mise
     printf '%s\n' '[wrappers.claude]' 'command = "omarchy-agent-account-exec"' 'args = ["claude"]' \

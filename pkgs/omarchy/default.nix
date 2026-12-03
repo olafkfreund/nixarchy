@@ -156,6 +156,16 @@ let
   hasAccountDispatch = lib.hasInfix "_omarchy_transform_mise_init()" (
     builtins.readFile "${src}/default/bash/init"
   );
+  # rc3 moved the account dispatchers to ~/.local/state; edge's 885482a still has ~/.local/share (#2070).
+  hasStateDispatch =
+    builtins.pathExists "${src}/bin/omarchy-agent-account-dispatch"
+    && lib.hasInfix "local/state/omarchy/agent-accounts" (
+      builtins.readFile "${src}/bin/omarchy-agent-account-dispatch"
+    );
+  # rc3's activate() resets raiseUntil first, which moves 903's context (#2070).
+  hasRaiseReset = lib.hasInfix "A newer choice outranks the answer still owed" (
+    builtins.readFile "${src}/shell/plugins/notifications/Service.qml"
+  );
   hasRescanQueue = lib.hasInfix "property bool rescanQueued: false" (
     builtins.readFile "${src}/shell/services/PluginRegistry.qml"
   );
@@ -1257,8 +1267,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
                     # Why: pkgs/AGENTS.md#typed-agents-go-through-a-nix-dispatch-directory
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
-                      if isEdge && hasAccountDispatch then
+                      if isEdge && hasAccountDispatch && hasStateDispatch then
                         ./1625-no-mise-edge.patch
+                      else if isEdge && hasAccountDispatch then
+                        ./1625-no-mise-edge-share.patch
                       else if isEdge then
                         ./1625-no-mise-edge-364.patch
                       else
@@ -2226,7 +2238,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # The companion shows notifications itself while it holds a lease (#133). CARRIED until
                     # omacom/omarchy takes it; --fuzz=0 so a bump that rewords the handler fails here.
                     # Sits on 902: same file. checks.session delegates one and watches.
-                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./903-notification-delegate.patch}
+                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${
+                      if hasRaiseReset then
+                        ./903-notification-delegate.patch
+                      else
+                        ./903-notification-delegate-pre-rc3.patch
+                    }
 
                     # Why: pkgs/AGENTS.md#notification-history-keeps-text-for-the-newest-rows-1663
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./904-notification-history-text.patch}

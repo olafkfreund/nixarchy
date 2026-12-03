@@ -249,6 +249,11 @@
     edge = "only";
     reason = "Leaves Home Manager mimeapps and desktop lists alone, counts NixOS's /etc/xdg list as a choice, reads aliases from shared-mime-info, and does not copy the handler into ~/.local/share (#1760).";
   };
+  "omarchy-crash-watch" = {
+    class = "vendor";
+    edge_allow = "systemctl-user";
+    reason = "Vendored unchanged. Quattro rc3 asks the user manager whether a terminal scope survived an OOM kill; it reads unit state and starts or stops nothing.";
+  };
   "omarchy-cursor-set" = {
     class = "new";
     reason = "Not in upstream, which sets a cursor size but never a theme, because on Arch one arrives with the desktop packages. Picks Bibata Ice or Classic from the mode in the theme's colors.toml.";

@@ -13,6 +13,8 @@ IFS=: read -r -d '' -a parts < <(printf '%s\0' "$PATH") || true
 for part in "${parts[@]}"; do
   case $part in
     */agent-dispatch | */agent-dispatch/) ;;
+    # Account dispatchers of either generation: rc3 moved them from .local/share to .local/state (#2070).
+    */omarchy/agent-accounts/bin | */omarchy/agent-accounts/bin/) ;;
     *) out+="${out:+:}$part" ;;
   esac
 done

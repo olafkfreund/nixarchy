@@ -124,7 +124,8 @@ guest's root filesystem.
 
 Step 4's nested L2 fixture uses QEMU's Q35 model with TCG to provide a
 reference timer. The regular MicroVM machine model is covered separately
-by the direct work-slot boot test.
+by the direct work-slot boot test. Its SSH server uses a NixOS test key.
+Generating a fresh RSA key took over two minutes on one Q35 boot.
 
 ## Evidence
 

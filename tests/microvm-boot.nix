@@ -63,6 +63,20 @@ let
       imports = [ ../modules/microvm/disposable-tcg.nix ];
       microvm.qemu.machine = "q35";
       microvm.qemu.machineOpts = lib.mkForce { accel = "tcg"; };
+      # Reuse a public test key so every cold TCG boot skips RSA key generation.
+      services.openssh = {
+        generateHostKeys = false;
+        hostKeys = [
+          {
+            path = "/etc/ssh/ssh_host_ed25519_key";
+            type = "ed25519";
+          }
+        ];
+      };
+      environment.etc."ssh/ssh_host_ed25519_key" = {
+        source = keys.snakeOilEd25519PrivateKey;
+        mode = "0600";
+      };
     };
   mkRunner =
     selection:

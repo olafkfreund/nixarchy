@@ -682,8 +682,9 @@
   };
   "1796124612" = {
     edge = "only";
-    decision = "declined";
-    reason = "Deferred until the guarded port in #2085 can distinguish generated local-model tiles from existing user and Home Manager icons.";
+    decision = "ported";
+    run = "edited";
+    reason = "replaces known local-model fallback tiles when the selected set has drawn a replacement and adds titlebar icons to unchanged generated launchers (#2085)";
   };
   "1796127612" = {
     edge = "only";

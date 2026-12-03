@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 # The menu scripts patched to explain and exit 1 (#1304) call no writer.
 #
 # checks.menu-actions classifies rows; it cannot tell that a patched script
@@ -22,6 +22,8 @@ pkgs.runCommand "nixarchy-menu-guidance"
       pkgs.gnugrep
     ];
     bin = "${shipped}/share/omarchy/bin";
+    rawBin = "${inputs.omarchy}/bin";
+    pin = inputs.omarchy.rev or "";
     shell = pkgs.runtimeShell;
   }
   ''
@@ -127,6 +129,135 @@ pkgs.runCommand "nixarchy-menu-guidance"
       chmod +x "$TMPDIR"/s-tz/*
       run_case "timezone $tz" "$TMPDIR/s-tz" notify "time.timeZone = \"$tz\"" omarchy-menu-timezone
     done
+
+    # Use only recorders on the remover's PATH. The runner itself uses the build tools.
+    export PATH=$base
+    gaming=$TMPDIR/gaming
+    mkdir -p "$gaming"
+    export gaming writes
+    recorders="pgrep pkill kill killall ps sleep sudo pkexec pacman omarchy-pkg-present
+      omarchy-pkg-drop omarchy-lifecycle-dispatch update-desktop-database rm"
+    export recorders
+    for tool in $recorders; do
+      mk "$gaming/bin" "$tool" 0 record
+    done
+    printf '#!%s\nprintf "nixarchy-app-disable %%s %%s\\n" "$#" "$*" >> "$writes"\nexit "$writer_status"\n' \
+      "$shell" > "$gaming/bin/nixarchy-app-disable"
+    chmod +x "$gaming/bin/nixarchy-app-disable"
+
+    ${pkgs.python3}/bin/python3 -I - <<'PYTHON'
+    import os
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    raw, package, root, log = map(Path, (os.environ[k] for k in ("rawBin", "bin", "gaming", "writes")))
+    prefix = "omarchy-remove-gaming-"
+    mapped = "heroic lutris minecraft moonlight retroarch steam".split()
+    refusal = {"battlenet": "Manage Battle.net in your NixOS configuration."}
+    no_epic = {"c3bc97e5a35245fc57e81048227e214a1ca64ee5", "885482ad0c17a54e8fdc4f4fe7998a21a911f14a"}
+    pin = os.environ["pin"]
+    if pin == "68a637db93ab5bdfcb839bff3005814445533ab4" or (
+        pin not in no_epic and (raw / (prefix + "epic")).exists()
+    ):
+        refusal["epic"] = "Manage game software declaratively in your NixOS configuration."
+    expected = set(mapped) | refusal.keys() | {"geforce-now", "tools", "xbox-cloud", "xbox-controllers"}
+    for tree in raw, package:
+        names = {p.name[len(prefix):] for p in tree.glob(prefix + "*") if p.is_file() and os.access(p, os.X_OK)}
+        entries = {p.name[len(prefix):] for p in tree.glob(prefix + "*")}
+        assert names == entries == expected, f"{tree}: executable inventory {sorted(names)}, entries {sorted(entries)}"
+
+    def preflight(path):
+        name = path.name[len(prefix):]
+        source = (raw / path.name).read_bytes().split(b"\n")
+        headers = [line for line in source if line.startswith(b"# omarchy:") and b"requires-sudo" not in line]
+        assert len(headers) == 1 and headers[0].startswith(b"# omarchy:summary="), f"{path.name}: unexpected metadata"
+        body = (f'exec nixarchy-app-disable {name}' if name in mapped else
+                f'echo "{refusal[name]}" >&2\nexit 1')
+        shebang, _, rest = path.read_bytes().partition(b"\n")
+        if shebang not in {b"#!${pkgs.bash}/bin/bash", b"#!${pkgs.bashInteractive}/bin/bash"} or (
+            rest != b"\n" + headers[0] + b"\n\n" + body.encode() + b"\n"
+        ):
+            raise ValueError(f"{path.name}: unexpected executable body or dispatch metadata")
+
+    protected = [package / (prefix + name) for name in [*mapped, *refusal]]
+    for path in protected:
+        preflight(path)
+
+    home = root / "home"
+    stubs = root / "bin"
+    env = dict(HOME=str(home), USER="tester", PATH=str(stubs), writes=str(log))
+    for key in ("DATA", "CONFIG", "CACHE", "STATE"):
+        env[f"XDG_{key}_HOME"] = str(root / "xdg" / key.lower())
+    for tool in [*os.environ["recorders"].split(), "nixarchy-app-disable"]:
+        assert shutil.which(tool, path=env["PATH"]) == str(stubs / tool), tool
+
+    paths = [home / p for p in ("Games/battlenet/drive_c/save", "Games/Heroic/game", ".wine/drive_c/save",
+                                 ".minecraft/saves/world/level.dat", ".steam/libraryfolders.vdf")]
+    for data in (home / ".local/share", Path(env["XDG_DATA_HOME"])):
+        paths.extend(data / p for p in ("Steam/steamapps/common/game", "lutris/library", "com.epicgames.eglv2/prefix/save"))
+    for config in (home / ".config", Path(env["XDG_CONFIG_HOME"])):
+        paths.extend(config / p for p in ("autostart/epic-games-launcher.desktop", "autostart/eglv2.desktop",
+                                          "Moonlight Game Streaming Project/hosts", "retroarch/saves/game.srm",
+                                          "heroic/settings.json", "steam/settings"))
+    for cache in (home / ".cache", Path(env["XDG_CACHE_HOME"])):
+        paths.extend(cache / p for p in ("steam/cache", "com.epicgames.eglv2/cache"))
+    outside = root.parent / "outside-gaming"
+    paths.append(outside)
+    for p in paths:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(os.fsencode(p))
+    (home / "Games/Heroic/library").symlink_to(outside)
+
+    def snapshot():
+        return {p: (("link", os.readlink(p)) if p.is_symlink() else None if p.is_dir() else p.read_bytes())
+                for p in [outside, *home.rglob("*"), *(root / "xdg").rglob("*")]}
+
+    baseline = snapshot()
+
+    def exercise(path):
+        preflight(path)
+        name = path.name[len(prefix):]
+        for status in ([0, 73] if name in mapped else [0]):
+            log.write_bytes(b"")
+            result = subprocess.run([path], env=dict(env, writer_status=str(status)), cwd=home,
+                                    stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+            calls = f"nixarchy-app-disable 1 {name}\n".encode() if name in mapped else b""
+            stderr = b"" if name in mapped else (refusal[name] + "\n").encode()
+            assert log.read_bytes() == calls, f"{path.name}: calls {log.read_bytes()!r}, expected {calls!r}"
+            assert result.returncode == (status if name in mapped else 1), f"{path.name}: exit {result.returncode}"
+            assert (result.stdout, result.stderr) == (b"", stderr), f"{path.name}: {result.stdout!r} {result.stderr!r}"
+            assert snapshot() == baseline, f"{path.name}: fixture changed"
+
+    for path in protected:
+        exercise(path)
+
+    # Exercise the same byte guard on a private copy. Even a broken guard cannot
+    # execute the raw mutation: only the restored copy reaches exercise().
+    steam = package / (prefix + "steam")
+    copy = root / steam.name
+    good = steam.read_bytes()
+    original = (raw / steam.name).read_bytes().splitlines(keepends=True)[1:]
+    upstream_body = b"".join(line for line in original if not line.startswith(b"# omarchy:"))
+    delegate = b"exec nixarchy-app-disable steam\n"
+    for label, broken in [
+        ("upstream body", good.removesuffix(delegate) + upstream_body.lstrip(b"\n")),
+        ("wrong ID", good.removesuffix(delegate) + b"exec nixarchy-app-disable heroic\n"),
+    ]:
+        copy.write_bytes(broken)
+        copy.chmod(0o755)
+        log.write_bytes(b"untouched\n")
+        try:
+            preflight(copy)
+        except ValueError as error:
+            assert copy.name in str(error), error
+            print(f"{label} rejected: {error}")
+        else:
+            raise AssertionError(f"{copy.name}: guard accepted {label}")
+        assert log.read_bytes() == b"untouched\n" and snapshot() == baseline, f"{label}: side effects"
+        copy.write_bytes(good)
+        exercise(copy)
+    PYTHON
 
     [ ! -e "$real_home" ] || fails+=("menu-guidance: wrote outside the fixture: $real_home")
 

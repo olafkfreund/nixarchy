@@ -10,14 +10,6 @@ let
   tpl = ../modules/microvm/templates;
   system = pkgs.stdenv.hostPlatform.system;
 
-  # Built from the template's own file, so ShellCheck runs on it too; used only
-  # for the refusal cases, the template's own extraArgsScript covers the rest.
-  vsockCid = pkgs.writeShellApplication {
-    name = "nixarchy-vsock-cid";
-    runtimeInputs = [ pkgs.coreutils ];
-    text = builtins.readFile (tpl + "/vsock-cid.sh");
-  };
-
   # ai-mirror stubbed: `control confirm <id>` appends the id to $CONFIRM_LOG,
   # anything else does nothing.
   stub = pkgs.writeShellScriptBin "ai-mirror" ''
@@ -30,16 +22,22 @@ let
 
   # Evaluated guest facts, as values: a .drv path in the environment would make
   # nix build the guest (tests/AGENTS.md).
-  cfg =
+  guest =
+    template: extraModules:
     (inputs.nixpkgs.lib.nixosSystem {
       inherit system;
       specialArgs = { inherit inputs; };
       modules = [
         inputs.microvm.nixosModules.microvm
         ../modules/microvm/guest.nix
-        (tpl + "/hyprland-ai-mirror.nix")
-      ];
+        (tpl + "/${template}.nix")
+      ]
+      ++ extraModules;
     }).config;
+  cfg = guest "hyprland-ai-mirror" [ ];
+  shellArgs = (guest "shell" [ ]).microvm.extraArgsScript;
+  customHook = "/run/custom-microvm-args";
+  customGuest = guest "shell" [ { microvm.extraArgsScript = customHook; } ];
   units = cfg.systemd.user.services;
   chromium = lib.findFirst (
     p: (p.pname or "") == "chromium"
@@ -49,6 +47,7 @@ pkgs.runCommand "microvm-ai-mirror"
   {
     cidOption = if cfg.microvm.vsock.cid == null then "null" else toString cfg.microvm.vsock.cid;
     hasExtraArgs = lib.boolToString (cfg.microvm.extraArgsScript != null);
+    preservesCustomHook = lib.boolToString (customGuest.microvm.extraArgsScript == customHook);
     listenExec = noCtx units.ai-mirror-vsock.serviceConfig.ExecStart;
     confirmPath = noCtx (toString units.ai-mirror-autoconfirm.path);
     listenPath = noCtx (toString units.ai-mirror-vsock.path);
@@ -66,6 +65,7 @@ pkgs.runCommand "microvm-ai-mirror"
     # (c) guest wiring
     [ "$cidOption" = null ] || fail "microvm.vsock.cid is $cidOption; the CID must come from extraArgsScript"
     [ "$hasExtraArgs" = true ] || fail "extraArgsScript is not set"
+    [ "$preservesCustomHook" = true ] || fail "the common guest overrides a custom runner hook"
     [[ $listenExec == *VSOCK-LISTEN:7000* ]] || fail "listener runs '$listenExec'"
     for p in "$confirmPath" "$listenPath"; do
       [[ " $p " == *" /run/current-system/sw "* ]] || fail "a unit's path lacks /run/current-system/sw: '$p'"
@@ -104,14 +104,47 @@ pkgs.runCommand "microvm-ai-mirror"
     other=$(mkdir other && cd other && ${cfg.microvm.extraArgsScript}) || fail "the CID script failed in a second directory"
     [ "$other" != "$first" ] || fail "two VM directories got the same CID: $first"
 
+    mkdir plain
+    (cd plain && ${shellArgs} > args && [ ! -s args ] && [ ! -e vsock-cid ]) ||
+      fail "ordinary shell guest requested launch devices"
+
+    check_export() (
+      cd "$1"
+      export NIXARCHY_VM_LAUNCH_DIR=".launch-$1"
+      mkdir -m 700 "$NIXARCHY_VM_LAUNCH_DIR"
+      printf 'synthetic-%s\n' "$1" > "$NIXARCHY_VM_LAUNCH_DIR/record"
+      "$2" > actual || fail "opted-in runner hook failed"
+      printf '%s\n' "-device vhost-vsock-pci,guest-cid=$(cat vsock-cid)" \
+        "-fsdev local,id=launch,path=$NIXARCHY_VM_LAUNCH_DIR,security_model=none,readonly=on" \
+        "-device virtio-9p-pci,fsdev=launch,mount_tag=nixarchy-launch" > expected
+      cmp expected actual || fail "unexpected opted-in runner arguments"
+    )
+    check_export plain ${shellArgs}
+    check_export other ${cfg.microvm.extraArgsScript}
+    [ "$other" = "-device vhost-vsock-pci,guest-cid=$(cat other/vsock-cid)" ] ||
+      fail "forwarding changed the desktop CID"
+    (cd plain && ${shellArgs} > args && [ ! -s args ]) || fail "stale launch data enabled forwarding"
+
+    mkdir -m 0755 .launch-public
+    ln -s plain/.launch-plain .launch-link
+    for invalid in "" share ../plain/.launch-plain '.launch-x,readonly=off' .launch-public .launch-link .launch-missing; do
+      if NIXARCHY_VM_LAUNCH_DIR="$invalid" ${shellArgs}; then
+        fail "accepted invalid launch directory '$invalid'"
+      fi
+    done
+
     mkdir bad
-    (cd bad && printf '3+4\n' > vsock-cid && ${vsockCid}/bin/nixarchy-vsock-cid) \
+    (cd bad && printf '3+4\n' > vsock-cid && ${cfg.microvm.extraArgsScript}) \
       && fail "accepted arithmetic in vsock-cid"
+    for reserved in 2 4294967295; do
+      (cd bad && printf '%s\n' "$reserved" > vsock-cid && ${cfg.microvm.extraArgsScript}) \
+        && fail "accepted reserved CID $reserved"
+    done
     mkdir long
-    (cd long && printf '18446744073709551619\n' > vsock-cid && ${vsockCid}/bin/nixarchy-vsock-cid) \
+    (cd long && printf '18446744073709551619\n' > vsock-cid && ${cfg.microvm.extraArgsScript}) \
       && fail "accepted a 20-digit vsock-cid that wraps to 3"
     mkdir link
-    (cd link && ln -s "$d/vsock-cid" vsock-cid && ${vsockCid}/bin/nixarchy-vsock-cid) \
+    (cd link && ln -s "$d/vsock-cid" vsock-cid && ${cfg.microvm.extraArgsScript}) \
       && fail "accepted a symlinked vsock-cid"
 
     # (b) autoconfirm: confirm a pending request, and only a pending one

@@ -35,6 +35,7 @@
   runCommandLocal,
   coreutils,
   gnugrep,
+  gnupg,
   util-linux,
   jq,
   python3,
@@ -72,6 +73,9 @@ let
   rev = lib.removeSuffix "-dirty" (self.rev or self.dirtyRev or "main");
   flakeUrl = "github:olafkfreund/nixarchy/${rev}";
   fallbackUrl = "github:olafkfreund/nixarchy/main";
+  agentForwarding = runCommandLocal "microvm-agent-forwarding.py" { } ''
+    substitute ${./microvm-agent-forwarding.py} "$out" --replace-fail '"gpgconf"' '"${gnupg}/bin/gpgconf"'
+  '';
 
   # One file per template plus a tab-separated index -- same shape as
   # the retired pkgs/box.nix's templateDir, and for the same reason: the script then
@@ -103,7 +107,7 @@ let
 in
 writeShellApplication {
   name = "nixarchy-vm";
-  passthru = { inherit prebuiltDir; };
+  passthru = { inherit agentForwarding prebuiltDir; };
   runtimeInputs = [
     coreutils
     gnugrep
@@ -124,6 +128,9 @@ writeShellApplication {
         prebuiltUsable=${if self ? rev then "true" else "false"}
         flakeUrl=${lib.escapeShellArg flakeUrl}
         fallbackUrl=${lib.escapeShellArg fallbackUrl}
+        unset NIXARCHY_VM_LAUNCH_DIR snapshot_fd
+        forward=(${python3}/bin/python3 -I ${agentForwarding})
+        lanes=()
 
         list_templates() {
           if [ "''${1:-}" = --json ]; then
@@ -232,13 +239,14 @@ writeShellApplication {
         }
 
         list_vms() {
-          local shares secrets timing
+          local shares secrets forwarding timing
           local -a dirs=("$stateDir"/*/)
           # Fields are only ever added: nixarchy.microvm reads this (#762).
           if [ "''${1:-}" = --json ]; then
             for dir in "''${dirs[@]}"; do
               [ -d "$dir" ] || continue
               dir=''${dir%/}
+              forwarding=$(cd -- "$dir" && "''${forward[@]}" list) || forwarding='[]'
               secrets=$(secret_state list "''${dir##*/}" | jq -Rs 'split("\n") | map(select(length > 0))') || return 1
               shares='[]'
               if [ -f "$dir/work" ]; then
@@ -248,9 +256,9 @@ writeShellApplication {
               jq -n --arg name "$(basename "$dir")" \
                 --arg template "$(cat "$dir/template" 2>/dev/null || echo "?")" \
                 --argjson running "$([ "$(vm_status "$dir")" = running ] && echo true || echo false)" \
-                --arg dir "$dir" \
+                --arg dir "$dir" --argjson forwarding "$forwarding" \
                 --argjson shares "$shares" --argjson secrets "$secrets" --argjson timing "$timing" \
-                '{name: $name, template: $template, running: $running, dir: $dir, shares: $shares, secrets: $secrets, timing: $timing}'
+                '{name: $name, template: $template, running: $running, dir: $dir, shares: $shares, secrets: $secrets, forwarding: $forwarding, timing: $timing}'
             done | jq -s .
             return
           fi
@@ -265,7 +273,8 @@ writeShellApplication {
             secrets=$(secret_state list "$name" | paste -sd, -) || return 1
             tmpl=$(cat "$dir/template" 2>/dev/null || echo "?")
             status=$(vm_status "$dir")
-            printf '  %-16s template=%-10s %s%s\n' "$name" "$tmpl" "$status" "''${secrets:+ secrets=$secrets}"
+            forwarding=$(cd -- "$dir" && "''${forward[@]}" list | jq -r 'join(",")') || forwarding=
+            printf '  %-16s template=%-10s %s%s%s\n' "$name" "$tmpl" "$status" "''${secrets:+ secrets=$secrets}" "''${forwarding:+ forwarding=$forwarding}"
           done
         }
 
@@ -328,7 +337,7 @@ writeShellApplication {
         check_private_overlap() {
           local source private resolved
           IFS= read -r -d "" source < <(realpath -ez -- "$1") || share_error "invalid share directory"
-          for private in "$stateDir"/*/secrets "$stateDir"/.snapshots "$stateDir"/.snapshots/*; do
+          for private in "$stateDir"/*/secrets "$stateDir"/*/.launch-* "$stateDir"/.snapshots "$stateDir"/.snapshots/*; do
             [ -e "$private" ] || [ -L "$private" ] || continue
             IFS= read -r -d "" resolved < <(realpath -mz -- "$private") || share_error "invalid private path"
             if [[ $source == "$resolved" || $source == "''${resolved%/}/"* || $resolved == "''${source%/}/"* ]]; then
@@ -640,6 +649,10 @@ writeShellApplication {
           trap 'launch_signal 130' INT
           trap 'launch_signal 143' TERM
           snapshot_id=$(secret_state prepare "$name" "$(runner_capability)") || exit 1
+          if [ -n "''${snapshot_fd:-}" ]; then
+            printf '%s\n' "$snapshot_id" >&"$snapshot_fd"
+            exec {snapshot_fd}>&-
+          fi
           finish_spawn
           [ ! -L "$dir/share" ] || share_error "refusing redirected staging directory"
           mkdir -p "$dir/share"
@@ -688,11 +701,29 @@ writeShellApplication {
           local t0 t1 buildSource
           need_vm "usage: nixarchy vm run [--detach] <name>" "$@"
           lock_stopped_vm
+          launch_gate
           t0=$(date +%s%N)
           build_vm
           t1=$(date +%s%N)
           write_timing "$(((t1 - t0) / 1000000))" null "$buildSource" "$((t1 / 1000000000))"
+          if (( ''${#lanes[@]} )); then forward_launch attached; fi
+          exec 6<&-
           exec_vm
+        }
+
+        forward_launch() {
+          local cli
+          cli=$(readlink -f "$0")
+          cd -P -- "$dir"
+          exec "''${forward[@]}" "$1" "$cli" "''${lanes[@]}"
+        }
+
+        launch_gate() {
+          exec 6<"$dir"
+          flock 6
+          local generation
+          generation=$(mktemp -- "$dir/.generation.XXXXXXXXXX")
+          mv -Tf -- "$generation" "$dir/.generation"
         }
 
         # The half a detached unit runs: already built, so lock and launch.
@@ -715,15 +746,20 @@ writeShellApplication {
           local t0 t1 t2 buildSource
           need_vm "usage: nixarchy vm run --detach <name>" "$@"
           lock_stopped_vm
+          launch_gate
           t0=$(date +%s%N)
           build_vm
           t1=$(date +%s%N)
+          if (( ''${#lanes[@]} )); then
+            export NIXARCHY_VM_FORWARD_TIMING="$t0:$t1:$buildSource"
+            forward_launch detach
+          fi
           if [ "$(runner_capability)" = legacy ]; then secret_state prepare "$name" legacy; fi
           rm -f "$dir/console.sock"
           systemd-run --user --unit="nixarchy-vm-$name" --collect --quiet \
             --setenv=XDG_STATE_HOME="''${XDG_STATE_HOME:-$HOME/.local/state}" \
             -- "$(command -v dtach)" -N "$dir/console.sock" -z \
-            "$(readlink -f "$0")" run --prebuilt "$name"
+            "$(readlink -f "$0")" run --prebuilt "$name" 6<&-
           exec 9>&-
           timeout=''${NIXARCHY_VM_DETACH_TIMEOUT:-30}
           for _ in $(seq 1 $((timeout * 5))); do
@@ -741,11 +777,20 @@ writeShellApplication {
         }
 
         run_cmd() {
-          case "''${1:-}" in
-            --detach) shift; dispatch_name detach_vm 1 "$@" ;;
-            --prebuilt) shift; dispatch_name launch_vm 1 "$@" ;;
-            *) dispatch_name run_vm 1 "$@" ;;
-          esac
+          local handler=run_vm ssh=false gpg=false
+          if [ "''${1:-}" = --prebuilt ]; then shift; dispatch_name launch_vm 1 "$@"; return; fi
+          while (($#)); do
+            case "$1" in
+              --detach) handler=detach_vm ;;
+              --ssh-agent) ssh=true ;;
+              --gpg-agent) gpg=true ;;
+              *) break ;;
+            esac
+            shift
+          done
+          if "$ssh"; then lanes+=(ssh); fi
+          if "$gpg"; then lanes+=(gpg); fi
+          dispatch_name "$handler" 1 "$@"
         }
 
         console_vm() {
@@ -792,11 +837,21 @@ writeShellApplication {
           name="''${2?usage: nixarchy vm stop <name>}"
           validate_name "$name" "$1"
           dir="$stateDir/$name"
-          if [ ! -d "$dir" ] || [ ! -e "$dir/current" ]; then
+          if [ ! -d "$dir" ]; then
             echo "nixarchy-vm: no VM named '$name'." >&2
             exit 1
           fi
-          ( cd -- "$dir" && ./current/bin/microvm-shutdown )
+          (
+            cd -- "$dir"
+            exec 6<.
+            generation=$(stat -c '%d:%i:%z' .generation 2>/dev/null || true)
+            flock 6
+            [ "$generation" = "$(stat -c '%d:%i:%z' .generation 2>/dev/null || true)" ] || share_error "VM launch changed during stop"
+            [ -e current ] || share_error "no VM named '$name'."
+            if "''${forward[@]}" stop; then exit 0; else rc=$?; fi
+            [ "$rc" = 2 ] || exit "$rc"
+            ./current/bin/microvm-shutdown
+          )
         }
 
         rm_vm() {
@@ -834,7 +889,7 @@ writeShellApplication {
             case "''${1:-}" in
               templates|list) operands='[--json]' ;;
               create) operands='<name> [--template t] [--share host:guest[:ro|:rw]]' ;;
-              run) operands='[--detach] <name>' ;;
+              run) operands='[--detach] [--ssh-agent] [--gpg-agent] <name>' ;;
               console) operands='<name>' ;;
               set-template) operands='<name> <template> [--keep-volumes]' ;;
               stop|rm) operands='[--] <name>' ;;
@@ -849,6 +904,15 @@ writeShellApplication {
         esac
 
         case "''${1:-}" in
+          _forward-runner)
+            need_vm "internal forwarding launch" "$2"
+            [[ $3 =~ ^\.launch-[a-zA-Z0-9_-]+$ && $4 =~ ^[0-9]+$ ]] || exit 1
+            export NIXARCHY_VM_LAUNCH_DIR="$3"
+            snapshot_fd=$4
+            exec_vm ;;
+          _forward-finish)
+            validate_name "$2"
+            secret_state finish "$2" "$3" ;;
           # Always 0: the -tcg fallback in `variant` above means this works on
           # every nixarchy machine, KVM or not, so #226's menu group has
           # nothing to gate on beyond "this command exists".
@@ -871,7 +935,7 @@ writeShellApplication {
       nixarchy vm list [--json]       List VMs you have created
       nixarchy vm create <name> [--template t] [--share host:guest[:ro|:rw]]
                                       Make one (default template: shell)
-      nixarchy vm run [--detach] <name>
+      nixarchy vm run [--detach] [--ssh-agent] [--gpg-agent] <name>
                                       Build (if needed) and attach -- Ctrl-A X to
                                        leave the console without stopping the VM.
                                        --detach runs it in the background instead

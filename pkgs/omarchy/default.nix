@@ -9,6 +9,7 @@
   #   nix run .#deps-report
   bash,
   coreutils,
+  diffutils,
   util-linux,
   findutils,
   gnused,
@@ -136,8 +137,32 @@
   symlinkJoin,
 }:
 let
+  modelIconInstall = writeText "2085-model-icons-install.sh" ''
+    root=$out/share/omarchy
+    helper=$root/bin/omarchy-models-launchers
+    if [[ -e $helper || -L $helper ]]; then
+      direct=$(grep -Fxc '    draw_icon "$vendor" "$ICONS/$icon.svg" || icon="omarchy-agent"' "$helper" || :)
+      fallback=$(grep -Fxc '    if draw_icon "$vendor" "$FALLBACK_ICONS/$icon.svg"; then' "$helper" || :)
+      case "$direct:$fallback" in
+        1:0) icon_patch=${./2085-model-icons-direct.patch} ;;
+        0:1) icon_patch=${./2085-model-icons-fallback.patch} ;;
+        *) echo "omarchy-models-launchers: unknown or ambiguous icon write sites" >&2; exit 1 ;;
+      esac
+      patch -d "$root" -p1 --forward --fuzz=0 < "$icon_patch"
+      install -m644 ${./user-migrations/legacy-model-icons.sha256} "$root/lib/legacy-model-icons.sha256"
+      substitute ${./model-icon-guards.sh} "$root/lib/model-icon-guards.sh" \
+        --replace-fail '@python@' '${python3}/bin/python3' \
+        --replace-fail '@lib@' "$root/lib"
+      substituteInPlace "$helper" --replace-fail '@omarchy@' "$root"
+    fi
+  '';
   isQuattro = import ./is-quattro.nix lib;
   isEdge = isQuattro version;
+  launcherAliases = writeText "omarchy-launcher-aliases.sh" (
+    builtins.replaceStrings [ "@cmp@" ] [ "${diffutils}/bin/cmp" ] (
+      builtins.readFile ./2096-launcher-aliases.sh
+    )
+  );
   hasExitCover = lib.hasInfix "cover_shown" (builtins.readFile "${src}/bin/omarchy-system");
   # Derived from the pinned source, so one line holds under both Omarchy pins
   # (v4.5.0 ships Evince and no qtengine). `src` is a flake input path: no IFD.
@@ -554,22 +579,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
                     runHook preInstall
 
-                    # Upstream resolves everything through $OMARCHY_PATH, so the tree is kept
-                    # intact under share/ rather than being split across the FHS-ish outputs.
-                    # See default/hypr/bootstrap.lua, which builds its Lua package.path from it.
-                    #
-                    # Copied wholesale minus dev-only directories, rather than as an allowlist
-                    # of the directories that look important. An allowlist silently drops what
-                    # upstream adds next -- and already did: the root icon.png/logo.txt that
-                    # omarchy-show-logo, omarchy-branding-about and omarchy-plymouth-set read,
-                    # one of which default/chromium/extensions/copy-url symlinks to.
+                    # Why: pkgs/AGENTS.md#keep-the-vendored-omarchy-tree-together
                     mkdir -p $out/share/omarchy
                     cp -r . $out/share/omarchy/
                     rm -rf $out/share/omarchy/{.git,.github,docs,manual,test,plans,agents}
                     ${lib.optionalString isEdge ". ${./quattro-boot-refuse.sh}"}
                     # Shared ownership guard for scripts that edit user files (#1304).
                     install -Dm644 ${./nixarchy-store-owned.sh} $out/share/omarchy/lib/nixarchy-store-owned.sh
-
+                    . ${modelIconInstall}
 
                     # Why: pkgs/AGENTS.md#osaka-jade-is-bundled-again-1698
                     theme_dir=$out/share/omarchy/themes/osaka-jade
@@ -1714,22 +1731,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         "$out/share/icons/hicolor/256x256/apps/$name.png"
                     done
 
-                    # Nothing may ship an unprefixed desktop file. Upstream's names are the
-                    # names of real programs -- Zoom, Discord, Docker -- and a user who has any
-                    # of those packages gets a profile buildEnv refuses to construct, with a
-                    # message that never mentions nixarchy. The prefix is what makes that
-                    # impossible, so it is checked rather than assumed.
-                    for desktop in $out/share/applications/*.desktop; do
-                      case "$(basename "$desktop")" in
-                        omarchy-*) ;;
-                        *)
-                          echo "$(basename "$desktop") is not prefixed; it can collide with a" >&2
-                          echo "package of the same name in a user's profile." >&2
-                          exit 1
-                          ;;
-                      esac
-                    done
-
                     # Every Icon= must resolve, or the entry shows up in the launcher as a
                     # blank tile. This is the drift guard: an upstream release that adds a
                     # desktop file, or renames an icon, fails here rather than shipping.
@@ -2367,6 +2368,29 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   '';
 
   postInstall = ''
+    # Nothing may ship an unprefixed desktop file. Upstream's names are the
+    # names of real programs -- Zoom, Discord, Docker -- and a user who has any
+    # of those packages gets a profile buildEnv refuses to construct, with a
+    # message that never mentions nixarchy. The prefix is what makes that
+    # impossible, so it is checked rather than assumed.
+    for desktop in $out/share/applications/*.desktop; do
+      case "$(basename "$desktop")" in
+        omarchy-*) ;;
+        *)
+          echo "$(basename "$desktop") is not prefixed; it can collide with a" >&2
+          echo "package of the same name in a user's profile." >&2
+          exit 1
+          ;;
+      esac
+    done
+
+    launcherTree=$out/share/omarchy
+    patch -d "$launcherTree" -p1 --forward --fuzz=0 < ${./2096-app-library-aliases.patch}
+    substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" \
+      --replace-fail '@stock-applications@' "$launcherTree/applications"
+    substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "$launcherTree/bin/omarchy-refresh-applications" \
+      --replace-fail '@launcher-aliases@' '${launcherAliases}'
+
     # Why: pkgs/AGENTS.md#the-greeter-follows-the-omarchy-theme-1927
     patch -d "$out/share/sddm/themes/omarchy" -p1 --forward --fuzz=0 < ${./1927-greeter-theme.patch}
     install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"

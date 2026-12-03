@@ -61,3 +61,4 @@ Revert the commit. Edge keeps refusing quattro head, as it does today.
 ## Deviations
 
 - **A second drift on quattro `15a2294`, found by the green build.** After hunk 4, the #1305 "displaced request" substitution failed on `shell/plugins/menu/Menu.qml`. It expected `altHeld = false` at the top of `openExistingMenu` whenever `isEdge`, and quattro removed that line. The condition is now `hasMenuAltReset`, read from the source. That keeps rc3 and `885482a` (which have the line) and older tags (which do not) unchanged.
+- **Codex diff review, two Low findings taken.** The `hasMenuAltReset` probe now matches the full text the replacement searches for, and the build fails if the finished `unset -f` line still names `_omarchy_transform_mise_init`, so a match on a comment cannot pass silently.

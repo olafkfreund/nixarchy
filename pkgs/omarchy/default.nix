@@ -157,7 +157,7 @@ let
     builtins.readFile "${src}/default/bash/init"
   );
   # Quattro 15a2294 dropped the menu's Alt reset that rc3 and 885482a still have (#1985).
-  hasMenuAltReset = lib.hasInfix "function openExistingMenu(initialMenu) {\n    altHeld = false" (
+  hasMenuAltReset = lib.hasInfix "  function openExistingMenu(initialMenu) {\n    altHeld = false\n    requestSerial += 1" (
     builtins.readFile "${src}/shell/plugins/menu/Menu.qml"
   );
   # rc3 moved the account dispatchers to ~/.local/state; edge's 885482a still has ~/.local/share (#2070).
@@ -1289,6 +1289,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     ${lib.optionalString (isEdge && hasAccountDispatch) ''
                       # A word, not a patch hunk: quattro keeps adding names to this line (#1985).
                       substituteInPlace "$out/share/omarchy/default/bash/init" --replace-fail ' _omarchy_transform_mise_init ' ' '
+                      if grep -q '^unset -f.*_omarchy_transform_mise_init' "$out/share/omarchy/default/bash/init"; then echo "bash/init: unset -f still names the mise transform (#1985)" >&2; exit 1; fi
                       substituteInPlace "$out/share/omarchy/bin/omarchy-agent" \
                         --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
                         --replace-fail $'\nif [[ $inline == "true" ]]; then' $'\ncommand=(env "PATH=@omarchyDispatch@:$PATH" "''${command[@]}")\nif [[ $inline == "true" ]]; then'

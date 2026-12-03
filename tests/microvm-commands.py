@@ -186,7 +186,8 @@ assert sys.stdin.buffer.read() == data
 
     def test_child_environment(self):
         dev = pwd.getpwuid(os.geteuid())
-        supplied = {b"SCOPED": b"\xff\n", b"HOME": b"/wrong", b"PATH": b"/wrong",
+        supplied = {b"SCOPED": b"\xff\n", b"HOME": b"/wrong",
+                    b"KUBECONFIG": b"/dev/scoped-kubeconfig",
                     b"CREDENTIALS_DIRECTORY": b"/private", b"SSH_AUTH_SOCK": b"/stale"}
         template = b"http_proxy=template\0KUBECONFIG=/etc/rancher/k3s.yaml\0PATH=/guest/bin\0"
         with patch.object(cmd.subprocess, "check_output", return_value=template) as snapshot:
@@ -195,7 +196,7 @@ assert sys.stdin.buffer.read() == data
                 self.assertEqual(env["HOME"], dev.pw_dir)
                 self.assertEqual(env["PATH"], "/guest/bin")
                 self.assertEqual(env["http_proxy"], "template")
-                self.assertEqual(env["KUBECONFIG"], "/etc/rancher/k3s.yaml")
+                self.assertEqual(env["KUBECONFIG"], "/dev/scoped-kubeconfig")
                 self.assertEqual(os.fsencode(env["SCOPED"]), b"\xff\n")
                 self.assertNotIn("CREDENTIALS_DIRECTORY", env)
                 if ssh:

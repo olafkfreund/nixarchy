@@ -135,9 +135,19 @@ Revert the #2029 implementation, tests and guidance together on top of the integ
 
 ## Deviations
 
+Step 3 installs the command service in the disposable-only `work-slots.nix`
+and reuses the verified secret-export reader in `modules/microvm/secrets-shell.py`.
+It preserves the template UID, groups and network policy. Commands started
+by the service run with `NoNewPrivileges`, including on templates that give
+the interactive console passwordless sudo. Test readiness across a console
+logout with forwarding disabled as part of the live matrix.
+
 None. This draft was prepared from local files. Prerequisite integration, exporter binding, live runner behavior and red/green results remain to be verified during implementation.
 
 ## Evidence
+
+- 3 red: `python3 -IB tests/microvm-commands.py` → a guest template variable overrode an explicitly scoped `KUBECONFIG` before correcting environment precedence.
+- 3: `python3 -IB tests/microvm-commands.py` → 19 checks exercise the guest-side key, host CID, environment, framing and binary streams. `checks.microvm-template` invokes the same suite against the store copy.
 
 - 3: `python3 -IB tests/microvm-commands.py` → all 12 standalone socketpair tests passed with synthetic keys, including simultaneous large streams, literal argv and transport status. The packaged integration remains dependent on #2027.
 - 3 red: the same command against a disposable copy with host proof comparison removed → failed with `guest accepted an invalid host proof`.

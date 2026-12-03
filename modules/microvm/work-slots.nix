@@ -63,17 +63,19 @@ in
   systemd.services.nixarchy-commands = {
     description = "Run authenticated host commands as dev";
     wantedBy = [ "multi-user.target" ];
+    wants = [ devRuntime ];
     requires = [
       "nixarchy-launch-data.service"
       "nixarchy-agent-forwarding.service"
-      devRuntime
     ]
     ++ lib.optional config.networking.nftables.enable "nftables.service";
     after = [
       "nixarchy-launch-data.service"
       "nixarchy-agent-forwarding.service"
       "nixarchy-work-mounts.service"
+      "nixarchy-hostname-from-host.service"
       "nftables.service"
+      "tinyproxy.service"
       devRuntime
     ];
     unitConfig = {
@@ -89,6 +91,7 @@ in
         "CAP_SETUID"
       ];
       NoNewPrivileges = true;
+      Restart = "on-failure";
       LimitCORE = 0;
       ExecStart = "${pkgs.python3}/bin/python3 -IB ${../../pkgs/microvm-commands.py} ${templateEnv} ${./secrets-shell.py} ${../../pkgs/microvm-agent-forwarding.py}";
     };

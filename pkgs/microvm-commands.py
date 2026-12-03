@@ -316,8 +316,8 @@ def child_environment(dev, template, secrets, ssh):
     identity = dict(USER=dev.pw_name, LOGNAME=dev.pw_name, HOME=dev.pw_dir,
                     SHELL=dev.pw_shell, XDG_RUNTIME_DIR=runtime)
     raw = subprocess.check_output([template], cwd=dev.pw_dir, env=identity)
-    env = {os.fsdecode(k): os.fsdecode(v) for k, v in secrets.items()}
-    env.update(os.fsdecode(item).split("=", 1) for item in raw.split(b"\0") if item)
+    env = dict(os.fsdecode(item).split("=", 1) for item in raw.split(b"\0") if item)
+    env.update((os.fsdecode(k), os.fsdecode(v)) for k, v in secrets.items())
     env.update(identity)
     env.pop("CREDENTIALS_DIRECTORY", None)
     env.pop("SSH_AUTH_SOCK", None)
@@ -574,5 +574,5 @@ if __name__ == "__main__":
         sys.exit(host_cli(*sys.argv[2:]))
     try:
         guest(*sys.argv[1:])
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+    except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError):
         sys.exit("nixarchy-vm: guest command service setup failed")

@@ -1491,6 +1491,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     PY
 
     ${pkgs.python3}/bin/python3 -I ${./microvm-agent-forwarding.py} --helper ${nixarchyVm.agentForwarding}
+    ${pkgs.python3}/bin/python3 -IB ${./microvm-commands.py} --helper ${../pkgs/microvm-commands.py}
     python3 ${./microvm-secrets.py} ${nixarchyVm}/bin/nixarchy-vm
     bash ${./microvm-mutations.sh} ${nixarchyVm}/bin/nixarchy-vm
 

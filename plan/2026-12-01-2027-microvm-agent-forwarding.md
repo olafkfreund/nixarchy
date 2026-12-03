@@ -92,4 +92,12 @@ Stop each opted-in test VM through its owning launcher and verify stream closure
 
 ## Deviations
 
-None. This read-only draft involved no edits, builds or live tests. Private delivery on both runner variants and descriptor-pinned Unix socket connections remain implementation acceptance gates.
+None.
+
+## Evidence
+
+- 4: The packaged `microvm-template` check passed at `7488cef1` with the exact `forwarding` field. An ordinary VM reports an empty array.
+- 5: The p620 KVM shell matrix passed against the actual CLI and runner built at `7488cef1`. It exercised attached and detached lane combinations, concurrent guests, revocation, same-name relaunch and offline verification of the synthetic signatures after stopping the guest.
+- 5: The attached TCG SSH case booted and signed, but `nixarchy vm stop` exceeded 180 seconds. An ordinary TCG shell guest with both lanes disabled reproduced the timeout. In a separate test of the ordinary runner, QMP accepted `system_powerdown` and emitted `POWERDOWN`. No `SHUTDOWN` event appeared during the monitor read window. Each disposable guest and its synthetic fixture state were cleared. This records a lifecycle failure, and TCG acceptance remains open.
+
+The desktop AI Mirror and agent SSH egress cases require their own live verification.

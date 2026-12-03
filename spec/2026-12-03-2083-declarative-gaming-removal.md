@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2083
 intent: intent/2026-12-03-2083-declarative-gaming-removal.md
 ---

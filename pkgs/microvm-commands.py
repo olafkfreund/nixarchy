@@ -1,5 +1,8 @@
 """One command per connected socket. The caller owns the socket and launch lock."""
 
+from contextlib import ExitStack, contextmanager
+import errno
+import fcntl
 import hashlib
 import hmac
 import json
@@ -24,6 +27,10 @@ MAX_REQUEST = 2 * 1024 * 1024
 DOMAIN = b"nixarchy/microvm-commands/v1\0"
 
 
+class UnsupportedTemplate(ValueError):
+    pass
+
+
 class TransportError(OSError):
     def __init__(self, outcome, message):
         super().__init__(message)
@@ -37,9 +44,24 @@ def _timeout(sock, deadline):
     sock.settimeout(remaining)
 
 
-def _read(sock, size, deadline=None):
+def wait_socket(sock, event, deadline, check):
+    # A stalled endpoint can stay open after the supervisor revokes its launch.
+    with selectors.PollSelector() as poll:
+        poll.register(sock, event)
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise TimeoutError("command deadline expired")
+            if poll.select(min(left, .2)):
+                return
+            check()
+
+
+def _read(sock, size, deadline=None, check=None):
     data = bytearray()
     while len(data) < size:
+        if check is not None:
+            wait_socket(sock, selectors.EVENT_READ, deadline, check)
         if deadline is not None:
             _timeout(sock, deadline)
         part = sock.recv(size - len(data))
@@ -60,20 +82,20 @@ def _proof(key, role, transcript):
     return hmac.digest(key, DOMAIN + role + transcript, hashlib.sha256)
 
 
-def _verify(sock, expected, deadline):
-    if not hmac.compare_digest(_read(sock, len(expected), deadline), expected):
+def _verify(sock, expected, deadline, check=None):
+    if not hmac.compare_digest(_read(sock, len(expected), deadline, check), expected):
         raise OSError("command authentication failed")
 
 
-def authenticate(sock, key, deadline):
+def authenticate(sock, key, deadline, check=None):
     """Host handshake. Deadlines are absolute time.monotonic() values."""
     try:
         host = os.urandom(32)
         _send(sock, host, deadline)
-        transcript = host + _read(sock, 32, deadline)
-        _verify(sock, _proof(key, b"guest", transcript), deadline)
+        transcript = host + _read(sock, 32, deadline, check)
+        _verify(sock, _proof(key, b"guest", transcript), deadline, check)
         _send(sock, _proof(key, b"host", transcript), deadline)
-        _verify(sock, _proof(key, b"accepted", transcript), deadline)
+        _verify(sock, _proof(key, b"accepted", transcript), deadline, check)
     except OSError as exc:
         raise TransportError("not-started", str(exc)) from exc
 
@@ -332,7 +354,224 @@ def guest(template, secret_reader, forwarding_reader):
         server.serve_forever()
 
 
+def pause(deadline):
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise TimeoutError("command deadline expired")
+    time.sleep(min(0.03, left))
+
+
+@contextmanager
+def launch_guard(lock, deadline):
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            pause(deadline)
+    try:
+        yield
+    finally:
+        fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def runner_live(vm, launch, deadline):
+    deadline = min(deadline, time.monotonic() + 1)  # Local supervisor reply while holding launch.
+    info = os.fstat(vm)
+    address = f"\0nixarchy-vm-{os.getuid()}-{info.st_dev}-{info.st_ino}"
+    with socket.socket(socket.AF_UNIX) as owner:
+        _timeout(owner, deadline)
+        owner.connect(address)
+        _, uid, _ = struct.unpack("3i", owner.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+        if uid != os.getuid():
+            raise ValueError("unexpected launch supervisor")
+        _send(owner, b"command " + launch.encode() + b"\n", deadline)
+        response = _read(owner, 6, deadline)
+        if response == b"ready\n":
+            return True
+        if response == b"wait!\n":
+            return False
+        raise ValueError("VM launch ended")
+
+
+def run_host(private, root, name, argv, deadline):
+    if not re.fullmatch("[a-zA-Z][a-zA-Z0-9_-]*", name):
+        raise ValueError("invalid VM name")
+    with ExitStack() as stack:
+        def open_fd(parent, key):
+            return private["opened"](stack, key, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, parent)
+
+        try:
+            state = private["state_directory"](stack, root)
+            vm = private["opened"](stack, name, private["DIRECTORY"], state)
+        except FileNotFoundError:
+            raise ValueError(f"no VM named '{name}'") from None
+        private["check_directory"](vm)
+
+        def unavailable():
+            runner = Path(f"/proc/self/fd/{vm}/current")
+            unit = runner / "share/microvm/system/etc/systemd/system/nixarchy-commands.service"
+            if runner.exists() and not unit.is_file():
+                raise UnsupportedTemplate("template does not support commands")
+            raise ValueError("VM is stopped")
+
+        try:
+            locks = private["directory"](stack, state, ".locks")
+            lock = open_fd(locks, name + ".launch")
+        except FileNotFoundError:
+            unavailable()
+        private["regular"](os.fstat(lock))
+
+        def identity():
+            try:
+                fd = os.open("instance", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=vm)
+            except FileNotFoundError:
+                return None
+            with os.fdopen(fd, "rb") as file:
+                private["regular"](os.fstat(fd))
+                data = file.read(33)
+                if not re.fullmatch(b"[0-9a-f]{32}", data):
+                    raise ValueError("invalid VM instance")
+                return data.decode()
+
+        with launch_guard(lock, deadline):
+            try:
+                generation = open_fd(vm, ".generation")
+            except FileNotFoundError:
+                unavailable()
+            private["regular"](os.fstat(generation))
+            instance = identity()
+            lifetime = open_fd(vm, ".lock")
+            private["regular"](os.fstat(lifetime), private=False)
+
+        def lookup():
+            private["still_named"](state, name, vm)
+            private["still_named"](vm, ".generation", generation)
+            if instance != identity():
+                raise ValueError("VM instance changed")
+            data = os.pread(generation, 256, 0)
+            if data == b"unsupported\n":
+                raise UnsupportedTemplate("template does not support commands")
+            try:
+                fcntl.flock(lifetime, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                pass
+            else:
+                fcntl.flock(lifetime, fcntl.LOCK_UN)
+                raise ValueError("VM is stopped")
+            if data == b"stopped\n":
+                raise ValueError("VM launch stopped")
+            if not data:
+                return None
+            record = json.loads(data)
+            if not isinstance(record, list) or len(record) != 3:
+                raise ValueError("invalid command launch")
+            launch, cid, recorded_instance = record
+            if (recorded_instance != instance or not isinstance(launch, str)
+                    or not re.fullmatch(r"\.launch-[a-zA-Z0-9_-]+", launch)
+                    or type(cid) is not int or not 3 <= cid < 0xffffffff):
+                raise ValueError("invalid command launch")
+            return launch, cid
+
+        while True:
+            with launch_guard(lock, deadline):
+                route = lookup()
+                if route and runner_live(vm, route[0], deadline):
+                    break
+            pause(deadline)
+        directory = private["directory"](stack, vm, route[0])
+        record_fd = open_fd(directory, "commands.json")
+        private["regular"](os.fstat(record_fd))
+        key = read_key(Path(f"/proc/self/fd/{record_fd}"))
+        def verify_route():
+            if lookup() != route or not runner_live(vm, route[0], deadline):
+                raise ValueError("command launch changed")
+
+        def check():
+            with launch_guard(lock, deadline):
+                verify_route()
+
+        while True:
+            with socket.socket(socket.AF_VSOCK) as sock:
+                try:
+                    sock.setblocking(False)
+                    error = sock.connect_ex((route[1], 7001))
+                    if error in (errno.EINPROGRESS, errno.EWOULDBLOCK, errno.EALREADY, errno.EINTR):
+                        wait_socket(sock, selectors.EVENT_WRITE, deadline, check)
+                        error = sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                    if error:
+                        raise OSError(error, os.strerror(error))
+                except OSError:
+                    check()
+                    pause(deadline)
+                    continue
+                authenticate(sock, key, deadline, check)
+                with launch_guard(lock, deadline):
+                    verify_route()
+                    if argv is not None:
+                        send_exec(sock, argv, deadline)
+                    else:
+                        _send(sock, b"?", deadline)
+                if argv is not None:
+                    return stream_result(sock, 0, 1, 2)
+                if _read(sock, 1, deadline, check) != b"!":
+                    raise ValueError("invalid readiness reply")
+                check()
+                return 0
+
+
+def host_cli(helper, root, verb, *args):
+    result_fd = None
+    try:
+        if not args:
+            raise ValueError("expected VM name")
+        name, *args = args
+        timeout = 30
+        argv = None
+        if verb == "wait-ready":
+            if args:
+                if len(args) != 2 or args[0] != "--timeout" or not re.fullmatch("[0-9]+", args[1]):
+                    raise ValueError("expected --timeout and positive whole seconds")
+                timeout = int(args[1])
+                if timeout < 1:
+                    raise ValueError("expected positive timeout")
+        elif verb == "exec":
+            if args[:1] == ["--result-fd"]:
+                if len(args) < 2 or not re.fullmatch("[0-9]+", args[1]):
+                    raise ValueError("invalid result descriptor")
+                fd = int(args[1])
+                if (fd < 3 or fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDONLY
+                        or any(os.path.samestat(os.fstat(fd), os.fstat(i)) for i in (0, 1, 2))):
+                    raise ValueError("expected a separate writable result descriptor")
+                result_fd = fd
+                args = args[2:]
+            if len(args) < 2 or args[0] != "--" or not args[1]:
+                raise ValueError("expected -- and a nonempty program")
+            argv = list(map(os.fsencode, args[1:]))
+        else:
+            raise ValueError("unknown command")
+        deadline = time.monotonic() + timeout
+        code = run_host(runpy.run_path(helper), root, name, argv, deadline)
+        record = {"kind": "exit", "code": code}
+    except (OSError, ValueError, OverflowError) as exc:
+        code = 125
+        record = {"kind": "transport", "outcome": getattr(exc, "outcome", "not-started")}
+        if result_fd is None or isinstance(exc, UnsupportedTemplate):
+            print(f"nixarchy-vm: {exc}", file=sys.stderr)
+    if result_fd is not None:
+        data = (json.dumps(record, separators=(",", ":")) + "\n").encode()
+        try:
+            if os.write(result_fd, data) != len(data):
+                raise OSError("incomplete result record")
+        except OSError:
+            print("nixarchy-vm: could not write result record", file=sys.stderr)
+            return 125
+    return code
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["host"]:
+        sys.exit(host_cli(*sys.argv[2:]))
     try:
         guest(*sys.argv[1:])
     except (OSError, ValueError, KeyError, subprocess.SubprocessError):

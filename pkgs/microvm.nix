@@ -95,9 +95,10 @@ let
             state = private["state_directory"](stack, root)
             if operation == "lock":
                 locks = private["directory"](stack, state, ".locks", create=True)
-                fd = private["opened"](stack, name + ".lifecycle",
-                    os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, locks)
-                private["regular"](os.fstat(fd))
+                for suffix in (".lifecycle", ".launch"):
+                    fd = private["opened"](stack, name + suffix,
+                        os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, locks)
+                    private["regular"](os.fstat(fd))
             elif operation == "initialize":
                 os.umask(0o077)
                 directory = Path(root, name)
@@ -801,9 +802,24 @@ writeShellApplication {
           build_vm
           t1=$(date +%s%N)
           write_timing "$(((t1 - t0) / 1000000))" null "$buildSource" "$((t1 / 1000000000))"
-          if (( ''${#lanes[@]} )); then forward_launch attached; fi
+          if supervised_launch; then forward_launch attached; fi
           exec 6<&-
           exec_vm
+        }
+
+        command_capable() {
+          [ -f "$dir/current/share/microvm/system/etc/systemd/system/nixarchy-commands.service" ]
+        }
+
+        supervised_launch() {
+          if command_capable; then
+            return 0
+          fi
+          exec 7<"$stateDir/.locks/$name.launch"
+          flock 7 || exit 1
+          if [ ! -s "$dir/.generation" ]; then echo unsupported > "$dir/.generation" || exit 1; fi
+          exec 7<&-
+          (( ''${#lanes[@]} ))
         }
 
         forward_launch() {
@@ -818,7 +834,10 @@ writeShellApplication {
           flock 6
           local generation
           generation=$(mktemp -- "$dir/.generation.XXXXXXXXXX")
+          exec 7<"$stateDir/.locks/$name.launch"
+          flock 7
           mv -Tf -- "$generation" "$dir/.generation"
+          exec 7<&-
         }
 
         # The half a detached unit runs: already built, so lock and launch.
@@ -835,6 +854,10 @@ writeShellApplication {
             [[ /proc/self/fd/9 -ef "$dir/.lock" ]] || share_error "VM changed during handoff"
           else
             exec 5<&-
+          fi
+          if command_capable; then
+            launch_gate
+            forward_launch attached
           fi
           exec_vm
         }
@@ -856,7 +879,7 @@ writeShellApplication {
           t0=$(date +%s%N)
           build_vm
           t1=$(date +%s%N)
-          if (( ''${#lanes[@]} )); then
+          if supervised_launch; then
             export NIXARCHY_VM_FORWARD_TIMING="$t0:$t1:$buildSource"
             forward_launch detach
           fi
@@ -952,10 +975,21 @@ writeShellApplication {
           [[ ! -L $dir ]] || share_error "refusing redirected VM directory"
           cd -- "$dir"
           exec 6<.
-          generation=$(stat -c '%d:%i:%z' .generation 2>/dev/null || true)
+          exec 7<"$stateDir/.locks/$name.launch"
+          flock 7
+          generation=
+          if [ -e .generation ]; then
+            local revoked
+            revoked=$(mktemp .generation.XXXXXXXXXX)
+            echo stopped > "$revoked"
+            exec 8<"$revoked"
+            mv -Tf -- "$revoked" .generation
+            generation=$(stat -Lc '%d:%i' /proc/self/fd/8)
+          fi
+          exec 7<&-
           exec 5<&-
           flock 6
-          [ "$generation" = "$(stat -c '%d:%i:%z' .generation 2>/dev/null || true)" ] || share_error "VM launch changed during stop"
+          [ "$generation" = "$(stat -c '%d:%i' .generation 2>/dev/null || true)" ] || share_error "VM launch changed during stop"
           [ -e current ] || share_error "no VM named '$name'."
           if "''${forward[@]}" stop; then exit 0; else rc=$?; fi
           [ "$rc" = 2 ] || exit "$rc"
@@ -1000,6 +1034,8 @@ writeShellApplication {
               templates|list) operands='[--json]' ;;
               create) operands='<name> [--template t] [--owner agent-id] [--share host:guest[:ro|:rw]]' ;;
               run) operands='[--detach] [--ssh-agent] [--gpg-agent] <name>' ;;
+              wait-ready) operands='<name> [--timeout s]' ;;
+              exec) operands='<name> [--result-fd N] -- <program> [arg ...]' ;;
               console) operands='<name>' ;;
               set-template) operands='<name> <template> [--keep-volumes]' ;;
               stop|rm) operands='[--] <name>' ;;
@@ -1033,6 +1069,8 @@ writeShellApplication {
           list) shift; list_vms "$@" ;;
           create) shift; dispatch_name create_vm 1 "$@" ;;
           run) shift; run_cmd "$@" ;;
+          wait-ready|exec)
+            exec ${python3}/bin/python3 -IB ${./microvm-commands.py} host ${./microvm-secrets.py} "$stateDir" "$@" ;;
           console) shift; dispatch_name console_vm 1 "$@" ;;
           set-template) shift; dispatch_name set_template 2 "$@" ;;
           stop) shift; dispatch_name stop_vm 1 "$@" ;;
@@ -1049,6 +1087,10 @@ writeShellApplication {
                                       Build (if needed) and attach -- Ctrl-A X to
                                        leave the console without stopping the VM.
                                        --detach runs it in the background instead
+      nixarchy vm wait-ready <name> [--timeout s]
+                                      Wait for the current guest to accept commands (default 30s)
+      nixarchy vm exec <name> [--result-fd N] -- <program> [arg ...]
+                                      Run a literal command as dev and stream its result
       nixarchy vm console <name>      Attach to a detached VM -- Ctrl-] leaves it running
       nixarchy vm set-template <name> <template> [--keep-volumes]
                                       Switch a stopped VM's template; the next run rebuilds.

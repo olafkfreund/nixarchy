@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# ping answers; listShellConfig prints the shell's in-memory config, and while
+# list-clobber counts down, a stale persist lands on disk right after it.
+set -eu
+case "$2" in
+  ping) exit 0 ;;
+  listShellConfig)
+    cat "$STATE/memory"
+    n=$(cat "$STATE/list-clobber")
+    if [ "$n" -gt 0 ]; then
+      echo $((n - 1)) >"$STATE/list-clobber"
+      cp "$STATE/stale" "$HOME/.config/omarchy/shell.json"
+    fi
+    ;;
+  *) exit 2 ;;
+esac

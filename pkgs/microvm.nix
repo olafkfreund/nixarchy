@@ -132,6 +132,7 @@ let
                 for part in reversed(missing):
                     try:
                         os.mkdir(part, 0o700, dir_fd=parent)
+                        os.fsync(parent)
                     except FileExistsError:
                         pass
                     parent = private["opened"](stack, part, private["DIRECTORY"], parent)
@@ -148,6 +149,8 @@ let
                     try:
                         os.link(f"/proc/self/fd/{fd}", name, dst_dir_fd=state)
                         os.fsync(state)
+                        os.fsync(area)
+                        os.fsync(parent)
                     except FileExistsError:
                         pass
             elif operation != "select":

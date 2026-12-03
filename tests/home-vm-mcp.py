@@ -64,6 +64,8 @@ def rehearse(root):
     paths["claude"].write_text('{"custom":true,"mcpServers":{"mine":{"command":"kept"}}}')
     paths["codex"].parent.mkdir()
     paths["codex"].write_text('[profiles.mine]\nmodel = "custom"\n')
+    paths["opencode"].parent.mkdir(parents=True)
+    paths["opencode"].touch()
     writers("vmMcpOn")
     owners = Path(env["XDG_STATE_HOME"]) / "nixarchy/vm-mcp/owners"
     def create_racing(item):

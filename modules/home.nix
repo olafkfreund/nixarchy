@@ -336,8 +336,8 @@ let
         if [ -L "$conf" ]; then
           echo "nixarchy: $conf is a symlink; declare ${what} in Home Manager or make the file user-owned" >&2
         ${lib.optionalString (canMerge != null) ''
-          elif [ -e "$conf" ] && ! ${canMerge}; then
-            echo "nixarchy: leaving existing VM MCP configuration in $conf"
+          elif [ -s "$conf" ] && ! ${canMerge}; then
+            echo "nixarchy: leaving existing ${what} configuration in $conf"
         ''}
         else
           [ -s "$conf" ] || echo '{}' > "$conf"

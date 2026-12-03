@@ -2166,7 +2166,14 @@ in
       # never applied. Creating them is all that is needed; the script is
       # upstream's and works unchanged once it has somewhere to write.
       tmpfiles.rules =
-        (lib.optionals (cfg.browserThemeUser != null) (
+        # Preserve the cookies used by running Chromium and Chrome processes
+        # when systemd-tmpfiles ages other entries out of /tmp.
+        [
+          "x /tmp/org.chromium.Chromium.*"
+          "x /tmp/.com.google.Chrome.*"
+          "x /tmp/com.google.Chrome.*"
+        ]
+        ++ (lib.optionals (cfg.browserThemeUser != null) (
           map (dir: "d ${dir} 0755 ${cfg.browserThemeUser} users - -") [
             "/etc/chromium/policies"
             "/etc/chromium/policies/managed"

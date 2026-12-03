@@ -2778,6 +2778,19 @@ let
   };
 
   casesG = {
+    chromiumRuntimeCleanup =
+      let
+        rules = [
+          "x /tmp/org.chromium.Chromium.*"
+          "x /tmp/.com.google.Chrome.*"
+          "x /tmp/com.google.Chrome.*"
+        ];
+      in
+      {
+        on = builtins.all (rule: builtins.elem rule defaultMachine.systemd.tmpfiles.rules) rules;
+        off = builtins.any (rule: builtins.elem rule modeAOff.config.systemd.tmpfiles.rules) rules;
+      };
+
     # ---- #1577: Omarchy's local model runner, both ways ----
     agentLocalGroups = {
       on = agentLocalGroups agentLocalAmd;

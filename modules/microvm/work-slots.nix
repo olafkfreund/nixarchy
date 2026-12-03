@@ -1,12 +1,19 @@
 # Four virtiofs slots for `nixarchy vm create --share` (#2024). Disposable
 # runners only: never import this from guest.nix, which permanent machines use.
 {
+  config,
   lib,
   pkgs,
   utils,
   ...
 }:
 let
+  commandRecord = "/run/nixarchy-private/launch/commands.json";
+  devRuntime = "user-runtime-dir@${toString config.users.users.dev.uid}.service";
+  templateEnv = pkgs.writeShellScript "microvm-command-environment" ''
+    source /etc/set-environment >/dev/null || exit 1
+    exec ${pkgs.coreutils}/bin/env -0
+  '';
   slots = map toString [
     0
     1
@@ -52,6 +59,40 @@ in
         readOnly = true;
       }
     ];
+
+  systemd.services.nixarchy-commands = {
+    description = "Run authenticated host commands as dev";
+    wantedBy = [ "multi-user.target" ];
+    requires = [
+      "nixarchy-launch-data.service"
+      "nixarchy-agent-forwarding.service"
+      devRuntime
+    ]
+    ++ lib.optional config.networking.nftables.enable "nftables.service";
+    after = [
+      "nixarchy-launch-data.service"
+      "nixarchy-agent-forwarding.service"
+      "nixarchy-work-mounts.service"
+      "nftables.service"
+      devRuntime
+    ];
+    unitConfig = {
+      ConditionPathExists = commandRecord;
+      RequiresMountsFor = [ "/run/nixarchy-secrets" ];
+    };
+    serviceConfig = {
+      LoadCredential = "commands.json:${commandRecord}";
+      # Bootstrap with a root-only credential, then drop to dev before listening.
+      CapabilityBoundingSet = [
+        "CAP_DAC_READ_SEARCH"
+        "CAP_SETGID"
+        "CAP_SETUID"
+      ];
+      NoNewPrivileges = true;
+      LimitCORE = 0;
+      ExecStart = "${pkgs.python3}/bin/python3 -IB ${../../pkgs/microvm-commands.py} ${templateEnv} ${./secrets-shell.py} ${../../pkgs/microvm-agent-forwarding.py}";
+    };
+  };
 
   environment.systemPackages = [
     (pkgs.writeShellScriptBin "nixarchy-secrets-shell" ''

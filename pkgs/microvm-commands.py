@@ -2,11 +2,18 @@
 
 import hashlib
 import hmac
+import json
 import os
+from pathlib import Path
+import pwd
+import re
+import runpy
 import selectors
 import socket
+import socketserver
 import struct
 import subprocess
+import sys
 import time
 
 
@@ -254,3 +261,79 @@ def handle(sock, key, deadline, *, dev_uid, env):
         if code < 0:
             code = 128 - code
     sock.sendall(b"X" + bytes([code]))
+
+
+def read_key(path):
+    with path.open("rb") as record:
+        data = record.read(4097)
+    if len(data) > 4096:
+        raise ValueError("oversized command record")
+
+    def single_field(pairs):
+        if len(pairs) != 1:
+            raise ValueError("expected one command record field")
+        return dict(pairs)
+
+    record = json.loads(data, object_pairs_hook=single_field)
+    if not isinstance(record, dict) or not isinstance(record.get("key"), str):
+        raise ValueError("invalid command record")
+    if not re.fullmatch("[0-9a-f]{64}", record["key"]):
+        raise ValueError("invalid command key")
+    return bytes.fromhex(record["key"])
+
+
+class GuestServer(socketserver.ForkingMixIn, socketserver.TCPServer):
+    address_family = socket.AF_VSOCK
+
+    def verify_request(self, request, address):
+        return address[0] == socket.VMADDR_CID_HOST
+
+
+def child_environment(dev, template, secrets, ssh):
+    runtime = f"/run/user/{dev.pw_uid}"
+    identity = dict(USER=dev.pw_name, LOGNAME=dev.pw_name, HOME=dev.pw_dir,
+                    SHELL=dev.pw_shell, XDG_RUNTIME_DIR=runtime)
+    raw = subprocess.check_output([template], cwd=dev.pw_dir, env=identity)
+    env = {os.fsdecode(k): os.fsdecode(v) for k, v in secrets.items()}
+    env.update(os.fsdecode(item).split("=", 1) for item in raw.split(b"\0") if item)
+    env.update(identity)
+    env.pop("CREDENTIALS_DIRECTORY", None)
+    env.pop("SSH_AUTH_SOCK", None)
+    if ssh:
+        env["SSH_AUTH_SOCK"] = runtime + "/nixarchy-ssh-agent.sock"
+    return env
+
+
+def guest(template, secret_reader, forwarding_reader):
+    key = read_key(Path(os.environ["CREDENTIALS_DIRECTORY"], "commands.json"))
+    forwarding = Path("/run/nixarchy-private/launch/forwarding.json")
+    read_forwarding = runpy.run_path(forwarding_reader)["read_record"]
+    try:
+        lanes = read_forwarding(forwarding)["ports"]
+    except FileNotFoundError:
+        lanes = {}
+
+    dev = pwd.getpwnam("dev")
+    if dev.pw_uid == 0:
+        raise ValueError("invalid dev UID")
+    os.initgroups(dev.pw_name, dev.pw_gid)
+    os.setgid(dev.pw_gid)
+    os.setuid(dev.pw_uid)
+    secrets = runpy.run_path(secret_reader)["read_secrets"]()
+    env = child_environment(dev, template, secrets, "ssh" in lanes)
+
+    def serve(sock, address, server):
+        try:
+            handle(sock, key, time.monotonic() + 30, dev_uid=dev.pw_uid, env=env)
+        except (OSError, ValueError):
+            pass  # An incomplete or invalid request only closes this connection.
+
+    with GuestServer((socket.VMADDR_CID_ANY, 7001), serve) as server:
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    try:
+        guest(*sys.argv[1:])
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+        sys.exit("nixarchy-vm: guest command service setup failed")

@@ -3,8 +3,10 @@
 import contextlib
 import hmac
 import importlib.util
+import json
 import os
 from pathlib import Path
+import pwd
 import signal
 import socket
 import sys
@@ -12,9 +14,12 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 source = Path(__file__).resolve().parents[1] / "pkgs/microvm-commands.py"
+if sys.argv[1:2] == ["--helper"]:
+    source = Path(sys.argv[2])
+    del sys.argv[1:3]
 spec = importlib.util.spec_from_file_location("commands", source)
 cmd = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cmd)
@@ -132,6 +137,75 @@ assert sys.stdin.buffer.read() == data
         program.write_bytes(b"exit 12\n")
         program.chmod(0o700)
         self.assertEqual(self.execute([os.fsencode(program)])[0], 126)
+
+    def test_launch_key(self):
+        record = Path(self.env["HOME"], "commands.json")
+        for contents in [b'{}', b'{"secret":"wrong protocol"}', b'{"key":0}',
+                         b'{"key":"bad","key":"' + KEY.hex().encode() + b'"}',
+                         b' ' * 4096 + json.dumps({"key": KEY.hex()}).encode()]:
+            record.write_bytes(contents)
+            with self.assertRaises(ValueError):
+                cmd.read_key(record)
+        record.write_text(json.dumps({"key": KEY.hex()}))
+        self.assertEqual(cmd.read_key(record), KEY)
+
+    def test_only_host_cid(self):
+        server = object.__new__(cmd.GuestServer)
+        for cid in [0, 1, 3, 7001, socket.VMADDR_CID_ANY]:
+            self.assertFalse(server.verify_request(None, (cid, 12345)))
+        self.assertTrue(server.verify_request(None, (socket.VMADDR_CID_HOST, 12345)))
+
+    def test_guest_bootstrap(self):
+        dev = pwd.struct_passwd(("dev", "x", 1701, 1801, "", self.env["HOME"], "/bin/sh"))
+        calls = Mock()
+        calls.read_record.side_effect = FileNotFoundError
+        calls.read_secrets.return_value = {}
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.dict(os.environ, CREDENTIALS_DIRECTORY=dev.pw_dir))
+            stack.enter_context(patch.object(cmd.pwd, "getpwnam", return_value=dev))
+            for name in ("initgroups", "setgid", "setuid"):
+                stack.enter_context(patch.object(cmd.os, name, getattr(calls, name)))
+            stack.enter_context(patch.object(cmd.runpy, "run_path", side_effect={
+                "forwarding": {"read_record": calls.read_record},
+                "secrets": {"read_secrets": calls.read_secrets},
+            }.__getitem__))
+            stack.enter_context(patch.object(cmd, "child_environment", calls.environment))
+            server = stack.enter_context(patch.object(cmd, "GuestServer"))
+            with self.assertRaises(FileNotFoundError):
+                cmd.guest("template", "secrets", "forwarding")
+            server.assert_not_called()
+            Path(dev.pw_dir, "commands.json").write_text(json.dumps({"key": KEY.hex()}))
+            cmd.guest("template", "secrets", "forwarding")
+            self.assertEqual(calls.mock_calls, [
+                call.read_record(Path("/run/nixarchy-private/launch/forwarding.json")),
+                call.initgroups("dev", 1801), call.setgid(1801), call.setuid(1701),
+                call.read_secrets(), call.environment(dev, "template", {}, False),
+            ])
+            self.assertEqual(server.call_args.args[0], (socket.VMADDR_CID_ANY, 7001))
+            server.return_value.__enter__.return_value.serve_forever.assert_called_once()
+
+    def test_child_environment(self):
+        dev = pwd.getpwuid(os.geteuid())
+        supplied = {b"SCOPED": b"\xff\n", b"HOME": b"/wrong", b"PATH": b"/wrong",
+                    b"CREDENTIALS_DIRECTORY": b"/private", b"SSH_AUTH_SOCK": b"/stale"}
+        template = b"http_proxy=template\0KUBECONFIG=/etc/rancher/k3s.yaml\0PATH=/guest/bin\0"
+        with patch.object(cmd.subprocess, "check_output", return_value=template) as snapshot:
+            for ssh in (False, True):
+                env = cmd.child_environment(dev, "/template", supplied, ssh)
+                self.assertEqual(env["HOME"], dev.pw_dir)
+                self.assertEqual(env["PATH"], "/guest/bin")
+                self.assertEqual(env["http_proxy"], "template")
+                self.assertEqual(env["KUBECONFIG"], "/etc/rancher/k3s.yaml")
+                self.assertEqual(os.fsencode(env["SCOPED"]), b"\xff\n")
+                self.assertNotIn("CREDENTIALS_DIRECTORY", env)
+                if ssh:
+                    self.assertEqual(env["SSH_AUTH_SOCK"],
+                                     f"/run/user/{dev.pw_uid}/nixarchy-ssh-agent.sock")
+                else:
+                    self.assertNotIn("SSH_AUTH_SOCK", env)
+                self.assertEqual(snapshot.call_args.kwargs["cwd"], dev.pw_dir)
+                self.assertEqual(snapshot.call_args.kwargs["env"].keys(),
+                                 {"HOME", "SHELL", "USER", "LOGNAME", "XDG_RUNTIME_DIR"})
 
     def test_probe(self):
         with connection(self.guest) as sock:

@@ -96,6 +96,8 @@ None.
 
 ## Evidence
 
+- 5: On razer, the unforwarded TCG baseline at `427702bf` entered the dev shell before logind registered the Power Button. QMP acknowledged the first request but `nixarchy vm stop` timed out after 180 s. After the guest showed logind watching the button, the same CLI stopped in 30 s and the VM was removed. The live forwarding harness now checks that readiness before starting its stop assertions. The full updated forwarding matrix is separate.
+
 - 4: The packaged `microvm-template` check passed at `7488cef1` with the exact `forwarding` field. An ordinary VM reports an empty array.
 - 5: The p620 KVM shell matrix passed against the actual CLI and runner built at `7488cef1`. It exercised attached and detached lane combinations, concurrent guests, revocation, same-name relaunch and offline verification of the synthetic signatures after stopping the guest.
 - 5: The attached TCG SSH case booted and signed, but `nixarchy vm stop` exceeded 180 seconds. An ordinary TCG shell guest with both lanes disabled reproduced the timeout. In a separate test of the ordinary runner, QMP accepted `system_powerdown` and emitted `POWERDOWN`. No `SHUTDOWN` event appeared during the monitor read window. Each disposable guest and its synthetic fixture state were cleared. This records a lifecycle failure, and TCG acceptance remains open.

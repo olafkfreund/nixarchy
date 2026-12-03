@@ -389,6 +389,10 @@ pkgs.runCommand "nixarchy-menu-verbs"
         exit 1
       }
     }
+    tree_selftest '.["update.bootloader"] = {when:"false",action:"omarchy-update-secure-bootloader"}' "the hidden migration" \
+      "Arch bootloader migration reachable: update.bootloader"
+    tree_selftest '.["update.bootShortcut"] = {action:"omarchy update secure bootloader"}' "a shortcut to the migration" \
+      "Arch bootloader migration reachable: update.bootShortcut"
     tree_selftest 'del(.["install.flatpak"])' "an orphan" \
       "orphan: install.flatpak.geforce-now"
     tree_selftest 'del(.["system.recovery.home-backup.restore"].parent)' "a row under an action" \

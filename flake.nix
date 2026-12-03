@@ -69,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/885482ad0c17a54e8fdc4f4fe7998a21a911f14a";
+      url = "github:basecamp/omarchy/35a994f32124d84be5633a7d731f96bc94daebfb";
       flake = false;
     };
 
@@ -2608,6 +2608,11 @@
           agent-local-detach = import ./tests/agent-local-detach.nix {
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;
+          };
+          quattro-boot-refusals = import ./tests/quattro-boot-refusals.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
+            omarchySrc = omarchy;
           };
           user-migrations = import ./tests/user-migrations.nix {
             pkgs = pkgsFor.${system};

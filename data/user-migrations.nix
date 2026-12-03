@@ -650,6 +650,11 @@
     run = "upstream";
     reason = "gives Chromium browsers with no profile yet a first profile on the system title bar, queued for the next login while a browser runs (#1985)";
   };
+  "1795986613" = {
+    edge = "only";
+    decision = "declined";
+    reason = "rewrites MacBookPro16,1 GPU and boot configuration and rebuilds the boot image, which NixOS owns (#1985)";
+  };
   "1796064502" = {
     edge = "only";
     decision = "ported";
@@ -668,17 +673,22 @@
     run = "edited";
     reason = "sets unset dock visibility from the upstream workspace layout, preserving explicit visibility and either value of legacy autohide (#1985)";
   };
+  "1796165559" = {
+    edge = "only";
+    decision = "declined";
+    reason = "replaces NVIDIA 580xx DKMS modules and rebuilds the Arch boot image. NixOS owns the driver, kernel modules and boot image (#1985)";
+  };
   "1796121281" = {
     edge = "only";
     decision = "ported";
     run = "edited";
-    reason = "adds the titlebar icon line to Foot's installed launcher, then redraws the icon set; edited to leave a launcher that is a link alone (#2070)";
+    reason = "adds the shipped Foot titlebar icon to eligible user-owned launchers, preserving explicit choices and managed files (#1985)";
   };
   "1796123140" = {
     edge = "only";
     decision = "ported";
     run = "edited";
-    reason = "adds the titlebar icon line to Activity Monitor's installed launcher, then redraws the icon set; edited to leave a launcher that is a link alone (#2070)";
+    reason = "adds the shipped Activity Monitor titlebar icon to eligible user-owned launchers, preserving explicit choices and managed files (#1985)";
   };
   "1796124612" = {
     edge = "only";
@@ -710,8 +720,8 @@
   "1796126326" = {
     edge = "only";
     decision = "ported";
-    run = "upstream";
-    reason = "redraws the icon set so newly added default and optional app icons appear (#2070)";
+    run = "edited";
+    reason = "refreshes the selected icon set only when its output paths are unmanaged (#1985)";
   };
   "1796213685" = {
     edge = "only";

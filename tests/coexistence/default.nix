@@ -27,6 +27,18 @@ let
 
   configOf = fixture: (reference.extendModules { modules = [ fixture ]; }).config;
 
+  ownBoot = configOf fixtures.boot-and-btop;
+  bootChoicesSurvive =
+    !ownBoot.boot.loader.systemd-boot.enable
+    && ownBoot.boot.loader.grub.enable
+    && ownBoot.boot.kernelPackages.kernel.drvPath == pkgs.linuxPackages_6_12.kernel.drvPath
+    &&
+      ownBoot.hardware.nvidia.package.drvPath
+      == ownBoot.boot.kernelPackages.nvidiaPackages.legacy_580.drvPath
+    &&
+      toString ownBoot.home-manager.users.omarchy.xdg.configFile."btop/btop.conf".source
+      == builtins.toFile "own-btop.conf" ''shown_gpus = "nvidia"'';
+
   homeFile = builtins.toFile "coexist-home.nix" ''
     { pkgs, pkgsOther, ... }: {
       home.packages = [ pkgs.hello ];
@@ -753,6 +765,8 @@ let
         fail=1
       '';
 in
+assert lib.assertMsg bootChoicesSurvive
+  "boot-and-btop: bootloader, kernel, driver or btop source changed";
 pkgs.runCommand "nixarchy-coexistence"
   {
     nativeBuildInputs = [

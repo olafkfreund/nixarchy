@@ -398,6 +398,11 @@
     class = "patch";
     reason = "Nine /usr/share/libretro paths it writes into retroarch.cfg: core info, shaders and joypad autoconfig now point at the system profile, and the rest, which have none, at ~/.local/share/retroarch.";
   };
+  "omarchy-install-gaming-epic" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuses installation before adding Arch packages or changing launcher settings.";
+  };
   "omarchy-install-gaming-tools" = {
     edge = "only";
     class = "vendor";
@@ -1217,6 +1222,16 @@
     edge = "only";
     class = "patch";
     reason = "Refuses Arch initcpio hook updates; NixOS builds its initrd from the flake.";
+  };
+  "omarchy-boot-partitions" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuses to select an ESP or XBOOTLDR partition for Arch boot operations.";
+  };
+  "omarchy-update-secure-bootloader" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuses the Arch bootloader migration before prompting; NixOS owns the bootloader declaratively.";
   };
   "omarchy-boot-backend" = {
     edge = "only";

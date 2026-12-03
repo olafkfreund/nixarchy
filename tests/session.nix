@@ -1373,6 +1373,101 @@ pkgs.testers.runNixOSTest {
           + state + "/history.json", timeout=30)
       print("a critical notification closed by its sender left the screen, into history")
 
+      # A sender default action only needs the key. An --exec hint needs the row,
+      # so pass a distinct argument to the command on each row.
+      activation_log = "/tmp/notification-activation.log"
+      activation_target = "/tmp/notification-activation.sh"
+      machine.succeed("printf '%s\\n' " + shlex.quote('echo "$1" >> ' + activation_log)
+          + " > " + activation_target)
+      activate_key = "omarchy-shell notifications activateKey "
+      activation_lease = "omarchy-shell notifications delegate 8000"
+      machine.succeed(as_user("omarchy-shell notifications delegate 0"))
+      machine.succeed(as_user("omarchy-shell notifications dismissAll"))
+      activation_keys = []
+      for kind in ("visible", "delegated"):
+          summary = "activation-" + kind
+          if kind == "delegated":
+              assert machine.succeed(as_user(activation_lease)).strip() == "[]", "unexpected queued notifications"
+          machine.succeed(as_user(
+              "omarchy-notification-send --app-name nixarchy-probe -t 30000 " + summary
+              + " --exec ${pkgs.bash}/bin/bash " + activation_target + " " + kind))
+          key_filter = " | " + jq + " -er '.[] | select(.summary == \"" + summary + "\") | .key'"
+          if kind == "visible":
+              key = machine.wait_until_succeeds("cat " + state + "/live.json" + key_filter, timeout=30).strip()
+          else:
+              key = machine.wait_until_succeeds(as_user(activation_lease) + key_filter, timeout=30).strip()
+              machine.succeed(jq + " -e 'all(.[]; .key != " + json.dumps(key) + ")' " + state + "/live.json")
+              assert machine.succeed(as_user("omarchy-shell notifications count")).strip() == "0", (
+                  "the delegated key also had a toast")
+          assert key and key not in activation_keys, "activation did not get a distinct live key"
+          activation_keys.append(key)
+          assert machine.succeed(as_user(activate_key + key)).strip() == "ok", kind + " activation"
+          machine.wait_until_succeeds("grep -qx " + kind + " " + activation_log, timeout=30)
+          if kind == "visible":
+              machine.wait_until_succeeds(
+                  jq + " -e 'all(.[]; .key != " + json.dumps(key) + ")' " + state + "/live.json", timeout=30)
+          assert machine.succeed(as_user(activate_key + key)).strip() == "none", kind + " key was still live"
+      assert machine.succeed("cat " + activation_log).splitlines() == ["visible", "delegated"]
+      machine.succeed(as_user("omarchy-shell notifications delegate 0"))
+      print("visible and delegated activations each ran their own argv once")
+
+      # Check the deadline in the QML handler with a fixed order of events. The
+      # private offscreen instance drops only the compositor surface, so neither
+      # focus events nor an elapsed three-second deadline can clear the old intent.
+      urgency_source = "${inputs.omarchy}/shell/plugins/notifications/Service.qml"
+      urgency_pin = machine.succeed("test -r " + urgency_source
+          + " && { grep -c '^  property double raiseUntil:' " + urgency_source
+          + " || test \"$?\" -eq 1; }").strip()
+      assert urgency_pin in ("0", "1"), "unexpected urgency declarations in " + urgency_source
+      if urgency_pin == "1":
+          urgency_qml = """
+      import QtQuick
+      import Quickshell
+      import "plugins/notifications" as Notifications
+
+      ShellRoot {
+        Notifications.Service { id: notifications }
+        Component.onCompleted: Qt.callLater(function() {
+          var invoked = 0
+          notifications.refs = { older: { actions: [{ identifier: "default", invoke: function() { invoked++ } }] } }
+          if (!notifications.invokeSenderAction("older", "default") || invoked !== 1
+              || notifications.raiseUntil <= Date.now()) {
+            console.error("the older action did not arm the urgency deadline")
+            Qt.exit(1)
+            return
+          }
+          notifications.reserveLive("newer")
+          notifications.activate("newer", true)
+          if (notifications.raiseUntil !== 0) {
+            console.error("newer activation left the older urgency deadline armed")
+            Qt.exit(1)
+            return
+          }
+          console.log("newer activation cleared the older urgency deadline")
+          Qt.exit(0)
+        })
+      }
+      """
+          machine.succeed(
+              "set -eu\n"
+              "probe=$(mktemp -d /tmp/n1985.XXXXXX)\n"
+              "trap 'rm -rf \"$probe\"' EXIT\n"
+              "shell=${omarchyPkg}/share/omarchy/shell\n"
+              "cd \"$probe\"\n"
+              "mkdir -m 700 run home\n"
+              "mkdir -p plugins\n"
+              "ln -s \"$shell/Commons\" Commons\n"
+              "cp -r \"$shell/plugins/notifications\" plugins/\n"
+              "sed '/^  Variants {$/,$d' \"$shell/plugins/notifications/Service.qml\" > Service.qml\n"
+              "printf '%s\\n' '  Item { id: surfaceVariants; property var instances: [] }' '}' >> Service.qml\n"
+              "mv Service.qml plugins/notifications/\n"
+              "printf '%s' " + shlex.quote(urgency_qml) + " > shell.qml\n"
+              "env -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE "
+              "HOME=\"$probe/home\" XDG_RUNTIME_DIR=\"$probe/run\" XDG_STATE_HOME=\"$probe/home/state\" "
+              "XDG_CONFIG_HOME=\"$probe/home/config\" XDG_CACHE_HOME=\"$probe/home/cache\" "
+              "XDG_DATA_HOME=\"$probe/home/data\" QT_QPA_PLATFORM=offscreen "
+              "timeout 15 ${pkgs.dbus}/bin/dbus-run-session -- ${omarchyPkg.quickshell}/bin/qs -p \"$probe\"\n")
+
       # ---- the companion can take notifications over (#133) -------------------
       # While Nixi's snowflake holds a lease (`delegate <ms>`, renewed over the
       # shell's IPC) an ordinary notification is queued for it instead of popping

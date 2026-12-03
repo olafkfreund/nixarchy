@@ -1436,6 +1436,7 @@ let
         # Written by updating a copy of upstream's, which keeps upstream's row
         # order: the menu renders in the order the object is written.
         full = dict(upstream)
+        full.pop("update.bootloader", None)  # The Arch migration can replace UEFI boot entries.
         full.update(out)
 
         # Our own root goes right after Trigger, not at the end where a new id

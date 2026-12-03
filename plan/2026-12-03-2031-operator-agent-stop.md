@@ -44,3 +44,15 @@ Revert the command and retire the plugin affordance when help no longer advertis
 - claude r1 F2 [blocker] Release lifecycle before child dispatch => fixed (Step 1)
 - claude r1 F3 Child process must bound each stop without ending the whole batch => fixed (Step 1)
 - claude r1 F4 Keep pinned descriptors clear of the existing lock descriptors and test absent generations => fixed (Step 1)
+
+## Deviations
+
+The internal legacy prebuilt entry also rotates its launch record on each
+invocation. This keeps the same generation check valid when an operator
+batch meets a legacy runner.
+
+## Evidence
+
+- 1 red: Bypass the launch check in the recording fixture → the relaunched VM was stopped. Bypassing the instance check separately stopped the recreated VM.
+- 1 red: Reuse the current generation in the legacy prebuilt path → the relaunch identity check failed.
+- 1: The recording fixture passed with one action for each original instance, refusal for replacements, a bounded timeout followed by remaining stops and no stdin inherited from the plugin. Exact package and live graceful-stop checks remain pending.

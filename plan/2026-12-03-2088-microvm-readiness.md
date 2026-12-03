@@ -73,4 +73,4 @@ Pending implementation. Record observed red and green output, disposable GC evid
 
 ## Review triage
 
-Pending agy plan review.
+- agy-plan r1: not obtained (timed_out)

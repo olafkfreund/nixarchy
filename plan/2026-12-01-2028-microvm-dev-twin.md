@@ -22,6 +22,7 @@ files:
   - tests/options.nix
   - flake.nix
   - modules/microvm/dev-twin.nix
+  - modules/microvm/guest.nix # Enforce read-only access at the store exporter and backing mount.
   - modules/services/microvm.nix
   - pkgs/microvm.nix
   - tests/microvm-dev-twin.nix

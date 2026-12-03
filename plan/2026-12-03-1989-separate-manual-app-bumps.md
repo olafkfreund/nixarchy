@@ -43,15 +43,19 @@ head while open, and never supplies launch or arming outputs.
    the manual paths and their probe reasons. Emit no result on failure.
    In the fixture, exercise actual small Git trees with CLI, GUI and
    manual paths, empty subsets, bad probe mapping, file-mode changes
-   and an invalid edit alongside a valid pin. Prove a scope or routing
-   mutation turns the relevant check red.
+   and an invalid edit alongside a valid pin. An empty real bump emits
+   no artifact. An unexpected empty uploaded diff is rejected by scope.
+   Add the existing Nixpkgs Git package to the fixture's native inputs.
+   Prove a scope or routing mutation turns the relevant check red.
 
 2. **Publish independently and keep one open draft per ref.** In
    `.github/workflows/update.yml`, use the split output only after the
    existing artifact ID, producing attempt, trusted base and outcome
    validation. Preserve the global clean flag from the entire bump and
    build. Do not infer cleanliness from a survivor subset. Keep the
-   protected open-PR hold and the workflow concurrency group. An open
+   protected open-PR preflight and the workflow concurrency group.
+   The preflight holds when a protected PR is open and ignores manual
+   PRs. Repeat the protected hold at publication to cover a race. An open
    manual draft defers newly discovered manual paths and does not stop a
    clean automated subset. A manual-only or empty subset leaves the
    protected ref untouched. Preserve current behavior for an incomplete
@@ -70,7 +74,9 @@ head while open, and never supplies launch or arming outputs.
    the observed state intact and reports the conflict. Summarize each
    successful publication with its PR, SHA and producer attempt, along
    with held or failed publication details. Preserve a successful first
-   publication if a later operation fails. Manual outputs never enter
+   publication if a later operation fails. An ordinary manual hold is
+   a successful deferral. A publication error leaves the job failed,
+   with any new protected draft disarmed. Manual outputs never enter
    the protected SHA or PR outputs. Preserve the protected candidate,
    exact-head launch, live writer and required-provider checks,
    ready/arm recovery, default-disarmed dispatch and fail-closed gate.

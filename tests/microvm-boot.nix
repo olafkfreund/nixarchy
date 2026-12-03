@@ -55,6 +55,15 @@ let
   agentSshPort = 2223;
   selected = twinFixture.guestModule [ "hostOnly" ];
   devKey.users.users.dev.openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
+  # The nested QEMU test needs a reference timer for the guest kernel.
+  # The shipped microvm machine remains covered by the separate work-slot test.
+  testTcg =
+    { lib, ... }:
+    {
+      imports = [ ../modules/microvm/disposable-tcg.nix ];
+      microvm.qemu.machine = "q35";
+      microvm.qemu.machineOpts = lib.mkForce { accel = "tcg"; };
+    };
   mkRunner =
     selection:
     inputs.self.lib.mkMicrovm {
@@ -62,7 +71,7 @@ let
       template = ../modules/microvm/templates/shell.nix;
       modules = [
         ../modules/microvm/work-slots.nix
-        ../modules/microvm/disposable-tcg.nix
+        testTcg
         selection
         devKey
         {
@@ -122,12 +131,9 @@ pkgs.testers.runNixOSTest {
             }
           ];
           modules = [
-            ../modules/microvm/disposable-tcg.nix
+            testTcg
             selected
             {
-              # Make the repeated early TCG stall diagnosable in the test guest.
-              boot.consoleLogLevel = 7;
-              boot.kernelParams = [ "nokaslr" ];
               users.users.dev = {
                 uid = 1000;
                 openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
@@ -162,7 +168,7 @@ pkgs.testers.runNixOSTest {
           autostart = false;
           sshPort = agentSshPort;
           modules = [
-            ../modules/microvm/disposable-tcg.nix
+            testTcg
             {
               users.users.dev.openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
               # Root only reads the guest journal; mutation attempts use dev.

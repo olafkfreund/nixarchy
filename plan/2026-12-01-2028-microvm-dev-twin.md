@@ -122,6 +122,10 @@ Home Manager needs the guest-local writable store overlay to activate. The
 shared backing store remains read-only, and the upper layer stays in the
 guest's root filesystem.
 
+Step 4's nested L2 fixture uses QEMU's Q35 model with TCG to provide a
+reference timer. The regular MicroVM machine model is covered separately
+by the direct work-slot boot test.
+
 ## Evidence
 
 - 2 red: Direct registry evaluation on the baseline → the host module did not expose `profiles`.
@@ -130,3 +134,4 @@ guest's root filesystem.
 - 3: Run the profile and #2088 fixture cases through the updated CLI → a removed profile and unavailable variant refused, and the real Nix daemon listed the registered `current` root for each selected fixture runner.
 - 4 red: Declared TCG guest at `3f21f97f` → SSH reached the guest, but the Home Manager service failed during activation with the guest Nix daemon unavailable.
 - 4 red: Declared TCG fixture at `c355575a` → the daemon-root probe passed. The declared kernel then stalled after “Poking KASLR”. Its fixture specified the CPU without the shipped TCG timer options.
+- 4 red: Declared TCG fixture with the shipped timer flags still stalled. Verbose boot at `e405dd60` reported “Unable to calibrate against PIT” and “No reference (HPET/PMTIMER) available” before SSH.

@@ -18,6 +18,11 @@ and its consent flow before starting a desktop VM.
   `nixarchy vm create "$vm" --template python`.
 - `nixarchy vm run "$vm"` attaches to the guest console. For a background
   VM, put `--detach` before the name with `nixarchy vm run --detach "$vm"`.
+- When the operator requests signing, use `nixarchy vm run --ssh-agent --gpg-agent "$vm"`
+  with just the requested flags. SSH uses the caller's agent and GPG its extra socket.
+  Guest root can request signatures until stop, even after console detach. Signatures
+  survive teardown. Agent templates still block SSH Git remotes. Read active lanes
+  from the per-VM `forwarding` array in `nixarchy vm list --json`.
   Attach later with `nixarchy vm console "$vm"` and use Ctrl-] to detach.
 - `nixarchy vm set-template "$vm" python` switches a stopped VM. The next
   run rebuilds it. If volumes exist, the switch is refused by default.
@@ -40,9 +45,21 @@ The guest mounts the host's `/nix/store` read-only. For file transfers, use
 the VM's `share/` directory, mounted read-write in the guest at `/mnt/host`.
 Get the VM directory from the `dir` field in `nixarchy vm list --json`. Copy
 task inputs into its `share/` and retrieve outputs from there before cleanup.
+For an owner-labeled VM, `/mnt/host` contains read-only launch metadata.
+Use an explicit worktree share for task files in those VMs.
 Guest workloads can read staged files and any credentials you grant them.
 Stage only task-specific files and give authorized workloads narrowly scoped,
 short-lived credentials.
+
+## Giving a workload a credential
+
+For an authorized credential, import into the named disposable VM before
+launch, for example `nixarchy vm secret import "$vm" API_TOKEN --stdin < "$token_file"`.
+Use `--op FIELD` or `--agenix ABSOLUTE_PATH` when host policy grants that
+source. In the guest, start the workload as `dev` with
+`nixarchy-secrets-shell -c 'exec my-tool'`. Inspect names on the host with
+`nixarchy vm secret list "$vm"`. Clearing with `nixarchy vm secret clear "$vm"`
+takes effect on the next launch. The workload can retain a copy.
 
 ## Run and clean up a task
 
@@ -75,8 +92,15 @@ cleanup() {
 trap 'cleanup || exit 1' EXIT
 
 nixarchy vm run --detach "$vm" || exit 1
-nixarchy vm console "$vm"
+nixarchy vm wait-ready "$vm" --timeout 120 || exit 1
+nixarchy vm exec "$vm" --result-fd 3 -- printf '%s\n' 'literal argument' 3>result.json
 ```
+
+Use `nixarchy vm console "$vm"` for an interactive session. With
+`nixarchy vm exec`, every argument after the program passes through
+literally. The result descriptor distinguishes a guest exit of 125 from
+a transport failure. If the record is incomplete or says the outcome is
+`unknown`, inspect guest state before repeating the command.
 
 `nixarchy vm stop "$vm"` requests shutdown. Wait until `nixarchy vm list`
 shows the VM as `stopped` before calling `nixarchy vm rm "$vm"`. Bound the
@@ -100,6 +124,15 @@ nixarchy vm create "$vm" --share "$(pwd -P):/work"
 You can add up to four shares. A share is read-only by default. The guest
 can write through an overlay in memory, and its changes vanish when the
 VM shuts down. Add `:rw` only for a worktree you mean to change on the host.
+For a labeled VM, select an exact registered Git worktree before granting
+write access.
+
+```sh
+worktree=$(git rev-parse --show-toplevel) || exit 1
+nixarchy vm create "$vm" --owner "$agent_id" --worktree "$worktree" --share "$worktree:/work:rw"
+```
+
+Use an operator-assigned `agent_id` and a fresh VM name for this command.
 
 The whole home directory is refused. The CLI also refuses shares that
 overlap `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`,
@@ -107,3 +140,9 @@ overlap `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`,
 paths hold credentials or host-owned VM state. A VM does not protect
 what you share. Check the worktree for credentials before exposing it,
 even read-only.
+
+The guest path must be absolute, use only letters, digits, `.`, `_`, `-`
+and `/`, and contain no `..`. It may not be, sit inside, or contain `/nix`,
+`/mnt/host`, `/mnt/.work`, `/mnt/.share`, `/proc`, `/sys`, `/dev`, `/run` or
+`/etc`. A running VM has one `virtiofsd` per slot, all four, even when fewer
+folders are shared: the unused slots serve an empty folder.

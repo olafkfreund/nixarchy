@@ -16,6 +16,11 @@ let
   hasShimOrder = lib.hasInfix "omarchy_shims_dir=" (
     builtins.readFile "${src}/default/bash/env-bootstrap"
   );
+  hasStateDispatch =
+    builtins.pathExists "${src}/bin/omarchy-agent-account-dispatch"
+    && lib.hasInfix "local/state/omarchy/agent-accounts" (
+      builtins.readFile "${src}/bin/omarchy-agent-account-dispatch"
+    );
   badMarker = lib.attrNames (
     lib.filterAttrs (
       _: r:
@@ -40,11 +45,15 @@ let
               lines = r.accountDispatchLines;
             }
             // lib.optionalAttrs (hasShimOrder && r ? shimOrderLines) { lines = r.shimOrderLines; }
+            // lib.optionalAttrs (hasStateDispatch && r ? stateDispatchLines) {
+              lines = r.stateDispatchLines;
+            }
           )
           [
             "edgeLines"
             "accountDispatchLines"
             "shimOrderLines"
+            "stateDispatchLines"
             "accountDispatch"
           ]
       )

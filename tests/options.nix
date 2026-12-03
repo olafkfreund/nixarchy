@@ -2469,6 +2469,59 @@ let
   };
 
   casesF = {
+    vmPrebuild = {
+      on =
+        let
+          cfg = configWith { vm.prebuild = [ "shell" ]; };
+          cli = pkgs.lib.findFirst (
+            p: (p.name or "") == "nixarchy-vm"
+          ) (throw "no nixarchy-vm in systemPackages") cfg.environment.systemPackages;
+          runner = inputs.self.packages.${system}.microvm-shell;
+          references =
+            package: text:
+            let
+              context = builtins.getContext text;
+              drv = builtins.unsafeDiscardStringContext package.drvPath;
+            in
+            builtins.elem package.outputName (context.${drv}.outputs or [ ])
+            && pkgs.lib.hasInfix (builtins.unsafeDiscardStringContext (toString package)) text;
+        in
+        cfg.programs.nixarchy.vm.prebuild == [ "shell" ]
+        # Follow both store references in the scripts without building the runner.
+        && references cli.prebuiltDir cli.text
+        && references runner cli.prebuiltDir.buildCommand;
+      off = mvOff.programs.nixarchy.vm.prebuild != [ ];
+    };
+    # The unfree runner exists only on a host that allows unfree (#2088).
+    vmPrebuildUnfree =
+      let
+        unfreeLine =
+          settings:
+          let
+            cli = pkgs.lib.findFirst (
+              p: (p.name or "") == "nixarchy-vm"
+            ) (throw "no nixarchy-vm") (configWith settings).environment.systemPackages;
+          in
+          pkgs.lib.hasInfix "/unfree/" cli.prebuiltDir.buildCommand;
+      in
+      {
+        on = unfreeLine { vm.prebuild = [ "shell" ]; };
+        off = unfreeLine {
+          vm.prebuild = [ "shell" ];
+          allowUnfree = false;
+        };
+      };
+    vmPrebuildInvalid = {
+      on =
+        !(builtins.tryEval (
+          builtins.head
+            (configWith {
+              vm.prebuild = [ "not-a-real-template" ];
+            }).programs.nixarchy.vm.prebuild
+        )).success;
+      off = false;
+    };
+
     # ---- microvm: #221's inertness table, each row with a real off state --
     #
     # This is the check the PR body's "break it, watch it fail" argument is
@@ -2476,6 +2529,19 @@ let
     # modules/services/microvm.nix (leaving the import) makes every case in
     # this group fail at once, because every one of them is a consequence of
     # that single gate rather than of anything they individually configure.
+    microvmSecretProviders = {
+      on =
+        let
+          policy = mvPolicyOnly.environment.etc."nixarchy/microvm-secret-providers.json";
+        in
+        policy.mode == "0444"
+        && builtins.fromJSON policy.text == mvProviderPolicy
+        && !mvPolicyOnly.microvm.host.enable;
+      off =
+        (mvOff.environment.etc ? "nixarchy/microvm-secret-providers.json")
+        || (mvPolicyDisabled.environment.etc ? "nixarchy/microvm-secret-providers.json");
+    };
+
     microvmHostUser = {
       on = mvOn.users.users ? microvm;
       off = mvOff.users.users ? microvm;
@@ -3426,6 +3492,18 @@ let
   # being present: "sandbox" sets every field explicitly, "plain" leaves
   # them at their defaults, and "off" for those cases is the plain machine
   # reading back the default rather than a second full evaluation.
+  mvProviderPolicy = {
+    opExecutable = "/example/bin/op";
+    opFields.demo = [ "op://vault/item/field" ];
+    agenixRoots = [ "/run/agenix" ];
+  };
+  mvPolicyOnly = configWith {
+    services.microvm.secretProviders = mvProviderPolicy;
+  };
+  mvPolicyDisabled = configWith {
+    enable = false;
+    services.microvm.secretProviders = mvProviderPolicy;
+  };
   mvOn = configWith {
     user = "someone";
     services.microvm = {

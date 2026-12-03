@@ -46,8 +46,10 @@ nixarchy vm create "$vm" --template nixarchy-desktop --share "$(pwd -P):/work" &
   nixarchy vm run --detach "$vm"                            # then wait ~45 s for the vsock port
 ```
 
+- If the app needs an authorized credential, import it into this VM between `create` and `run` using the sandbox skill. Start the app from `nixarchy-secrets-shell` in the guest so the value stays out of desktop input and staging.
+- If the operator authorizes host-agent signing, add the requested agent flag to the detached run as described in the sandbox skill. Disconnecting AI Mirror leaves the signing lane active until VM stop.
 - Run the example from the worktree you want to share. The guest can write in `/work`, and those writes stay in the guest until shutdown. Omit `--share` when you only need the host’s Nix store.
-- Build the app on the host and `launch` its store path in the guest. For small hand-offs, use the VM’s `share/` directory, available inside the guest at `/mnt/host`.
+- Build the app on the host and `launch` its store path in the guest. Use `nixarchy vm wait-ready "$vm"` before CLI commands. AI Mirror still needs its own desktop connection. For owner-labeled VMs, use an explicit share for hand-offs. The writable `/mnt/host` staging directory belongs to unlabeled VMs.
 - Tell the person if the first build is long rather than waiting silently.
 - Drive the guest with `mirror-vm`, next to this file (`~/.claude/skills/ai-mirror/mirror-vm`; `~/.agents/skills/…` for other agents; it is not on `PATH`). One call is one connection, so one batch is one session: control is granted automatically, then released at the end.
 

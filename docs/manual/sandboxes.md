@@ -154,16 +154,70 @@ nixarchy vm run test-worktree
 Repeat `--share HOST:GUEST[:ro|:rw]` for up to four folders. The default
 is `ro`. The guest can write in `/work` through an overlay in memory.
 The host files stay intact, and guest writes vanish at shutdown. Use
-`:rw` only for a worktree the guest may change on the host. Use `/mnt/host`
-for small hand-offs through the VM’s staging directory. If one folder fails
+`:rw` only for a worktree the guest may change on the host. For unlabeled
+VMs, use `/mnt/host` for small hand-offs through the staging directory.
+An owner-labeled VM gets read-only metadata at that mount. If one folder fails
 to mount, the guest still boots and mounts the others. Check
 `mountpoint /work` and `journalctl -u nixarchy-work-mounts` in the guest.
+
+Label a disposable VM with `--owner` to identify its owner in the inventory.
+To give this VM a writable host folder, select the exact registered Git
+worktree with `--worktree`. The writable source must be that worktree root or
+a descendant that satisfies the normal share rules.
+
+```sh
+worktree=$(git rev-parse --show-toplevel) || exit 1
+nixarchy vm create test-worktree --owner "$agent_id" --worktree "$worktree" --share "$worktree:/work:rw"
+```
 
 The entire home directory is refused. Shares also cannot overlap the
 owner’s `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`,
 `/etc/ssh`, `/run/agenix`, `/root`, or the VM state directory. An ordinary
 worktree such as `~/src/project` can be shared. The guest can read files
 you share even when the host copy is read-only.
+
+The guest path must be absolute, use only letters, digits, `.`, `_`, `-`
+and `/`, and contain no `..`. It may not be, sit inside, or contain `/nix`,
+`/mnt/host`, `/mnt/.work`, `/mnt/.share`, `/proc`, `/sys`, `/dev`, `/run` or
+`/etc`. A running VM has one `virtiofsd` per slot, all four, even when fewer
+folders are shared: the unused slots serve an empty folder.
+
+## Giving one disposable VM a credential
+
+After creating the VM, import a value under the environment variable name
+your workload expects. Choose one source per import. These examples all
+set the same name on a VM called `test-worktree`:
+
+```sh
+nixarchy vm secret import test-worktree API_TOKEN --stdin < /private/path/to/token
+nixarchy vm secret import test-worktree API_TOKEN --op 'op://Development/Test/token'
+nixarchy vm secret import test-worktree API_TOKEN --agenix /run/agenix/test-token
+nixarchy vm secret list test-worktree
+```
+
+Stdin preserves bytes through EOF, including trailing newlines and empty
+values. NUL is refused. The host administrator can grant provider access
+with `programs.nixarchy.services.microvm.secretProviders`. For 1Password,
+set `opExecutable` to the trusted CLI and list exact field references in
+`opFields` under the account that holds them. For agenix, set `agenixRoots`
+to the permitted runtime directories and give the caller read access to
+the specific file. Keep values out of the flake and ordinary shares.
+
+Launch with `nixarchy vm run test-worktree`. Inside the guest, `dev` can
+read the snapshot at `/run/nixarchy-secrets`. Run `nixarchy-secrets-shell`
+to start a shell with those values in its environment. For one workload,
+use `nixarchy-secrets-shell -c 'exec my-tool'`.
+
+Importing a replacement or running `nixarchy vm secret clear test-worktree`
+changes the next launch. The running guest keeps its read-only snapshot.
+If a prebuilt runner lacks the secrets mount, a configured VM needs a
+rebuilt runner before it can launch. Removing a stopped VM with
+`nixarchy vm rm test-worktree` deletes its private credential state.
+
+Use short-lived credentials scoped to the task. A workload can copy a
+credential, and sufficiently privileged guest processes can inspect its
+environment. Clearing the VM cannot revoke a copy. Revoke it at the
+provider if needed.
 
 ## Running an agent that cannot phone home
 
@@ -233,9 +287,9 @@ It **does not**:
   for an attacker with guest root: root can flush the guest's nftables
   ruleset. The ordinary `dev` user cannot edit the host policy through the
   read-only share.
-- **Restrict the work directory.** `/mnt/host` remains read-write. Put the
-  checkout there and nothing else; keep policy files in `policy/`, outside
-  that writable share.
+- **Restrict the work directory.** Use an explicit share for an owner-labeled
+  VM. In an unlabeled VM, keep only task data in the writable staging
+  directory. Keep policy files in `policy/`.
 
 ### And when it does get out and break something
 
@@ -254,6 +308,21 @@ is the reason "let an agent edit my configuration" is a much smaller bet here
 than on a distribution where it is not reversible.
 
 ## Getting back in, stopping, destroying
+
+To let the guest sign with your host agents for one run, use
+`nixarchy vm run --ssh-agent --gpg-agent shell-1`. Either flag works alone
+or with `--detach`. SSH uses the invoking shell's `SSH_AUTH_SOCK`. GPG uses
+the invoking user's agent extra socket. The guest needs no private key files.
+
+Any process with access to the guest socket, including guest root, can ask
+the agent to sign. Leaving a detached console keeps that access open.
+`nixarchy vm stop shell-1` revokes it before guest shutdown. Signatures
+already issued stay valid. Agent templates still allow only HTTPS egress,
+so SSH Git remotes remain blocked.
+
+`nixarchy vm list` names the active agents. In `list --json`, each VM has
+a `forwarding` array in SSH then GPG order, for example `["ssh","gpg"]`.
+The array is empty during startup and after revocation.
 
 ```sh
 nixarchy vm list                  # what you have, and which are running
@@ -285,21 +354,82 @@ from its console.
 images (`*.img`) the old template made — a k3s disk under a node VM helps
 nobody. Pass `--keep-volumes` to switch anyway.
 
+### Run a guest command
+
+```sh
+nixarchy vm run --detach test-worktree
+nixarchy vm wait-ready test-worktree --timeout 120
+nixarchy vm exec test-worktree --result-fd 3 -- printf '%s\n' 'literal argument' 3>result.json
+```
+
+`wait-ready` waits for the current launch to accept commands. Its default
+timeout is 30 seconds. `exec` runs the program as `dev` in the guest home
+with scoped credentials and the signing lanes selected for that launch.
+Arguments after the program are literal. Commands cannot gain privileges
+through `sudo` or a set-user-ID program.
+
+Stdin, stdout and stderr remain separate. The optional result descriptor
+must be writable and numbered 3 or higher. A complete `exit` record gives
+the guest exit status, including 125. A `transport` record distinguishes
+failure before dispatch from an `unknown` outcome. If the record is
+incomplete or the outcome is unknown, inspect the guest before repeating
+the request.
+
 ### For scripts: `--json`
 
-`nixarchy vm list --json` includes `name`, `template`, `running`, `dir`, and
-`shares`. Each share reports its `host`, `guest`, and `mode`. A VM with no
-extra folders reports `shares: []`.
+`nixarchy vm list --json` includes `name`, `template`, `running`, `dir`,
+`shares`, `secrets`, `forwarding`, `timing` and `owner`. The owner is
+`null` for an unlabeled VM. Each share reports its `host`, `guest`, and
+`mode`. A VM with no extra folders reports `shares: []`. `timing` is the last
+run's `{build_ms, start_ms, source, at}`, or `null` before the first run:
+`build_ms` is the build step, `start_ms` the time until the runner was up
+(`null` for an attached run), `source` is `prebuilt` or `flake`, and `at` is
+the Unix time.
 
 `nixarchy vm templates --json` prints `[{"name", "label", "note"}]`. The
 text output is unchanged. Fields are only ever added, never renamed or
 removed: the nixarchy.microvm panel reads these.
 
+## Faster starts
+
+Every `nixarchy vm run` builds the template's runner with
+`nix build github:olafkfreund/nixarchy/<rev>#microvm-<template>`. When the
+runner is already built, that step is still a flake evaluation: about 8 s on
+a workstation, and it needs the network. To skip it for the templates you use
+most, build their runners with the system:
+
+```nix
+programs.nixarchy.vm.prebuild = [ "agent-claude" "python" ];
+```
+
+After `nixarchy-apply`, `run` builds those templates from their store path
+instead, which needs no evaluation and no network, and `list --json` reports
+`"source": "prebuilt"` in `timing`.
+
+- **It costs disk.** Each template adds its runner's closure to the system:
+  about 1.6 GiB for `shell`, and 17.7 GiB for `nixarchy-desktop`. The
+  default is none.
+- **The runner is built from this system's inputs.** If your flake makes
+  nixarchy's `nixpkgs` follow your own, the prebuilt runner uses that
+  `nixpkgs`, which matches the system it ships with.
+- **With `NIXPKGS_ALLOW_UNFREE` set**, `run` uses a second runner built with
+  unfree allowed: for `agent-claude` that is the one with `claude-code`, and
+  for a template with nothing unfree it is the same runner, so it costs no
+  extra disk. It is built only when the system allows unfree
+  (`programs.nixarchy.allowUnfree`, on by default); without it, an unfree
+  run builds as before.
+- **It is not used** on a machine without KVM (the TCG runner still
+  builds), or when nixarchy came from a dirty tree. Those runs build as
+  before.
+- **To measure it**, run `tests/bench/microvm-start.sh [template...]` from a
+  nixarchy checkout. It creates `bench-<template>`, starts it three times,
+  prints the timings and removes it again.
+
 ## On-disk layout, and the GC root
 
 Everything a VM has lives at
 `~/.local/state/nixarchy/microvm/<name>/`: the template it was created from,
-`share/` (guest-writable at `/mnt/host`: its runtime hostname and work files),
+`share/` (writable by unlabeled guests at `/mnt/host`),
 `policy/` (read-only to agent guests at `/mnt/agent-policy`, holding
 `allow-hosts`), and — after the first `run` —
 `current`, a symlink into the store that is also this VM's
@@ -341,8 +471,10 @@ Each entry in `machines.<name>.shares` now uses virtiofs and defaults to
 Set `readOnly = false` on a share if the guest must write through to the
 host. Existing host files are kept. Use an absolute directory path outside the
 MicroVM state directory. Guest paths use letters, digits, dots,
-underscores, hyphens and slashes. The mount service refuses reserved
-guest paths such as `/etc` and `/mnt/host`.
+underscores, hyphens and slashes. The mount service refuses the same
+reserved guest paths as `--share`: `/nix`, `/mnt/host`, `/mnt/.work`,
+`/mnt/.share`, `/proc`, `/sys`, `/dev`, `/run`, `/etc`, and any parent of
+one.
 
 **If a guest service uses a share, change its ordering.** The folder at your
 `mountPoint` is an overlay or bind mount made by

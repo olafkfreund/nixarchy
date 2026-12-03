@@ -22,6 +22,7 @@ configuration first. The table is the whole page in short:
 | Xbox Controllers | enables `hardware.xpadneo` | no |
 | Lutris | `pkgs.lutris` | no |
 | Heroic (Epic Games) | `pkgs.heroic` | no |
+| Epic Games | `pkgs.epic-games-launcher` | yes |
 | Minecraft | `pkgs.prismlauncher` | no |
 | Xbox Cloud Gaming | a web app, no package at all | — |
 | Battle.net | needs `pkgs.umu-launcher` in your config | — |

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2329 # Exported stubs are invoked by the CLI.
 set -euo pipefail
 vm=$1
 work=$(mktemp -d)
@@ -36,6 +37,69 @@ for op in create run console set-template stop rm; do
 done
 mkdir -p "$state"
 "$vm" create safe-name_1 >/dev/null
+# A stale owner/instance pair must fail even when the label is reused.
+owner='  agent "one"\two  '
+"$vm" create labeled --owner "$owner" >/dev/null
+for generation in first replacement; do
+  [[ $(stat -c %a "$state/labeled" "$state/.locks") == $'700\n700' ]]
+  [[ $(stat -c %a "$state/labeled/owner" "$state/labeled/instance" "$state/.locks/labeled.lifecycle") == $'600\n600\n600' ]]
+  cmp <(printf '%s' "$owner") "$state/labeled/owner"
+  instance=$(cat "$state/labeled/instance")
+  [[ $instance =~ ^[0-9a-f]{32}$ ]]
+  if [ "$generation" = first ]; then
+    previous=$instance
+    "$vm" rm labeled >/dev/null
+    "$vm" create labeled --owner "$owner" >/dev/null
+  elif [[ $instance == "$previous" ]]; then
+    echo 'FAIL: same-name, same-owner recreation retained the old VM instance' >&2
+    exit 1
+  fi
+done
+mkdir "$state/legacy"
+"$vm" list --json | jq -e --arg owner "$owner" '
+  any(.[]; .name == "legacy" and has("owner") and .owner == null) and
+  any(.[]; .name == "safe-name_1" and has("owner") and .owner == null) and
+  any(.[]; .name == "labeled" and .owner == $owner and (has("instance") | not))
+' >/dev/null
+for label in "" $'left\nright' $'left\rright' $'\xff'; do
+  if "$vm" create invalid --owner "$label" >"$work/error" 2>&1 ||
+    [ -e "$state/invalid" ] || compgen -G "$state/.create.*" >/dev/null; then
+    echo 'FAIL: invalid owner published a VM' >&2
+    exit 1
+  fi
+done
+if "$vm" create invalid --owner "$owner" --template missing >"$work/error" 2>&1 || [ -e "$state/invalid" ]; then
+  echo 'FAIL: failed create published a VM' >&2
+  exit 1
+fi
+chmod 644 "$state/labeled/owner"
+if "$vm" list --json >"$work/error" 2>&1 || ! grep -q "unsafe file" "$work/error" ||
+   "$vm" run labeled >"$work/error" 2>&1 || ! grep -q "unsafe file" "$work/error"; then
+  echo 'FAIL: damaged private owner metadata accepted' >&2
+  exit 1
+fi
+chmod 600 "$state/labeled/owner"
+(
+  # Pause a real listing at the name lock and change the row under its feet.
+  exec 7<"$state/.locks/labeled.lifecycle"
+  command flock 7
+  export LIST_BARRIER="$work/list-waiting"
+  flock() {
+    if [[ $* == 5 && $(readlink /proc/self/fd/5) == */labeled.lifecycle ]]; then touch "$LIST_BARRIER"; fi
+    command flock "$@"
+  }
+  export -f flock
+  "$vm" list --json 7<&- > "$work/list" &
+  listing=$!
+  for _ in {1..200}; do [ ! -e "$LIST_BARRIER" ] || break; sleep 0.02; done
+  test -e "$LIST_BARRIER"
+  printf '%s' replacement > "$state/labeled/owner"
+  exec 7<&-
+  wait "$listing"
+  jq -e 'any(.[]; .name == "labeled" and .owner == "replacement")' "$work/list" >/dev/null
+)
+"$vm" rm labeled >/dev/null
+"$vm" rm legacy >/dev/null
 for template in '.*' 'shell$' $'shell\npersistent'; do
   if "$vm" create bad-template --template "$template" > "$work/error" 2>&1; then
     echo "FAIL: create accepted literal nonexistent template '$template'" >&2
@@ -47,6 +111,52 @@ for template in '.*' 'shell$' $'shell\npersistent'; do
     fail=1
   fi
 done
+
+# Both public startup paths must release lifecycle while the guest is alive.
+(
+  export RUNNER_STUB="$work/lifetime"
+  mkdir -p "$RUNNER_STUB/bin"
+  nix() { ln -sfnT "$RUNNER_STUB" "${!#}"; }
+  systemd-run() {
+    while [ "$1" != -- ]; do shift; done
+    shift 5 # -- dtach -N SOCKET -z
+    "$@" 9>&- > "$RUNNER_STUB/unit.log" 2>&1 &
+  }
+  export -f nix systemd-run
+  {
+    printf '#!%s\n' "$(command -v bash)"
+    cat <<'RUNNER'
+set -eu
+command flock -n "../.locks/${PWD##*/}.lifecycle" true || {
+  echo 'FAIL: lifecycle lock still held while the runner is alive' >&2
+  exit 1
+}
+if command flock -n .lock true; then exit 1; fi
+touch started
+for _ in {1..300}; do [ ! -e finished ] || exit 0; sleep 0.05; done
+exit 1
+RUNNER
+  } > "$RUNNER_STUB/bin/microvm-run"
+  {
+    printf '#!%s\n' "$(command -v bash)"
+    # shellcheck disable=SC2016 # Expand in the stub runner.
+    printf '%s\n' 'command flock -n "../.locks/${PWD##*/}.lifecycle" true && touch finished'
+  } > "$RUNNER_STUB/bin/microvm-shutdown"
+  chmod +x "$RUNNER_STUB/bin/"*
+  for mode in attached detached; do
+    "$vm" create "$mode" --owner "$owner" >/dev/null
+    args=(run)
+    [ "$mode" != detached ] || args+=(--detach)
+    NIXARCHY_VM_DETACH_TIMEOUT=5 "$vm" "${args[@]}" "$mode" > "$work/start.log" 2>&1 &
+    starter=$!
+    for _ in {1..150}; do [ ! -e "$state/$mode/started" ] || break; sleep 0.05; done
+    test -e "$state/$mode/started" || { cat "$work/start.log" >&2; exit 1; }
+    if [ "$mode" = detached ]; then wait "$starter"; fi
+    timeout 5 "$vm" list --json | jq -e --arg mode "$mode" 'any(.[]; .name == $mode and .running)' >/dev/null
+    timeout 5 "$vm" stop "$mode"
+    if [ "$mode" = attached ]; then wait "$starter"; fi
+  done
+)
 
 # Mirror the refused-share table with real directories. Relocate the static
 # roots in a copy of the CLI so the check also runs in a Nix build sandbox.
@@ -111,6 +221,44 @@ reject_share_create() {
 mkdir -p "$HOME/src" "$work/"$'tab\tdir' "$work/"$'line\ndir'
 touch "$work/file"
 ln -s "$work/"$'line\ndir' "$work/line-alias"
+repo="$HOME/fixture"
+linked="$HOME/linked checkout"
+git init -q "$repo"
+git -C "$repo" worktree add -q --orphan -b linked "$linked"
+mkdir -p "$linked/sub" "$linked-sibling" "$HOME/fake/.git"
+git init -q --bare "$HOME/bare"
+ln -s "$linked-sibling" "$linked/escape"
+reject_share_create reject 'require --worktree' --owner agent --share "$linked:/work:rw"
+for root in "$HOME/fake" "$HOME/src" "$HOME/bare" "$linked/sub"; do
+  GIT_DIR="$repo/.git" GIT_WORK_TREE="$repo" \
+    reject_share_create reject 'Git worktree' --owner agent --worktree "$root" --share "$root:/work:rw"
+done
+for source in "$linked-sibling" "$linked/escape"; do
+  reject_share_create reject 'outside selected worktree' --owner agent --worktree "$linked" --share "$source:/work:rw"
+done
+mkdir -p "$HOME/.ssh"
+git init -q "$HOME/.ssh"
+reject_share_create reject 'overlaps protected path' --owner agent --worktree "$HOME/.ssh" --share "$HOME/.ssh:/work:rw"
+for root in "$repo" "$linked"; do
+  GIT_DIR="$HOME/bare" GIT_WORK_TREE="$HOME/fake" \
+    "$vm" create selected --worktree "$root" --share "$root:/work:rw" --owner agent >/dev/null
+  [[ $(stat -c %a "$state/selected/worktree") == 600 ]]
+  cmp "$state/selected/worktree" <(printf '%s' "$root")
+  "$vm" rm selected >/dev/null
+done
+"$vm" create guarded --owner agent --worktree "$linked" --share "$linked/sub:/work:rw" >/dev/null
+mkdir -p "$state/guarded/current/share/microvm/virtiofs/work0"
+touch "$state/guarded/current/share/microvm/virtiofs/work0/socket"
+mv "$linked/sub" "$linked/saved"
+ln -s "$linked-sibling" "$linked/sub"
+if "$vm" run --prebuilt guarded >"$work/error" 2>&1; then exit 1; fi
+grep -Eq 'Not a directory|refusing|changed' "$work/error"
+test ! -S "$state/guarded/work0.sock"
+git -C "$repo" worktree move "$linked" "$HOME/moved"
+if GIT_WORK_TREE="$repo" "$vm" run --prebuilt guarded >"$work/error" 2>&1; then exit 1; fi
+grep -Fq "$linked" "$work/error"
+"$vm" rm guarded >/dev/null
+
 reject_share_create reject '--share needs host:guest[:ro|:rw]' --share
 reject_share_create reject '--share needs host:guest[:ro|:rw]' --share "$HOME/src"
 reject_share_create reject 'bad share mode: rx' --share "$HOME/src:/work:rx"
@@ -162,7 +310,16 @@ parser.add_argument("--socket-path", required=True)
 parser.add_argument("--shared-dir", required=True)
 parser.add_argument("--readonly", action="store_true")
 args, _ = parser.parse_known_args()
+if args.socket_path == "secrets.sock":
+    assert os.path.samestat(os.fstat(7), os.stat(args.shared_dir))
+    if os.getenv("DROP_LEASE"):
+        os.close(7)
 fixture = Path(os.environ["SHARE_DAEMON_FIXTURE"])
+if os.getenv("SWAP_SNAPSHOT") and args.socket_path == "work3.sock":
+    snapshot = Path(os.environ["SWAP_SNAPSHOT"])
+    snapshot.rename(snapshot.with_name("moved"))
+    snapshot.mkdir(mode=0o700)
+    (snapshot / "OUTSIDE").write_bytes(b"synthetic sentinel")
 assert not Path("/proc/self/fd/9").exists(), "virtiofsd inherited the VM lock"
 (fixture / f"{args.socket_path}.pid").write_text(f"{os.getpid()}\n")
 (fixture / f"{args.socket_path}.args").write_text(
@@ -184,39 +341,76 @@ virtiofsd() { exec python3 "$SHARE_DAEMON_FIXTURE/virtiofsd.py" "$@"; }
 unshare() { [ "$*" = '--user true' ] && [ "${SHARE_TEST_USERNS:-yes}" = yes ]; }
 export -f virtiofsd unshare
 
+# The secrets supervisor execs the daemon directly. Substitute the same stub
+# used by the ordinary slots, including its actual process and inherited FDs.
+mock_vm="$work/runner-vm"
+sed "s|[^ ]*/bin/virtiofsd |$work/fixture-virtiofsd |g" "$vm" > "$mock_vm"
+chmod +x "$mock_vm"
+# shellcheck disable=SC2016 # Expand in the child daemon.
+printf '#!%s\nexec python3 "$SHARE_DAEMON_FIXTURE/virtiofsd.py" "$@"\n' "$(command -v bash)" > "$work/fixture-virtiofsd"
+chmod +x "$work/fixture-virtiofsd"
+
 shared_dir="$state/shared"
 mkdir -p "$shared_dir/current/bin" "$shared_dir/current/share/microvm/virtiofs/work0"
 touch "$shared_dir/current/share/microvm/virtiofs/work0/socket"
+mkdir -p "$shared_dir/current/share/microvm/virtiofs/secrets"
+capability="$shared_dir/current/share/microvm/virtiofs/secrets/socket"
+echo secrets.sock > "$capability"
+snapshot="$state/.snapshots/shared"
+snap="$snapshot/export"
 {
   printf '#!%s\n' "$(command -v bash)"
   cat <<'BASH'
-for slot in work{0..3}; do
+for slot in work{0..3} secrets; do
   [ -S "$slot.sock" ] || exit 2
 done
 if command flock -n .lock true; then exit 3; fi
+command flock -n ../.locks/shared.lifecycle true || exit 4
+if [ -e "$SHARE_DAEMON_FIXTURE/hold" ]; then
+  echo "$$" > "$SHARE_DAEMON_FIXTURE/holding"
+  while [ -e "$SHARE_DAEMON_FIXTURE/hold" ]; do sleep 0.05; done
+  exit 0
+fi
 echo ran >> "$SHARE_DAEMON_FIXTURE/runner"
 exit 49
 BASH
 } > "$shared_dir/current/bin/microvm-run"
 chmod +x "$shared_dir/current/bin/microvm-run"
 
-if SHARE_TEST_USERNS=no "$vm" run --prebuilt shared > "$work/share-result" 2>&1 ||
+if SHARE_TEST_USERNS=no "$mock_vm" run --prebuilt shared > "$work/share-result" 2>&1 ||
   ! grep -Fq 'work shares require unprivileged user namespaces' "$work/share-result"; then
   echo 'FAIL: launch did not explain that unprivileged user namespaces are unavailable' >&2
   fail=1
 fi
 
+if DROP_LEASE=1 "$mock_vm" run --prebuilt shared > "$work/error" 2>&1 ||
+   ! grep -q 'did not retain snapshot lease' "$work/error" || [ -e "$snapshot" ]; then
+  cat "$work/error" >&2
+  echo 'FAIL: a daemon dropping its lease did not fail closed and clean up' >&2
+  exit 1
+fi
+
+if SWAP_SNAPSHOT="$snap" "$mock_vm" run --prebuilt shared > "$work/error" 2>&1 ||
+   ! grep -q 'snapshot identity changed' "$work/error" || [ ! -f "$snap/OUTSIDE" ]; then
+  echo 'FAIL: exporter or teardown accepted a substituted snapshot' >&2
+  exit 1
+fi
+rm "$snap/OUTSIDE"
+rm "$snapshot/identity"
+rmdir "$snap" "$snapshot/moved" "$snapshot"
+
 for attempt in 1 2; do
   rm -f "$work/"work{0..3}.sock.{pid,args}
   status=0
-  timeout 10 "$vm" run --prebuilt shared > "$work/share-result" 2>&1 || status=$?
+  timeout 10 "$mock_vm" run --prebuilt shared > "$work/share-result" 2>&1 || status=$?
   if [ "$status" -ne 49 ]; then
     echo "FAIL: share runner attempt $attempt did not reach the runner and return its status (got $status)" >&2
     cat "$work/share-result" >&2
     fail=1
   fi
-  for slot in work{0..3}; do
+  for slot in work{0..3} secrets; do
     source="$shared_dir/work-empty"
+    if [ "$slot" = secrets ]; then source="$snap"; fi
     if [ "$slot" = work0 ]; then source="$HOME/src"; fi
     if ! diff -u <(printf '%s\t%s\tTrue\n' "$shared_dir" "$source") "$work/$slot.sock.args"; then
       echo "FAIL: $slot did not start in the VM directory with the expected read-only source" >&2
@@ -233,9 +427,213 @@ if ! diff -u <(printf 'work0 /work ro\n') "$shared_dir/share/work"; then
   fail=1
 fi
 
+# Check a coherent snapshot after a writer stalls inside the import. Clear
+# once the runner has it, then independently release the runner and exporter.
+"$vm" create other >/dev/null
+printf synthetic-old | "$vm" secret import shared TOKEN --stdin
+printf synthetic-other | "$vm" secret import other TOKEN --stdin
+mv "$capability" "$work/saved-capability"
+(
+  # Retain the existing stale out-link even on paths that request a build.
+  nix() { return 0; }
+  export -f nix
+  for mode in foreground --detach --prebuilt; do
+    args=(run)
+    if [ "$mode" != foreground ]; then args+=("$mode"); fi
+    if "$mock_vm" "${args[@]}" shared > "$work/error" 2>&1 || ! grep -q rebuild "$work/error"; then
+      echo "FAIL: $mode accepted a configured legacy runner" >&2
+      exit 1
+    fi
+  done
+)
+mv "$work/saved-capability" "$capability"
+
+for slot in work{0..3}; do
+  cp "$shared_dir/work" "$work/saved-work"
+  printf '%s\t%s\t/work\tro\n' "$slot" "$state/other/secrets" > "$shared_dir/work"
+  if "$mock_vm" run --prebuilt shared > "$work/error" 2>&1 ||
+     ! grep -q 'private VM state' "$work/error" || [ -e "$snapshot" ]; then
+    echo "FAIL: unsafe $slot source or partial startup cleanup" >&2
+    exit 1
+  fi
+  mv "$work/saved-work" "$shared_dir/work"
+done
+if [ "${NIXARCHY_TEST_SECOND_UID:-}" = 1 ]; then
+  # A named ACL can grant write access even when the owning group has none.
+  setfacl -m u:1:rwx "$HOME"
+  if "$mock_vm" run --prebuilt shared > "$work/error" 2>&1 ||
+     ! grep -q 'substitutable share ancestor' "$work/error" || [ -e "$snapshot" ]; then
+    echo 'FAIL: share validation missed the effective ACL write permission' >&2
+    exit 1
+  fi
+  setfacl -x u:1 "$HOME"
+  # mkdir(0700) and open(0600) must mask this grant on every new snapshot.
+  setfacl -m d:u:1:rwx "$state/.snapshots"
+fi
+# The protected directory can itself have been redirected under a normal
+# looking source. The source is its ancestor after resolution.
+mv "$state/other/secrets" "$HOME/src/private"
+ln -s "$HOME/src/private" "$state/other/secrets"
+if "$mock_vm" run --prebuilt shared > "$work/error" 2>&1 ||
+   ! grep -q 'private VM state' "$work/error" || [ -e "$snapshot" ]; then
+  echo 'FAIL: work source exposed another VM through a resolved ancestor' >&2
+  exit 1
+fi
+rm "$state/other/secrets"
+mv "$HOME/src/private" "$state/other/secrets"
+for part in share work-empty; do
+  case "$part" in
+    share) refusal="refusing redirected staging directory" ;;
+    work-empty) refusal="share source changed since create: $shared_dir/work-empty" ;;
+  esac
+  rm -f "$work"/work{0..3}.sock.args "$work/secrets.sock.args"
+  runner_count=$(wc -l < "$work/runner")
+  mv "$shared_dir/$part" "$shared_dir/$part.saved"
+  ln -s "$state/other/secrets" "$shared_dir/$part"
+  if "$mock_vm" run --prebuilt shared > "$work/error" 2>&1 ||
+     ! grep -Fq -- "$refusal" "$work/error" || [ -e "$state/other/secrets/hostname" ] ||
+     [ -e "$snapshot" ] || [ "$(wc -l < "$work/runner")" != "$runner_count" ] ||
+     [ "$(cat "$state/other/secrets/TOKEN")" != synthetic-other ]; then
+    cat "$work/error" >&2
+    echo "FAIL: redirected $part was not refused with private state untouched" >&2
+    exit 1
+  fi
+  for args in "$work"/work{0..3}.sock.args "$work/secrets.sock.args"; do
+    if [ -f "$args" ] && grep -Fq -- "$state/other/secrets" "$args"; then
+      echo "FAIL: an exporter opened the redirected $part" >&2
+      exit 1
+    fi
+  done
+  rm "$shared_dir/$part"
+  mv "$shared_dir/$part.saved" "$shared_dir/$part"
+done
+
+touch "$work/hold"
+mkfifo "$work/input"
+"$vm" secret import shared TOKEN --stdin < "$work/input" &
+writer=$!
+exec 5>"$work/input"
+printf synthetic-new >&5
+for _ in {1..200}; do
+  compgen -G "$shared_dir/.secret-*" >/dev/null && break
+  sleep 0.02
+done
+compgen -G "$shared_dir/.secret-*" >/dev/null
+"$mock_vm" run --prebuilt shared 5>&- > "$work/held.log" 2>&1 &
+launcher=$!
+for _ in {1..200}; do
+  command flock -n "$shared_dir/.lock" true || break
+  sleep 0.02
+done
+if command flock -n "$shared_dir/.lock" true || [ -e "$snapshot" ]; then
+  echo 'FAIL: launch did not wait behind the pending import' >&2
+  exit 1
+fi
+exec 5>&-
+wait "$writer"
+for _ in {1..250}; do
+  [ ! -s "$work/holding" ] || break
+  sleep 0.02
+done
+test -s "$work/holding" || { cat "$work/held.log" >&2; exit 1; }
+test "$(stat -c %a "$state/.snapshots" "$snapshot" "$snap")" = $'700\n700\n700'
+test "$(stat -c %a "$snap/TOKEN")" = 600
+test ! -e "$snap/identity"
+test ! -e "$snap/exporting"
+# A subordinate UID range is available on the manager's host. Pre-open both
+# directories so the test measures their permissions even under a private HOME.
+if [ "$(id -u)" -eq 0 ] || [ "${NIXARCHY_TEST_SECOND_UID:-}" = 1 ]; then
+  uid_probe=(python3 -)
+  if [ "$(id -u)" -ne 0 ]; then
+    uid_probe=("$(type -P unshare)" --user --map-auto --map-root-user -- "${uid_probe[@]}")
+  fi
+  "${uid_probe[@]}" 7<"$state/.snapshots" 8<"$snap" <<'PYUID'
+import os
+os.setuid(1)
+assert os.geteuid() == 1
+for action in (
+    lambda: os.open("TOKEN", os.O_RDONLY, dir_fd=8),
+    lambda: os.rename("shared", "substituted", src_dir_fd=7, dst_dir_fd=7),
+):
+    try:
+        action()
+    except PermissionError:
+        continue
+    raise SystemExit("second UID could access or replace the snapshot")
+PYUID
+fi
+"$vm" secret clear shared
+test "$(cat "$snap/TOKEN")" = synthetic-new
+kill -KILL "$launcher"
+wait "$launcher" 2>/dev/null || true
+if "$vm" rm shared > "$work/error" 2>&1 || ! grep -q running "$work/error"; then exit 1; fi
+rm "$work/hold"
+for _ in {1..200}; do
+  command flock -n "$shared_dir/.lock" true && break
+  sleep 0.02
+done
+if "$vm" rm shared > "$work/error" 2>&1 || ! grep -q busy "$work/error"; then exit 1; fi
+test "$(cat "$snap/TOKEN")" = synthetic-new
+for slot in work{0..3} secrets; do kill "$(cat "$work/$slot.sock.pid")"; done
+# Wait for the orphan supervisor to reap its exporter.
+for _ in {1..200}; do
+  [ -e "$snapshot/exporting" ] || break
+  sleep 0.02
+done
+test ! -e "$snapshot/exporting"
+touch "$work/hold"
+rm "$work/holding"
+"$mock_vm" run --prebuilt shared > "$work/held.log" 2>&1 &
+launcher=$!
+for _ in {1..250}; do
+  [ ! -s "$work/holding" ] || break
+  sleep 0.02
+done
+test -s "$work/holding"
+test -d "$snap" && test ! -e "$snap/TOKEN"
+rm "$work/hold"
+wait "$launcher"
+test ! -e "$snapshot"
+test "$(cat "$state/other/secrets/TOKEN")" = synthetic-other
+
+# Release launch and clear from the same config-lock barrier. Only the full
+# pair and the empty set are valid, whichever operation acquires it first.
+printf synthetic-first | "$vm" secret import shared FIRST --stdin
+printf synthetic-last | "$vm" secret import shared LAST --stdin
+exec 6<>"$state/.config-locks/shared"
+command flock -x 6
+touch "$work/hold"
+rm "$work/holding"
+"$mock_vm" run --prebuilt shared 6>&- > "$work/held.log" 2>&1 &
+launcher=$!
+"$vm" secret clear shared 6>&- &
+clearer=$!
+for _ in {1..200}; do
+  command flock -n "$shared_dir/.lock" true || break
+  sleep 0.02
+done
+if command flock -n "$shared_dir/.lock" true; then exit 1; fi
+exec 6>&-
+wait "$clearer"
+for _ in {1..250}; do
+  [ ! -s "$work/holding" ] || break
+  sleep 0.02
+done
+test -s "$work/holding"
+if [ -e "$snap/FIRST" ] || [ -e "$snap/LAST" ]; then
+  test "$(cat "$snap/FIRST")" = synthetic-first
+  test "$(cat "$snap/LAST")" = synthetic-last
+fi
+kill -TERM "$launcher"
+status=0
+wait "$launcher" || status=$?
+test "$status" = 143
+test ! -e "$snapshot"
+rm "$work/hold"
+
 mv "$HOME/src" "$HOME/src-original"
 ln -s "$HOME/src-original" "$HOME/src"
-if timeout 10 "$vm" run --prebuilt shared > "$work/share-result" 2>&1 ||
+if timeout 10 "$mock_vm" run --prebuilt shared > "$work/share-result" 2>&1 ||
   ! grep -Fq -- 'share source changed since create' "$work/share-result" ||
   ! diff -u <(printf 'ran\nran\n') "$work/runner"; then
   echo 'FAIL: run did not refuse the share source after it was swapped for a symlink' >&2
@@ -248,7 +646,7 @@ unset -f virtiofsd unshare
 # the lock is acquired. A post-lock unit check must refuse every mutator.
 flock() {
   command flock "$@" || return
-  touch "$MUTATION_STATE"
+  if [[ $(readlink "/proc/self/fd/${!#}") == */.lock ]]; then touch "$MUTATION_STATE"; fi
 }
 export -f flock
 for op in rm set-template run detach; do

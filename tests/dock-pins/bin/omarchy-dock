@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Like the real writer: ~/.config/omarchy/shell.json whatever XDG_CONFIG_HOME
+# says, the default pins when the file names none, .desktop stripped and
+# duplicates dropped on write.
+set -eu
+cfg=$HOME/.config/omarchy/shell.json
+[ "${1:-}" = pinned ] || exit 2
+shift
+if [ $# -eq 0 ]; then
+  jq -r --slurpfile d "$STATE/defaults.json" '(.dock.pinned // $d[0].dock.pinned)[]' "$cfg"
+  exit
+fi
+[ ! -e "$STATE/write-fails" ] || exit 1
+echo write >>"$STATE/calls"
+ids=$(printf '%s\n' "$@" | sed 's/\.desktop$//' | jq -R . | jq -s 'reduce .[] as $i ([]; if index([$i]) then . else . + [$i] end)')
+jq --argjson ids "$ids" '.dock.pinned = $ids' "$cfg" >"$cfg.tmp"
+mv "$cfg.tmp" "$cfg"

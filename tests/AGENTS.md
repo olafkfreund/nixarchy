@@ -967,12 +967,61 @@ and the timeout are real. But a real `systemd --user` unit, a real dtach
 socket and a real guest behind them are not: a sandboxed derivation has no
 user manager.
 
-**Nothing exercises a real detach yet, nightly included.** `microvm-boot`
-boots a *declared* machine as root, with no session user (`user = null`) and
-no network for `run`'s `nix build github:...`, so it cannot host this without
-a redesign. A detached VM that stops starting is found by hand, on real
-hardware: `nixarchy vm run --detach <n>`, then `nixarchy vm list --json`
-shows `running: true`, and `nixarchy vm console <n>` attaches.
+`microvm-boot` boots a declared machine as root. The standalone
+`tests/microvm-agent-forwarding-live.sh` exercises the operator CLI's own
+attached and detached launches. Run it on an **idle** x86_64 Linux host with
+a working user systemd manager and session bus, unprivileged user namespaces,
+space for two concurrent shell guests under `/mnt/data/vmtest`, and the
+candidate outputs already built and GC-rooted. The host needs dtach, jq,
+store-backed Python 3, util-linux, GnuPG and OpenSSH on PATH. Both variants
+require permission to open `/dev/vhost-vsock` and to bind an AF_VSOCK listener.
+KVM also requires usable `/dev/kvm`. TCG still needs host vsock.
+
+```bash
+bash tests/microvm-agent-forwarding-live.sh kvm "$cli_output" "$microvm_shell_output"
+bash tests/microvm-agent-forwarding-live.sh tcg "$cli_output" "$microvm_shell_tcg_output"
+```
+
+Pass the output directories of `nixarchy-vm`, `microvm-shell` and
+`microvm-shell-tcg` from the same candidate. The harness intercepts the
+build/out-link request to select the supplied real runner. On a KVM host the
+TCG invocation deliberately substitutes TCG for the normal KVM selection.
+Serial autologin as dev and a fresh workspace response witness guest startup.
+The harness generates both signing keys and uses separate counted responders
+for the simultaneous guests. A test-only shutdown wrapper holds the real
+guest up while the test checks stream closure and both listings.
+
+Record the host, kernel, candidate revision, runner variant and exit status
+for each invocation separately. Exit 77 leaves that variant outstanding.
+For the red/green evidence, repeat the concurrent-guest case on an isolated
+test candidate with the host peer-CID check removed, capture its failing
+assertion, then restore the guard and rerun. The shell runners do not contain
+the AI Mirror desktop listener or the agent template's egress policy.
+Their port-7000 and controlled SSH-destination probes require those respective
+templates. A passing shell run cannot supply that evidence.
+
+For #2029, use the same host and prebuilt outputs, with Git on PATH.
+
+```bash
+bash tests/microvm-commands-live.sh kvm "$cli_output" "$microvm_shell_output"
+bash tests/microvm-commands-live.sh tcg "$cli_output" "$microvm_shell_tcg_output"
+```
+
+The two detached shell guests have separate temporary worktrees and secrets.
+The harness checks literal argv, binary streams, exit records, concurrent
+commands with synthetic SSH forwarding, one vsock device per guest, and
+host-copy preservation under a read-only overlay. It presents the other
+guest's key, the forwarding credential and the pre-restart key to a command
+endpoint. Each must return a pre-dispatch transport result. The replacement
+must remain ready after its serial login ends with forwarding disabled.
+Record each variant separately, including exit 77 for missing hardware.
+
+Use the packaged lifecycle fixture in `checks.microvm-template` for the
+stalled one-second deadline (0.9–2 seconds including CLI startup), replacement
+during a pinned wait and disconnect after dispatch with an unknown result.
+The exporter swap has its own barrier in `checks.microvm-work-slots`.
+Agent-template egress, forced CID reuse and GPG forwarding are outside this
+shell command harness.
 
 ## A detached rebuild is proven failing, never succeeding
 
@@ -2461,3 +2510,38 @@ has to treat a parse failure as a possible short read, not as Hyprland's
 answer: the session probe re-reads up to three times and logs every bad read
 (`hyprctl binds -j was cut short`). A run that needed a retry is visible in
 the log. One that never gets whole JSON still fails.
+
+## Why pointers (#2065)
+
+`checks.why-pointers` reads every `Why: <file>.md#<fragment>` outside
+`intent/`, `spec/` and `plan/` (dated records, whose pointers are history),
+including each target in a list such as `Why: spec/x.md, docs/y.md#z`. A
+pointer inside a code span is an example and is skipped. It fails on:
+
+1. a target file that does not exist;
+2. a fragment that is neither an explicit `<a id>` nor a heading's GitHub
+   fragment (lowercase, punctuation dropped, spaces to `-`, `-1`… for
+   repeats; headings inside fenced code do not count);
+3. an explicit anchor whose next non-blank line is not a heading -- one
+   written *below* its heading reads fine in a browser and is still wrong;
+4. an explicit anchor that labels the wrong section: its words are not all in
+   its own heading's fragment, but are all in another heading's. That is the
+   shape of a section inserted between an anchor and its heading, which is
+   how `pkgs/AGENTS.md`'s splash-animation anchor came to open the wordmark
+   section on Edge.
+
+Rules 3 and 4 also run on anchors no pointer names yet, in every file a
+pointer targets. Rule 4 needs that positive evidence because short ids are
+deliberate: 32 explicit anchors share fewer than half their words with their
+heading, so a heading can be reworded without moving every pointer. **The
+hole:** a misplaced anchor whose words match no heading completely is not
+judged; nor is one whose words fit both its own heading and a later one
+(`boot-splash` above "Boot splash wordmark", with "Boot splash" below), since
+its own heading already matches.
+
+The script's own fixtures (`--self-test`, run first by the check) hold one
+case per false result the diff review found: a backtick that hides a pointer,
+a fence closed by the wrong character, duplicate-heading suffixes, a fragment
+cut at a dot, a repeated anchor, and a link in a heading. Each that expects a
+failure also holds a valid pointer, so "no pointers found" cannot satisfy it.
+The script skips itself as a source for the same reason.

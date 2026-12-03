@@ -38,29 +38,6 @@ it. This page is read when somebody follows a pointer.
 
 ## `flake.nix`
 
-<a id="for-the-person-who-has-never-seen-this-repository-"></a>
-### For the person who has never seen this repository and types
-
-```nix
-nixConfig = {
-```
-
-For the person who has never seen this repository and types
-`nix run github:olafkfreund/nixarchy#try` (or #doctor, or #vm): without
-this, nothing tells their nix that this flake's packages and closures
-are already built and cached, and Hyprland alone becomes a compile.
-nixConfig is honoured only from the flake you invoke -- the same rule
-the sops-nix comment below leans on from the other side -- so the
-module's `programs.nixarchy.binaryCaches` cannot reach a bare `nix run`;
-only this can. Nix asks before trusting either entry (or accepts them
-silently for users already trusting the caches), and a "no" costs
-nothing but the download it was offered.
-
-What this does NOT cover, measured rather than assumed: the ISO images
-themselves are not pushed to cachix -- they ship as release assets --
-so `#try` detects that case with a dry-run and falls back to the
-release download instead of leaning on these substituters.
-
 <a id="deliberately-unpinned-unlike-hyprland-sops-nix-and"></a>
 ### Deliberately UNPINNED, unlike hyprland, sops-nix and microvm below, and
 
@@ -1275,18 +1252,18 @@ exactly the thing a person trying nixarchy must not get.
 ```
 
 Two runners per data/microvm-templates.nix entry, both built by
-`lib.mkMicrovm` above from the same template and the same
-modules/microvm/guest.nix -- only `microvm.cpu` differs between
-them.
+`lib.mkMicrovm` above from the same template, `modules/microvm/guest.nix`
+and the disposable work-slot module.
 
-`microvm-<t>` passes nothing extra: `cpu = null` is upstream's own
+`microvm-<t>` uses the upstream QEMU defaults. `cpu = null` is upstream's
 default, which on x86_64-linux means `-enable-kvm -cpu
 host,+x2apic,-sgx` (lib/runners/qemu.nix in the pinned commit --
 `-enable-kvm` is added exactly when `cpu == null`). That is what
 nearly every user runs, and #221 says outright it is not provable
 in CI without nested virtualisation.
 
-`microvm-<t>-tcg` sets `microvm.cpu = "max"`. The same `cpu !=
+`microvm-<t>-tcg` imports `modules/microvm/disposable-tcg.nix`, which
+sets `microvm.cpu = "max"` and the machine options below. The same `cpu !=
 null` branch that changes the `-cpu` argument ALSO removes
 `-enable-kvm` from the same conditional -- one option, both
 effects -- which is what makes this the runner a host with no
@@ -1323,6 +1300,16 @@ machineOpts on the -tcg variant, and every entry is load-bearing:
   - the rest reproduce upstream's x86 defaults (machineOpts
     REPLACES the whole set, so omitting one is turning it off).
     `pcie = "on"` because the 9p shares sit on virtio-pci.
+
+On x86 with the QEMU serial console enabled, the disposable TCG guest
+also adds a systemd drop-in for `dev-ttyS0.device`. It sets
+`JobRunningTimeoutSec=180s`, measured from when the device job starts,
+so the existing serial getty can start when udev announces the device
+late. `checks.microvm-template` reads both packaged runners and compares
+their software, boot artifacts and systemd units around that drop-in.
+`tests/microvm-boot.nix` exercises declared guests over SSH. Those guests
+use their own configuration outside the disposable module, so serial
+login on the packaged runner requires a separate live check.
 
 <a id="the-same-vm-with-room-to-run-a-model"></a>
 ### The same VM with room to run a model
@@ -1408,14 +1395,14 @@ Nothing about the packages differs. Only the order does, and only
 the order has to.
 
 <a id="one-closure-per-template-shared-by-every-vm-a-user"></a>
-### One closure per template, shared by every VM a user ever names from
+### One closure per template and runner variant
 
 ```nix
 lib.mkMicrovm =
 ```
 
-One closure per template, shared by every VM a user ever names from
-it. #221's "the name is never a Nix argument" is exactly what makes
+Every VM using the same template and runner variant shares its closure.
+#221's "the name is never a Nix argument" is exactly what makes
 this possible: `template` and `modules` are the only things this
 function is allowed to vary on, and neither is a per-VM value.
 
@@ -1423,8 +1410,8 @@ function is allowed to vary on, and neither is a per-VM value.
 plus microvm.nix's own options, per that catalogue's bar.
 modules/microvm/guest.nix is what every template gets underneath it,
 imported here rather than by each template file so a template cannot
-forget it. `modules` exists for exactly one caller below: the `-tcg`
-packages, which add `microvm.cpu = "max"` without a second template.
+forget it. Both package variants pass the disposable work-slot module
+through `modules`. The `-tcg` variant also passes the disposable TCG module.
 
 Returns `declaredRunner`, upstream's own name for
 `config.microvm.runner.${config.microvm.hypervisor}` -- a package,
@@ -1449,9 +1436,9 @@ release.yml would have to start splitting it. Failing here says so
 while there is still something to do about it, rather than at the
 next tag.
 
-## nixi
-
 <a id="nixi"></a>
+
+## nixi
 
 The guide that should come with nixarchy: an Omarchy overlay card (since
 nixi 0.10, #709) with a hands-on tour, a manual search grounded in the
@@ -1583,9 +1570,9 @@ hanging (#102); herdr writes always ask, and a voice front end can read and
 open agent sessions (#95); the optional snowflake companion (#94); and two
 races, a settings write and YOLO during a switch to Guide (#103, #106).
 
-## ai-mirror
-
 <a id="ai-mirror"></a>
+
+## ai-mirror
 
 ai-mirror tracks its master on nixi's terms (#1432; 2026-10-28, after
 ai-mirror#81 sat behind a commit pin when it was merged): the input names

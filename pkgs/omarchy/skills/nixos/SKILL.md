@@ -204,9 +204,22 @@ programs.nixarchy.services.microvm = {
   sources again at startup.
 - **Tags** must be letters, digits, `-` or `_`, unique, and not `ro-store`,
   `hostdir` or `work0` to `work3`.
+- **A `mountPoint` is refused** (the share is skipped and logged in the guest)
+  under or above `/nix`, `/mnt/host`, `/mnt/.work`, `/mnt/.share`, `/proc`,
+  `/sys`, `/dev`, `/run` or `/etc`.
 
 For a throwaway VM, or sharing a folder with one, use the `microvm-sandbox`
 skill (`nixarchy vm create --share`), which needs no rebuild.
+For scripted guest commands, use `nixarchy vm wait-ready` and
+`nixarchy vm exec` as described in that skill. Owner-labeled VMs use
+explicit worktree shares for host files.
+For one disposable run, `nixarchy vm run --ssh-agent` and `--gpg-agent`
+grant the guest access to the invoking user's signing agents. See the sandbox skill.
+
+For disposable VM credential imports, declare host provider grants under
+`programs.nixarchy.services.microvm.secretProviders`. Set `opExecutable`
+and per-account `opFields` for 1Password, or `agenixRoots` for caller-readable
+runtime files. See the sandbox skill for the per-VM import and guest shell.
 
 ### Finding the right name
 

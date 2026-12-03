@@ -926,7 +926,7 @@
           system,
           modules ? [ ],
         }:
-        nixpkgs.lib.nixosSystem {
+        inputs.nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = { inherit inputs; };
           modules = [
@@ -1817,6 +1817,7 @@
 
         mkUserIso = mkUserIsoWith inputs;
         mkMicrovm = mkMicrovmWith inputs;
+        mkDevTwin = import ./modules/microvm/dev-twin.nix;
         refusedShare = import ./lib/microvm-refused-shares.nix;
       };
 
@@ -3000,6 +3001,12 @@
                 modules = [ ./modules/microvm/work-slots.nix ];
               }).config;
           };
+
+          microvm-dev-twin =
+            (import ./tests/microvm-dev-twin.nix {
+              inherit inputs stableInputs mkMicrovmSystem;
+              pkgs = pkgsFor.${system};
+            }).check;
 
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix
           # for what that can and cannot prove. Costs about what reference-toplevel

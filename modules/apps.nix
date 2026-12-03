@@ -4261,7 +4261,13 @@ in
               # `nixarchy vm <subcommand>`. Its own file for the same reason as
               # secret.nix below: `checks.microvm-template` (#224) has to run
               # the real command. See pkgs/microvm.nix for what it does and why.
-              (pkgs.callPackage ../pkgs/microvm.nix { inherit (inputs) self; })
+              (pkgs.callPackage ../pkgs/microvm.nix {
+                inherit (inputs) self;
+                runnerRegistry = inputs.self.lib.mkMicrovmRegistry {
+                  inherit (pkgs.stdenv.hostPlatform) system;
+                  selection = cfg.services.microvm.prebuiltRunners;
+                };
+              })
 
               # `nixarchy secret <subcommand>`. Its own file for the same reason
               # as the two above: tests/menu-verbs.nix reads the verbs out of

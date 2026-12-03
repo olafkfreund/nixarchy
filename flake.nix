@@ -929,6 +929,13 @@
 
       mkMicrovmWith = inputs: args: (mkMicrovmSystem inputs args).config.microvm.declaredRunner;
 
+      mkMicrovmRegistryWith =
+        inputs:
+        import ./lib/microvm-runner-registry.nix {
+          inherit inputs ownLock;
+          sourceRoot = ./.;
+        };
+
       mkMicrovmSystem =
         inputs:
         {
@@ -959,6 +966,7 @@
           narHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
           lib = self.lib // {
             mkUserIso = mkUserIsoWith checkInputs;
+            mkMicrovmRegistry = mkMicrovmRegistryWith checkInputs;
           };
           nixosModules = self.nixosModules // {
             nixarchy = import ./modules/nixos.nix checkInputs;
@@ -1827,6 +1835,7 @@
 
         mkUserIso = mkUserIsoWith inputs;
         mkMicrovm = mkMicrovmWith inputs;
+        mkMicrovmRegistry = mkMicrovmRegistryWith inputs;
         refusedShare = import ./lib/microvm-refused-shares.nix;
       };
 

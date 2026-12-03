@@ -2476,6 +2476,43 @@ let
     # modules/services/microvm.nix (leaving the import) makes every case in
     # this group fail at once, because every one of them is a consequence of
     # that single gate rather than of anything they individually configure.
+    microvmPrebuiltSelection = {
+      on =
+        mvRegistryMatches mvSingle [ "kvm" ]
+        && mvRegistryMatches mvBoth [
+          "kvm"
+          "tcg"
+        ];
+      off = (mvLauncher mvOff) ? registryFile || mvLauncher mvPolicyDisabled != null;
+    };
+    microvmPrebuiltInert = {
+      on = mvEffects mvSingle == mvEffects mvOff;
+      off = mvOff.programs.nixarchy.services.microvm.prebuiltRunners != { };
+    };
+    microvmPrebuiltValidation = {
+      on = mvValid { shell = [ ]; };
+      off = mvValid { unknown = [ ]; } || mvValid { shell = [ "other" ]; };
+    };
+    microvmPrebuiltProvenance = {
+      on =
+        let
+          good = mvGraphFixture { };
+        in
+        good.identity == (builtins.head good.entries).identity
+        && (good.identity != null) == !(builtins ? currentSystem);
+      off =
+        let
+          changed = mvGraphFixture { changed = true; };
+        in
+        changed.identity != null
+        || (mvGraphFixture { sourceChanges.dirtyRev = "dirty"; }).identity != null
+        || (mvGraphFixture { subdirectory = true; }).identity != null
+        || (builtins.head changed.entries).identity != null
+        ||
+          builtins.getContext (builtins.toJSON changed.entries)
+          != builtins.getContext (toString mvFixtureRunner);
+    };
+
     microvmSecretProviders = {
       on =
         let
@@ -3434,6 +3471,116 @@ let
   # "false".
   mvOff = configWith { user = "someone"; };
 
+  mvSelected =
+    variants:
+    configWith {
+      user = "someone";
+      services.microvm.prebuiltRunners.shell = variants;
+    };
+  mvSingle = mvSelected [ "kvm" ];
+  mvBoth = mvSelected [
+    "kvm"
+    "tcg"
+  ];
+  mvLauncher =
+    cfg: pkgs.lib.findFirst (p: (p.name or "") == "nixarchy-vm") null cfg.environment.systemPackages;
+  mvRegistryMatches =
+    cfg: variants:
+    let
+      launcher = mvLauncher cfg;
+      file = launcher.registryFile;
+      # checkInputs replaces self.rev and self.narHash; the outputs still belong in the generation.
+      expected = builtins.toJSON {
+        identity = null;
+        entries = map (variant: {
+          inherit variant;
+          template = "shell";
+          identity = null;
+          output =
+            toString
+              inputs.self.packages.${system}."microvm-shell${pkgs.lib.optionalString (variant == "tcg") "-tcg"}";
+        }) variants;
+      };
+    in
+    builtins.intersectAttrs (builtins.getContext launcher.text) (builtins.getContext (toString file))
+    == builtins.getContext (toString file)
+    && file.text == expected
+    && builtins.getContext file.text == builtins.getContext expected;
+  mvEffects = cfg: {
+    inherit (cfg.microvm) vms;
+    inherit (cfg.microvm.host) enable;
+    units = builtins.filter (pkgs.lib.hasPrefix "microvm") (builtins.attrNames cfg.systemd.services);
+    wants = cfg.systemd.targets.microvms.wants or [ ];
+    kvm = builtins.elem "kvm" cfg.users.users.someone.extraGroups;
+  };
+  mvValid =
+    selection:
+    let
+      cfg = configWith { services.microvm.prebuiltRunners = selection; };
+    in
+    (builtins.tryEval (builtins.deepSeq cfg.programs.nixarchy.services.microvm.prebuiltRunners true))
+    .success;
+
+  mvFixtureRunner = pkgs.writeText "fixture-runner" "";
+  mvGraphFixture =
+    {
+      changed ? false,
+      sourceChanges ? { },
+      subdirectory ? false,
+    }:
+    let
+      root = toString ../.;
+      source = {
+        outPath = root;
+        rev = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        narHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+      };
+      leaf = source // {
+        rev = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+      };
+      producer = source // {
+        sourceInfo = source;
+        inputs.dependency = if changed then leaf // { inherit (source) rev; } else leaf;
+      };
+      locked = info: {
+        type = "github";
+        inherit (info) rev narHash;
+      };
+    in
+    import ../lib/microvm-runner-registry.nix
+      {
+        sourceRoot = if subdirectory then root + "/subdir" else root;
+        inputs = {
+          self = source // {
+            sourceInfo = source // sourceChanges;
+            packages.${system}.microvm-shell = mvFixtureRunner;
+          };
+          inherit producer leaf;
+        };
+        ownLock = {
+          version = 7;
+          root = "root";
+          nodes = {
+            root.inputs = {
+              producer = "producer";
+              leaf = "leaf_2";
+            };
+            producer = {
+              locked = locked source;
+              inputs.dependency = [ "leaf" ];
+            };
+            leaf_2 = {
+              locked = locked leaf;
+              flake = false;
+            };
+          };
+        };
+      }
+      {
+        inherit system;
+        selection.shell = [ "kvm" ];
+      };
+
   # mvOn declares two machines rather than one, so the per-machine cases
   # below can prove a passthrough varies with its input instead of merely
   # being present: "sandbox" sets every field explicitly, "plain" leaves
@@ -3450,6 +3597,7 @@ let
   mvPolicyDisabled = configWith {
     enable = false;
     services.microvm.secretProviders = mvProviderPolicy;
+    services.microvm.prebuiltRunners.shell = [ "kvm" ];
   };
   mvOn = configWith {
     user = "someone";
@@ -4157,7 +4305,10 @@ let
   shardHome =
     assert overlaySemantics.homeProof;
     mkShard "home" shardRegions.home [ ];
-  shardMicrovm = mkShard "microvm" shardRegions.microvm microvmProblems;
+  shardMicrovm = (mkShard "microvm" shardRegions.microvm microvmProblems) // {
+    # The isolated pure/impure evaluation reads the same fixture as the shard.
+    registryFixtureIdentity = (mvGraphFixture { }).identity;
+  };
 
   # Names only: no case is evaluated, so this is seconds. Every case must be
   # in exactly one shard, or a shard split silently drops or doubles coverage.

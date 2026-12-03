@@ -42,8 +42,10 @@
   systemd,
   virtiofsd,
   self,
+  runnerRegistry ? { },
 }:
 let
+  registryFile = writeText "nixarchy-vm-registry.json" (builtins.toJSON runnerRegistry);
   templates = import ../data/microvm-templates.nix;
   refusedShares = import ../data/microvm-refused-shares.nix;
 
@@ -99,6 +101,8 @@ writeShellApplication {
   # own nix, already first on PATH, and pinning a second copy here would be
   # a second place for its version to drift from the one everything else on
   # the machine uses.
+  passthru = lib.optionalAttrs (runnerRegistry != { }) { inherit registryFile; };
+  runtimeEnv.NIXARCHY_VM_REGISTRY = if runnerRegistry == { } then "" else toString registryFile;
   text = ''
         stateDir="''${XDG_STATE_HOME:-$HOME/.local/state}/nixarchy/microvm"
         templates=${templateDir}

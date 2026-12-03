@@ -164,6 +164,22 @@ in
       '';
     };
 
+    prebuiltRunners = lib.mkOption {
+      type = lib.types.addCheck (lib.types.attrsOf (
+        lib.types.listOf (
+          lib.types.enum [
+            "kvm"
+            "tcg"
+          ]
+        )
+      )) (selection: lib.all (name: builtins.hasAttr name templates) (builtins.attrNames selection));
+      default = { };
+      example = {
+        shell = [ "kvm" ];
+      };
+      description = "Disposable runner variants to retain in the system generation for each catalogue template.";
+    };
+
     secretProviders = lib.mkOption {
       default = null;
       description = "Host policy for disposable VM imports. List exact references and runtime directories only.";

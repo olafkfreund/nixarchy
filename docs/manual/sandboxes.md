@@ -48,6 +48,14 @@ enable for the disposable half above. What you are turning on by using it is
 whatever templates you pick, one machine at a time, and nothing runs until
 you do.
 
+Hosts that launch a template often can retain a prebuilt runner in their system generation:
+
+```nix
+programs.nixarchy.services.microvm.prebuiltRunners.shell = [ "kvm" ];
+```
+
+Set `"tcg"` for software emulation or list both variants to retain both. This shifts runner realization and storage to the system generation. Both foreground and detached launches use the prebuilt runner when its revision, inputs, template, and accelerator match the request. A missing or mismatched entry uses the usual pinned build. An impure request also uses that build path.
+
 **`Nixarchy ▸ Sandbox` opens the MicroVMs panel**, on by default
 (Super+Alt+V on a new install): disposable VMs from `nixarchy vm` and the
 permanent machines you declare, in one list. Create, run in the background,
@@ -346,10 +354,40 @@ Everything a VM has lives at
 `policy/` (read-only to agent guests at `/mnt/agent-policy`, holding
 `allow-hosts`), and — after the first `run` —
 `current`, a symlink into the store that is also this VM's
-garbage-collection root. `nix build --out-link` is what writes it,
-deliberately never `nix run`, which registers no root at all: a
-`nix-collect-garbage` while a guest is running would take the store it is
-9p-mounted on out from under it.
+garbage-collection root. A regular build writes it with `nix build --out-link`.
+A prebuilt launch roots the matching store path directly before it starts the
+guest. The per-VM root keeps the runner available after a system switch and
+through `stop`, including the store that the guest mounts read-only.
+
+### Measuring startup
+
+Build the benchmark hosts from a published commit that contains this harness. The two hosts use private disk images and identical resources. Their runner closures are seeded so the cold comparison measures an empty fetch and evaluation cache separately from a first-time package download.
+
+```bash
+rev=$(git rev-parse HEAD)
+for arm in off on; do
+  registered=false
+  if [[ $arm == on ]]; then registered=true; fi
+  nix build --out-link "readiness-$arm" --expr "
+    let nixarchy = builtins.getFlake \"github:olafkfreund/nixarchy/$rev\";
+    in (import (nixarchy.outPath + \"/tests/microvm-readiness-host.nix\") {
+      inherit nixarchy;
+      registered = $registered;
+    }).config.system.build.vm"
+done
+NIX_DISK_IMAGE="$PWD/readiness-off-cold.qcow2" ./readiness-off/bin/run-microvm-readiness-vm
+```
+
+Inside the benchmark host, run the sample for each template, with registration off and on and with cold and warm lookup caches. Use a fresh disk for each cold observation. Prime each warm arm once and then launch fresh VMs from its populated lookup caches. Use separate transcript files for the CLI and `strace` output.
+
+```bash
+strace -f -e trace=execve -o shell-off-cold.exec \
+  microvm-readiness sample --template shell --arm off --cache cold
+```
+
+The result includes both time to the verified serial response and time to select and root the runner. The lookup interval includes one Python timer startup. For Hyprland the guest must capture a live frame before it returns the response. Compare the same runner path across each pair. The first pass is eight launches. Repeat a pair to investigate an error or quantify a timing claim with its spread. Record first-time realization and generation storage separately.
+
+For the GC check, boot a private host with `registered = false` and `seed = false` so the read-only seed has no benchmark runner. Realize and switch to the registered generation inside that host. Launch an ordinary shell VM, switch back to the unregistered generation, and remove the old generation and temporary build roots inside the benchmark host. Verify the guest can still answer its serial console and stop after collection. Remove that VM and collect again to check that the root was released.
 
 ### Upgrading from before #1076
 

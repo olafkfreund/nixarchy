@@ -25,6 +25,9 @@ for tool in dtach python3 jq flock gpg gpgconf ssh-agent ssh-add ssh-keygen syst
     command -v "$tool" >/dev/null || { echo "missing $tool"; exit 2; }
 done
 
+# systemctl and systemd-run use this manager socket before the session bus.
+manager_socket=/run/user/$(id -u)/systemd/private
+[[ -S $manager_socket ]] || { echo "missing user systemd manager socket" >&2; exit 2; }
 root=$(mktemp -d /mnt/data/vmtest/af.XXXXXX)
 unset SSH_AGENT_PID SSH_AUTH_SOCK GPG_AGENT_INFO NIXPKGS_ALLOW_UNFREE
 export HOME="$root/h" XDG_RUNTIME_DIR="$root/r" XDG_STATE_HOME="$root/s"
@@ -32,6 +35,8 @@ export XDG_CONFIG_HOME="$root/c" XDG_DATA_HOME="$root/d" XDG_CACHE_HOME="$root/k
 export GNUPGHOME="$root/g" TMPDIR="$root/t" NIXARCHY_VM_DETACH_TIMEOUT=1200
 mkdir -m700 "$HOME" "$XDG_RUNTIME_DIR" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
     "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$GNUPGHOME" "$TMPDIR" "$root/bin"
+mkdir -m700 "$XDG_RUNTIME_DIR/systemd"
+ln -s "$manager_socket" "$XDG_RUNTIME_DIR/systemd/private"
 state=$XDG_STATE_HOME/nixarchy/microvm
 a=af${root##*.}a
 b=af${root##*.}b
@@ -77,6 +82,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
+phase="user systemd manager"
 systemctl --user show -p Version
 
 # Substitute only the build/out-link boundary. Exercise the ordinary selector
@@ -92,6 +98,7 @@ ln -sfnT "$runner" "$4"
 EOF
 chmod 700 "$root/bin/nix"
 export PATH="$root/bin:$PATH"
+phase="synthetic signing setup"
 eval "$(ssh-agent -s -a "$root/ssh")"
 ssh-keygen -q -t ed25519 -N '' -f "$root/key"
 ssh-add "$root/key"
@@ -214,14 +221,16 @@ for proc in Path("/proc").glob("[0-9]*"):
         if (proc / "cwd").readlink() != vm:
             continue
         args = (proc / "cmdline").read_bytes()
+        executable = (proc / "exe").readlink().name
     except (FileNotFoundError, PermissionError, ProcessLookupError):
         continue
     clean(args)
     pids.append(proc.name)
-    if b"qemu-system-" in args.split(b"\0")[0]:
+    # The MicroVM runner deliberately replaces QEMU's argv[0].
+    if executable.lstrip(".").startswith("qemu-system-"):
         devices.extend(x for x in args.split(b"\0") if x.startswith(b"vhost-vsock-"))
 cid = (vm / "vsock-cid").read_bytes().strip()
-assert devices == [b"vhost-vsock-pci,guest-cid=" + cid]
+assert devices == [b"vhost-vsock-pci,guest-cid=" + cid], "expected exactly one device with the VM CID"
 (vm / "test-pids").write_text("\n".join(pids))
 PY
 }

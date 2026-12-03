@@ -106,6 +106,13 @@ let
   incompleteRunnerVm = registryVm registryIdentity registryIdentity (
     pkgs.writeShellScriptBin "microvm-run" "exit 1"
   );
+  singleVariantVm =
+    variant:
+    registeredVm.override (args: {
+      runnerRegistry = args.runnerRegistry // {
+        entries = builtins.filter (entry: entry.variant == variant) args.runnerRegistry.entries;
+      };
+    });
 
   permanentHost =
     user: machines:
@@ -900,6 +907,10 @@ pkgs.runCommand "nixarchy-microvm-template"
     set -euo pipefail
     printf '%s\n' "$@" >> "$REGISTRY_BUILD_LOG"
     [[ ''${REGISTRY_ALLOW_BUILD:-} == 1 && $1 == build ]] || exit 91
+    case "''${REGISTRY_BUILD_MODE:-}" in
+      fallback) [[ $2 == */main\#* ]] || exit 92 ;;
+      fail) exit 93 ;;
+    esac
     while [[ $1 != --out-link ]]; do shift; done
     ln -sfnT -- "$REGISTRY_STALE" "$2"
     BUILD
@@ -942,6 +953,9 @@ pkgs.runCommand "nixarchy-microvm-template"
           ${wrongPinVm}/bin/nixarchy-vm ${incompleteRunnerVm}/bin/nixarchy-vm; do
         REGISTRY_ALLOW_BUILD=1 "$miss" run registered
       done
+      wrong_variant=${singleVariantVm "kvm"}/bin/nixarchy-vm
+      if [[ -w /dev/kvm ]]; then wrong_variant=${singleVariantVm "tcg"}/bin/nixarchy-vm; fi
+      REGISTRY_ALLOW_BUILD=1 "$wrong_variant" run registered
       for unfree in 0 1; do
         NIXPKGS_ALLOW_UNFREE=$unfree REGISTRY_ALLOW_BUILD=1 "$cli" run registered
       done
@@ -951,6 +965,18 @@ pkgs.runCommand "nixarchy-microvm-template"
       grep -Eq '#microvm-python(-tcg)?$' "$REGISTRY_BUILD_LOG"
       read -r started finished route < "$NIXARCHY_VM_TIMING_FILE"
       [[ $route == build && $started -lt $finished ]]
+
+      rm -f "$dir/stale.marker" "$REGISTRY_BUILD_LOG" "$NIXARCHY_VM_TIMING_FILE"
+      REGISTRY_ALLOW_BUILD=1 REGISTRY_BUILD_MODE=fallback "$cli" run registered > registry-fallback.log 2>&1
+      grep -qi 'falling back' registry-fallback.log
+      [[ -f $dir/stale.marker ]]
+      mapfile -t build_refs < <(grep '^github:' "$REGISTRY_BUILD_LOG")
+      [[ ''${#build_refs[@]} == 2 && ''${build_refs[0]} == */${registryRev}\#* && ''${build_refs[1]} == */main\#* ]]
+      read -r started finished route < "$NIXARCHY_VM_TIMING_FILE"
+      [[ $route == build && $started -lt $finished ]]
+      rm -f "$dir/stale.marker" "$NIXARCHY_VM_TIMING_FILE"
+      if REGISTRY_ALLOW_BUILD=1 REGISTRY_BUILD_MODE=fail "$cli" run registered > registry-fallback.log 2>&1; then exit 1; fi
+      [[ ! -e $dir/stale.marker && ! -e $NIXARCHY_VM_TIMING_FILE ]]
 
       systemd-run() {
         while [ "$1" != -- ]; do shift; done

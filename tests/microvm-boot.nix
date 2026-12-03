@@ -241,6 +241,39 @@ pkgs.testers.runNixOSTest {
     # should fail in five minutes rather than fifteen.
     machine.wait_for_unit("microvm@sandbox.service", timeout=300)
 
+    state = "/srv/twin-state/nixarchy/microvm"
+    # Hosts that expose nested KVM still exercise the disposable TCG path.
+    machine.succeed("if test -e /dev/kvm; then chmod 0600 /dev/kvm; fi")
+    machine.fail("runuser -u owner -- test -w /dev/kvm")
+    env = ("env HOME=/home/owner XDG_STATE_HOME=/srv/twin-state XDG_CACHE_HOME=/srv/twin-state/cache "
+           "SSH_AUTH_SOCK=/home/owner/.ssh/agent GNUPGHOME=/home/owner/.gnupg NIX_REMOTE=daemon "
+           "PATH=/run/wrappers/bin:/run/current-system/sw/bin")
+    cli = f"runuser -u owner -- {env} nixarchy vm"
+
+    def owns_current(current, runner_path):
+        # An indirect root has two links: the daemon registry owns current,
+        # and current owns the runner. A second root for the runner is irrelevant.
+        roots = machine.succeed("nix-store --query --roots " + shlex.quote(runner_path)).splitlines()
+        return f"{current} -> {runner_path}" in roots
+
+    # No host generation references this synthetic runner.
+    machine.succeed(
+        "mkdir -p /run/probe-runner/bin && "
+        "printf '%s\\n' '#!${pkgs.bash}/bin/bash' 'exit 0' > /run/probe-runner/bin/microvm-run && "
+        "chmod 0755 /run/probe-runner/bin/microvm-run"
+    )
+    probe_runner = machine.succeed("nix-store --add /run/probe-runner").strip()
+    machine.succeed(f"${pkgs.jq}/bin/jq --arg r {probe_runner} '. + {{probe: {{tcg: $r}}}}' /etc/nixarchy/microvm-profiles.json > /run/probe-registry")
+    probe_cli = ("systemd-run --pipe --wait --quiet -p User=owner "
+                 "-p BindReadOnlyPaths=/run/probe-registry:/etc/nixarchy/microvm-profiles.json "
+                 + env + " nixarchy vm")
+    machine.succeed(f"{probe_cli} create probe --template probe")
+    current = f"{state}/probe/current"
+    machine.succeed(f"runuser -u owner -- ln -s {probe_runner} {current}")
+    assert not owns_current(current, probe_runner), "plain symlink unexpectedly registered"
+    machine.succeed(f"rm {current} && {probe_cli} run probe")
+    assert owns_current(current, probe_runner), f"daemon did not register {current}"
+
     # A TCG guest boots in minutes, not seconds. sshd is one of the last
     # things multi-user brings up, so this wait covers the whole guest boot.
     machine.succeed("install -m 600 ${keys.snakeOilEd25519PrivateKey} /root/snakeoil")
@@ -430,35 +463,6 @@ pkgs.testers.runNixOSTest {
     )
     machine.fail("systemctl is-active --quiet microvm-virtiofsd@sandbox.service")
     machine.succeed("systemctl stop microvm-virtiofsd@sandbox.service")
-
-    state = "/srv/twin-state/nixarchy/microvm"
-    # Hosts that expose nested KVM still exercise the disposable TCG path.
-    machine.succeed("if test -e /dev/kvm; then chmod 0600 /dev/kvm; fi")
-    machine.fail("runuser -u owner -- test -w /dev/kvm")
-    env = ("env HOME=/home/owner XDG_STATE_HOME=/srv/twin-state XDG_CACHE_HOME=/srv/twin-state/cache "
-           "SSH_AUTH_SOCK=/home/owner/.ssh/agent GNUPGHOME=/home/owner/.gnupg NIX_REMOTE=daemon "
-           "PATH=/run/wrappers/bin:/run/current-system/sw/bin")
-    cli = f"runuser -u owner -- {env} nixarchy vm"
-
-    def owns_current(current, runner_path):
-        # An indirect root has two links: the daemon registry owns current,
-        # and current owns the runner. A second root for the runner is irrelevant.
-        roots = machine.succeed("nix-store --query --roots " + shlex.quote(runner_path)).splitlines()
-        return f"{current} -> {runner_path}" in roots
-
-    # No host generation references this synthetic runner.
-    machine.succeed("mkdir -p /run/probe-runner/bin && ln -s ${pkgs.coreutils}/bin/true /run/probe-runner/bin/microvm-run")
-    probe_runner = machine.succeed("nix-store --add /run/probe-runner").strip()
-    machine.succeed(f"${pkgs.jq}/bin/jq --arg r {probe_runner} '. + {{probe: {{tcg: $r}}}}' /etc/nixarchy/microvm-profiles.json > /run/probe-registry")
-    probe_cli = ("systemd-run --pipe --wait --quiet -p User=owner "
-                 "-p BindReadOnlyPaths=/run/probe-registry:/etc/nixarchy/microvm-profiles.json "
-                 + env + " nixarchy vm")
-    machine.succeed(f"{probe_cli} create probe --template probe")
-    current = f"{state}/probe/current"
-    machine.succeed(f"runuser -u owner -- ln -s {probe_runner} {current}")
-    assert not owns_current(current, probe_runner), "plain symlink unexpectedly registered"
-    machine.succeed(f"rm {current} && {probe_cli} run probe")
-    assert owns_current(current, probe_runner), f"daemon did not register {current}"
 
     for name in ["included", "twin", "project-twin"]:
         shared = name == "project-twin"

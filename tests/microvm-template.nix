@@ -993,6 +993,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     expect_name_error create -- -legacy
     expect_name_error run -- -legacy
     expect_name_error run --detach -- -legacy
+    expect_name_error run --gpg-agent --detach --ssh-agent -- -legacy
     expect_name_error run --prebuilt -- -legacy
     expect_name_error console -- -legacy
     expect_name_error set-template -- -legacy persistent
@@ -1307,6 +1308,11 @@ pkgs.runCommand "nixarchy-microvm-template"
     documented_tokens = set(re.split(token_separator, examples))
 
     errors = []
+    for flag in ("--ssh-agent", "--gpg-agent"):
+        if not re.search(r"nixarchy vm run [^\n]*" + flag + r"(?=\s|$)", examples):
+            errors.append(f"microvm-sandbox is missing a run example with {flag}")
+        if flag not in subprocess.check_output([vm, "run", "--help"], text=True).split("<name>")[0]:
+            errors.append(f"run --help is missing {flag}")
     for command in commands:
         if command not in documented_commands:
             errors.append(f"microvm-sandbox is missing a code example for 'nixarchy vm {command}'")

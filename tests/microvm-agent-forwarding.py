@@ -1,12 +1,19 @@
 """Exercise both sides of forwarding with private synthetic sockets."""
 
 import asyncio
+import fcntl
 import importlib.util
+import inspect
 import json
 import os
+import re
 import secrets
 import sys
 import socket
+import signal
+import subprocess
+import shutil
+import time
 import tempfile
 import unittest
 from contextlib import asynccontextmanager
@@ -17,6 +24,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 path = Path(__file__).resolve().parents[1] / "pkgs/microvm-agent-forwarding.py"
 if sys.argv[1:2] == ["--helper"]:
     path = Path(sys.argv[2])
+    del sys.argv[1:3]
+cli = None
+if sys.argv[1:2] == ["--vm"]:
+    cli = Path(sys.argv[2]).resolve()
     del sys.argv[1:3]
 spec = importlib.util.spec_from_file_location("forwarding", path)
 helper = importlib.util.module_from_spec(spec)
@@ -390,6 +401,186 @@ class GuestTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_both(self):
         await self.check_lanes(["ssh", "gpg"])
+
+
+def fixture_host(namespace):
+    # Substitute only the kernel transport, the guest capability probe, and the
+    # user manager. Descriptor passing still crosses an exec with close_fds.
+    class Listener(socket.socket):
+        def accept(self):
+            client, _ = super().accept()
+            return client, (31, 0)
+
+    def bind():
+        sock = Listener(socket.AF_INET)
+        sock.bind(("127.0.0.1", 0))
+        sock.listen()
+        sock.setblocking(False)
+        return sock, sock.getsockname()[1]
+
+    original_run = subprocess.run
+    original_output = subprocess.check_output
+
+    def run(argv, **kwargs):
+        if argv[0] == "systemd-run":
+            if Path("sender-failure").exists():
+                raise subprocess.CalledProcessError(1, argv)
+            index = argv.index("-z") + 1
+            subprocess.Popen(argv[index:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=open("unit.log", "ab"), start_new_session=True,
+                             env={**os.environ, "SSH_AUTH_SOCK": "/missing-after-handoff"})
+            return
+        return original_run(argv, **kwargs)
+
+    def output(argv, **kwargs):
+        if argv[0] == "systemctl":
+            if Path("receiver-failure").exists():
+                return b"/wrong-unit"
+            return next(line[3:] for line in Path("/proc/self/cgroup").read_bytes().splitlines()
+                        if line.startswith(b"0::"))
+        if os.path.basename(argv[0]) == "gpgconf":
+            return os.fsencode(Path(os.environ["HOME"], "gpg.sock")) + b"\n"
+        return original_output(argv, **kwargs)
+
+    namespace["probe_runner"] = lambda launch: 31
+    namespace["bind_listener"] = bind
+    subprocess.run = run
+    subprocess.check_output = output
+
+
+def fixture_guest():
+    record = json.loads(Path(os.environ["NIXARCHY_VM_LAUNCH_DIR"], "forwarding.json").read_bytes())
+    for lane, port in record["ports"].items():
+        if lane == "gpg" and Path("partial").exists():
+            continue
+        with socket.create_connection(("127.0.0.1", port)) as sock:
+            sock.sendall(f"NXREADY1 {lane} {record['secret']}\n".encode())
+    Path("booted").touch()
+    while not Path("exit").exists():
+        time.sleep(.02)
+
+
+@unittest.skipUnless(cli, "requires rendered nixarchy-vm")
+class LifecycleTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.root = root
+        self.vm = root / "vm"
+        helper_copy = root / "forward.py"
+        # Keep the fixture outside the shipped helper and its interface.
+        hook = 'if __name__ == "__main__" and sys.argv[1:] != ["guest"]:'
+        setup = inspect.getsource(fixture_host) + "\nfixture_host(globals())\n"
+        source = path.read_text()
+        self.assertIn(hook, source)
+        helper_copy.write_text(source.replace(hook, setup + hook))
+        script = cli.read_text()
+        self.assertIn(str(path), script)
+        self.vm.write_text(script.replace(str(path), str(helper_copy)))
+        self.vm.chmod(0o700)
+        self.dir = root / "state/nixarchy/microvm/sample"
+        self.dir.mkdir(parents=True)
+        (self.dir / "template").write_text("shell\n")
+        binaries = root / "runner/bin"
+        binaries.mkdir(parents=True)
+        self.runner = binaries / "microvm-run"
+        self.runner.write_text(f"#!{sys.executable}\nimport json, os, socket, time\nfrom pathlib import Path\n"
+                               + inspect.getsource(fixture_guest) + "\nfixture_guest()\n")
+        self.runner.chmod(0o700)
+        shell = shutil.which("bash")
+        power = binaries / "microvm-shutdown"
+        power.write_text(f"#!{shell}\ntouch stopping\n")
+        power.chmod(0o700)
+        nix = root / "nix"
+        nix.write_text(f'#!{shell}\nln -sfn "$HOME/runner" "${{@: -1}}"\n')
+        nix.chmod(0o700)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("BASH_FUNC_")}
+        self.env.update(HOME=str(root), XDG_STATE_HOME=str(root / "state"), XDG_RUNTIME_DIR=str(root),
+                        SSH_AUTH_SOCK=str(root / "ssh.sock"), PATH=str(root) + ":" + os.environ["PATH"],
+                        NIXARCHY_VM_DETACH_TIMEOUT="4")
+        # Use synthetic endpoints without operator credentials.
+        for lane in ("ssh", "gpg"):
+            sock = self.enterContext(socket.socket(socket.AF_UNIX))
+            sock.bind(str(root / f"{lane}.sock"))
+            sock.listen()
+        self.addCleanup((self.dir / "exit").touch)
+
+    def call(self, *args, check=True):
+        return subprocess.run([self.vm, *args], env=self.env, capture_output=True, text=True,
+                              timeout=10, check=check)
+
+    def listing(self):
+        return json.loads(self.call("list", "--json").stdout)[0]
+
+    def await_state(self, predicate):
+        end = time.monotonic() + 5
+        while not predicate():
+            self.assertLess(time.monotonic(), end, "timed out waiting for fixture")
+            time.sleep(.02)
+
+    def assert_clean(self):
+        self.await_state(lambda: not self.listing()["running"])
+        self.assertEqual(self.listing()["forwarding"], [])
+        self.assertFalse(list(self.dir.glob(".launch-*")))
+        self.assertFalse(list(self.root.glob("nxaf-*")))
+        with (self.dir / ".lock").open() as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_detach_and_revoke(self):
+        self.call("run", "--gpg-agent", "--detach", "--ssh-agent", "--", "sample")
+        self.assertEqual(self.listing()["forwarding"], ["ssh", "gpg"])
+        self.assertIn("forwarding=ssh,gpg", self.call("list").stdout)
+        record = json.loads(next(self.dir.glob(".launch-*/forwarding.json")).read_bytes())
+        # Prove this is still the invoker's descriptor in the detached unit.
+        with socket.create_connection(("127.0.0.1", record["ports"]["ssh"]), timeout=2) as client:
+            client.sendall(helper.auth_frame("ssh", record["secret"]))
+            self.call("stop", "sample")
+            self.assertEqual(client.recv(1), b"")
+        self.await_state(lambda: (self.dir / "stopping").exists())
+        row = self.listing()
+        self.assertTrue(row["running"])
+        self.assertEqual(row["forwarding"], [])
+        (self.dir / "exit").touch()
+        self.assert_clean()
+        (self.dir / ".launch-stale").mkdir()
+        self.assertEqual(self.listing()["forwarding"], [])
+
+    def test_handoff_failures_and_exec_failure(self):
+        for marker in ("sender-failure", "receiver-failure"):
+            with self.subTest(marker=marker):
+                (self.dir / marker).touch()
+                self.assertNotEqual(self.call("run", "--detach", "--ssh-agent", "sample", check=False).returncode, 0)
+                self.assert_clean()
+                (self.dir / marker).unlink()
+        self.runner.unlink()
+        self.assertNotEqual(self.call("run", "--ssh-agent", "sample", check=False).returncode, 0)
+        self.assert_clean()
+
+    def test_pending_launch(self):
+        (self.dir / "partial").touch()
+        for action in ("stop", "interrupt", "exit", "timeout"):
+            with self.subTest(action=action):
+                env = {**self.env, "NIXARCHY_VM_DETACH_TIMEOUT": "1" if action == "timeout" else "8"}
+                proc = subprocess.Popen([self.vm, "run", "--ssh-agent", "--gpg-agent", "sample"],
+                                        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                try:
+                    self.await_state(lambda: (self.dir / "booted").exists())
+                    self.assertEqual(self.listing()["forwarding"], [])
+                    if action == "stop":
+                        self.assertNotEqual(self.call("run", "--detach", "sample", check=False).returncode, 0)
+                        self.call("stop", "sample")
+                    elif action == "interrupt":
+                        proc.send_signal(signal.SIGTERM)
+                    elif action == "exit":
+                        (self.dir / "exit").touch()
+                    self.assertNotEqual(proc.wait(6), 0)
+                finally:
+                    (self.dir / "exit").touch()
+                    proc.wait(6)
+                self.assert_clean()
+                (self.dir / "booted").unlink()
+                (self.dir / "exit").unlink()
 
 
 if __name__ == "__main__":

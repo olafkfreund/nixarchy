@@ -298,6 +298,21 @@ than on a distribution where it is not reversible.
 
 ## Getting back in, stopping, destroying
 
+To let the guest sign with your host agents for one run, use
+`nixarchy vm run --ssh-agent --gpg-agent shell-1`. Either flag works alone
+or with `--detach`. SSH uses the invoking shell's `SSH_AUTH_SOCK`. GPG uses
+the invoking user's agent extra socket. The guest needs no private key files.
+
+Any process with access to the guest socket, including guest root, can ask
+the agent to sign. Leaving a detached console keeps that access open.
+`nixarchy vm stop shell-1` revokes it before guest shutdown. Signatures
+already issued stay valid. Agent templates still allow only HTTPS egress,
+so SSH Git remotes remain blocked.
+
+`nixarchy vm list` names the active agents. In `list --json`, each VM has
+a `forwarding` array in SSH then GPG order, for example `["ssh","gpg"]`.
+The array is empty during startup and after revocation.
+
 ```sh
 nixarchy vm list                  # what you have, and which are running
 nixarchy vm run shell-1           # attach again — Ctrl-A X leaves the

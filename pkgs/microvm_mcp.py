@@ -2,10 +2,14 @@
 
 import argparse
 import base64
+import hashlib
 import json
+import mimetypes
 import os
 import re
 import subprocess
+from pathlib import Path
+from urllib.parse import quote
 import sys
 import tempfile
 import traceback
@@ -167,11 +171,95 @@ class VmTools:
                 "isError": failed}
 
 
+SKILL_BASE = "skill://nixarchy/microvm-sandbox/"
+SKILL_URI = SKILL_BASE + "SKILL.md"
+
+
+class Guide:
+    """Snapshot a host-supplied immutable skill directory. Wire URIs are only dictionary keys."""
+
+    def __init__(self, root):
+        import yaml
+
+        root = Path(root)
+        if not root.is_dir() or root.is_symlink():
+            raise ValueError("Expected a skill directory")
+        self.contents = {}
+        self.resources = []
+        manifest = []
+        # Path.walk does not traverse directory symlinks. Propagate scan failures
+        # so an unreadable subtree cannot produce a partial manifest.
+        def scan_error(exc):
+            raise exc
+
+        for directory, directories, files in root.walk(on_error=scan_error):
+            directories.sort()
+            for filename in sorted(files):
+                path = directory / filename
+                if path.is_symlink():
+                    continue
+                if not path.is_file():
+                    raise ValueError(f"Unexpected skill directory entry: {path}")
+                name = path.relative_to(root).as_posix()
+                uri = SKILL_BASE + quote(name)
+                data = path.read_bytes()
+                media = "text/markdown" if path.suffix == ".md" else mimetypes.guess_type(name)[0]
+                text = None
+                if media is None or media.startswith("text/") or media in ("application/json", "application/xml"):
+                    try:
+                        text = data.decode("utf-8")
+                    except UnicodeDecodeError:
+                        pass
+                if text is not None and "\0" not in text:
+                    content = {"text": text}
+                    media = media or "text/plain"
+                else:
+                    content = {"blob": base64.b64encode(data).decode("ascii")}
+                    media = media or "application/octet-stream"
+                self.contents[uri] = {"uri": uri, "mimeType": media, **content}
+                self.resources.append({"uri": uri, "name": name, "size": len(data), "mimeType": media})
+                manifest.append({"uri": uri, "digest": "sha256:" + hashlib.sha256(data).hexdigest(), "size": len(data)})
+
+        guide = self.contents.get(SKILL_URI, {}).get("text", "")
+        header = re.match(r"\A---\r?\n(.*?)^---(?:\r?\n|\Z)", guide, re.MULTILINE | re.DOTALL)
+        if not header:
+            raise ValueError("Missing SKILL.md frontmatter")
+        fields = yaml.safe_load(header[1])
+        if (not isinstance(fields, dict) or fields.get("name") != "microvm-sandbox"
+                or not isinstance(fields.get("description"), str)):
+            raise ValueError("Invalid sandbox skill frontmatter")
+        if json.loads(json.dumps(fields, allow_nan=False)) != fields:
+            raise ValueError("Skill frontmatter must be a JSON object")
+        self.entry = {"uri": SKILL_URI, "frontmatter": fields, "resources": manifest}
+        for resource in self.resources:
+            if resource["uri"] == SKILL_URI:
+                resource.update(name=fields["name"], description=fields["description"])
+
+    def request(self, method, params):
+        if method in ("skills/list", "resources/list", "resources/templates/list"):
+            if "cursor" in params and not isinstance(params["cursor"], str):
+                raise RpcError(INVALID_PARAMS, "Invalid cursor")
+            if method == "skills/list":
+                return {"skills": [self.entry]}
+            if method == "resources/list":
+                return {"resources": self.resources}
+            return {"resourceTemplates": []}
+        uri = params.get("uri")
+        if method == "skills/get" and uri == SKILL_URI:
+            return {"skill": self.entry}
+        if method == "resources/read" and isinstance(uri, str) and uri in self.contents:
+            return {"contents": [self.contents[uri]]}
+        if method in ("skills/get", "resources/read"):
+            raise RpcError(INVALID_PARAMS, "Unknown URI")
+        raise RpcError(METHOD_NOT_FOUND, "Method not found")
+
+
 class Connection:
     """One stdio session. `legacy` is per connection, never shared with a fresh one."""
 
-    def __init__(self, tools=None):
+    def __init__(self, tools=None, guide_root=None):
         self.tools = tools
+        self.guide = Guide(guide_root) if guide_root is not None else None
         self.legacy = False
 
     def handle(self, msg):
@@ -213,14 +301,19 @@ class Connection:
         if method == "ping":
             return metadata
         if method == "server/discover":
+            if self.guide:
+                capabilities.update(resources={}, extensions={META + "skills": {}})
             return {
                 "resultType": "complete",
                 "supportedVersions": SUPPORTED,
-                "capabilities": capabilities,  # advertise as handlers land
+                "capabilities": capabilities,
                 **metadata,
                 "ttlMs": 0,
                 "cacheScope": "private",
             }
+        if self.guide:
+            return {**self.guide.request(method, params), **metadata,
+                    "resultType": "complete", "ttlMs": 300000, "cacheScope": "public"}
         raise RpcError(METHOD_NOT_FOUND, "Method not found")
 
 
@@ -250,9 +343,9 @@ def error(rid, e):
     return {"jsonrpc": "2.0", "id": rid, "error": body}
 
 
-def serve(stdin, stdout, tools=None):
+def serve(stdin, stdout, tools=None, guide_root=None):
     """stdin/stdout are binary streams. Returns when stdin closes."""
-    conn = Connection(tools)
+    conn = Connection(tools, guide_root)
     for line in stdin:
         try:
             msg = json.loads(line.decode("utf-8"), parse_constant=reject_constant)
@@ -273,6 +366,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--cli")
     parser.add_argument("--owner-file")
+    parser.add_argument("--guide-root", type=Path)
     args = parser.parse_args()
     if bool(args.cli) != bool(args.owner_file):
         parser.error("--cli and --owner-file must be supplied together")
@@ -280,7 +374,7 @@ def main():
         tools = VmTools(args.cli, args.owner_file) if args.cli else None
     except (ValueError, OSError, subprocess.CalledProcessError):
         parser.exit(1, "Invalid VM launcher configuration\n")
-    return serve(sys.stdin.buffer, sys.stdout.buffer, tools)
+    return serve(sys.stdin.buffer, sys.stdout.buffer, tools, args.guide_root)
 
 
 if __name__ == "__main__":

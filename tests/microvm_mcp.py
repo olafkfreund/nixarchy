@@ -1,4 +1,4 @@
-"""Stdio negotiation and VM tool tests for pkgs/microvm_mcp.py.
+"""Stdio negotiation VM tool and packaged guide tests for pkgs/microvm_mcp.py.
 
 Run: python3 -I tests/microvm_mcp.py
 MICROVM_MCP_SERVER=<path> tests another copy of the server (used for break proofs).
@@ -7,6 +7,9 @@ MICROVM_MCP_REAL_CLI=<built nixarchy-vm> also exercises the real private lifecyc
 
 import base64
 import fcntl
+import hashlib
+import importlib.util
+import io
 import json
 import os
 import re
@@ -18,10 +21,19 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from urllib.parse import quote
 
 SERVER = os.environ.get("MICROVM_MCP_SERVER") or str(Path(__file__).resolve().parent.parent / "pkgs" / "microvm_mcp.py")
 M = "io.modelcontextprotocol/"
 META = {M + "protocolVersion": "2026-07-28", M + "clientInfo": {"name": "t", "version": "1"}, M + "clientCapabilities": {}}
+
+
+def load_server():
+    spec = importlib.util.spec_from_file_location("microvm_mcp_under_test", SERVER)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def req(i, method, params=None):
@@ -126,14 +138,110 @@ class Negotiation(unittest.TestCase):
 
     def test_legacy_state_is_per_connection(self):
         # In-process: two connections in one interpreter, so shared state can actually leak.
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("microvm_mcp_under_test", SERVER)
-        assert spec and spec.loader
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        mod = load_server()
         a, b = mod.Connection(), mod.Connection()
         self.assertIn("result", a.handle(req(1, "initialize", {"protocolVersion": "2025-11-25"})))
         self.assertEqual(b.handle(req(1, "server/discover"))["error"]["code"], -32602)
+
+
+class Skills(unittest.TestCase):
+    base = "skill://nixarchy/microvm-sandbox/"
+    guide_uri = base + "SKILL.md"
+
+    def exchange(self, root, *messages):
+        wire = io.BytesIO(b"".join(json.dumps(m).encode() + b"\n" for m in messages))
+        output = io.BytesIO()
+        load_server().serve(wire, output, guide_root=root)
+        responses = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual([r["id"] for r in responses], [m["id"] for m in messages])
+        return responses
+
+    def verify_guide(self, root, files):
+        import yaml
+
+        expected = {self.base + quote(name): (root / name).read_bytes() for name in files}
+        methods = [("skills/get", {"uri": self.guide_uri}), ("skills/list", {"cursor": "opaque"}),
+                   ("resources/list", {})] + [("resources/read", {"uri": uri}) for uri in expected]
+        replies = self.exchange(root, *(req(i, m, {"_meta": META, **params})
+                                        for i, (m, params) in enumerate(methods)))
+        results = [reply["result"] for reply in replies]
+        for result in results:
+            self.assertEqual((result["resultType"], result["ttlMs"], result["cacheScope"]),
+                             ("complete", 300000, "public"))
+            self.assertNotIn("nextCursor", result)
+        entry = results[0]["skill"]
+        self.assertEqual(results[1]["skills"], [entry])
+        self.assertEqual(entry["uri"], self.guide_uri)
+        lines = expected[self.guide_uri].decode().splitlines()
+        self.assertEqual(entry["frontmatter"], yaml.safe_load("\n".join(lines[1:lines.index("---", 1)])))
+        self.assertCountEqual(entry["resources"], [
+            {"uri": uri, "size": len(raw), "digest": "sha256:" + hashlib.sha256(raw).hexdigest()}
+            for uri, raw in expected.items()
+        ])
+        self.assertCountEqual([r["uri"] for r in results[2]["resources"]], expected)
+        media = {r["uri"]: r["mimeType"] for r in results[2]["resources"]}
+        self.assertEqual(media[self.guide_uri], "text/markdown")
+        for (uri, raw), result in zip(expected.items(), results[3:], strict=True):
+            content, = result["contents"]
+            self.assertEqual((content["uri"], content["mimeType"]), (uri, media[uri]))
+            if uri.endswith(".bin"):
+                self.assertIn("blob", content)
+            if media[uri].startswith("text/"):
+                self.assertIn("text", content)
+            body = (content["text"].encode() if "text" in content
+                    else base64.b64decode(content["blob"], validate=True))
+            self.assertEqual(body, raw, uri)
+
+    def test_landed_guide(self):
+        root = Path(__file__).resolve().parents[1] / "pkgs/omarchy/skills/microvm-sandbox"
+        files = [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and not p.is_symlink()]
+        self.assertEqual(files, ["SKILL.md"])  # #2037 acceptance baseline
+        self.verify_guide(root, files)
+
+    def test_unsafe_yaml_and_symlinked_entrypoint_are_rejected(self):
+        import yaml
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "guide"
+            root.mkdir()
+            guide = root / "SKILL.md"
+            guide.write_text("---\nname: microvm-sandbox\ndescription: !!python/tuple [x]\n---\n")
+            with self.assertRaises(yaml.constructor.ConstructorError):
+                self.exchange(root, discover())
+            guide.unlink()
+            external = Path(tmp) / "external"
+            external.write_text("---\nname: microvm-sandbox\ndescription: outside\n---\n")
+            guide.symlink_to(external)
+            with self.assertRaisesRegex(ValueError, "frontmatter"):
+                self.exchange(root, discover())
+
+    def test_supplemental_guide(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "guide"
+            (root / "refs").mkdir(parents=True)
+            (root / "SKILL.md").write_bytes(b"---\r\nname: microvm-sandbox\r\ndescription: >-\r\n  a guide\r\n"
+                                             b"metadata: {tags: [a, b], edition: 3}\r\n---\r\n[other](../other)\r\n")
+            (root / "refs/a #.txt").write_bytes("snow 雪\r\n".encode())
+            (root / "refs/test.bin").write_bytes(b"\x00\xff\x10")
+            outside = Path(tmp) / "other"
+            outside.write_text("private")
+            (root / "link").symlink_to(outside)
+            (root / "sibling").symlink_to(tmp, target_is_directory=True)
+            self.verify_guide(root, ["SKILL.md", "refs/a #.txt", "refs/test.bin"])
+            messages = [discover(), req(2, "tools/list", {"_meta": META}),
+                        req(3, "skills/get", {"_meta": META, "uri": self.base + "refs/test.bin"}),
+                        req(4, "skills/list", {"_meta": META, "cursor": []})]
+            for suffix in ["link", "sibling/other", "../other", "%53KILL.md", "unknown", "refs/../SKILL.md"]:
+                messages.append(req(len(messages) + 1, "resources/read", {"_meta": META, "uri": self.base + suffix}))
+            caps, tools, *invalid = self.exchange(root, *messages)
+            self.assertEqual(caps["result"]["capabilities"], {"resources": {}, "extensions": {M + "skills": {}}})
+            self.assertEqual(tools["error"]["code"], -32601)
+            self.assertEqual([r["error"]["code"] for r in invalid], [-32602] * len(invalid))
+
+            init, legacy = self.exchange(root, req(1, "initialize", {"protocolVersion": "2025-11-25"}),
+                                         req(2, "skills/list"))
+            self.assertEqual(init["result"]["capabilities"], {})
+            self.assertEqual(legacy["error"]["code"], -32601)
 
 
 class Framing(unittest.TestCase):

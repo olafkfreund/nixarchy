@@ -50,3 +50,7 @@ Revert the classifier and refresh change together. Existing aliases and managed 
 - claude r1 F6 Names with spaces and case distinctions need checks => fixed (add named fixtures)
 - claude r1 F7 Classifier dependencies need trusted paths => fixed (bind tools and source to the package)
 - claude r1 F8 Refresh has several callers => fixed (list the shared callers and retain fallback)
+
+## Deviations
+
+Moved the existing desktop-prefix validation to `postInstall` with the scanner patches to stay within the install phase byte budget. It still rejects an unprefixed system desktop file.

@@ -65,7 +65,7 @@ Set `programs.nixarchy.services.microvm.prebuiltRunners = {};` and rebuild the a
 
 ## Deviations
 
-None.
+- Step 3 verifies the guest power button after recording readiness. The #2027 TCG baseline reproduced the early teardown timeout when logind was still registering the button. The teardown precondition is outside the timing interval.
 
 ## Evidence
 

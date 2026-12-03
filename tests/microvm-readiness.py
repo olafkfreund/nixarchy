@@ -49,6 +49,7 @@ def measure(args, vm, timing, transcript_path):
     )
     os.close(guest)
     received = b""
+    measurement = None
     next_probe = time.monotonic()
     deadline = next_probe + args.timeout
     try:
@@ -71,6 +72,8 @@ def measure(args, vm, timing, transcript_path):
                     log.write(chunk)
                     received += chunk
                     if has_response(received, expected):
+                        if measurement is not None:
+                            return measurement
                         ready = time.monotonic_ns()
                         before, after, route = timing.read_text().split()
                         before, after = int(before), int(after)
@@ -79,13 +82,24 @@ def measure(args, vm, timing, transcript_path):
                             raise RuntimeError("unexpected runner path or invalid timing")
                         state = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
                         resolved = (state / "nixarchy/microvm" / vm / "current").resolve(strict=True)
-                        return {"lookup_ns": after - before, "ready_ns": ready - started,
-                                "runner": str(resolved), "route": route}
-            raise RuntimeError("guest readiness probe timed out")
+                        measurement = {"lookup_ns": after - before, "ready_ns": ready - started,
+                                       "runner": str(resolved), "route": route}
+                        # Keep the logind shutdown precondition outside the timing interval.
+                        challenge = secrets.token_hex(16)
+                        expected = hashlib.sha256(challenge.encode()).hexdigest().encode()
+                        command = (
+                            'sudo journalctl -b -u systemd-logind --no-pager -q -o cat'
+                            ' -g "Watching system buttons on .*[(]Power Button[)]"'
+                            ' | grep -F "Power Button" >/dev/null && '
+                            + probe_command("shell", challenge)
+                        ).encode()
+                        deadline = time.monotonic() + 180
+            phase = "guest readiness" if measurement is None else "guest power button"
+            raise RuntimeError(f"{phase} probe timed out")
     finally:
         primary_error = sys.exception()
         try:
-            stop = subprocess.run([*VM, "stop", vm], capture_output=True, text=True, timeout=45)
+            stop = subprocess.run([*VM, "stop", vm], capture_output=True, text=True, timeout=180)
             if stop.returncode != 0:
                 raise RuntimeError(f"stop failed for {vm}: {stop.stderr.strip()}")
             runner.wait(timeout=10)

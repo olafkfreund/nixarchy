@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 1985
 intent: intent/2026-12-03-1985-quattro-storage-delta.md
 ---

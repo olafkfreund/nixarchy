@@ -129,3 +129,4 @@ guest's root filesystem.
 - 3 red: Launch a removed host profile with a saved `current` on the integrated preview baseline → the regression probe observed attempts to build the pinned flake and `main`.
 - 3: Run the profile and #2088 fixture cases through the updated CLI → a removed profile and unavailable variant refused, and the real Nix daemon listed the registered `current` root for each selected fixture runner.
 - 4 red: Declared TCG guest at `3f21f97f` → SSH reached the guest, but the Home Manager service failed during activation with the guest Nix daemon unavailable.
+- 4 red: Declared TCG fixture at `c355575a` → the daemon-root probe passed. The declared kernel then stalled after “Poking KASLR”. Its fixture specified the CPU without the shipped TCG timer options.

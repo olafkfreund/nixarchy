@@ -122,12 +122,9 @@ pkgs.testers.runNixOSTest {
             }
           ];
           modules = [
+            ../modules/microvm/disposable-tcg.nix
             selected
             {
-              # The -tcg runner, exactly as flake.nix builds `microvm-*-tcg`:
-              # this is the one artifact a host without /dev/kvm can boot,
-              # and CI is such a host (no nested virtualisation).
-              microvm.cpu = "max";
               users.users.dev = {
                 uid = 1000;
                 openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
@@ -162,8 +159,8 @@ pkgs.testers.runNixOSTest {
           autostart = false;
           sshPort = agentSshPort;
           modules = [
+            ../modules/microvm/disposable-tcg.nix
             {
-              microvm.cpu = "max";
               users.users.dev.openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];
               # Root only reads the guest journal; mutation attempts use dev.
               users.users.root.openssh.authorizedKeys.keys = [ keys.snakeOilEd25519PublicKey ];

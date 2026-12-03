@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 1989
 spec: spec/2026-12-03-1989-separate-manual-app-bumps.md
 coders:

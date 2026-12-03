@@ -716,6 +716,44 @@ else
 fi
 wait "$brief_holder"
 
+# Interpose a real shared probe at the final mutation flock (after any
+# preliminary probe). Release it only once the failed attempt drops lifecycle.
+for op in rm set-template run; do
+  "$vm" create "late-$op" >/dev/null
+  export LATE_VM="$state/late-$op" LATE_READY="$work/late-$op"
+  touch "$LATE_VM/.lock"
+  (
+    for _ in {1..300}; do [ ! -e "$LATE_READY.start" ] || break; sleep .01; done
+    test -e "$LATE_READY.start"
+    exec 7<"$LATE_VM/.lock"
+    command flock -s 7
+    touch "$LATE_READY.held"
+    command flock -w 2 "$state/.locks/late-$op.lifecycle" true
+  ) &
+  holder=$!
+  (
+    flock() {
+      if [[ $1 = -n && $(readlink "/proc/self/fd/${!#}") = "$LATE_VM/.lock" &&
+            " ${FUNCNAME[*]} " = *" lock_stopped_fd "* && ! -e $LATE_READY.start ]]; then
+        touch "$LATE_READY.start"
+        for _ in {1..200}; do [ ! -e "$LATE_READY.held" ] || break; sleep .01; done
+        test -e "$LATE_READY.held" || exit 1
+      fi
+      command flock "$@"
+    }
+    export -f flock
+    args=("$op" "late-$op")
+    [ "$op" != set-template ] || args+=(persistent)
+    if [ "$op" = run ]; then
+      if NIX_CALL_MARKER="$work/late-run-build" "$vm" "${args[@]}" >"$work/late-run.log" 2>&1; then exit 1; fi
+      test -e "$work/late-run-build"
+    else
+      "$vm" "${args[@]}"
+    fi
+  ) || { echo "FAIL: $op refused a status probe at final lock acquisition" >&2; fail=1; }
+  wait "$holder"
+done
+
 # A real runner owns its lock indefinitely. Run must refuse within the
 # two-second bound with the same error, before calling nix build.
 "$vm" create busy >/dev/null

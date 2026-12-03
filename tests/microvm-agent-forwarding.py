@@ -443,6 +443,11 @@ def fixture_host(namespace):
         return original_run(argv, **kwargs)
 
     def output(argv, **kwargs):
+        if argv[0] == b"/nix/store/fixture/bin/nixarchy-microvm-args":
+            launch = kwargs["env"]["NIXARCHY_VM_LAUNCH_DIR"]
+            return (f"-device vhost-vsock-pci,guest-cid=31\n"
+                    f"-fsdev local,id=launch,path={launch},security_model=none,readonly=on\n"
+                    "-device virtio-9p-pci,fsdev=launch,mount_tag=nixarchy-launch\n").encode()
         if argv[0] == "systemctl":
             if Path("receiver-failure").exists():
                 return b"/wrong-unit"
@@ -452,14 +457,13 @@ def fixture_host(namespace):
             return os.fsencode(Path(os.environ["HOME"], "gpg.sock")) + b"\n"
         return original_output(argv, **kwargs)
 
-    namespace["probe_runner"] = lambda launch: 31
     namespace["bind_listener"] = bind
     subprocess.run = run
     subprocess.check_output = output
 
 
 def fixture_guest():
-    directory = Path(os.environ["NIXARCHY_VM_LAUNCH_DIR"])
+    directory = Path(os.environ.get("NIXARCHY_VM_LAUNCH_DIR", "."))
     forwarding = directory / "forwarding.json"
     record = json.loads(forwarding.read_bytes()) if forwarding.exists() else {"ports": {}}
     for lane, port in record["ports"].items():
@@ -520,7 +524,9 @@ class LifecycleTests(unittest.TestCase):
         # Keep the fixture outside the shipped helper and its interface.
         hook = 'if __name__ == "__main__" and sys.argv[1:] != ["guest"]:'
         setup = inspect.getsource(fixture_host) + "\nfixture_host(globals())\n"
-        source = path.read_text()
+        self.device = root / "vhost-vsock"
+        self.device.touch()
+        source = path.read_text().replace('"/dev/vhost-vsock"', repr(str(self.device)))
         self.assertIn(hook, source)
         helper_copy.write_text(source.replace(hook, setup + hook))
         script = cli.read_text()
@@ -534,6 +540,7 @@ class LifecycleTests(unittest.TestCase):
         binaries.mkdir(parents=True)
         self.runner = binaries / "microvm-run"
         self.runner.write_text(f"#!{sys.executable}\nimport json, os, socket, time\nfrom pathlib import Path\n"
+                               + '"""\nruntime_args=$(/nix/store/fixture/bin/nixarchy-microvm-args)\n"""\n'
                                + inspect.getsource(fixture_guest) + "\nfixture_guest()\n")
         self.runner.chmod(0o700)
         shell = shutil.which("bash")
@@ -585,11 +592,19 @@ class LifecycleTests(unittest.TestCase):
         script = self.vm.read_text()
         commands = Path(re.search(r" -IB (\S+) host ", script)[1])
         self.env["TEST_PROTOCOL"] = str(commands)
-        client = commands.read_text()
+        client = commands.read_text().replace('"/dev/vhost-vsock"', repr(str(self.device)))
         self.assertIn("sock.connect_ex((route[1], 7001))", client)
         client = client.replace("socket.socket(socket.AF_VSOCK)", "socket.socket(socket.AF_UNIX)")
         client = client.replace("sock.connect_ex((route[1], 7001))",
                                 'sock.connect_ex(f"/proc/self/fd/{vm}/command.sock")')
+        unlock = "                fcntl.flock(lifetime, fcntl.LOCK_UN)"
+        self.assertIn(unlock, client)
+        client = client.replace(unlock, """
+                if Path(root, name, "pause-lookup").exists():
+                    Path(root, name, "looking").touch()
+                    while Path(root, name, "pause-lookup").exists():
+                        pause(deadline)
+""" + unlock)
         dispatch = "                        send_exec(sock, argv, deadline)"
         self.assertIn(dispatch, client)
         client = client.replace(dispatch, """
@@ -637,6 +652,67 @@ class LifecycleTests(unittest.TestCase):
             self.assert_clean()
             (self.dir / "exit").unlink()
             (self.dir / "booted").unlink()
+
+    def test_listing_during_stopped_lookup(self):
+        self.enable_commands()
+        self.call("run", "--detach", "sample")
+        (self.dir / "exit").touch()
+        self.assert_clean()
+        marker = self.dir / "pause-lookup"
+        marker.touch()
+        with subprocess.Popen([self.vm, "wait-ready", "sample"], env=self.env,
+                              stderr=subprocess.PIPE) as lookup:
+            try:
+                self.await_state(lambda: (self.dir / "looking").exists())
+                self.assertFalse(self.listing()["running"])
+            finally:
+                marker.unlink()
+            self.assertEqual(lookup.wait(3), 125)
+            self.assertIn(b"stopped", lookup.stderr.read())
+
+    def test_closed_stdin(self):
+        self.enable_commands()
+        self.call("run", "--detach", "sample")
+        result = self.root / "result"
+        for options in ([], ["--result-fd", "9"]):
+            with self.subTest(options=options):
+                proc = subprocess.run([shutil.which("bash"), "-c", 'exec 0<&- 9>"$1"; shift; exec "$@"',
+                                       "fixture", result, self.vm, "exec", "sample", *options, "--",
+                                       sys.executable, "-c", "import sys; print(len(sys.stdin.buffer.read()))"],
+                                      env=self.env, capture_output=True, timeout=5)
+                self.assertEqual((proc.returncode, proc.stdout), (0, b"0\n"), proc.stderr)
+                if options:
+                    self.assertEqual(json.loads(result.read_bytes()), {"kind": "exit", "code": 0})
+
+    def test_no_vsock(self):
+        self.enable_commands()
+        self.device.unlink()
+        self.env["BASH_FUNC_systemd-run%%"] = (
+            '() { while [[ $1 != -z ]]; do shift; done; shift; '
+            '"$@" 9>&- </dev/null >"$HOME/unit.log" 2>&1 & }')
+        for options in ([], ["--detach"]):
+            with self.subTest(options=options):
+                with subprocess.Popen([self.vm, "run", *options, "sample"], env=self.env) as proc:
+                    try:
+                        self.await_state(lambda: (self.dir / "booted").exists())
+                        self.assertFalse(list(self.dir.glob(".launch-*")))
+                        self.assertEqual((self.dir / ".generation").read_bytes(), b"unsupported\n")
+                        if options:
+                            self.assertEqual(proc.wait(3), 0)
+                        for args in (["wait-ready", "sample"], ["exec", "sample", "--", "true"]):
+                            refused = self.call(*args, check=False)
+                            self.assertEqual(refused.returncode, 125)
+                            self.assertIn("does not support", refused.stderr)
+                    finally:
+                        (self.dir / "exit").touch()
+                    self.assertEqual(proc.wait(3), 0)
+                self.assert_clean()
+                (self.dir / "exit").unlink()
+                (self.dir / "booted").unlink()
+                refused = self.call("run", *options, "--ssh-agent", "sample", check=False)
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertIn("cannot open /dev/vhost-vsock", refused.stderr)
+                self.assertFalse((self.dir / "booted").exists())
 
     def test_command_revoked_during_authentication(self):
         self.enable_commands()

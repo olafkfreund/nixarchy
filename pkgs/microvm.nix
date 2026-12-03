@@ -305,7 +305,7 @@ writeShellApplication {
         lock_held() {
           [ -e "$1/.lock" ] || return 1
           exec 8<>"$1/.lock"
-          if flock -n 8; then
+          if flock -s -n 8; then
             exec 8>&-
             return 1
           fi
@@ -677,36 +677,37 @@ writeShellApplication {
           fi
         }
 
-        # A brief status probe may hold .lock. Drop lifecycle before waiting, then
-        # retake it in the normal order and reject a removed or replaced VM.
-        await_runner_slot() {
+        # Try the actual mutation lock. On contention, pin its inode, drop
+        # lifecycle for the bounded wait, then retry once in lifecycle-first order.
+        with_runner_slot() {
           [[ ! -L $dir ]] || share_error "refusing redirected VM directory"
-          [[ ! -L $dir/.lock ]] || share_error "invalid VM lock"
-          [ -e "$dir/.lock" ] || return 0
-          [[ -f $dir/.lock ]] || share_error "invalid VM lock"
+          [[ ! -L $dir/.lock && ( ! -e $dir/.lock || -f $dir/.lock ) ]] || share_error "invalid VM lock"
+          if "$@"; then return; fi
           exec 8<"$dir/.lock"
-          if ! flock -n 8; then
-            exec 5<&-
-            flock_vm 8 -w 2
-            flock -u 8
-            lifecycle_lock "$name"
-            [[ /proc/self/fd/8 -ef "$dir/.lock" ]] || share_error "VM changed while waiting for runner lock"
-          fi
+          exec 5<&-
+          flock_vm 8 -w 2
+          flock -u 8
+          lifecycle_lock "$name"
+          [[ /proc/self/fd/8 -ef "$dir/.lock" ]] || share_error "VM changed while waiting for runner lock"
           exec 8<&-
+          if ! "$@"; then
+            echo "nixarchy-vm: '$name' is already running." >&2
+            exit 1
+          fi
         }
 
         lock_stopped_vm() {
-          await_runner_slot
-          exec 9<>"$dir/.lock"
-          lock_stopped_fd 9
+          exec 9<>"$dir/.lock" || exit 1
+          lock_stopped_fd 9 >/dev/null
         }
 
-        # A detached unit can become active before its runner takes the lock.
-        # Check after acquiring it so an earlier inactive observation cannot
-        # authorize a mutation during that handoff. The prebuilt runner uses
-        # its own runner lock directly: it is the active unit we refuse everywhere else.
         lock_stopped_fd() {
-          flock_vm "$1" -n
+          flock -n -E 75 "$1" || {
+            [ "$?" -eq 75 ] || exit 1
+            echo busy
+            return 1
+          }
+          # A detached unit may have become active just before lock acquisition.
           if unit_busy "$dir"; then
             echo "nixarchy-vm: '$name' is already running -- 'nixarchy vm stop $name' first." >&2
             exit 1
@@ -921,7 +922,7 @@ writeShellApplication {
           local t0 t1 buildSource
           need_vm locked "usage: nixarchy vm run [--detach] <name>" "$@"
           vm_owner "$name" >/dev/null
-          lock_stopped_vm
+          with_runner_slot lock_stopped_vm
           launch_gate
           exec 5<&-
           t0=$(date +%s%N)
@@ -934,7 +935,7 @@ writeShellApplication {
         }
 
         command_capable() {
-          [ -f "$dir/current/share/microvm/system/etc/systemd/system/nixarchy-commands.service" ]
+          ${python3}/bin/python3 -IB ${./microvm-commands.py} capable "$dir/current"
         }
 
         supervised_launch() {
@@ -999,7 +1000,7 @@ writeShellApplication {
           local t0 t1 t2 buildSource
           need_vm locked "usage: nixarchy vm run --detach <name>" "$@"
           vm_owner "$name" >/dev/null
-          lock_stopped_vm
+          with_runner_slot lock_stopped_vm
           launch_gate
           exec 5<&-
           t0=$(date +%s%N)
@@ -1070,7 +1071,7 @@ writeShellApplication {
             exit 1
           fi
           vm_owner "$name" >/dev/null
-          lock_stopped_vm
+          with_runner_slot lock_stopped_vm
           # A volume belongs to the template that made it: k3s's disk under a
           # node VM is at best dead weight and at worst mounted where the new
           # template puts something else.
@@ -1122,6 +1123,13 @@ writeShellApplication {
           ./current/bin/microvm-shutdown
         }
 
+        remove_if_stopped() {
+          local reason
+          if reason=$(secret_state remove "$name" "$BASH"); then return 0; fi
+          [[ $reason = busy ]] || exit 1
+          return 1
+        }
+
         rm_vm() {
           name="''${2?usage: nixarchy vm rm <name>}"
           validate_name "$name" "$1"
@@ -1131,9 +1139,10 @@ writeShellApplication {
             echo "nixarchy-vm: no VM named '$name'." >&2
             exit 1
           fi
-          await_runner_slot
-          export -f lock_stopped_fd flock_vm unit_busy
-          secret_state remove "$name" "$BASH"
+          # The helper owns the validated removal fd. Report only lock contention
+          # over stdout so other errors can never trigger a destructive retry.
+          export -f lock_stopped_fd unit_busy
+          with_runner_slot remove_if_stopped
           echo "Removed '$name'."
         }
 

@@ -1995,6 +1995,11 @@
             "install-font-terminal"
             # Every visible menu row's action, followed into its scripts (#1304).
             "menu-actions"
+            # The other half of that: a declared machine actually boots, on the
+            # -tcg runner, and the ro-store mount is asserted from inside the
+            # running guest. See tests/microvm-boot.nix for why the KVM runner --
+            # the one nearly every user runs -- cannot be proved here.
+            "microvm-boot"
             # The per-VM vsock CID and the autoconfirm loop of hyprland-ai-mirror; boots nothing (#1508).
             "microvm-ai-mirror"
             # Evaluation against stable, ~20s and no VM (#527). `stableVm` is
@@ -2979,6 +2984,13 @@
             reference = inputs.self.nixosConfigurations.reference;
           };
 
+          microvm-dev-twin = twinFixture.check;
+          # Exercise both Home Manager launch modes in the nightly TCG test.
+          microvm-dev-twin-boot = import ./tests/microvm-dev-twin-boot.nix {
+            inherit inputs twinFixture;
+            pkgs = pkgsFor.${system};
+          };
+
           microvm-work-slots = import ./tests/microvm-work-slots.nix {
             inherit inputs;
             pkgs = pkgsFor.${system};
@@ -2999,13 +3011,6 @@
                 template = (import ./data/microvm-templates.nix).persistent.module;
                 modules = [ ./modules/microvm/work-slots.nix ];
               }).config;
-          };
-
-          microvm-dev-twin = twinFixture.check;
-          # Rehearse the declared and disposable TCG guests inside the test host.
-          microvm-boot = import ./tests/microvm-boot.nix {
-            inherit inputs twinFixture;
-            pkgs = pkgsFor.${system};
           };
 
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix

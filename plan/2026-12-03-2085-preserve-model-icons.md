@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2085
 spec: spec/2026-12-03-2085-preserve-model-icons.md
 coders:

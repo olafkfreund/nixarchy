@@ -1479,7 +1479,7 @@ pkgs.runCommand "nixarchy-microvm-template"
             errors.append(f"'nixarchy vm {command} --help' did not print subcommand usage")
             continue
         usage_tokens = set(re.split(token_separator, usage[1] or ""))
-        if "--" in usage_tokens and not re.search(
+        if command in ("stop", "rm") and "--" in usage_tokens and not re.search(
             rf"nixarchy[ \t]+vm[ \t]+{command}[ \t]+--(?=[ \t]|$)", examples
         ):
             errors.append(f"microvm-sandbox is missing a legacy 'nixarchy vm {command} --' example")
@@ -1487,11 +1487,14 @@ pkgs.runCommand "nixarchy-microvm-template"
             if re.fullmatch(flag_pattern, token):
                 errors.append(f"microvm-sandbox is missing flag '{token}' in code for 'nixarchy vm {command}'")
 
+    if "exec" in commands and not re.search(r"nixarchy[ \t]+vm[ \t]+exec[ \t]+[^\n]+[ \t]--[ \t]+\S", examples):
+        errors.append("microvm-sandbox is missing an exec example with the program after --")
     if errors:
         sys.exit("\n".join(f"(h) {error}" for error in errors))
     PY
 
-    ${pkgs.python3}/bin/python3 -I ${./microvm-agent-forwarding.py} --helper ${nixarchyVm.agentForwarding}
+    ${pkgs.python3}/bin/python3 -I ${./microvm-agent-forwarding.py} \
+      --helper ${nixarchyVm.agentForwarding} --vm ${nixarchyVm}/bin/nixarchy-vm
     ${pkgs.python3}/bin/python3 -IB ${./microvm-commands.py} --helper ${../pkgs/microvm-commands.py}
     python3 ${./microvm-secrets.py} ${nixarchyVm}/bin/nixarchy-vm
     bash ${./microvm-mutations.sh} ${nixarchyVm}/bin/nixarchy-vm

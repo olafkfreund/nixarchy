@@ -154,10 +154,21 @@ nixarchy vm run test-worktree
 Repeat `--share HOST:GUEST[:ro|:rw]` for up to four folders. The default
 is `ro`. The guest can write in `/work` through an overlay in memory.
 The host files stay intact, and guest writes vanish at shutdown. Use
-`:rw` only for a worktree the guest may change on the host. Use `/mnt/host`
-for small hand-offs through the VM’s staging directory. If one folder fails
+`:rw` only for a worktree the guest may change on the host. For unlabeled
+VMs, use `/mnt/host` for small hand-offs through the staging directory.
+An owner-labeled VM gets read-only metadata at that mount. If one folder fails
 to mount, the guest still boots and mounts the others. Check
 `mountpoint /work` and `journalctl -u nixarchy-work-mounts` in the guest.
+
+Label a disposable VM with `--owner` to identify its owner in the inventory.
+To give this VM a writable host folder, select the exact registered Git
+worktree with `--worktree`. The writable source must be that worktree root or
+a descendant that satisfies the normal share rules.
+
+```sh
+worktree=$(git rev-parse --show-toplevel) || exit 1
+nixarchy vm create test-worktree --owner "$agent_id" --worktree "$worktree" --share "$worktree:/work:rw"
+```
 
 The entire home directory is refused. Shares also cannot overlap the
 owner’s `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`,
@@ -276,9 +287,9 @@ It **does not**:
   for an attacker with guest root: root can flush the guest's nftables
   ruleset. The ordinary `dev` user cannot edit the host policy through the
   read-only share.
-- **Restrict the work directory.** `/mnt/host` remains read-write. Put the
-  checkout there and nothing else; keep policy files in `policy/`, outside
-  that writable share.
+- **Restrict the work directory.** Use an explicit share for an owner-labeled
+  VM. In an unlabeled VM, keep only task data in the writable staging
+  directory. Keep policy files in `policy/`.
 
 ### And when it does get out and break something
 
@@ -343,10 +354,32 @@ from its console.
 images (`*.img`) the old template made — a k3s disk under a node VM helps
 nobody. Pass `--keep-volumes` to switch anyway.
 
+### Run a guest command
+
+```sh
+nixarchy vm run --detach test-worktree
+nixarchy vm wait-ready test-worktree --timeout 120
+nixarchy vm exec test-worktree --result-fd 3 -- printf '%s\n' 'literal argument' 3>result.json
+```
+
+`wait-ready` waits for the current launch to accept commands. Its default
+timeout is 30 seconds. `exec` runs the program as `dev` in the guest home
+with scoped credentials and the signing lanes selected for that launch.
+Arguments after the program are literal. Commands cannot gain privileges
+through `sudo` or a set-user-ID program.
+
+Stdin, stdout and stderr remain separate. The optional result descriptor
+must be writable and numbered 3 or higher. A complete `exit` record gives
+the guest exit status, including 125. A `transport` record distinguishes
+failure before dispatch from an `unknown` outcome. If the record is
+incomplete or the outcome is unknown, inspect the guest before repeating
+the request.
+
 ### For scripts: `--json`
 
 `nixarchy vm list --json` includes `name`, `template`, `running`, `dir`,
-`shares`, `secrets` and `timing`. Each share reports its `host`, `guest`, and
+`shares`, `secrets`, `forwarding`, `timing` and `owner`. The owner is
+`null` for an unlabeled VM. Each share reports its `host`, `guest`, and
 `mode`. A VM with no extra folders reports `shares: []`. `timing` is the last
 run's `{build_ms, start_ms, source, at}`, or `null` before the first run:
 `build_ms` is the build step, `start_ms` the time until the runner was up
@@ -396,7 +429,7 @@ instead, which needs no evaluation and no network, and `list --json` reports
 
 Everything a VM has lives at
 `~/.local/state/nixarchy/microvm/<name>/`: the template it was created from,
-`share/` (guest-writable at `/mnt/host`: its runtime hostname and work files),
+`share/` (writable by unlabeled guests at `/mnt/host`),
 `policy/` (read-only to agent guests at `/mnt/agent-policy`, holding
 `allow-hosts`), and — after the first `run` —
 `current`, a symlink into the store that is also this VM's

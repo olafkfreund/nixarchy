@@ -30,6 +30,7 @@ files:
   - tests/microvm-template.nix
   - tests/microvm-boot.nix
   - tests/microvm-dev-twin-boot.nix
+  - tests/AGENTS.md
   - .github/scripts/generated-checks.sh
   - .github/workflows/nightly.yml
   - README.md
@@ -75,7 +76,7 @@ The isolated module-selection constructor in Step 1 and the host registry and di
 
 4. **Boot the permanent and disposable fixtures and prove the isolation boundary.** Move the dev-twin probes into `tests/microvm-dev-twin-boot.nix`, using the existing TCG host and test SSH transport. Keep the existing ordinary boot, share restart and agent egress tests in `tests/microvm-boot.nix`. Import the Step 1 fixture through `machines.<name>.modules` for the permanent guest. Register the same selection as a disposable TCG profile built with `lib.mkMicrovm` and launch it through the packaged CLI. Run one permanent boot and three disposable boots in sequence, including the one unexcluded control and the project-share case. Keep the real daemon-root check.
 
-   The combined rehearsal took more than 20 minutes before the first disposable guest reached SSH. Register the dedicated check as a third step in the existing self-hosted nightly MicroVM job, with its own 30-minute measurement window and an overall 55-minute job cap. Keep both existing per-check deadlines and the same failure report. Verify the exclusion control, exact source/lint checks, and the separately measured dev-twin duration before promotion.
+   The combined rehearsal took more than 20 minutes before the first disposable guest reached SSH. Register the dedicated NixOS test as a third step in the existing self-hosted nightly MicroVM job. Add it beside the other MicroVM VM checks in both the claimed and nightly_only lists of generated-checks.sh and update tests/AGENTS.md. Give the new step a 35-minute wall limit and the job a 65-minute cap, subject to a measured passing run before promotion. Keep the two existing 1200-second quiet limits. Schedule the MicroVM job after install-iso-net so that it occupies that chain’s slot. Do not suppress the MicroVM job after an install failure. Keep the existing MicroVM failure report.
 
    **Acceptance.** Run the same assertions against both guests.
 
@@ -104,10 +105,11 @@ nix build -L .#checks.x86_64-linux.microvm-dev-twin
 nix build -L .#checks.x86_64-linux.microvm-template
 nix build -L .#checks.x86_64-linux.options-microvm
 nix build -L .#checks.x86_64-linux.microvm-boot
+nix build -L .#checks.x86_64-linux.microvm-dev-twin-boot
 nix build -L .#checks.x86_64-linux.docs-lists
 ```
 
-Use the existing KVM-capable boot-check environment for the nested TCG guests. Record the expected failing diagnostics and restored passing output for exclusion, runner selection and isolation. Verify the cheap new check appears in the generated PR check list and the expanded boot test finishes in its existing job. The KVM selector test proves path selection. The nested runtime proofs boot TCG.
+Use the existing KVM-capable boot-check environment for the nested TCG guests. Record the expected failing diagnostics and restored passing output for exclusion, runner selection and isolation. Verify the cheap new check appears in the generated PR check list, the new boot check is nightly-only, and the split shell and boot checks finish within the measured job and step budgets. The KVM selector test proves path selection. The nested runtime proofs boot TCG.
 
 ## Rollback
 
@@ -141,3 +143,7 @@ Generating a fresh RSA key took over two minutes on one Q35 boot.
 - 4 red: Declared TCG guest at `3f21f97f` → SSH reached the guest, but the Home Manager service failed during activation with the guest Nix daemon unavailable.
 - 4 red: Declared TCG fixture at `c355575a` → the daemon-root probe passed. The declared kernel then stalled after “Poking KASLR”. Its fixture specified the CPU without the shipped TCG timer options.
 - 4 red: Declared TCG fixture with the shipped timer flags still stalled. Verbose boot at `e405dd60` reported “Unable to calibrate against PIT” and “No reference (HPET/PMTIMER) available” before SSH.
+
+## Review triage
+
+Claude confirmed that the split preserves both test matrices and nightly failure reporting. The plan now specifies both routing lists and test documentation, assigns the extended job to the network install chain, distinguishes step wall limits from existing quiet limits, and requires measured duration evidence before publishing. The owner preapproved CI changes in this work.

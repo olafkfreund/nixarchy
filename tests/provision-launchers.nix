@@ -20,7 +20,9 @@ pkgs.runCommand "nixarchy-provision-launchers"
       pkgs.gawk
       pkgs.gnugrep
       pkgs.gnused
+      pkgs.nodejs
     ];
+    visibilityTest = ./2096-launcher-visibility.cjs;
     tree = "${shipped}/share/omarchy";
     packagedShare = "${shipped}/share";
     refresh = "${shipped}/share/omarchy/bin/omarchy-refresh-applications";
@@ -214,6 +216,8 @@ pkgs.runCommand "nixarchy-provision-launchers"
     if grep -F "$(printf 'stock-alias\tomarchy-YouTube\tYouTube')" overridden >/dev/null; then
       fail "scanner ignored the effective canonical override"
     fi
+
+    node "$visibilityTest" "$tree/shell/services"
 
     [ ! -e "$real_home" ] || fail "wrote outside the fixture: $real_home"
     for l in first-refresh.log second-refresh.log clean-refresh.log; do

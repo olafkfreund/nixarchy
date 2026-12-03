@@ -139,17 +139,20 @@ text_lanes() {
 console_input() { printf '%s\n' "$2" | dtach -p "$1"; }
 ready() {
     [[ -S $console ]] || return 1
-    if [[ ! -f $share/ready ]]; then
+    [[ ! -f $share/ready ]] || return 0
+    if (( SECONDS >= next_ready_probe )); then
+        # A TCG serial console can take several seconds to process one probe.
+        next_ready_probe=$((SECONDS + 15))
         console_input "$console" 'bash /mnt/host/ready-check' || return 1
     fi
-    [[ -f $share/ready ]]
+    return 1
 }
 select_vm() {
     name=$1 dir=$state/$1 share=$state/$1/share console=$state/$1/console.sock
     [[ $2 == detached ]] || console=$dir/attached
 }
 start() {
-    local mode=$2 lanes=$3 launch_command opts=() envs=()
+    local mode=$2 lanes=$3 launch_command opts=() envs=() next_ready_probe=0
     select_vm "$1" "$mode"
     mkdir -p "$share"
     chmod 755 "$share"

@@ -1198,6 +1198,11 @@ in
         package = lib.mkDefault (import ../pkgs/theme-engine.nix { inherit inputs pkgs; });
         user = lib.mkDefault (if cfg.user != null then cfg.user else "omarchy");
         managePlugin = false;
+        # Keep new application config writers opt-in on existing hosts.
+        targets = {
+          thunderbird = lib.mkDefault false;
+          vesktop = lib.mkDefault false;
+        };
       };
 
       # Omarchy's screen recording, which could not work as shipped.

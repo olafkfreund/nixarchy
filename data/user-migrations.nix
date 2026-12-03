@@ -682,9 +682,8 @@
   };
   "1796124612" = {
     edge = "only";
-    decision = "ported";
-    run = "upstream";
-    reason = "removes the generated dark local-model tiles from the user's hicolor icons, redraws the icon set and refreshes existing local-model launchers (#2070)";
+    decision = "declined";
+    reason = "Deferred until the guarded port in #2085 can distinguish generated local-model tiles from existing user and Home Manager icons.";
   };
   "1796127612" = {
     edge = "only";

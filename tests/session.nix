@@ -2629,10 +2629,6 @@ pkgs.testers.runNixOSTest {
                "omarchy-launch-terminal",
                # Quattro's crash watcher uses the same XDG_DATA_DIRS fallback.
                "omarchy-crash-watch",
-               # rc3 (#2070): matches the Arch launcher's /usr/lib path with pkill
-               # before removing it. The menu's remove rows run nixarchy-app-disable
-               # (modules/apps.nix), so only a hand run reaches it (#2083).
-               "omarchy-remove-gaming-epic",
                # Quattro compares this fallback with -ef after a failed IPC call.
                # The fallback path does not exist here, so the redirect is skipped.
                "omarchy-shell"]

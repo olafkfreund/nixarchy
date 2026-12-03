@@ -631,6 +631,11 @@
     class = "replace";
     reason = "Upstream uninstalls language toolchains through mise and pacman. nixarchy ships no mise, so this refuses and names Remove > Development (#1625).";
   };
+  "omarchy-remove-gaming-epic" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuses removal before stopping the launcher, dropping its package or deleting Wine prefixes and saves (#2083).";
+  };
   "omarchy-remove-gaming-xbox-controllers" = {
     class = "vendor";
     reason = "Vendored unchanged. Deletes the /etc/modprobe.d and /etc/modules-load.d files omarchy-install-gaming-xbox-controllers wrote. Neither exists here, because both settings are declarative.";

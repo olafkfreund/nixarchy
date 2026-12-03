@@ -4,6 +4,11 @@
 # other, because a skipped patch reads as a working script.
 # Why: pkgs/AGENTS.md#quattro-script-ports
 
+if [ -e "${src:?}/bin/omarchy-remove-gaming-epic" ]; then
+  delegate omarchy-remove-gaming-epic 'echo "Manage game software declaratively in your NixOS configuration." >&2
+exit 1'
+fi
+
 fp=$out/share/omarchy/bin/omarchy-setup-security-fingerprint
 if grep -qF 'if omarchy-pkg-missing "${packages[@]}"; then' "$fp"; then
   substituteInPlace "$fp" \

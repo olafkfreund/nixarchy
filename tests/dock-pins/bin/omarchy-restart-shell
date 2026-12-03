@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# The outgoing shell may persist its stale memory before it exits (clobber),
+# then the replacement loads the file; while stale-load counts down, the
+# replacement keeps a stale copy instead, with the file left as it is.
+set -eu
+echo restart >>"$STATE/calls"
+[ ! -e "$STATE/refuse" ] || exit 1
+cfg=$HOME/.config/omarchy/shell.json
+n=$(cat "$STATE/clobber")
+if [ "$n" -gt 0 ]; then
+  echo $((n - 1)) >"$STATE/clobber"
+  cp "$STATE/memory" "$cfg"
+fi
+n=$(cat "$STATE/stale-load")
+if [ "$n" -gt 0 ]; then
+  echo $((n - 1)) >"$STATE/stale-load"
+  exit 0
+fi
+cp "$cfg" "$STATE/memory"

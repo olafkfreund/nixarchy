@@ -15,6 +15,8 @@ and its consent flow before starting a desktop VM.
   Check the installed capabilities with `nixarchy vm <subcommand> --help`.
 - `nixarchy vm mcp` serves this guide over local stdio. A host-configured
   client launcher supplies its private owner file when it needs VM tools.
+  Use that launcher so stop and removal are scoped to the client's own
+  disposable VMs. Older clients can read this guide from disk.
 - `nixarchy vm create "$vm"` selects the default `shell` template. Put
   `--template` after the name to select another template, for example
   `nixarchy vm create "$vm" --template python`.

@@ -38,6 +38,8 @@ Rules: `not_owner` or `stale_generation` means the human stopped you: stop, obse
 See [microvm-sandbox](../microvm-sandbox/SKILL.md) for the VM lifecycle,
 file staging, and bounded cleanup. Record the task's literal VM name for
 later commands, which may run in a new shell.
+When using the host-configured `nixarchy-vm` MCP server for the VM lifecycle,
+keep the same per-task VM and follow the graphical control choice above.
 
 ```sh
 vm="mirror-app-test-$(date +%s)-$$"

@@ -10,6 +10,7 @@ tiers:
   2: "heavy — the fixture must refuse an upstream body before executing it"
 reviewers:
   - agy (plan) # Check command mapping, fixture safety and exact-pin coverage.
+  - claude (plan) # Fallback plan review after agy timed out.
   - claude (diff) # Check the actual packaged entry points and red/green evidence.
 files:
   - pkgs/omarchy/quattro-script-ports.sh
@@ -50,7 +51,7 @@ Replace the complete command bodies for the eight known upstream gaming removers
 | RC3 | `68a637db93ab5bdfcb839bff3005814445533ab4` | Twelve gaming removers, eight in scope. Test the declarative Epic menu on the #2084-compatible tree. |
 | Retained Quattro | `885482ad0c17a54e8fdc4f4fe7998a21a911f14a` | Eleven gaming removers, seven in scope. Check Quattro menu behavior and unclassified additions. |
 
-Run `nix build --no-link -L .#packages.x86_64-linux.omarchy` and `nix build --no-link -L .#checks.x86_64-linux.menu-guidance .#checks.x86_64-linux.menu-actions .#checks.x86_64-linux.bin-ledger` on each tree. Keep database and config mutations inside fixture roots. Before PR, run `git diff --check`, `nix fmt -- --ci`, and the applicable shell lint and coverage checks. Link the intent, spec, plan, pin results, and actual red/green output.
+The manager runs every build and scratch mutation. Handoffs edit only their assigned files and can run local static checks. Run `nix build --no-link -L .#packages.x86_64-linux.omarchy` and `nix build --no-link -L .#checks.x86_64-linux.menu-guidance .#checks.x86_64-linux.menu-actions .#checks.x86_64-linux.bin-ledger` on each tree. Keep database and config mutations inside fixture roots. Before PR, run `git diff --check`, `nix fmt -- --ci`, and the applicable shell lint and coverage checks. Link the intent, spec, plan, pin results, and actual red/green output.
 
 ## Rollback
 
@@ -66,5 +67,6 @@ Draft source inventory confirms eleven gaming removers on RC2 and retained Quatt
 
 ## Review triage
 
-- agy-plan r1: pending draft review.
+- agy-plan r1: not obtained (timed_out)
+- claude-plan r1: not obtained (timed_out)
 - claude-diff r1: pending implementation.

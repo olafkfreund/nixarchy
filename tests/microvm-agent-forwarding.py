@@ -54,7 +54,7 @@ class EndpointTests(unittest.TestCase):
         with chdir(self.path.parent), patch.dict(os.environ, NIXARCHY_VM_FORWARD_TIMING="1000000:4000000:prebuilt"):
             with patch.object(time, "time_ns", return_value=9000000):
                 helper.write_detach_timing()
-            self.assertNotIn("NIXARCHY_VM_FORWARD_TIMING", os.environ)
+            self.assertIsNone(os.environ.get("NIXARCHY_VM_FORWARD_TIMING"))
             record = Path("timing")
             self.assertEqual(json.loads(record.read_text()),
                              {"build_ms": 3, "start_ms": 5, "source": "prebuilt", "at": 0})

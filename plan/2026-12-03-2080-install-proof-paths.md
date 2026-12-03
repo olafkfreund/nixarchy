@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2080
 spec: spec/2026-12-03-2080-install-proof-paths.md
 coders:

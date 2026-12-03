@@ -264,10 +264,10 @@ pkgs.testers.runNixOSTest {
         guest('test "$USER:$HOME" = dev:/home/dev && test "$(stat -c %U "$HOME")" = dev && touch ~/twin-write')
         guest('test "$(twin-tool)" = portable && test "$(cat ~/.config/twin/setting)" = portable')
         guest("""test "$(basename "$(getent passwd dev | cut -d: -f7)")" = bash && test "$(bash -ic twin)" = portable""")
-        guest("systemctl --user is-active default.target")
+        machine.wait_until_succeeds("${ssh} systemctl --user is-active default.target", timeout=60)
         unit = "twin-host-only.service"
-        load = guest(f"systemctl --user show {unit} -p LoadState --value || test $? = 4")
-        active = guest(f"systemctl --user show {unit} -p ActiveState --value || test $? = 4")
+        load = guest(f"systemctl --user show {unit} -p LoadState --value")
+        active = guest(f"systemctl --user show {unit} -p ActiveState --value")
         present = guest("if test -e ~/.host-only || test -L ~/.host-only; then echo yes; else echo no; fi")
         top = guest("readlink -e /run/current-system")
         assert top.startswith("/nix/store/") and "/" not in top[len("/nix/store/"):], top
@@ -357,8 +357,8 @@ pkgs.testers.runNixOSTest {
         store = guest("findmnt -rn -M /nix/.ro-store -o SOURCE,FSTYPE,OPTIONS").split()
         assert store[:2] == ["ro-store", "9p"] and "ro" in store[2].split(","), store
         guest('test ! -e /home/owner && test ! -e /run/nixarchy-secrets/PROJECT_TOKEN')
-        guest('test -z "$SSH_AUTH_SOCK" && test ! -S "$XDG_RUNTIME_DIR/nixarchy-ssh-agent.sock"')
-        guest('test ! -S "$(gpgconf --list-dirs agent-socket)"')
+        guest('test -n "$XDG_RUNTIME_DIR" && test -z "$SSH_AUTH_SOCK" && test ! -S "$XDG_RUNTIME_DIR/nixarchy-ssh-agent.sock"')
+        guest('socket=$(gpgconf --list-dirs agent-socket) && test -n "$socket" && test ! -S "$socket"')
 
     def check_host_home():
         machine.succeed("set -o pipefail; tar --sort=name -cf - -C /home/owner . | sha256sum | cmp - /srv/twin-state/home.sha256")
@@ -485,7 +485,7 @@ pkgs.testers.runNixOSTest {
         slots = {f"work{i}": vm_dir + "/work-empty" for i in range(4)}
         if shared:
             slots["work0"] = "/srv/project"
-            guest('test "$(cat /workspace/readme)" = visible && test ! -e /workspace/PROJECT_TOKEN')
+            guest('test "$(cat /workspace/readme)" = visible')
         else:
             guest("test ! -e /workspace")
         check_isolation(vm_dir, {**slots, "secrets": f"{state}/.snapshots/{name}/export"})

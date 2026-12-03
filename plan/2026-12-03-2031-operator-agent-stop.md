@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2031
 spec: spec/2026-12-03-2031-operator-agent-stop.md
 coders:
@@ -25,6 +25,7 @@ dependencies: []
 ## Steps
 
 1. Add `nixarchy vm stop-agents` to the host CLI and its exact help. A confirmed invocation selects the running disposable entries with valid private owner and instance. Take each selection under the existing lifecycle lock. Retain a read-only descriptor for the current launch record through dispatch, so a replacement inode cannot be reused. Keep IDs and descriptors inside the host operation. Process the selected VMs in order and bind graceful stop through the existing guarded `stop_vm` path. Verify the authoritative instance and owner and that the current generation is the pinned record before revoking the launch. Keep the existing final pinned-generation check at the QMP operation, including when waiting for locks. An exited or changing target is reported. The command continues with the rest and reports any refusal or timeout by name. It does not expose or alter the MCP schema. Extend the packaged mutation fixture with two owners, unlabeled and stopped VMs, a same-name replacement, a new launch of the same VM and a failing stop. Deliberately remove the generation binding and require the replacement test to fail.
+   Hold one lifecycle lock at a time in selection. Allocate each pinned descriptor above fd 9; the existing helpers own fds 5–9. Release that target’s lifecycle lock before dispatching a separate child stop. Use only the snapshot’s authoritative owner for this call, discarding inherited owner authority. Check the pinned generation after acquiring fd 7 inside the shared stop and before writing the revocation record. Keep a bounded timeout for each child. Report a missing, changed or detached-handoff generation as refused, with no retry. Also break the instance check for a separate same-name recreation proof.
    Deps: privately rehearse on the integrated #2029 and #2030 guarded stop preview. Publish after the two prerequisites ship.
    Traps: a path stat is not a held generation. The VM's instance remains stable across launches. Keep all existing lock ordering and legacy per-name stop behavior.
 
@@ -35,3 +36,11 @@ dependencies: []
 ## Rollback
 
 Revert the command and retire the plugin affordance when help no longer advertises it. Preserve VM state and volumes.
+
+## Review triage
+
+- claude r1: 4 findings
+- claude r1 F1 [blocker] Re-check generation inside the launch lock => fixed (Step 1)
+- claude r1 F2 [blocker] Release lifecycle before child dispatch => fixed (Step 1)
+- claude r1 F3 Child process must bound each stop without ending the whole batch => fixed (Step 1)
+- claude r1 F4 Keep pinned descriptors clear of the existing lock descriptors and test absent generations => fixed (Step 1)

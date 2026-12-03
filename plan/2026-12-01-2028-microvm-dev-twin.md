@@ -108,4 +108,11 @@ Restore the previous host declaration or generation to remove the registry and r
 
 ## Deviations
 
-None. This draft uses the locally recorded #2031 stage order. Implementation and verification are pending.
+The private Step 2 preview keeps its direct host evaluation in
+`tests/microvm-profiles.nix`. Integrate that fixture with the shipped
+checks when wiring the launcher.
+
+## Evidence
+
+- 2 red: Direct registry evaluation on the baseline → the host module did not expose `profiles`.
+- 2: Direct registry evaluation → checked disabled, empty, single-variant, dual-variant, malformed and built-in collision cases while preserving the permanent service behavior. The JSON retains both runner outputs in its derivation context.

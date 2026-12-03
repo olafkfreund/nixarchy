@@ -1137,8 +1137,11 @@ writeShellApplication {
           exec 7<"$stateDir/.locks/$name.launch" || return 1
           flock -w 30 7 || return 1
           [[ $(vm_status "$dir") = running ]] || return 0
-          [[ ! -L $dir/.generation && -f $dir/.generation && -s $dir/.generation &&
-             $(cat "$dir/.generation") != stopped ]] || return 1
+          [[ ! -L $dir/.generation && -f $dir/.generation && -s $dir/.generation ]] || return 1
+          if [[ $(cat "$dir/.generation") = stopped ]]; then
+            echo "'$name' is still running after an earlier stop request. Check its status or use nixarchy vm stop '$name' to retry."
+            return 1
+          fi
           exec {fd}<"$dir/.generation" || return 1
           names+=("$name")
           instances+=("''${record%%$'\n'*}")

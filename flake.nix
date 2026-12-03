@@ -1,17 +1,7 @@
 {
   description = "Nixarchy - Omarchy, vendored for NixOS";
 
-  # Why: docs/internals/flake.md#for-the-person-who-has-never-seen-this-repository-
-  nixConfig = {
-    extra-substituters = [
-      "https://nixarchy.cachix.org"
-      "https://hyprland.cachix.org"
-    ];
-    extra-trusted-public-keys = [
-      "nixarchy.cachix.org-1:05JOuIlsQOWY2/5DQMq7JEA1hwlhgvmMWowMfka8mMM="
-      "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
-    ];
-  };
+  # No nixConfig: the daemon drops its keys for untrusted users, so it only warned (#2090).
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -79,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/v4.6.0-rc2";
+      url = "github:basecamp/omarchy/v4.6.0-rc3";
       flake = false;
     };
 
@@ -433,7 +423,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "4.6.0-rc2";
+      omarchyVersion = "4.6.0-rc3";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).

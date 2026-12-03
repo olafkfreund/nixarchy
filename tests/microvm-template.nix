@@ -1114,8 +1114,12 @@ pkgs.runCommand "nixarchy-microvm-template"
     # (b) A stopped VM exposes the public fields and has no forwarded agents.
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
-    if [ "$keys" != '["dir","forwarding","name","running","secrets","shares","template","timing"]' ]; then
+    if [ "$keys" != '["dir","forwarding","name","owner","running","secrets","shares","template","timing"]' ]; then
       echo "(b) 'list --json' returned unexpected public fields: $keys" >&2
+      fail=1
+    fi
+    if ! $vm list --json | jq -e '.[0] | has("owner") and .owner == null' >/dev/null; then
+      echo "(b) an unlabeled VM must report owner=null" >&2
       fail=1
     fi
     if ! $vm list --json | jq -e '.[0].forwarding == []' >/dev/null; then

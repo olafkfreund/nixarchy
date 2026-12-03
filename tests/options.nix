@@ -3535,8 +3535,11 @@ let
         rev = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         narHash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
       };
-      leaf = source // {
+      leafInfo = source // {
         rev = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+      };
+      leaf = leafInfo // {
+        sourceInfo = leafInfo;
       };
       producer = source // {
         sourceInfo = source;

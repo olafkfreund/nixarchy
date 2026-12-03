@@ -64,7 +64,7 @@ let
       node = nodes.${id} or { };
       locked = node.locked or { };
       flake = node.flake or true;
-      info = if flake then actual.sourceInfo or { } else actual;
+      info = actual.sourceInfo or (if flake then { } else actual);
       visible = {
         narHash = null;
         rev = null;
@@ -103,7 +103,7 @@ let
       || builtins.intersectAttrs visible actual != metadata
       || !isString (info.outPath or null)
       || (actual.outPath or null) != info.outPath
-      || (if flake then !(actual ? inputs) else actual ? sourceInfo || actual ? inputs || edges != { })
+      || (if flake then !(actual ? inputs) else actual ? inputs || edges != { })
     then
       throw "unverified runner input"
     else

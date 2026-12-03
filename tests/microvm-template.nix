@@ -56,6 +56,49 @@ let
     };
   };
 
+  registryRev = "1111111111111111111111111111111111111111";
+  registryIdentity = {
+    rev = registryRev;
+    inherit (pkgs.stdenv.hostPlatform) system;
+    graph = "verified-graph";
+    narHash = "verified-source";
+  };
+  fixtureRunner = pkgs.runCommand "nixarchy-registered-runner-fixture" { } ''
+    mkdir -p "$out/bin"
+    cat > "$out/bin/microvm-run" <<'RUNNER'
+    #!${pkgs.bash}/bin/bash
+    touch registered.marker
+    RUNNER
+    printf '%s\n' '#!${pkgs.bash}/bin/bash' 'exit 0' > "$out/bin/microvm-shutdown"
+    chmod +x "$out/bin/"*
+  '';
+  registryVm =
+    identity: entryIdentity: output:
+    pkgs.callPackage ../pkgs/microvm.nix {
+      self.rev = registryRev;
+      runnerRegistry = {
+        inherit identity;
+        entries =
+          map
+            (variant: {
+              inherit variant output;
+              template = "shell";
+              identity = entryIdentity;
+            })
+            [
+              "kvm"
+              "tcg"
+            ];
+      };
+    };
+  registeredVm = registryVm registryIdentity registryIdentity fixtureRunner;
+  wrongRegistryVm = registryVm registryIdentity (
+    registryIdentity // { graph = "different-graph"; }
+  ) fixtureRunner;
+  missingRegistryVm =
+    registryVm registryIdentity registryIdentity
+      "/nix/store/00000000000000000000000000000000-missing-runner";
+
   permanentHost =
     user: machines:
     (reference.extendModules {
@@ -825,6 +868,79 @@ pkgs.runCommand "nixarchy-microvm-template"
     fi
     kill "$third" 2>/dev/null || true
     wait "$third" 2>/dev/null || true
+
+    echo "== nixarchy vm: pinned registered runner =="
+    (
+      set -e
+      export HOME=$PWD/registry-home XDG_STATE_HOME=$PWD/registry-home/state
+      mkdir -p "$HOME" registry-bin
+      export REGISTRY_ROOT_LOG=$PWD/registry-root.log REGISTRY_BUILD_LOG=$PWD/registry-build.log
+      export PATH="$PWD/registry-bin:$PATH"
+      cat > registry-bin/nix-store <<'STORE'
+    #!${pkgs.bash}/bin/bash
+    set -euo pipefail
+    [[ $# == 5 && $1 == --realise && $2 == ${fixtureRunner} && $3 == --add-root && $5 == --indirect ]]
+    printf '%s\n' "$@" >> "$REGISTRY_ROOT_LOG"
+    case "''${REGISTRY_ROOT_MODE:-}" in
+      fail) exit 9 ;;
+      unchanged) exit 0 ;;
+    esac
+    ln -sfnT -- "$2" "$4"
+    STORE
+      cat > registry-bin/nix <<'BUILD'
+    #!${pkgs.bash}/bin/bash
+    set -euo pipefail
+    printf '%s\n' "$@" >> "$REGISTRY_BUILD_LOG"
+    [[ ''${REGISTRY_ALLOW_BUILD:-} == 1 && $1 == build ]] || exit 91
+    while [[ $1 != --out-link ]]; do shift; done
+    ln -sfnT -- "$REGISTRY_STALE" "$2"
+    BUILD
+      chmod +x registry-bin/*
+      stale=$PWD/registry-stale
+      mkdir -p "$stale/bin"
+      printf '%s\n' '#!${pkgs.bash}/bin/bash' 'touch stale.marker' > "$stale/bin/microvm-run"
+      chmod +x "$stale/bin/microvm-run"
+      export REGISTRY_STALE=$stale
+      cli=${registeredVm}/bin/nixarchy-vm
+      "$cli" create registered
+      dir=$XDG_STATE_HOME/nixarchy/microvm/registered
+      ln -sT "$stale" "$dir/current"
+      export NIXARCHY_VM_TIMING_FILE=$PWD/registry-timing
+      "$cli" run registered
+      [[ -f $dir/registered.marker && ! -e $dir/stale.marker && ! -e $REGISTRY_BUILD_LOG ]]
+      [[ $(readlink -f "$dir/current") == ${fixtureRunner} ]]
+      [[ $(wc -l < "$REGISTRY_ROOT_LOG") == 5 ]]
+      read -r started finished route < "$NIXARCHY_VM_TIMING_FILE"
+      [[ $route == registered && $started -lt $finished ]]
+
+      for mode in fail unchanged; do
+        ln -sfnT "$stale" "$dir/current"
+        rm -f "$dir/registered.marker"
+        if REGISTRY_ROOT_MODE=$mode "$cli" run registered > registry-failure.log 2>&1; then exit 1; fi
+        grep -q 'could not root the registered runner' registry-failure.log
+        [[ ! -e $dir/registered.marker && ! -e $dir/stale.marker && ! -e $REGISTRY_BUILD_LOG ]]
+      done
+      rm -f "$NIXARCHY_VM_TIMING_FILE" "$REGISTRY_ROOT_LOG"
+      "$cli" run --prebuilt registered
+      [[ -f $dir/stale.marker && ! -e $REGISTRY_ROOT_LOG && ! -e $REGISTRY_BUILD_LOG && ! -e $NIXARCHY_VM_TIMING_FILE ]]
+
+      for miss in ${wrongRegistryVm}/bin/nixarchy-vm ${missingRegistryVm}/bin/nixarchy-vm; do
+        REGISTRY_ALLOW_BUILD=1 "$miss" run registered
+      done
+      for unfree in 0 1; do
+        NIXPKGS_ALLOW_UNFREE=$unfree REGISTRY_ALLOW_BUILD=1 "$cli" run registered
+      done
+      [[ ! -e $REGISTRY_ROOT_LOG && $(grep -Fxc -- --impure "$REGISTRY_BUILD_LOG") == 2 ]]
+      "$cli" set-template registered python
+      REGISTRY_ALLOW_BUILD=1 "$cli" run registered
+      grep -Eq '#microvm-python(-tcg)?$' "$REGISTRY_BUILD_LOG"
+      read -r started finished route < "$NIXARCHY_VM_TIMING_FILE"
+      [[ $route == build && $started -lt $finished ]]
+    )
+    if [ "$?" -ne 0 ]; then
+      echo 'FAIL: registered runner selection or GC root guard' >&2
+      fail=1
+    fi
 
     echo "== nixarchy vm: the plugin's contract (#762) =="
 

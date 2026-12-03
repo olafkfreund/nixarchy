@@ -423,10 +423,30 @@ writeShellApplication {
         }
 
         build_vm() {
+          local accelerator runner started="" finished selection=build
+          if [[ -n ''${NIXARCHY_VM_TIMING_FILE:-} ]]; then
+            started=$(${lib.getExe python3} -I -c 'import time; print(time.monotonic_ns())')
+          fi
           template=$(cat "$dir/template")
           attr="microvm-$template"
-          [ "$(variant)" = "tcg" ] && attr="$attr-tcg"
+          accelerator=$(variant)
+          [ "$accelerator" = tcg ] && attr="$attr-tcg"
 
+          if [[ -z ''${NIXPKGS_ALLOW_UNFREE:-} && -n $NIXARCHY_VM_REGISTRY ]] &&
+            runner=$(jq -er --arg template "$template" --arg variant "$accelerator" \
+              --arg rev ${lib.escapeShellArg rev} '
+                .identity as $identity
+                | select($identity != null and $identity.rev == $rev)
+                | first(.entries[] | select(.template == $template and .variant == $variant and .identity == $identity))
+                | .output
+              ' "$NIXARCHY_VM_REGISTRY") &&
+            [[ $runner == /nix/store/* && -x $runner/bin/microvm-run && -x $runner/bin/microvm-shutdown ]]; then
+            if ! nix-store --realise "$runner" --add-root "$dir/current" --indirect >/dev/null ||
+              [[ $(readlink -f -- "$dir/current") != "$runner" ]]; then
+              echo "nixarchy-vm: could not root the registered runner for $template ($accelerator)." >&2
+              return 1
+            fi
+            selection=registered
           # Never `nix run`: see the header comment on why that would leave this
           # guest's store share unprotected from garbage collection.
           #
@@ -443,14 +463,18 @@ writeShellApplication {
           # nothing else does: the runner then differs from the public one
           # by exactly the unfree packages a template probes for
           # (modules/microvm/templates/agent-claude.nix), and is built here.
-          if ! nix build ''${NIXPKGS_ALLOW_UNFREE:+--impure} "$flakeUrl#$attr" --out-link "$dir/current"; then
+          elif ! nix build ''${NIXPKGS_ALLOW_UNFREE:+--impure} "$flakeUrl#$attr" --out-link "$dir/current"; then
             [ "$flakeUrl" != "$fallbackUrl" ] || exit 1
             echo "nixarchy-vm: could not build $flakeUrl#$attr." >&2
             echo "This machine was built from a commit GitHub does not have" >&2
             echo "(a dirty checkout, or one never pushed). Falling back to" >&2
             echo "$fallbackUrl -- the template may differ from the commit" >&2
             echo "this system was built from." >&2
-            nix build ''${NIXPKGS_ALLOW_UNFREE:+--impure} "$fallbackUrl#$attr" --out-link "$dir/current"
+            nix build ''${NIXPKGS_ALLOW_UNFREE:+--impure} "$fallbackUrl#$attr" --out-link "$dir/current" || return 1
+          fi
+          if [[ -n $started ]]; then
+            finished=$(${lib.getExe python3} -I -c 'import time; print(time.monotonic_ns())')
+            printf '%s\t%s\t%s\n' "$started" "$finished" "$selection" > "$NIXARCHY_VM_TIMING_FILE"
           fi
         }
 

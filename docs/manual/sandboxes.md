@@ -364,9 +364,15 @@ instead, which needs no evaluation and no network, and `list --json` reports
 - **The runner is built from this system's inputs.** If your flake makes
   nixarchy's `nixpkgs` follow your own, the prebuilt runner uses that
   `nixpkgs`, which matches the system it ships with.
+- **With `NIXPKGS_ALLOW_UNFREE` set**, `run` uses a second runner built with
+  unfree allowed: for `agent-claude` that is the one with `claude-code`, and
+  for a template with nothing unfree it is the same runner, so it costs no
+  extra disk. It is built only when the system allows unfree
+  (`programs.nixarchy.allowUnfree`, on by default); without it, an unfree
+  run builds as before.
 - **It is not used** on a machine without KVM (the TCG runner still
-  builds), with `NIXPKGS_ALLOW_UNFREE` set (that build differs by design),
-  or when nixarchy came from a dirty tree. Those runs build as before.
+  builds), or when nixarchy came from a dirty tree. Those runs build as
+  before.
 - **To measure it**, run `tests/bench/microvm-start.sh [template...]` from a
   nixarchy checkout. It creates `bench-<template>`, starts it three times,
   prints the timings and removes it again.

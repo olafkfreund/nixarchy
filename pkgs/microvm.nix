@@ -43,6 +43,8 @@
   virtiofsd,
   self,
   prebuilt ? { },
+  # The same templates built the way NIXPKGS_ALLOW_UNFREE=1 builds them (#2088).
+  prebuiltUnfree ? { },
   variantForTest ? null,
 }:
 let
@@ -85,14 +87,18 @@ let
       )
     } $out/index.tsv
   '';
-  prebuiltDir = runCommandLocal "nixarchy-vm-prebuilt" { } ''
-    mkdir -p "$out"
-    ${lib.concatStringsSep "\n" (
+  writeRunners =
+    subdir: runners:
+    lib.concatStringsSep "\n" (
       lib.mapAttrsToList (
         name: runner:
-        "printf '%s\\n' ${lib.escapeShellArg "${runner}"} > \"$out\"/${lib.escapeShellArg name}"
-      ) prebuilt
-    )}
+        "printf '%s\\n' ${lib.escapeShellArg "${runner}"} > \"$out\"/${subdir}${lib.escapeShellArg name}"
+      ) runners
+    );
+  prebuiltDir = runCommandLocal "nixarchy-vm-prebuilt" { } ''
+    mkdir -p "$out/unfree"
+    ${writeRunners "" prebuilt}
+    ${writeRunners "unfree/" prebuiltUnfree}
   '';
 in
 writeShellApplication {
@@ -439,16 +445,20 @@ writeShellApplication {
         }
 
         build_vm() {
-          local vmVariant runner
+          local vmVariant runner runnerFile
           template=$(cat "$dir/template")
           attr="microvm-$template"
           vmVariant=$(variant)
           [ "$vmVariant" = tcg ] && attr="$attr-tcg"
 
           buildSource=flake
-          if [ "$vmVariant" != tcg ] && [ -z "''${NIXPKGS_ALLOW_UNFREE:-}" ] &&
-            [ "$prebuiltUsable" = true ] && [ -f "$prebuilt/$template" ] &&
-            runner=$(cat "$prebuilt/$template") && nix build "$runner" --out-link "$dir/current"; then
+          # An unfree run differs (agent-claude gains claude-code), so it takes
+          # the runner prebuilt with unfree allowed, or the flake when there is none.
+          runnerFile=$prebuilt/$template
+          [ -n "''${NIXPKGS_ALLOW_UNFREE:-}" ] && runnerFile=$prebuilt/unfree/$template
+          if [ "$vmVariant" != tcg ] &&
+            [ "$prebuiltUsable" = true ] && [ -f "$runnerFile" ] &&
+            runner=$(cat "$runnerFile") && nix build "$runner" --out-link "$dir/current"; then
             buildSource=prebuilt
             return 0
           fi

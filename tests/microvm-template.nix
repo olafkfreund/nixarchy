@@ -75,6 +75,16 @@ let
       self.rev = dirtyRev;
       prebuilt.shell = stubRunner;
     };
+  # A separate store path, so the test sees which runner an unfree run took.
+  stubRunnerUnfree = fixturePkgs.runCommandLocal "microvm-stub-runner-unfree" { } ''
+    cp -r ${stubRunner} "$out"
+  '';
+  prebuiltVmUnfree = pkgs.callPackage ../pkgs/microvm.nix {
+    variantForTest = "kvm";
+    self.rev = dirtyRev;
+    prebuilt.shell = stubRunner;
+    prebuiltUnfree.shell = stubRunnerUnfree;
+  };
   # A dirty tree has no `rev`: the prebuilt runner is never used (#2088 review).
   prebuiltVmNoRev = pkgs.callPackage ../pkgs/microvm.nix {
     variantForTest = "kvm";
@@ -1184,6 +1194,8 @@ pkgs.runCommand "nixarchy-microvm-template"
     kvm_vm=${prebuiltVm "kvm"}/bin/nixarchy-vm
     tcg_vm=${prebuiltVm "tcg"}/bin/nixarchy-vm
     norev_vm=${prebuiltVmNoRev}/bin/nixarchy-vm
+    unfree_vm=${prebuiltVmUnfree}/bin/nixarchy-vm
+    unfree_runner=${stubRunnerUnfree}
     pinned=github:olafkfreund/nixarchy/${dirtyRev}#microvm-shell
     store_runner=${stubRunner}
     unset NIXPKGS_ALLOW_UNFREE
@@ -1246,6 +1258,12 @@ pkgs.runCommand "nixarchy-microvm-template"
     NIXPKGS_ALLOW_UNFREE=1 STUB_RUN_SECONDS=0 "$kvm_vm" run unfree || fail=1
     check_calls unfree "build --impure $pinned --out-link $vmdir/unfree/current"
     check_timing unfree flake null
+
+    : > "$calls"
+    "$unfree_vm" create unfree-prebuilt > /dev/null
+    NIXPKGS_ALLOW_UNFREE=1 STUB_RUN_SECONDS=0 "$unfree_vm" run unfree-prebuilt || fail=1
+    check_calls unfree-prebuilt "build $unfree_runner --out-link $vmdir/unfree-prebuilt/current"
+    check_timing unfree-prebuilt prebuilt null
 
     : > "$calls"
     "$kvm_vm" create fallback > /dev/null

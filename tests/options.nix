@@ -2492,6 +2492,25 @@ let
         && references runner cli.prebuiltDir.buildCommand;
       off = mvOff.programs.nixarchy.vm.prebuild != [ ];
     };
+    # The unfree runner exists only on a host that allows unfree (#2088).
+    vmPrebuildUnfree =
+      let
+        unfreeLine =
+          settings:
+          let
+            cli = pkgs.lib.findFirst (
+              p: (p.name or "") == "nixarchy-vm"
+            ) (throw "no nixarchy-vm") (configWith settings).environment.systemPackages;
+          in
+          pkgs.lib.hasInfix "/unfree/" cli.prebuiltDir.buildCommand;
+      in
+      {
+        on = unfreeLine { vm.prebuild = [ "shell" ]; };
+        off = unfreeLine {
+          vm.prebuild = [ "shell" ];
+          allowUnfree = false;
+        };
+      };
     vmPrebuildInvalid = {
       on =
         !(builtins.tryEval (

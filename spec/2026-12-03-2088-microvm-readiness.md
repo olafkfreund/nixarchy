@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2088
 intent: intent/2026-12-03-2088-microvm-readiness.md
 ---

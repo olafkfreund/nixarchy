@@ -828,6 +828,16 @@
     allow = "systemctl-user";
     reason = "Manages its opt-in user service only. The generated unit starts Bash from the current system profile, including on a host without envfs.";
   };
+  "omarchy-drive-mount" = {
+    upstreamFile = "bin/omarchy-drive-mount";
+    class = "patch";
+    reason = "Refuses device selection, unlock and mount. Directs users to udiskie for removable drives and NixOS fileSystems for system mounts.";
+  };
+  "omarchy-drive-unmount" = {
+    upstreamFile = "bin/omarchy-drive-unmount";
+    class = "patch";
+    reason = "Refuses unmount and lock before resolving a device or mountpoint, including declarative mounts under /mnt.";
+  };
   "omarchy-drive-unlock" = {
     edge = "only";
     class = "patch";

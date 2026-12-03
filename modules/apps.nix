@@ -1652,6 +1652,29 @@ in
             imports = [ ./nixarchy-apps.nix ];
       '';
     };
+
+    vm.prebuild = lib.mkOption {
+      type = lib.types.listOf (
+        lib.types.enum (builtins.attrNames (import ../data/microvm-templates.nix))
+      );
+      default = [ ];
+      example = [
+        "agent-claude"
+        "python"
+      ];
+      description = ''
+        Disposable VM templates whose runners are built at `nixarchy-apply`,
+        so `nixarchy vm run` starts them without evaluating a flake or using
+        the network. Each one adds its runner's closure to the system (about
+        1.6 GiB for `shell`, 17.7 GiB for `nixarchy-desktop`).
+
+        The runner is built from this system's own inputs, so a host that
+        makes nixarchy's nixpkgs follow its own gets a runner built with that
+        nixpkgs. It is not used on a machine without KVM, with
+        NIXPKGS_ALLOW_UNFREE set, or when nixarchy came from a dirty tree; those
+        runs build as before.
+      '';
+    };
   };
 
   config = lib.mkMerge [
@@ -4261,7 +4284,13 @@ in
               # `nixarchy vm <subcommand>`. Its own file for the same reason as
               # secret.nix below: `checks.microvm-template` (#224) has to run
               # the real command. See pkgs/microvm.nix for what it does and why.
-              (pkgs.callPackage ../pkgs/microvm.nix { inherit (inputs) self; })
+              (pkgs.callPackage ../pkgs/microvm.nix {
+                inherit (inputs) self;
+                # The flake's own outputs: the runners `nix build github:...#microvm-<t>` resolves to (#2088).
+                prebuilt = lib.genAttrs cfg.vm.prebuild (
+                  t: inputs.self.packages.${pkgs.stdenv.hostPlatform.system}."microvm-${t}"
+                );
+              })
 
               # `nixarchy secret <subcommand>`. Its own file for the same reason
               # as the two above: tests/menu-verbs.nix reads the verbs out of

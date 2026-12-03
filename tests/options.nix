@@ -2843,7 +2843,8 @@ let
             "/home/someone/custom-starship.toml";
         };
         chosen = explicit.programs.nixarchyThemeEngine.targets;
-        home = explicit.home-manager.users.someone.home;
+        user = explicit.home-manager.users.someone;
+        hasThemeHook = pkgs.lib.hasInfix "_hyprchroma_shell_refresh";
       in
       {
         on =
@@ -2858,8 +2859,10 @@ let
           && chosen.thunderbird
           && chosen.vesktop
           && !chosen.starship
-          && home.sessionVariables.STARSHIP_CONFIG == "/home/someone/custom-starship.toml"
-          && !(home.activation ? nixarchyThemeEngineShell);
+          && !(hasThemeHook user.programs.bash.bashrcExtra)
+          && !(hasThemeHook user.programs.zsh.initContent)
+          && !(hasThemeHook user.programs.fish.interactiveShellInit)
+          && !(user.home.activation ? nixarchyThemeEngineShell);
         off = defaultMachine.programs.nixarchyThemeEngine.enable;
       };
 

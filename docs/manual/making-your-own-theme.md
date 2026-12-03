@@ -22,7 +22,8 @@ wallpaper all restyle together when a theme is applied:
 
 ## Theme activation in Omarchy 4.6
 
-Omarchy applies Qt colors. Thunderbird and Vesktop themes are opt-in through
+Omarchy applies Qt colors. The theme engine's Qt/KDE target now defaults to
+false. Thunderbird and Vesktop themes are opt-in through
 `programs.nixarchyThemeEngine.targets.thunderbird` and
 `programs.nixarchyThemeEngine.targets.vesktop`.
 

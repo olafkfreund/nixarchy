@@ -284,8 +284,19 @@ None.
 
 ## Evidence
 
-The supplied `d4f3543f` observation is planning input. Implementation
-checks and the hosted benchmark are pending.
+- 1: `nix eval --json .#checks.x86_64-linux --apply …` → clean `d4f3543f` resolved all three distinct derivation/output pairs in 2m33s. A disposable rooted manifest retained exactly those three derivation paths and referenced no outputs.
+- 1: `actionlint .github/workflows/install-check.yml` → passed on the integrated workflow. The resolver worker also exercised per-selector coverage removal in scratch copies before integration.
+- 2: `nix log /nix/store/<check>.drv` → the reviewer confirmed the local Nix daemon returns logs for a bare derivation path. The trusted runner check remains pending.
+- 3: `nix build --no-link .#checks.x86_64-linux.proof-push .#checks.x86_64-linux.vm-host-sample .#checks.x86_64-linux.root-flake` → all three passed at `5e486634`.
+- 3 red: `nix build --no-link -L .#checks.x86_64-linux.proof-push` → isolated mutations rejected accepted swapped outputs, a failed child that returned status zero, and missing output roots. For a premature exit on an HTTP 404, the fixture failed after one readback. The restored fixture passed.
+- 3: `GitHub Actions main-push baseline, Dec 1–3 (10 jobs)` → median build 688.5 s, proof publication and readback 362.5 s, total install job 1070.5 s excluding queue. All three cache readbacks returned HTTP 200 on every included job.
+
+The trusted remote run and post-merge timing benchmark are pending. The
+original workflow uses a public substituter in the build step to avoid the
+cache action's automatic post-job store push. The proof publishing step
+keeps its nonfatal diagnostic because Cachix can exit zero on a rejected
+token. The self-hosted runner shell uses pinned curl to probe the three
+exact paths directly.
 
 ## Review triage
 
@@ -298,3 +309,8 @@ checks and the hosted benchmark are pending.
 - claude-plan r1 F6 A retry could receive an evaluation cache hit after GC => fixed (step 1 bypasses the evaluation cache on the retry and exercises recovery)
 - claude-plan r1 F7 Bare drvPath logging was unverified => fixed (step 2 adds a pinned-runner check)
 - agy-plan r1: not obtained (timed_out)
+- claude-diff r1: 4 findings
+- claude-diff r1 F1 Record mutation and coverage evidence => fixed (local evidence above and final additional validation before merge)
+- claude-diff r1 F2 Retain the substituter and cache readback reasoning => fixed (workflow comments and Evidence)
+- claude-diff r1 F3 Pre-merge Actions and trusted-run timing observations are pending => fixed (kept as explicit pre-merge acceptance, with no live claim)
+- claude-diff r1 F4 Squash subject must use the repository's sentence style => fixed (PR title to use a full sentence)

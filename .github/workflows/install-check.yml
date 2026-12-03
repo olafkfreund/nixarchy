@@ -567,6 +567,9 @@ jobs:
           done
 
           # Expand the build arguments and redirect stdout inside the sampled child.
+          # Pull with the existing public substituter. The cachix action adds
+          # a post-job push of new store paths, while this job publishes only
+          # the three verified check outputs (#697).
           # shellcheck disable=SC2016
           .github/scripts/vm-host-sample.sh --quiet 1200 --label install-check -- \
             bash -c 'json=$1; shift; exec nix build "$@" >"$json"' _ "$dir/build.json" \
@@ -666,6 +669,10 @@ jobs:
               done
             fi
           fi
+          # Cachix can exit 0 on a rejected token. Probe the exact published
+          # paths directly, avoiding stale negative Nix cache entries. The
+          # self-hosted PATH has no curl, so use the pinned one. An upload or
+          # readback failure is visible without failing the build (#235).
           for entry in "${entries[@]}"; do
             name=${entry%%=*}
             path=${entry#*=}

@@ -42,6 +42,7 @@
   systemd,
   virtiofsd,
   self,
+  prebuilt ? { },
 }:
 let
   templates = import ../data/microvm-templates.nix;
@@ -83,6 +84,15 @@ let
       )
     } $out/index.tsv
   '';
+  prebuiltDir = runCommandLocal "nixarchy-vm-prebuilt" { } ''
+    mkdir -p "$out"
+    ${lib.concatStringsSep "\n" (
+      lib.mapAttrsToList (
+        name: runner:
+        "printf '%s\\n' ${lib.escapeShellArg "${runner}"} > \"$out\"/${lib.escapeShellArg name}"
+      ) prebuilt
+    )}
+  '';
 in
 writeShellApplication {
   name = "nixarchy-vm";
@@ -102,6 +112,8 @@ writeShellApplication {
   text = ''
         stateDir="''${XDG_STATE_HOME:-$HOME/.local/state}/nixarchy/microvm"
         templates=${templateDir}
+        prebuilt=${prebuiltDir}
+        prebuiltUsable=${if self ? rev then "true" else "false"}
         flakeUrl=${lib.escapeShellArg flakeUrl}
         fallbackUrl=${lib.escapeShellArg fallbackUrl}
 
@@ -207,7 +219,7 @@ writeShellApplication {
         }
 
         list_vms() {
-          local shares secrets
+          local shares secrets timing
           local -a dirs=("$stateDir"/*/)
           # Fields are only ever added: nixarchy.microvm reads this (#762).
           if [ "''${1:-}" = --json ]; then
@@ -219,12 +231,13 @@ writeShellApplication {
               if [ -f "$dir/work" ]; then
                 shares=$(jq -Rs 'split("\n") | map(select(length > 0) | split("\t") | {host: .[1], guest: .[2], mode: .[3]})' < "$dir/work")
               fi
+              timing=$(jq -cse 'select(length == 1) | .[0] | objects' "$dir/timing" 2>/dev/null) || timing=null
               jq -n --arg name "$(basename "$dir")" \
                 --arg template "$(cat "$dir/template" 2>/dev/null || echo "?")" \
                 --argjson running "$([ "$(vm_status "$dir")" = running ] && echo true || echo false)" \
                 --arg dir "$dir" \
-                --argjson shares "$shares" --argjson secrets "$secrets" \
-                '{name: $name, template: $template, running: $running, dir: $dir, shares: $shares, secrets: $secrets}'
+                --argjson shares "$shares" --argjson secrets "$secrets" --argjson timing "$timing" \
+                '{name: $name, template: $template, running: $running, dir: $dir, shares: $shares, secrets: $secrets, timing: $timing}'
             done | jq -s .
             return
           fi
@@ -419,9 +432,19 @@ writeShellApplication {
         }
 
         build_vm() {
+          local vmVariant runner
           template=$(cat "$dir/template")
           attr="microvm-$template"
-          [ "$(variant)" = "tcg" ] && attr="$attr-tcg"
+          vmVariant=$(variant)
+          [ "$vmVariant" = tcg ] && attr="$attr-tcg"
+
+          buildSource=flake
+          if [ "$vmVariant" != tcg ] && [ -z "''${NIXPKGS_ALLOW_UNFREE:-}" ] &&
+            [ "$prebuiltUsable" = true ] && [ -f "$prebuilt/$template" ] &&
+            runner=$(cat "$prebuilt/$template") && nix build "$runner" --out-link "$dir/current"; then
+            buildSource=prebuilt
+            return 0
+          fi
 
           # Never `nix run`: see the header comment on why that would leave this
           # guest's store share unprotected from garbage collection.
@@ -635,10 +658,23 @@ writeShellApplication {
           exit "$status"
         }
 
+        write_timing() {
+          local timingFile
+          timingFile=$(mktemp -- "$dir/.timing.XXXXXX") || return 0
+          if ! jq -n --argjson build_ms "$1" --argjson start_ms "$2" --arg source "$3" --argjson at "$4" \
+            '{$build_ms, $start_ms, $source, $at}' > "$timingFile" || ! mv -fT -- "$timingFile" "$dir/timing"; then
+            rm -f -- "$timingFile" || true
+          fi
+        }
+
         run_vm() {
+          local t0 t1 buildSource
           need_vm "usage: nixarchy vm run [--detach] <name>" "$@"
           lock_stopped_vm
+          t0=$(date +%s%N)
           build_vm
+          t1=$(date +%s%N)
+          write_timing "$(((t1 - t0) / 1000000))" null "$buildSource" "$((t1 / 1000000000))"
           exec_vm
         }
 
@@ -659,9 +695,12 @@ writeShellApplication {
         # on the unit is busy to everything that refuses, until its runner
         # holds the lock itself. Back only once it does.
         detach_vm() {
+          local t0 t1 t2 buildSource
           need_vm "usage: nixarchy vm run --detach <name>" "$@"
           lock_stopped_vm
+          t0=$(date +%s%N)
           build_vm
+          t1=$(date +%s%N)
           if [ "$(runner_capability)" = legacy ]; then secret_state prepare "$name" legacy; fi
           rm -f "$dir/console.sock"
           systemd-run --user --unit="nixarchy-vm-$name" --collect --quiet \
@@ -672,6 +711,8 @@ writeShellApplication {
           timeout=''${NIXARCHY_VM_DETACH_TIMEOUT:-30}
           for _ in $(seq 1 $((timeout * 5))); do
             if lock_held "$dir"; then
+              t2=$(date +%s%N)
+              write_timing "$(((t1 - t0) / 1000000))" "$(((t2 - t1) / 1000000))" "$buildSource" "$((t2 / 1000000000))"
               echo "'$name' is running in the background. 'nixarchy vm console $name' to attach."
               return 0
             fi

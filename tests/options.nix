@@ -2469,6 +2469,40 @@ let
   };
 
   casesF = {
+    vmPrebuild = {
+      on =
+        let
+          cfg = configWith { vm.prebuild = [ "shell" ]; };
+          cli = pkgs.lib.findFirst (
+            p: (p.name or "") == "nixarchy-vm"
+          ) (throw "no nixarchy-vm in systemPackages") cfg.environment.systemPackages;
+          runner = inputs.self.packages.${system}.microvm-shell;
+          references =
+            package: text:
+            let
+              context = builtins.getContext text;
+              drv = builtins.unsafeDiscardStringContext package.drvPath;
+            in
+            builtins.elem package.outputName (context.${drv}.outputs or [ ])
+            && pkgs.lib.hasInfix (builtins.unsafeDiscardStringContext (toString package)) text;
+        in
+        cfg.programs.nixarchy.vm.prebuild == [ "shell" ]
+        # Follow both store references in the scripts without building the runner.
+        && references cli.prebuiltDir cli.text
+        && references runner cli.prebuiltDir.buildCommand;
+      off = mvOff.programs.nixarchy.vm.prebuild != [ ];
+    };
+    vmPrebuildInvalid = {
+      on =
+        !(builtins.tryEval (
+          builtins.head
+            (configWith {
+              vm.prebuild = [ "not-a-real-template" ];
+            }).programs.nixarchy.vm.prebuild
+        )).success;
+      off = false;
+    };
+
     # ---- microvm: #221's inertness table, each row with a real off state --
     #
     # This is the check the PR body's "break it, watch it fail" argument is

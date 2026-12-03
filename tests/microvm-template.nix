@@ -15,6 +15,7 @@
 # package alone can prove.
 {
   pkgs,
+  fixturePkgs,
   lib,
   reference,
   templates,
@@ -55,6 +56,25 @@ let
       dirtyRev = "${dirtyRev}-dirty";
     };
   };
+
+  # The host can resolve its prebuilt runner against a different nixpkgs pin.
+  stubRunner = fixturePkgs.runCommandLocal "microvm-stub-runner" { } ''
+    mkdir -p "$out/bin"
+    cat > "$out/bin/microvm-run" <<'RUNNER'
+    #!${pkgs.bash}/bin/bash
+    echo "stub guest running" > run.marker
+    exec sleep "''${STUB_RUN_SECONDS:-30}"
+    RUNNER
+    printf '%s\n' '#!${pkgs.bash}/bin/bash' true > "$out/bin/microvm-shutdown"
+    chmod +x "$out/bin/"*
+  '';
+  prebuiltVm =
+    variantForTest:
+    pkgs.callPackage ../pkgs/microvm.nix {
+      inherit variantForTest;
+      self.rev = dirtyRev;
+      prebuilt.shell = stubRunner;
+    };
 
   permanentHost =
     user: machines:
@@ -583,33 +603,33 @@ pkgs.runCommand "nixarchy-microvm-template"
     # does that above, on the real packages.
     mkdir -p bin
     calls=$PWD/nix-calls.log
-    cat > bin/nix <<STUB
+    export calls
+    cat > bin/nix <<'STUB'
     #!${pkgs.bash}/bin/bash
-    echo "\$*" >> $calls
-    if [ "\$1" = build ]; then
-      out=""
-      prev=""
-      for a in "\$@"; do
-        if [ "\$prev" = --out-link ]; then out="\$a"; fi
-        prev="\$a"
-      done
-      if [ -z "\$out" ]; then echo "stub nix build: no --out-link seen" >&2; exit 1; fi
-      mkdir -p "\$out/bin"
-      cat > "\$out/bin/microvm-run" <<'RUNNER'
-    #!${pkgs.bash}/bin/bash
-    echo "stub guest running" > run.marker
-    sleep 30
-    RUNNER
-      chmod +x "\$out/bin/microvm-run"
-      cat > "\$out/bin/microvm-shutdown" <<'SHUT'
-    #!${pkgs.bash}/bin/bash
-    true
-    SHUT
-      chmod +x "\$out/bin/microvm-shutdown"
-      exit 0
+    echo "$*" >> "$calls"
+    if [ "$1" != build ]; then
+      echo "stub nix: unexpected subcommand '$1'" >&2
+      exit 1
     fi
-    echo "stub nix: unexpected subcommand '\$1'" >&2
-    exit 1
+    shift
+    if [ "$1" = --impure ]; then shift; fi
+    if [ "$#" != 3 ] || [ "$2" != --out-link ]; then
+      echo "stub nix build: expected an installable and --out-link" >&2
+      exit 1
+    fi
+    [ "''${STUB_BUILD_FAILURE:-}" != all ] || exit 1
+    case "$1" in
+      /nix/store/*)
+        [ "''${STUB_BUILD_FAILURE:-}" != store ] || exit 1
+        ln -sfnT -- "$1" "$3"
+        ;;
+      github:*)
+        mkdir -p "$3.fixture/bin"
+        install -m755 -- ${stubRunner}/bin/* "$3.fixture/bin/"
+        ln -sfnT -- "$3.fixture" "$3"
+        ;;
+      *) echo "stub nix build: unexpected installable '$1'" >&2; exit 1 ;;
+    esac
     STUB
     chmod +x bin/nix
     export PATH="$PWD/bin:$PATH"
@@ -1144,7 +1164,7 @@ pkgs.runCommand "nixarchy-microvm-template"
       while [ "$1" != -- ]; do shift; done
       shift
       shift # the dtach binary
-      dtach "$@" > "$T/detached.log" 2>&1 &
+      dtach "$@" 9>&- > "$T/detached.log" 2>&1 &
       echo $! > "$T/detached.pid"
     }
     dtach() {
@@ -1154,6 +1174,96 @@ pkgs.runCommand "nixarchy-microvm-template"
       esac
     }
     export -f systemd-run dtach
+    echo "== nixarchy vm: prebuilt runner and timings (#2088) =="
+    kvm_vm=${prebuiltVm "kvm"}/bin/nixarchy-vm
+    tcg_vm=${prebuiltVm "tcg"}/bin/nixarchy-vm
+    pinned=github:olafkfreund/nixarchy/${dirtyRev}#microvm-shell
+    store_runner=${stubRunner}
+    unset NIXPKGS_ALLOW_UNFREE
+
+    check_calls() {
+      local fixture=$1
+      shift
+      if ! diff -u --label "$fixture expected nix calls" <(printf '%s\n' "$@") "$calls"; then
+        fail=1
+      fi
+    }
+    check_timing() {
+      if ! jq -e --arg source "$2" --arg start_type "$3" '
+        .source == $source and (.build_ms | type) == "number"
+        and has("start_ms") and (.start_ms | type) == $start_type
+      ' "$vmdir/$1/timing" > /dev/null; then
+        echo "$1: expected $2 timing with numeric build_ms and $3 start_ms" >&2
+        fail=1
+      fi
+    }
+
+    : > "$calls"
+    "$kvm_vm" create prebuilt > /dev/null
+    if ! "$kvm_vm" run --detach prebuilt > prebuilt.log 2>&1; then
+      cat prebuilt.log >&2
+      fail=1
+    fi
+    check_calls prebuilt "build $store_runner --out-link $vmdir/prebuilt/current"
+    if [ "$(readlink -f "$vmdir/prebuilt/current")" != "$store_runner" ]; then
+      echo "prebuilt: current does not point at the requested runner" >&2
+      fail=1
+    fi
+    check_timing prebuilt prebuilt number
+    if ! "$kvm_vm" list --json | jq -e --slurpfile timing "$vmdir/prebuilt/timing" '
+      any(.[]; .name == "prebuilt" and .timing == $timing[0])
+    ' > /dev/null; then
+      echo "prebuilt: list --json did not return the recorded timing" >&2
+      fail=1
+    fi
+    if [ -s "$T/detached.pid" ]; then
+      pkill -P "$(cat "$T/detached.pid")" 2>/dev/null || true
+      kill "$(cat "$T/detached.pid")" 2>/dev/null || true
+    fi
+
+    : > "$calls"
+    "$tcg_vm" create software > /dev/null
+    STUB_RUN_SECONDS=0 "$tcg_vm" run software || fail=1
+    check_calls software "build $pinned-tcg --out-link $vmdir/software/current"
+    check_timing software flake null
+
+    : > "$calls"
+    "$kvm_vm" create unfree > /dev/null
+    NIXPKGS_ALLOW_UNFREE=1 STUB_RUN_SECONDS=0 "$kvm_vm" run unfree || fail=1
+    check_calls unfree "build --impure $pinned --out-link $vmdir/unfree/current"
+    check_timing unfree flake null
+
+    : > "$calls"
+    "$kvm_vm" create fallback > /dev/null
+    STUB_BUILD_FAILURE=store STUB_RUN_SECONDS=0 "$kvm_vm" run fallback || fail=1
+    check_calls fallback "build $store_runner --out-link $vmdir/fallback/current" \
+      "build $pinned --out-link $vmdir/fallback/current"
+    check_timing fallback flake null
+
+    "$kvm_vm" create failed-build > /dev/null
+    STUB_RUN_SECONDS=0 "$kvm_vm" run failed-build || fail=1
+    check_timing failed-build prebuilt null
+    failed_vm=$vmdir/failed-build
+    jq '.at = 1' "$failed_vm/timing" > earlier-timing
+    cp earlier-timing "$failed_vm/timing"
+    rm -f "$failed_vm/run.marker" "$T/systemd-run.args"
+    : > "$calls"
+    if STUB_BUILD_FAILURE=all STUB_RUN_SECONDS=0 "$kvm_vm" run --detach failed-build > failed-build.log 2>&1; then
+      echo "failed-build: run --detach succeeded after all builds failed" >&2
+      fail=1
+    fi
+    check_calls failed-build "build $store_runner --out-link $failed_vm/current" \
+      "build $pinned --out-link $failed_vm/current" \
+      "build github:olafkfreund/nixarchy/main#microvm-shell --out-link $failed_vm/current"
+    if [ -e "$T/systemd-run.args" ] || [ -e "$failed_vm/run.marker" ]; then
+      echo "failed-build: attempted to launch after all builds failed" >&2
+      fail=1
+    fi
+    if ! cmp earlier-timing "$failed_vm/timing"; then
+      echo "failed-build: changed earlier timing after all builds failed" >&2
+      fail=1
+    fi
+
     $vm create detached > /dev/null
     if ! $vm run --detach detached > detach.log 2>&1; then
       echo "(e) 'run --detach' failed:" >&2

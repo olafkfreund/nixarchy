@@ -43,6 +43,7 @@
   virtiofsd,
   self,
   prebuilt ? { },
+  variantForTest ? null,
 }:
 let
   templates = import ../data/microvm-templates.nix;
@@ -96,6 +97,7 @@ let
 in
 writeShellApplication {
   name = "nixarchy-vm";
+  passthru = { inherit prebuiltDir; };
   runtimeInputs = [
     coreutils
     gnugrep
@@ -145,6 +147,11 @@ writeShellApplication {
         # /dev/kvm ("Could not access KVM kernel module: No such file or
         # directory") reads like a broken install, not an unavailable feature.
         variant() {
+          # Sandbox fixtures force the variant without depending on /dev/kvm.
+          ${lib.optionalString (variantForTest != null) ''
+            local forcedVariant=${lib.escapeShellArg variantForTest}
+            if [ -n "$forcedVariant" ]; then echo "$forcedVariant"; return; fi
+          ''}
           if [ ! -e /dev/kvm ]; then
             cat >&2 <<'EOF'
     nixarchy-vm: /dev/kvm does not exist on this machine.

@@ -3033,6 +3033,7 @@
             in
             import ./tests/microvm-template.nix {
               pkgs = pkgsFor.${system};
+              fixturePkgs = nixpkgs-stable.legacyPackages.${system};
               inherit lib;
               reference = inputs.self.nixosConfigurations.reference;
               serialDisabledHasUnit = hasSerialDeviceUnit "x86_64-linux" false;

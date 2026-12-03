@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2096
 intent: intent/2026-12-03-2096-launcher-duplicates.md
 ---

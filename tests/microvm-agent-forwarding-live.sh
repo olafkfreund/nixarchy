@@ -238,7 +238,7 @@ stop() {
     local records=("$state/$1"/.launch-*/forwarding.json)
     : > "$root/ports"
     if [[ -f ${records[0]} ]]; then jq -r '.ports[]' "${records[0]}" > "$root/ports"; fi
-    "$cli" stop "$1"
+    timeout 180 "$cli" stop "$1" || die "VM stop failed or exceeded 180 seconds"
     wait_for 180 idle "$1" || die "VM lock, unit or console still active"
     if [[ -f $state/$1/test-pids ]]; then
         while read -r pid || [[ -n $pid ]]; do

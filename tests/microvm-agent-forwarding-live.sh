@@ -143,7 +143,7 @@ select_vm() {
     [[ $2 == detached ]] || console=$dir/attached
 }
 start() {
-    local mode=$2 lanes=$3 opts=() envs=()
+    local mode=$2 lanes=$3 launch_command opts=() envs=()
     select_vm "$1" "$mode"
     mkdir -p "$share"
     chmod 755 "$share"
@@ -153,7 +153,9 @@ start() {
     if [[ $mode == detached ]]; then
         env "${envs[@]}" "$cli" run --detach "${opts[@]}" "$name"
     else
-        dtach -n "$console" env "${envs[@]}" "$cli" run "${opts[@]}" "$name"
+        printf -v launch_command '%q ' "$cli" run "${opts[@]}" "$name"
+        dtach -n "$console" env "${envs[@]}" SHELL="$BASH" \
+            script --quiet --flush --return --command "$launch_command" "$root/attached.log"
     fi
     wait_for 1200 ready || die "dev login or workspace unavailable"
     wait_for 30 listing "$name" "$lanes" true || die "active lanes (JSON)"
@@ -279,6 +281,9 @@ signatures() {
         test -z \"\$(find ~/.gnupg/private-keys-v1.d -type f -name '*.key' 2>/dev/null)\"
         if [[ -d ~/.ssh ]] && grep -rqs -- 'BEGIN OPENSSH PRIVATE KEY' ~/.ssh; then exit 1; fi
     "
+}
+verify_signatures() {
+    local lanes=$1
     if [[ $lanes == *ssh* ]]; then
         ssh-keygen -Y verify -f "$root/allowed" -I dev -n nxaf -s "$share/ssh.sig" < "$share/challenge"
     fi
@@ -306,6 +311,12 @@ for mode in attached detached; do
         start "$a" "$mode" "$lanes"
         signatures "$lanes"
         stop "$a"
+        verify_signatures "$lanes"
+        if [[ $mode == attached && -n $lanes ]]; then
+            rc=0
+            grep -aFqf "$root/patterns" "$root/attached.log" || rc=$?
+            [[ $rc == 1 ]] || die "attached log exposed private data or could not be read"
+        fi
         echo "PASS $variant $phase" >&3
     done
 done

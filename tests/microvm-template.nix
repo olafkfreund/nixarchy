@@ -1069,11 +1069,15 @@ pkgs.runCommand "nixarchy-microvm-template"
       fail=1
     fi
 
-    # (b) Exactly these keys (shares added by #2024; fields are only ever added), and running follows the lock.
+    # (b) A stopped VM exposes the public fields and has no forwarded agents.
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
-    if [ "$keys" != '["dir","name","running","secrets","shares","template"]' ]; then
-      echo "(b) 'list --json' must report dir, name, running, secrets, shares and template (got $keys)" >&2
+    if [ "$keys" != '["dir","forwarding","name","running","secrets","shares","template"]' ]; then
+      echo "(b) 'list --json' returned unexpected public fields: $keys" >&2
+      fail=1
+    fi
+    if ! $vm list --json | jq -e '.[0].forwarding == []' >/dev/null; then
+      echo "(b) a stopped VM must report forwarding=[]" >&2
       fail=1
     fi
     if [ "$($vm list --json 2>/dev/null | jq -r '.[0].running' 2>/dev/null)" != false ]; then

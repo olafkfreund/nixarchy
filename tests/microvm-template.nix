@@ -274,6 +274,11 @@ pkgs.runCommand "nixarchy-microvm-template"
 
       for variant in kvm tcg; do
         if [ "$variant" = kvm ]; then system="$kvmSys"; else system="$tcgSys"; fi
+        if ${lib.boolToString pkgs.stdenv.hostPlatform.isx86} &&
+           ! grep -qxF evdev "$system/etc/modules-load.d/nixos.conf"; then
+          echo "${name} $variant: evdev must load before logind can receive QEMU's power button" >&2
+          fail=1
+        fi
         if [ ! -x "$system/sw/bin/nixarchy-secrets-shell" ] ||
            ! grep -Eq '^secrets[[:space:]]+/run/nixarchy-secrets[[:space:]]+virtiofs[[:space:]]+([^[:space:]]+,)?ro(,|[[:space:]])' "$system/etc/fstab"; then
           echo "${name} $variant: missing secrets shell or direct read-only secrets mount" >&2
@@ -1029,6 +1034,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     expect_name_error create -- -legacy
     expect_name_error run -- -legacy
     expect_name_error run --detach -- -legacy
+    expect_name_error run --gpg-agent --detach --ssh-agent -- -legacy
     expect_name_error run --prebuilt -- -legacy
     expect_name_error console -- -legacy
     expect_name_error set-template -- -legacy persistent
@@ -1104,11 +1110,15 @@ pkgs.runCommand "nixarchy-microvm-template"
       fail=1
     fi
 
-    # (b) Exactly these keys (shares added by #2024; fields are only ever added), and running follows the lock.
+    # (b) A stopped VM exposes the public fields and has no forwarded agents.
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
-    if [ "$keys" != '["dir","name","running","secrets","shares","template","timing"]' ]; then
-      echo "(b) 'list --json' must report dir, name, running, secrets, shares, template and timing (got $keys)" >&2
+    if [ "$keys" != '["dir","forwarding","name","running","secrets","shares","template","timing"]' ]; then
+      echo "(b) 'list --json' returned unexpected public fields: $keys" >&2
+      fail=1
+    fi
+    if ! $vm list --json | jq -e '.[0].forwarding == []' >/dev/null; then
+      echo "(b) a stopped VM must report forwarding=[]" >&2
       fail=1
     fi
     if ! $vm list --json | jq -e '.[0] | has("timing") and .timing == null' > /dev/null; then
@@ -1453,6 +1463,11 @@ pkgs.runCommand "nixarchy-microvm-template"
     documented_tokens = set(re.split(token_separator, examples))
 
     errors = []
+    for flag in ("--ssh-agent", "--gpg-agent"):
+        if not re.search(r"nixarchy vm run [^\n]*" + flag + r"(?=\s|$)", examples):
+            errors.append(f"microvm-sandbox is missing a run example with {flag}")
+        if flag not in subprocess.check_output([vm, "run", "--help"], text=True).split("<name>")[0]:
+            errors.append(f"run --help is missing {flag}")
     for command in commands:
         if command not in documented_commands:
             errors.append(f"microvm-sandbox is missing a code example for 'nixarchy vm {command}'")
@@ -1475,6 +1490,7 @@ pkgs.runCommand "nixarchy-microvm-template"
         sys.exit("\n".join(f"(h) {error}" for error in errors))
     PY
 
+    ${pkgs.python3}/bin/python3 -I ${./microvm-agent-forwarding.py} --helper ${nixarchyVm.agentForwarding}
     python3 ${./microvm-secrets.py} ${nixarchyVm}/bin/nixarchy-vm
     bash ${./microvm-mutations.sh} ${nixarchyVm}/bin/nixarchy-vm
 

@@ -18,6 +18,11 @@ and its consent flow before starting a desktop VM.
   `nixarchy vm create "$vm" --template python`.
 - `nixarchy vm run "$vm"` attaches to the guest console. For a background
   VM, put `--detach` before the name with `nixarchy vm run --detach "$vm"`.
+- When the operator requests signing, use `nixarchy vm run --ssh-agent --gpg-agent "$vm"`
+  with just the requested flags. SSH uses the caller's agent and GPG its extra socket.
+  Guest root can request signatures until stop, even after console detach. Signatures
+  survive teardown. Agent templates still block SSH Git remotes. Read active lanes
+  from the per-VM `forwarding` array in `nixarchy vm list --json`.
   Attach later with `nixarchy vm console "$vm"` and use Ctrl-] to detach.
 - `nixarchy vm set-template "$vm" python` switches a stopped VM. The next
   run rebuilds it. If volumes exist, the switch is refused by default.

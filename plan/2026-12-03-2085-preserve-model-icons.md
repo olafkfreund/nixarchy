@@ -118,6 +118,8 @@ Revert the #2085 helper patches and their packaging/ledger hunks together on the
 
 ## Deviations
 
+The exact RC3 prepush reported an install phase of 124,313 bytes, above the 123,000-byte budget. Source the same icon packaging block from a generated script and move the bundled tree's existing explanation into `pkgs/AGENTS.md`. Keep the budget, installed files and patch selection.
+
 Directory descriptors pin the inspected parent and the fixtures cover changes before the final identity check. A writer that ignores the locks can still swap a leaf between that check and the final filesystem operation.
 
 ## Evidence

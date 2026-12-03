@@ -140,9 +140,7 @@ console_input() { printf '%s\n' "$2" | dtach -p "$1"; }
 ready() {
     [[ -S $console ]] || return 1
     if [[ ! -f $share/ready ]]; then
-        # TCG can reach the shell while logind still has no power button handler.
-        # shellcheck disable=SC2016 # The login shell evaluates the identity.
-        console_input "$console" 'test "$(id -un)" = dev && mountpoint -q /mnt/host && sudo journalctl -b -u systemd-logind --no-pager -q -o cat -g "Watching system buttons on .*[(]Power Button[)]" | grep -F "Power Button" >/dev/null && sudo touch /mnt/host/ready' || return 1
+        console_input "$console" 'bash /mnt/host/ready-check' || return 1
     fi
     [[ -f $share/ready ]]
 }
@@ -156,6 +154,17 @@ start() {
     mkdir -p "$share"
     chmod 755 "$share"
     rm -f "$share/ready"
+    # Keep the console input short while TCG is still booting.
+    cat > "$share/ready-check" <<'GUEST'
+set -euo pipefail
+test "$(id -un)" = dev
+mountpoint -q /mnt/host
+# The dev shell can run before logind listens for the guest power button.
+sudo journalctl -b -u systemd-logind --no-pager -q -o cat |
+    grep -F "Watching system buttons" | grep -F "(Power Button)" >/dev/null
+sudo touch /mnt/host/ready
+GUEST
+    chmod 644 "$share/ready-check"
     if [[ $lanes == *ssh* ]]; then opts+=(--ssh-agent); else envs+=(SSH_AUTH_SOCK="$root/absent"); fi
     if [[ $lanes == *gpg* ]]; then opts+=(--gpg-agent); else envs+=(GNUPGHOME="$root/absent"); fi
     if [[ $mode == detached ]]; then

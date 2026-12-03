@@ -38,29 +38,6 @@ it. This page is read when somebody follows a pointer.
 
 ## `flake.nix`
 
-<a id="for-the-person-who-has-never-seen-this-repository-"></a>
-### For the person who has never seen this repository and types
-
-```nix
-nixConfig = {
-```
-
-For the person who has never seen this repository and types
-`nix run github:olafkfreund/nixarchy#try` (or #doctor, or #vm): without
-this, nothing tells their nix that this flake's packages and closures
-are already built and cached, and Hyprland alone becomes a compile.
-nixConfig is honoured only from the flake you invoke -- the same rule
-the sops-nix comment below leans on from the other side -- so the
-module's `programs.nixarchy.binaryCaches` cannot reach a bare `nix run`;
-only this can. Nix asks before trusting either entry (or accepts them
-silently for users already trusting the caches), and a "no" costs
-nothing but the download it was offered.
-
-What this does NOT cover, measured rather than assumed: the ISO images
-themselves are not pushed to cachix -- they ship as release assets --
-so `#try` detects that case with a dry-run and falls back to the
-release download instead of leaning on these substituters.
-
 <a id="deliberately-unpinned-unlike-hyprland-sops-nix-and"></a>
 ### Deliberately UNPINNED, unlike hyprland, sops-nix and microvm below, and
 

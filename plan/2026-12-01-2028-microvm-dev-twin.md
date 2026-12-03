@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2028
 spec: spec/2026-12-01-2028-microvm-dev-twin.md
 coders:
@@ -25,6 +25,7 @@ files:
   - modules/services/microvm.nix
   - pkgs/microvm.nix
   - tests/microvm-dev-twin.nix
+  - tests/microvm-profiles.nix # Fold the private registry fixture into the generated dev-twin check.
   - tests/microvm-template.nix
   - tests/microvm-boot.nix
   - README.md
@@ -48,7 +49,7 @@ Within #2028, steps 1 and 2 can proceed independently. Step 3 requires step 2. S
 
 ## Steps
 
-The isolated module-selection constructor in Step 1 and the host registry and direct evaluation in Step 2 can be rehearsed privately ahead of #2029. Step 1 accepts only explicit module values. Step 2 writes a root-owned registry distinct from #2088's built-in runner acceleration. Rehearse Step 3 privately against the integrated #2029 command and exporter preview, using existing fixture runners. Keep published integration, the shared boot suites and actual guest composition queued until #2029 lands with #2039, #2026 and #2027. Re-anchor the integrated delta to the shipped CLI before publication.
+The isolated module-selection constructor in Step 1 and the host registry and direct evaluation in Step 2 can be rehearsed privately ahead of #2029. Step 1 accepts only explicit module values. Step 2 writes a root-owned registry distinct from #2088's built-in runner acceleration. Rehearse Step 3 privately against the integrated #2029 command and exporter preview, using existing fixture runners. Rehearse the pure constructor export, guest configuration evaluation, and option assertions privately against that integrated preview. Keep publication and extending the shared boot suites queued until #2029 lands with #2039, #2026 and #2027. Re-anchor the integrated delta to the shipped CLI before publication.
 
 1. **Build the guest’s Home Manager selection before importing it.** Add `modules/microvm/dev-twin.nix` as a function the owner calls with the compatible Home Manager NixOS module, a named set of reviewed Home Manager module inputs, and an optional list of excluded names. Return a guest NixOS module. Reject unknown exclusions, remove excluded keys, then pass the remaining modules to `home-manager.users.dev.imports`. Use the guest’s `dev` account and `/home/dev`. Let the owner declare `home.stateVersion`, shell, packages and settings in the guest configuration. Follow the module composition in `flake.nix` around lines 930–946 and the guest account in `modules/microvm/guest.nix` around lines 73–86. Expose the constructor alongside `lib.mkMicrovm` around `flake.nix` line 1848.
 

@@ -28,7 +28,7 @@
     # stays pinned so the network image and installed systems agree on the
     # plugin manifest and module interface.
     nixarchy-omatheme = {
-      url = "github:olafkfreund/nixarchy-omatheme/f2d5bb63e5894a60c9b0431b0ce28668264ddaec";
+      url = "github:olafkfreund/nixarchy-omatheme/5419940937d3d03e7778424348f0bfea7d4922dd";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
@@ -119,7 +119,7 @@
 
     # Why: docs/internals/flake.md#zen-is-not-in-nixpkgs-and-upstream-maintains-its-o
     zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake/837e3a1bc8229981aa912bfaf1b90c797687150d";
+      url = "github:0xc000022070/zen-browser-flake/97727b732476f0eb8a4b92a40f95beea8089ccfc";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -1923,6 +1923,8 @@
             "grep-q-pipefail"
             # Every Why: pointer opens the section it names (#2065).
             "why-pointers"
+            # The pinned theme engine renders every terminal's colors right (#2071).
+            "omatheme-runtime"
             # The post-boot dock repair survives a shell that rewrites shell.json (#2068).
             "dock-pins"
             "hardware-modules"

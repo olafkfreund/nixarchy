@@ -64,12 +64,12 @@ case_() {
 }
 
 fixed='["folio","omarchy-Game Vibes"]'
-case_ plain        ""             1 1 "$fixed" - folio "Game Vibes"
-case_ clobber-once clobber=1      2 2 "$fixed" - folio "Game Vibes"
-case_ stale-load   stale-load=1   2 1 "$fixed" - folio "Game Vibes"
-case_ list-clobber list-clobber=1 2 2 "$fixed" - folio "Game Vibes"
-case_ duplicate    ""             1 1 "$fixed" - folio "Game Vibes" "omarchy-Game Vibes"
-case_ no-pins      no-pins        1 1 "$fixed" - folio "Game Vibes"
+case_ plain        ""             1 1 "$fixed" "attempt 1: repaired" folio "Game Vibes"
+case_ clobber-once clobber=1      2 2 "$fixed" "attempt 2: repaired" folio "Game Vibes"
+case_ stale-load   stale-load=1   2 1 "$fixed" "attempt 2: repaired" folio "Game Vibes"
+case_ list-clobber list-clobber=1 2 2 "$fixed" "attempt 2: repaired" folio "Game Vibes"
+case_ duplicate    ""             1 1 "$fixed" "repaired" folio "Game Vibes" "omarchy-Game Vibes"
+case_ no-pins      no-pins        1 1 "$fixed" "repaired" folio "Game Vibes"
 case_ nothing      ""             0 0 "$fixed" - folio "omarchy-Game Vibes"
 case_ always       clobber=9      3 3 - "gave up after 3 attempts" folio "Game Vibes"
 case_ refused-once refuse=1       2 1 "$fixed" "Refusing to restart" folio "Game Vibes"

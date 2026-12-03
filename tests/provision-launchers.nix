@@ -22,6 +22,7 @@ pkgs.runCommand "nixarchy-provision-launchers"
       pkgs.gnused
     ];
     tree = "${shipped}/share/omarchy";
+    packagedShare = "${shipped}/share";
     refresh = "${shipped}/share/omarchy/bin/omarchy-refresh-applications";
     shell = pkgs.runtimeShell;
   }
@@ -35,6 +36,7 @@ pkgs.runCommand "nixarchy-provision-launchers"
     export XDG_CONFIG_HOME=$HOME/.config
     export XDG_CACHE_HOME=$HOME/.cache
     export OMARCHY_PATH=$tree
+    export XDG_DATA_DIRS=$TMPDIR/no-system-apps
 
     A=$HOME/.local/share/applications
     B=$HOME/.local/bin
@@ -168,6 +170,50 @@ pkgs.runCommand "nixarchy-provision-launchers"
       n=''${f##*/}
       cmp -s "$f" "$A/$n" || fail "clean home missing $n"
     done
+
+    # Installed profile: refresh must use its canonical IDs. A legacy alias is
+    # eligible for display filtering only if its bytes are still the stock ones.
+    export HOME=$TMPDIR/installed
+    export XDG_DATA_HOME=$TMPDIR/redirected
+    export XDG_DATA_DIRS=$packagedShare
+    A=$XDG_DATA_HOME/applications
+    mkdir -p "$A"
+    for name in YouTube "Activity Monitor" Herdr; do
+      test -f "$packagedShare/applications/omarchy-$name.desktop" ||
+        fail "missing fixture canonical desktop: $name"
+    done
+    provision installed
+    for name in YouTube "Activity Monitor" Herdr; do
+      [[ ! -e "$A/$name.desktop" && ! -e "$HOME/.local/share/applications/$name.desktop" ]] ||
+        fail "installed refresh seeded the stock alias: $name"
+    done
+
+    cp --no-preserve=mode "$tree/applications/YouTube.desktop" "$A/YouTube.desktop"
+    cp --no-preserve=mode "$tree/applications/Activity Monitor.desktop" "$A/Activity Monitor.desktop"
+    sed 's/^Name=.*/Name=Herdr (mine)/' "$tree/applications/Herdr.desktop" > "$A/Herdr.desktop"
+    ln -s "$tree/applications/Zoom.desktop" "$A/Zoom.desktop"
+    cp --no-preserve=mode "$tree/applications/omarchy-terminal.desktop" "$A/omarchy-terminal.desktop"
+    scan=$tree/shell/services/desktop-entries.sh
+    bash "$scan" Hyprland > aliases
+    for name in YouTube "Activity Monitor"; do
+      line=$(printf 'stock-alias\tomarchy-%s\t%s' "$name" "$name")
+      grep -Fx "$line" aliases >/dev/null || fail "scanner missed the exact stock alias: $name"
+      cmp -s "$tree/applications/$name.desktop" "$A/$name.desktop" ||
+        fail "scanner modified the legacy file: $name"
+    done
+    for name in Herdr Zoom omarchy-terminal; do
+      if awk -F '\t' -v id="$name" '$1 == "stock-alias" && $3 == id { found = 1 } END { exit !found }' aliases; then
+        fail "scanner suppressed a modified, linked or same-ID desktop: $name"
+      fi
+    done
+    test -L "$A/Zoom.desktop" || fail "scanner changed the managed Zoom link"
+
+    mkdir -p "$TMPDIR/precedence/applications"
+    sed '/^\[Desktop Entry\]$/a Hidden=true' "$tree/applications/YouTube.desktop" > "$TMPDIR/precedence/applications/omarchy-YouTube.desktop"
+    XDG_DATA_DIRS="$TMPDIR/precedence:$packagedShare" bash "$scan" Hyprland > overridden
+    if grep -F "$(printf 'stock-alias\tomarchy-YouTube\tYouTube')" overridden >/dev/null; then
+      fail "scanner ignored the effective canonical override"
+    fi
 
     [ ! -e "$real_home" ] || fail "wrote outside the fixture: $real_home"
     for l in first-refresh.log second-refresh.log clean-refresh.log; do

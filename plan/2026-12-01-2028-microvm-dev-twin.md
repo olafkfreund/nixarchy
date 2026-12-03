@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2028
 spec: spec/2026-12-01-2028-microvm-dev-twin.md
 coders:
@@ -48,7 +48,7 @@ Within #2028, steps 1 and 2 can proceed independently. Step 3 requires step 2. S
 
 ## Steps
 
-The isolated module-selection constructor in Step 1 can be implemented and evaluated ahead of #2029. It accepts only explicit module values and does not call the launcher or depend on its state. Keep the flake export, checks registration, guest composition, shared fixtures, and every later step queued until #2029 lands with #2039, #2026 and #2027 in the base. Re-anchor the integration to the shipped CLI before editing it.
+The isolated module-selection constructor in Step 1 and the host registry and direct evaluation in Step 2 can be rehearsed privately ahead of #2029. Step 1 accepts only explicit module values. Step 2 writes a root-owned registry distinct from #2088's built-in runner acceleration. Neither calls the launcher or depends on its state. Keep the flake export, checks registration, guest composition, shared fixtures and Step 3 onward queued until #2029 lands with #2039, #2026 and #2027 in the base. Re-anchor the integration to the shipped CLI before editing it.
 
 1. **Build the guest’s Home Manager selection before importing it.** Add `modules/microvm/dev-twin.nix` as a function the owner calls with the compatible Home Manager NixOS module, a named set of reviewed Home Manager module inputs, and an optional list of excluded names. Return a guest NixOS module. Reject unknown exclusions, remove excluded keys, then pass the remaining modules to `home-manager.users.dev.imports`. Use the guest’s `dev` account and `/home/dev`. Let the owner declare `home.stateVersion`, shell, packages and settings in the guest configuration. Follow the module composition in `flake.nix` around lines 930–946 and the guest account in `modules/microvm/guest.nix` around lines 73–86. Expose the constructor alongside `lib.mkMicrovm` around `flake.nix` line 1848.
 

@@ -3,7 +3,7 @@
   nixd,
   statix,
   deadnix,
-  nixfmt-rfc-style,
+  nixfmt,
   nix-tree,
   nix-output-monitor,
   shellcheck,
@@ -20,7 +20,7 @@ mkShell {
     nixd # LSP
     statix # linter
     deadnix # dead code
-    nixfmt-rfc-style # formatter
+    nixfmt # formatter
     nix-tree # closure inspection
     nix-output-monitor # readable build output
 

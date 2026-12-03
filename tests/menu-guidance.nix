@@ -52,7 +52,7 @@ pkgs.runCommand "nixarchy-menu-guidance"
     }
 
     rec=$TMPDIR/rec
-    for w in sudo pkexec hostnamectl nmcli tee usermod gpasswd systemctl pacman omarchy-pkg-drop rm; do
+    for w in sudo pkexec hostnamectl nmcli tee usermod gpasswd systemctl pacman omarchy-pkg-drop rm reboot modprobe; do
       mk "$rec" "$w" 0 record
     done
     # timedatectl records only a set-*; a list answers from the pick.
@@ -70,7 +70,7 @@ pkgs.runCommand "nixarchy-menu-guidance"
       : > "$writes"; : > "$notify"
       export PATH=$stubs:$rec:$bin:$base
       local rc=0
-      bash "$bin/$script" "$@" > "$TMPDIR/out" 2>&1 </dev/null || rc=$?
+      "$bin/$script" "$@" > "$TMPDIR/out" 2>&1 </dev/null || rc=$?
       local bad=0
       if [ -s "$writes" ]; then
         fails+=("menu-guidance: $label called $(head -n1 "$writes")"); bad=1
@@ -93,6 +93,46 @@ pkgs.runCommand "nixarchy-menu-guidance"
     if [ -e "$bin/omarchy-setup-hostname" ]; then
       run_case "setup hostname" "$TMPDIR/s-gum" out 'networking.hostName' omarchy-setup-hostname workshop
     fi
+
+    if [ -f "$rawBin/../etc/sudoers.d/omarchy-bluetooth" ]; then
+      for action in start stop; do
+        run_case "Bluetooth service $action" "$rec" out 'hardware.bluetooth.enable' omarchy-bluetooth "$action"
+        run_case "Bluetooth service $action JSON" "$rec" out 'hardware.bluetooth.enable' omarchy-bluetooth --json "$action"
+      done
+      bt=$TMPDIR/bt
+      mkdir -p "$bt"
+      printf '#!%s\nif [ "$*" = "is-active bluetooth.service" ]; then\n  echo inactive\n  exit 3\nfi\necho "systemctl $*" >> "%s"\nexit 92\n' "$shell" "$writes" > "$bt/systemctl"
+      chmod +x "$bt/systemctl"
+      : > "$writes"
+      PATH=$bt:$rec:$bin:$base "$bin/omarchy-bluetooth" status > "$TMPDIR/bt-status"
+      grep -qF 'hardware.bluetooth.enable' "$TMPDIR/bt-status"
+      [ ! -s "$writes" ]
+    fi
+
+    if [ -f "$rawBin/omarchy-system-reboot-tiny" ]; then
+      run_case 'Tiny reboot' "$rec" out 'Tiny is unavailable' omarchy-system-reboot-tiny
+      for action in off take status; do
+        run_case "Tiny $action" "$rec" out 'Tiny is unavailable' omarchy-system-reboot-tiny "$action"
+      done
+      tree=$bin/..
+      menu=$tree/default/omarchy/omarchy-menu.jsonc
+      if grep -Fq 'system.tiny' "$menu"; then
+        echo "Tiny is reachable from the packaged menu" >&2
+        exit 1
+      fi
+      grep -F '"system.reboot":' "$menu" | grep -F '"alt":"system.firmware"' >/dev/null
+      if grep -Fq 'export OMARCHY_TINY=' "$tree/default/uwsm/default"; then
+        echo "Tiny is reachable from the packaged login hook" >&2
+        exit 1
+      fi
+    fi
+
+    for action in install remove; do
+      name=omarchy-$action-gaming-xbox-controllers
+      if [ -f "$rawBin/$name" ]; then
+        run_case "$name" "$rec" out 'Manage Xbox controller drivers' "$name"
+      fi
+    done
 
     mk "$TMPDIR/s-sd-set" gum 0
     mk "$TMPDIR/s-sd-set" omarchy-sudo-docker 0

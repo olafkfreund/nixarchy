@@ -711,4 +711,30 @@
     class = "installed";
     reason = "The omarchy symbols file that xkb/rules/evdev's shift_caps_compose option pulls in. Installed at /etc/xkb/symbols/omarchy through environment.etc, where libxkbcommon finds it.";
   };
+
+  "NetworkManager/dispatcher.d/90-omarchy-wifi-powersave" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Imperative per-device Wi-Fi powersave. NixOS uses the existing NetworkManager declarative settings.";
+  };
+  "udev/rules.d/99-omarchy-wifi-powersave.rules" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Calls the Arch powersave helper when wireless devices appear. The NixOS profile supplies its existing declarative default.";
+  };
+  "systemd/user/xdg-document-portal.service.d/10-omarchy.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch gates the portal on a post-install Flatpak marker. NixOS owns portal availability through the selected system configuration.";
+  };
+  "sudoers.d/omarchy-bluetooth" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Grants passwordless access to Bluetooth systemctl operations through /usr/bin. NixOS keeps service ownership declarative.";
+  };
+  "tmpfiles.d/omarchy-chromium.conf" = {
+    edge = "only";
+    class = "covered";
+    reason = "The three Chromium and Chrome singleton-directory cleanup exclusions are declared in modules/nixos.nix.";
+  };
 }

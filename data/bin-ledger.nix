@@ -147,6 +147,11 @@
     class = "patch";
     reason = "Checks for the real CLI without dispatch on PATH and names the Nix install route instead of running mise. Current quattro still selects the signed-in Claude account and installs its launcher, while extension installation is declarative (#1896, #1985).";
   };
+  "omarchy-agent-usage-agy" = {
+    class = "patch";
+    upstreamFile = "etc/sudoers.d/omarchy-bluetooth";
+    reason = "Routes the browser-blocking shim to the packaged coreutils true binary.";
+  };
   "omarchy-agent-usage-codex" = {
     class = "patch";
     reason = "Skips agent dispatch entries when probing for Codex, so a dispatcher does not count as an installed CLI or get run by the usage probe.";
@@ -166,6 +171,16 @@
     edge = "only";
     class = "patch";
     reason = "Upstream installs Node and Playwright through mise on first use, and there is no mise here. Node and playwright-core come from nixpkgs; the browser is still Chrome or Chromium from PATH (#1886).";
+  };
+  "omarchy-apply-bluetooth-privacy" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-apply-bluetooth-privacy";
+    reason = "Bluetooth privacy is declarative. Refuses before editing BlueZ configuration or restarting a service.";
+  };
+  "omarchy-bluetooth" = {
+    class = "patch";
+    upstreamFile = "etc/sudoers.d/omarchy-bluetooth";
+    reason = "Keeps adapter operations and service status. Refuses the new system service operations before mutating Bluetooth or user units.";
   };
   "omarchy-hw-aarch64-apple" = {
     edge = "only";
@@ -201,10 +216,20 @@
     upstreamFile = "etc/sudoers.d/omarchy-chromium-claude";
     reason = "On the pin that grants passwordless installation, direct invocation gives programs.chromium.extensions guidance before escalation, and Claude sign-in no longer invokes it (#1985).";
   };
+  "omarchy-install-flatpak" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-install-flatpak";
+    reason = "Explains the declarative Flatpak option before installing a package or restarting the portal.";
+  };
   "omarchy-launch-browser-prewarm" = {
     class = "patch";
     edge = "only";
     reason = "The hidden-browser user service is inactive on NixOS. Its launcher reports that browser prewarming is disabled without invoking Arch browser executable paths (#1985).";
+  };
+  "omarchy-network-wifi-powersave" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-network-wifi-powersave";
+    reason = "NixOS owns the NetworkManager powersave default. Refuses runtime changes to existing profiles.";
   };
   "omarchy-restart-browser" = {
     class = "patch";
@@ -410,9 +435,8 @@
     reason = "The Arch installer adds the caller to gamemode with sudo usermod after the package step succeeds. The Nixarchy menu disables this action and points to programs.gamemode so group and package policy stays declarative.";
   };
   "omarchy-install-gaming-xbox-controllers" = {
-    class = "vendor";
-    reason = "Vendored unchanged. Blacklists xpad in /etc/modprobe.d, loads hid_xpadneo, and adds $USER to the input group. All three are declarative here -- boot.blacklistedKernelModules, boot.kernelModules and extraGroups -- so the imperative run does not survive a rebuild.";
-    allow = "account-tools etc-write modprobe";
+    class = "patch";
+    reason = "Keeps the direct command visible but refuses Arch kernel module and group changes. The menu selects the existing declarative NixOS route.";
   };
   "omarchy-install-hermes-cli" = {
     class = "patch";
@@ -697,9 +721,8 @@
     reason = "Queues the Steam selection change and preserves running sessions and game libraries.";
   };
   "omarchy-remove-gaming-xbox-controllers" = {
-    class = "vendor";
-    reason = "Vendored unchanged. Deletes the /etc/modprobe.d and /etc/modules-load.d files omarchy-install-gaming-xbox-controllers wrote. Neither exists here, because both settings are declarative.";
-    allow = "etc-write modprobe";
+    class = "patch";
+    reason = "Keeps the direct command visible but refuses Arch kernel module and group changes. The menu selects the existing declarative NixOS route.";
   };
   "omarchy-remove-launcher-entry" = {
     class = "patch";
@@ -854,6 +877,11 @@
     class = "vendor";
     reason = "Vendored unchanged. Runs as root from a sysinit unit and clears machine identity: userdel, the /etc/ssh host keys, NetworkManager connections, the sddm autologin drop-in and /etc/machine-id. Most of those paths are generated on NixOS, and the unit it removes itself from does not exist here.";
     allow = "account-tools etc-write";
+  };
+  "omarchy-system-reboot-tiny" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-system-reboot-tiny";
+    reason = "Refuses Tiny before touching reboot markers, audio and Bluetooth services or login settings.";
   };
   "omarchy-theme-set" = {
     class = "patch";

@@ -1,5 +1,5 @@
 # Sourced from omarchy's installPhase: $1 fingerprint guidance, $2 upstream
-# agent-local `use` block, $3 our preflight, $4 hostname guidance. Each patch knows every text a pin
+# agent-local `use` block, $3 our preflight, $4 hostname guidance, $5 Bluetooth patch, $6 coreutils true. Each patch knows every text a pin
 # can carry (the tag, older edge pins, the current one) and fails loudly on any
 # other, because a skipped patch reads as a working script.
 # Why: pkgs/AGENTS.md#quattro-script-ports
@@ -13,6 +13,46 @@ exit 1'
 if [ -e "${src:?}/bin/omarchy-remove-gaming-epic" ]; then
   delegate omarchy-remove-gaming-epic 'echo "Manage game software declaratively in your NixOS configuration." >&2
 exit 1'
+fi
+
+tree=$out/share/omarchy
+if [ -f "${src:?}/etc/sudoers.d/omarchy-bluetooth" ]; then
+  patch -d "$tree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < "$5"
+fi
+
+for name in omarchy-install-gaming-xbox-controllers omarchy-remove-gaming-xbox-controllers; do
+  if [ -e "$tree/bin/$name" ]; then
+    delegate "$name" 'echo "Manage Xbox controller drivers through your NixOS configuration." >&2
+exit 1'
+  fi
+done
+
+for name in omarchy-apply-bluetooth-privacy omarchy-network-wifi-powersave; do
+  if [ -e "$tree/bin/$name" ]; then
+    delegate "$name" 'echo "Manage Bluetooth and Wi-Fi settings through your NixOS configuration." >&2
+exit 1'
+  fi
+done
+
+if [ -e "$tree/bin/omarchy-install-flatpak" ]; then
+  delegate omarchy-install-flatpak 'echo "Enable services.flatpak.enable in your NixOS configuration." >&2
+exit 1'
+fi
+
+if [ -e "$tree/bin/omarchy-system-reboot-tiny" ]; then
+  delegate omarchy-system-reboot-tiny 'echo "Tiny is unavailable on NixOS. Use your normal login or select another NixOS generation." >&2
+exit 1'
+  menu=$tree/default/omarchy/omarchy-menu.jsonc
+  row=$(grep -F '"system.tiny":' "$menu")
+  substituteInPlace "$menu" --replace-fail "$row" "" --replace-fail '"ctrl":"system.tiny",' ''
+  substituteInPlace "$tree/default/uwsm/default" --replace-fail 'if omarchy-system-reboot-tiny take; then
+  export OMARCHY_TINY=1
+fi' ""
+fi
+
+usage=$tree/bin/omarchy-agent-usage-agy
+if [ -e "$usage" ] && grep -qF 'symlink_to("/usr/bin/true")' "$usage"; then
+  substituteInPlace "$usage" --replace-fail '"/usr/bin/true"' "\"$6\""
 fi
 
 fp=$out/share/omarchy/bin/omarchy-setup-security-fingerprint

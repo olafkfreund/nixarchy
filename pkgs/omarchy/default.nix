@@ -1298,6 +1298,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       else
                         ./1625-no-mise.patch
                     }
+                    ${lib.optionalString (isEdge && hasAccountDispatch && hasStateDispatch) ''
+                      substituteInPlace "$out/share/omarchy/default/bash/init" \
+                        --replace-fail 'unset -f _omarchy_source_cached_init _omarchy_transform_mise_init ' 'unset -f _omarchy_source_cached_init '
+                    ''}
                     ${lib.optionalString (isEdge && hasAccountDispatch) ''
                       # Menu and uwsm launches do not source the shell rc; the column-0 branch is the final launch.
                       substituteInPlace "$out/share/omarchy/bin/omarchy-agent" \
@@ -1706,7 +1710,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         "$(cat ${./1304-guidance-remove-fido2.sh})"
 
                     # fingerprint setup, first-run wifi and the local model runner (#1577, #1623, #1896)
-                    source ${./quattro-script-ports.sh} ${./1304-guidance-setup-fingerprint.sh} ${./agent-local-use.upstream.sh} ${./agent-local-preflight.sh} ${./1896-guidance-hostname.sh}
+                    source ${./quattro-script-ports.sh} ${./1304-guidance-setup-fingerprint.sh} ${./agent-local-use.upstream.sh} ${./agent-local-preflight.sh} ${./1896-guidance-hostname.sh} ${./1985-bluetooth-service-guidance.patch} ${coreutils}/bin/true
 
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-timezone \
                       --replace-fail 'sudo timedatectl set-timezone "$timezone"' \

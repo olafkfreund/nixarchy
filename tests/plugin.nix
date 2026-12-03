@@ -268,6 +268,23 @@ pkgs.testers.runNixOSTest rec {
         run = machine.succeed if check else machine.execute
         return run("su omarchy -c 'bash /tmp/probe.sh'", timeout=timeout)
 
+    def mark_post_boot():
+        user(r"""
+    set -e
+    hook=$HOME/.config/omarchy/hooks/post-boot.d/zz-plugin-test-ready
+    cat > "$hook" <<'HOOK_EOF'
+    #!/bin/sh
+    test -n "$XDG_RUNTIME_DIR" && test -n "$HYPRLAND_INSTANCE_SIGNATURE" || exit 1
+    touch "$XDG_RUNTIME_DIR/plugin-post-boot.$HYPRLAND_INSTANCE_SIGNATURE"
+    HOOK_EOF
+    chmod 0755 "$hook"
+    """)
+
+    def wait_for_post_boot():
+        user('test -n "$HYPRLAND_INSTANCE_SIGNATURE" && '
+             'test -e "$XDG_RUNTIME_DIR/plugin-post-boot.$HYPRLAND_INSTANCE_SIGNATURE"',
+             wait=True, timeout=360)
+
     # Recreate a stale pin with no matching legacy desktop entry in this guest.
     user(r"""
     set -e
@@ -285,17 +302,13 @@ pkgs.testers.runNixOSTest rec {
       mv -T "$legacy" "$legacy.fixture-disabled"
     fi
     HOOK_EOF
-    cat > "$hooks/zz-plugin-test-ready" <<'HOOK_EOF'
-    #!/bin/sh
-    test -n "$XDG_RUNTIME_DIR" && test -n "$HYPRLAND_INSTANCE_SIGNATURE" || exit 1
-    touch "$XDG_RUNTIME_DIR/plugin-post-boot.$HYPRLAND_INSTANCE_SIGNATURE"
-    HOOK_EOF
-    chmod 0755 "$hooks/01-plugin-test-legacy-pin" "$hooks/zz-plugin-test-ready"
+    chmod 0755 "$hooks/01-plugin-test-legacy-pin"
     """)
     pins_before = user("omarchy-dock pinned").splitlines()
     assert pins_before.count("Game Vibes") == 1 and "omarchy-Game Vibes" not in pins_before, (
         f"plugin guest needs the pre-repair Game Vibes pin: {pins_before!r}")
     print(f"plugin dock pins before post-boot: {pins_before!r}")
+    mark_post_boot()
     start_session()
 
     # Wait for the shell to answer IPC, not for a process to exist.
@@ -321,6 +334,14 @@ pkgs.testers.runNixOSTest rec {
         machine.succeed("chmod 0755 /tmp/ping.sh")
         machine.wait_until_succeeds("su omarchy -c 'bash /tmp/ping.sh'", timeout=240)
 
+    # A later Home Manager activation can recreate the old launcher before
+    # the dock repair finishes. Observe the login against the seeded state first.
+    print("waiting for the plugin guest's post-boot hook sequence")
+    wait_for_post_boot()
+    pins_after = user("omarchy-dock pinned").splitlines()
+    assert pins_after.count("omarchy-Game Vibes") == 1 and "Game Vibes" not in pins_after, (
+        f"post-boot dock repair failed: before={pins_before!r}, after={pins_after!r}")
+    print(f"plugin dock pins after post-boot: {pins_after!r}")
     wait_for_shell()
     print("the shell answers IPC; plugin commands have something to talk to")
 
@@ -387,15 +408,6 @@ pkgs.testers.runNixOSTest rec {
         "an activation that changed no plugin still wrote to the watched "
         f"plugins directory, which reloads every plugin (#710):\n{events}")
     print("an activation that changes no plugin leaves its link alone")
-
-    print("waiting for the plugin guest's post-boot hook sequence")
-    user('test -n "$HYPRLAND_INSTANCE_SIGNATURE" && '
-         'test -e "$XDG_RUNTIME_DIR/plugin-post-boot.$HYPRLAND_INSTANCE_SIGNATURE"',
-         wait=True, timeout=360)
-    pins_after = user("omarchy-dock pinned").splitlines()
-    assert pins_after.count("omarchy-Game Vibes") == 1 and "Game Vibes" not in pins_after, (
-        f"post-boot dock repair failed: before={pins_before!r}, after={pins_after!r}")
-    print(f"plugin dock pins after post-boot: {pins_after!r}")
 
     # A reply from an outgoing shell can still contain the disabled row.
     seen = json.loads(user(rf"""
@@ -694,7 +706,10 @@ pkgs.testers.runNixOSTest rec {
         "mv $c.new $c\n"
         "PROBE_EOF")
     machine.succeed("su omarchy -c 'bash /tmp/seed-old.sh'")
+    mark_post_boot()
     start_session()
+    # The default-plugin hook can succeed before dock-pins restarts the shell.
+    wait_for_post_boot()
     wait_for_shell()
 
     tele = PLUGINS[0]["id"]

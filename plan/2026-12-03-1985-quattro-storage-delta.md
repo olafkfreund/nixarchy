@@ -94,6 +94,18 @@ publish a new corrective commit through the existing Edge workflow.
 
 - 2 red: Run the recording drive fixture with each upstream body restored separately → both commands attempted the synthetic `lsblk -dno TYPE /dev/nixarchy-test` query and failed the no-side-effects assertion.
 - 2: Run the recording drive fixture on the guarded copy → both refused before the stub, the saved file and udiskie config matched, and the read-only completion included both new subcommands.
+- 3 red: Restore the old-name-only Tiny guard on an exact e52 copy with writers stubbed → the menu refusal fixture detected a marker write and an attempted reboot.
+- 3: Both Tiny command shapes refused every tested mode before invoking writers. The normal notification returned a numeric ID, and two tile actions produced one hint.
+- 3 red: Insert the vendored unlock-hook path into a disposable initrd copy → the archive fixture detected it.
+- 3: `nix build .#checks.x86_64-linux.reference-initrd` → both display-manager variants retained the NixOS Plymouth client in the packaged initrd and excluded the vendored unlock hook.
+
+## Deviations
+
+The claimed plugin check now observes the completed login before explicitly
+restarting Home Manager in its activation test. The old fixture could
+recreate the removed Game Vibes desktop entry while dock repair was
+evaluating it. Both guests also wait for the same post-boot marker before
+their first settled-shell assertions.
 
 ## Review triage
 

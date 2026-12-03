@@ -504,18 +504,79 @@ jobs:
       - name: Install onto a blank disk, and into free space beside a neighbour
         if: needs.gate.outputs.relevant == 'true' && needs.gate.outputs.fork != 'true'
         run: |
-          # --extra-substituters rather than the cachix action: the action
-          # installs a post-job push step, and this job must not push what it
-          # did not build. The key is public; pulling needs no token, which is
-          # also why this works on a runner whose secrets we would rather not
-          # widen.
+          set -euo pipefail
+          die() { echo "::error::$*" >&2; exit 1; }
+          temp=$(realpath -e -- "${RUNNER_TEMP:?}")
+          dir=$(mktemp -d -- "$temp/nixarchy-install-proof.XXXXXX")
+          echo "INSTALL_PROOF_DIR=$dir" >> "$GITHUB_ENV"
+          root=$dir/resolved-root
+          selectors=(
+            .#checks.x86_64-linux.install
+            .#checks.x86_64-linux.free-space
+            .#checks.x86_64-linux.installer-refusal
+          )
+          names=$(printf '"%s" ' "${selectors[@]##*.}")
+          projection='checks: let
+            rows = map (name: let d = builtins.getAttr name checks; in {
+              inherit name; value = { inherit (d) drvPath; output = d.outPath; };
+            }) [ '"$names"' ];
+            payload = builtins.toJSON (builtins.listToAttrs rows);
+            drvs = map (r: builtins.unsafeDiscardOutputDependency r.value.drvPath) rows;
+          in builtins.toFile "install-proof.json" (builtins.appendContext
+            (builtins.unsafeDiscardStringContext payload)
+            (builtins.getContext (builtins.concatStringsSep "" drvs)))'
+
+          cache=()
+          for attempt in 1 2; do
+            manifest=$(nix eval --raw "${cache[@]}" .#checks.x86_64-linux --apply "$projection")
+            [[ $manifest =~ ^/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-install-proof\.json$ ]] ||
+              die "resolver returned an invalid manifest path"
+            registered=true
+            nix-store --option substitute false --add-root "$root" --realise "$manifest" >/dev/null || registered=false
+            if [[ $registered == true ]]; then
+              roots=$(nix-store --query --roots "$manifest") &&
+                grep -qxF -- "$root -> $manifest" <<<"$roots" || registered=false
+            fi
+            # --print-invalid returns missing paths on stdout. A daemon error
+            # exits nonzero and fails the step without retrying the evaluation.
+            invalid=$(nix-store --check-validity --print-invalid "$manifest")
+            if [[ -z $invalid ]]; then
+              [[ $registered == true ]] || die "could not root $manifest"
+              list=$(nix shell --inputs-from . nixpkgs#jq -c jq -ers '
+                def path: type == "string" and
+                  test("^/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-(?!\\.{1,2}(?:-|\\z))[a-zA-Z0-9+._?=-]{1,211}\\z");
+                select(length == 1) | .[0] |
+                select(type == "object" and keys == ["free-space","install","installer-refusal"]) |
+                select(all(.[]; type == "object" and keys == ["drvPath","output"] and
+                  (.drvPath | path and endswith(".drv")) and (.output | path and (endswith(".drv") | not)))) |
+                select(([.[].drvPath] | unique | length) == 3 and ([.[].output] | unique | length) == 3) |
+                [.[].drvPath] | sort[]' "$root") || die "invalid install proof map"
+              mapfile -t drvs <<<"$list"
+              invalid=$(nix-store --check-validity --print-invalid "${drvs[@]}")
+              if [[ -z $invalid ]]; then
+                refs=$(nix-store --query --references "$manifest")
+                sorted=$(LC_ALL=C sort <<<"$refs")
+                [[ $sorted == "$list" ]] || die "manifest references differ from resolved derivations"
+                break
+              fi
+            fi
+            [[ $attempt == 1 ]] || die "store paths disappeared again: $invalid"
+            echo "store paths disappeared before rooting: $invalid; retrying resolution" >&2
+            rm -f -- "$root"
+            cache=(--no-eval-cache)
+          done
+
+          # Expand the build arguments and redirect stdout inside the sampled child.
+          # Pull with the existing public substituter. The cachix action adds
+          # a post-job push of new store paths, while this job publishes only
+          # the three verified check outputs (#697).
+          # shellcheck disable=SC2016
           .github/scripts/vm-host-sample.sh --quiet 1200 --label install-check -- \
-            nix build --print-build-logs --max-jobs 3 \
+            bash -c 'json=$1; shift; exec nix build "$@" >"$json"' _ "$dir/build.json" \
+              --json --out-link "$dir/result" --print-build-logs --max-jobs 3 \
               --extra-substituters https://nixarchy.cachix.org \
               --extra-trusted-public-keys nixarchy.cachix.org-1:05JOuIlsQOWY2/5DQMq7JEA1hwlhgvmMWowMfka8mMM= \
-              .#checks.x86_64-linux.install \
-              .#checks.x86_64-linux.free-space \
-              .#checks.x86_64-linux.installer-refusal
+              "${drvs[@]/%/^out}"
 
       # The proof that this passed, made durable and queryable.
       #
@@ -543,69 +604,84 @@ jobs:
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
-          [ -n "$CACHIX_AUTH_TOKEN" ] || { echo "no cachix token; skipping"; exit 0; }
-          # The one proof push (#697): the result path alone, refused if it
-          # references anything. cachix through nix -- these runners have none
-          # on a step's PATH.
-          nix shell --inputs-from . nixpkgs#cachix -c \
-            .github/scripts/cachix-push.sh --proof install free-space installer-refusal ||
-            echo "a proof push failed; not fatal"
-          for c in install free-space installer-refusal; do
-            out=$(nix eval --raw ".#checks.x86_64-linux.$c" 2>/dev/null) || continue
-            [ -e "$out" ] || continue
+          warn() {
+            echo "::warning::$*"
+            echo "- $*" >> "$GITHUB_STEP_SUMMARY"
+          }
+          skip() { warn "Skipping install proofs: $*"; exit 0; }
 
-            # And ask the cache whether it took it -- here, on this commit,
-            # seconds later.
-            #
-            # The first version of this verification lived in the nightly, as
-            # a probe that evaluated main and checked those paths were
-            # present. It could not work: these checks embed the flake source,
-            # so ANY commit gives them new store paths, and the probe was
-            # comparing what main evaluates now against what was pushed a
-            # commit ago. It reported the cache broken on the first nightly
-            # after a merge, and the cache was fine.
-            #
-            # Here there is no cross-commit problem to get wrong. The path was
-            # just built and just pushed; if the cache does not have it a
-            # moment later, the push genuinely did not work -- which is the
-            # only thing worth knowing, and the thing cachix will not tell us
-            # because it exits 0 on a rejected token.
-            #
-            # Not fatal, for the same reason the push is not: a cache upload
-            # must not fail a build that succeeded (#235). It is loud instead,
-            # and the summary carries it.
-            #
-            # curl through nix, not bare, and this step has never once run
-            # past this line without it. The runner is self-hosted NixOS,
-            # where a step's shell has only what the environment carries --
-            # GitHub's own images ship curl, ours does not -- so every run
-            # ended here with
-            #
-            #   line 31: curl: command not found
-            #   Error: Process completed with exit code 127
-            #
-            # after pushing successfully. continue-on-error meant the job
-            # stayed green and nobody looked, so the verification below has
-            # never checked anything, for any of the three checks, on any
-            # commit. A check that cannot run is worse than no check: it reads
-            # as a passing one.
-            #
-            # --inputs-from . is the idiom two lines up, and pins curl to the
-            # same nixpkgs as everything else.
-            hash=$(basename "$out" | cut -d- -f1)
-            code=$(nix run --inputs-from . nixpkgs#curl -- \
-              -s -o /dev/null -w '%{http_code}' \
-              "https://nixarchy.cachix.org/$hash.narinfo")
-            if [ "$code" = 200 ]; then
-              echo "  $c: in the cache"
-            else
-              echo "::warning::$c was pushed but the cache does not have it (HTTP $code)"
-              echo "cachix exits 0 on a rejected token, so this is the only" >&2
-              echo "signal that the push did not work. Check CACHIX_AUTH_TOKEN." >&2
-              {
-                echo "- \`$c\` pushed but not in the cache (HTTP $code)"
-              } >> "$GITHUB_STEP_SUMMARY"
+          dir=${INSTALL_PROOF_DIR:-}
+          temp=$(realpath -e -- "$RUNNER_TEMP") || skip "invalid runner temp"
+          [[ ${dir%/*} == "$temp" && ${dir##*/} =~ ^nixarchy-install-proof\.[[:alnum:]]{6}$ &&
+             -d $dir && ! -L $dir ]] || skip "invalid proof directory"
+          [[ -L $dir/resolved-root && -f $dir/resolved-root && -f $dir/build.json ]] ||
+            skip "missing resolved map or build JSON"
+
+          # Compare all (derivation, output) pairs before releasing a single name.
+          # shellcheck disable=SC2016 # $built is a jq variable.
+          pairs=$(nix shell --inputs-from . nixpkgs#jq -c jq -ers --slurpfile built "$dir/build.json" '
+            def storepath: type == "string" and
+              test("\\A/nix/store/[0123456789abcdfghijklmnpqrsvwxyz]{32}-(?!\\.{1,2}(?:-|\\z))[A-Za-z0-9+._?=-]{1,211}\\z");
+            select(length == 1) | .[0] |
+            select(keys == ["free-space","install","installer-refusal"]) |
+            select(all(.[]; type == "object" and keys == ["drvPath","output"] and
+              (.drvPath | storepath and endswith(".drv")) and
+              (.output | storepath and (endswith(".drv") | not)))) |
+            select(([.[].drvPath] | unique | length) == 3 and
+                   ([.[].output] | unique | length) == 3) |
+            select(($built | length) == 1 and ($built[0] | type) == "array") |
+            select(([.[] | [.drvPath, .output]] | sort) ==
+                   ($built[0] | map([.drvPath, .outputs.out]) | sort)) |
+            to_entries[] | "\(.key)=\(.value.output)"
+          ' "$dir/resolved-root") || skip "invalid resolved map or mismatched build results"
+          mapfile -t entries <<< "$pairs"
+
+          roots=$(nix-store --query --roots "${entries[@]#*=}") || skip "could not list registered roots"
+          shopt -s nullglob
+          links=("$dir"/result*)
+          [[ ${#links[@]} == 3 ]] || skip "expected three result links"
+          declare -A retained
+          for link in "${links[@]}"; do
+            [[ ${link##*/} =~ ^result(-[0-9]+)?$ && -L $link ]] || skip "invalid result link"
+            target=$(readlink -- "$link") || skip "unreadable result link"
+            grep -Fxq -e "\"$link\" -> $target" -e "$link -> $target" <<< "$roots" ||
+              skip "unregistered result link $link"
+            retained["$target"]=1
+          done
+          for entry in "${entries[@]}"; do
+            [[ ${retained[${entry#*=}]:-} ]] || skip "missing result root for ${entry%%=*}"
+          done
+
+          if [[ -z ${CACHIX_AUTH_TOKEN:-} ]]; then
+            warn "No cachix token for install, free-space, installer-refusal; skipping upload"
+          else
+            rc=0
+            push_log=$(nix shell --inputs-from . nixpkgs#cachix nixpkgs#jq -c \
+              .github/scripts/cachix-push.sh --proof "${entries[@]}" 2>&1) || rc=$?
+            printf '%s\n' "$push_log"
+            if (( rc != 0 )); then
+              warn "Proof upload for install, free-space, installer-refusal exited $rc"
+              for entry in "${entries[@]}"; do
+                msg="pushing the proof of ${entry%%=*} failed"
+                if grep -Fxq -- "::warning::$msg" <<< "$push_log"; then
+                  echo "- $msg" >> "$GITHUB_STEP_SUMMARY"
+                fi
+              done
             fi
+          fi
+          # Cachix can exit 0 on a rejected token. Probe the exact published
+          # paths directly, avoiding stale negative Nix cache entries. The
+          # self-hosted PATH has no curl, so use the pinned one. An upload or
+          # readback failure is visible without failing the build (#235).
+          for entry in "${entries[@]}"; do
+            name=${entry%%=*}
+            path=${entry#*=}
+            hash=${path##*/}
+            rc=0
+            code=$(nix run --inputs-from . nixpkgs#curl -- --max-time 15 -sS -o /dev/null \
+              -w '%{http_code}' "https://nixarchy.cachix.org/${hash%%-*}.narinfo") || rc=$?
+            msg="$name narinfo: curl exit $rc, HTTP ${code:-unknown}"
+            if [[ $rc == 0 && $code == 200 ]]; then echo "$msg"; else warn "$msg"; fi
           done
 
       - name: Report what it cost
@@ -615,9 +691,16 @@ jobs:
           # finish screen shows. checks.install already fails above a budget;
           # this puts the number in the summary so a slow trend is visible
           # before it crosses the line.
-          nix log .#checks.x86_64-linux.install 2>/dev/null \
-            | grep -E '^(driver|install)_seconds=' \
-            | tee -a "$GITHUB_STEP_SUMMARY" || echo "no timing recorded"
+          set -o pipefail
+          if [[ -n ${INSTALL_PROOF_DIR:-} && -L $INSTALL_PROOF_DIR/resolved-root ]] &&
+             drv=$(nix shell --inputs-from . nixpkgs#jq -c jq -ers '
+               select(length == 1) | .[0].install.drvPath | strings |
+               select(test("\\A/nix/store/[0123456789abcdfghijklmnpqrsvwxyz]{32}-[A-Za-z0-9+._?=-]+\\.drv\\z"))
+             ' "$INSTALL_PROOF_DIR/resolved-root"); then
+            nix log "$drv" 2>/dev/null | grep -E '^(driver|install)_seconds=' | tee -a "$GITHUB_STEP_SUMMARY" &&
+              exit 0
+          fi
+          echo "no timing recorded"
 
       # Which kind of red this was, since "cancelled" alone reads the same for a
       # failed assertion, a guest deadline and a runner restart (#1384). The job
@@ -629,7 +712,19 @@ jobs:
         env:
           JOB_STATUS: ${{ job.status }}
         run: |
-          logs=$(for c in install free-space installer-refusal; do nix log ".#checks.x86_64-linux.$c" 2>/dev/null || true; done)
+          checks=(install free-space installer-refusal)
+          if [[ -n ${INSTALL_PROOF_DIR:-} && -L $INSTALL_PROOF_DIR/resolved-root ]] &&
+             drvs=$(nix shell --inputs-from . nixpkgs#jq -c jq -ers '
+               select(length == 1) | .[0] | select(keys == ["free-space","install","installer-refusal"]) |
+               [.[].drvPath] | select((unique | length) == 3 and
+                 all(.[]; type == "string" and
+                   test("\\A/nix/store/[0123456789abcdfghijklmnpqrsvwxyz]{32}-[A-Za-z0-9+._?=-]+\\.drv\\z"))) | .[]
+             ' "$INSTALL_PROOF_DIR/resolved-root"); then
+            mapfile -t targets <<< "$drvs"
+          else
+            targets=("${checks[@]/#/.#checks.x86_64-linux.}")
+          fi
+          logs=$(for target in "${targets[@]}"; do nix log "$target" 2>/dev/null || true; done)
           if [[ $logs == *RequestedAssertionFailed* || $logs == *Traceback* ]]; then
             class="assertion: a test in the guest failed"
           elif [[ $logs == *"timeout reached"* ]]; then
@@ -641,3 +736,16 @@ jobs:
           fi
           echo "install class: $class"
           echo "- install class: $class" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up install proof roots
+        if: always() && needs.gate.outputs.relevant == 'true' && needs.gate.outputs.fork != 'true'
+        continue-on-error: true
+        run: |
+          dir=${INSTALL_PROOF_DIR:-}
+          [[ -n $dir ]] || exit 0
+          temp=$(realpath -e -- "${RUNNER_TEMP:?}")
+          if [[ ${dir%/*} == "$temp" && ${dir##*/} =~ ^nixarchy-install-proof\.[a-zA-Z0-9]{6}$ && -d $dir && ! -L $dir ]]; then
+            rm -rf -- "$dir"
+          else
+            echo "::warning::refusing to clean unexpected install proof directory: $dir"
+          fi

@@ -36,5 +36,16 @@ canonical.noDisplay = false
 context.root.isHiddenEntry = entry => entry.id === canonical.id
 assert.deepEqual(visible(), [alias.id, alternative.id].sort())
 context.root.isHiddenEntry = () => false
+context.DesktopEntries.applications.values = [alias, alternative]
+assert.deepEqual(visible(), [alias.id, alternative.id].sort())
+context.DesktopEntries.applications.values = [canonical, alias, alternative]
 context.root.stockAliasCanonicalIds.YouTube = alias.id
 assert.deepEqual(visible(), [canonical.id, alias.id, alternative.id].sort())
+
+context.DesktopEntries.applications.values = [
+  { id: "omarchy-Herdr", name: "Herdr" },
+  { id: "Herdr", name: "Herdr" },
+  { id: "herdr", name: "Herdr" },
+]
+context.loadDesktopEntryScan("stock-alias\tomarchy-Herdr\tHerdr\n")
+assert.deepEqual(visible(), ["herdr", "omarchy-Herdr"])

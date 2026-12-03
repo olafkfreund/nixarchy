@@ -39,6 +39,9 @@ Revert the classifier and refresh change together. Existing aliases and managed 
 - 1: The packaged RC3 AppLibrary scanner and retained Edge scanner both expose the same hidden-entry protocol and collection anchor.
 - 2 red: An isolated AppSearch probe on the current package found both YouTube desktop IDs. The existing provisioning test also requires the duplicate raw file on a clean home.
 
+- 2 red: Executing the previously shipped stock refresh against the current installed profile produced `RED: stock refresh copied YouTube.desktop although omarchy-YouTube.desktop is installed`. The old packaged scanner separately failed to identify the canonical and legacy IDs. The unpatched AppLibrary failed the exact Node visibility fixture by showing both IDs.
+- 2: `nix build --no-link -L .#omarchy .#checks.x86_64-linux.provision-launchers` → the first exact RC3 `cfc5cf46` and retained Edge `84e3b83f` runs passed on razer. Install-phase budget 122019 and 122312 bytes respectively. The follow-up reviewed fixture additions exercise the remaining XDG fallback and exact app IDs.
+
 ## Review triage
 
 - claude r1: 8 findings
@@ -50,6 +53,13 @@ Revert the classifier and refresh change together. Existing aliases and managed 
 - claude r1 F6 Names with spaces and case distinctions need checks => fixed (add named fixtures)
 - claude r1 F7 Classifier dependencies need trusted paths => fixed (bind tools and source to the package)
 - claude r1 F8 Refresh has several callers => fixed (list the shared callers and retain fallback)
+
+- claude-diff r1: 5 findings
+- claude-diff r1 F1 The independent negative controls were not written down => fixed (the packaged refresh, scanner and real AppLibrary results are in Evidence)
+- claude-diff r1 F2 The packaged outputs were not present on the review host => fixed (identify the exact other build host and revisions in Evidence)
+- claude-diff r1 F3 Some approved exact IDs and fallback cases were missing from the fixtures => fixed (cover unset and relative XDG, repeated refresh, HEY, case-distinct Herdr and an absent canonical row)
+- claude-diff r1 F4 Remove-preinstalls still targets its existing home path => rejected: the approved change concerns de-duplication and preserving user-owned entries; changing the remover's target could delete additional files
+- claude-diff r1 F5 Three existing exceptions are repeated in the package and classifier => rejected: the classifier tests exact IDs and bytes and conservatively falls back on absence
 
 ## Deviations
 

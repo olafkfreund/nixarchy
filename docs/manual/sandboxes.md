@@ -357,7 +357,8 @@ Everything a VM has lives at
 garbage-collection root. A regular build writes it with `nix build --out-link`.
 A prebuilt launch roots the matching store path directly before it starts the
 guest. The per-VM root keeps the runner available after a system switch and
-through `stop`, including the store that the guest mounts read-only.
+through `stop`, including the store that the guest mounts read-only. Using
+`nix run` here would leave the runner without that per-VM root.
 
 ### Measuring startup
 

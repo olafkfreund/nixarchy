@@ -92,6 +92,9 @@ Stop each opted-in test VM through its owning launcher and verify stream closure
 
 ## Deviations
 
+- Step 4 reconciles #2088. Lists include launch timing alongside forwarding. Forwarded detach records the owner handoff under the existing generation guard, and the lifecycle handshake stays the same. The fixture checks the combined keys and the live branch timing shape.
+- Step 5 adds `modules/microvm/work-slots.nix` to request evdev early on disposable x86 guests. The TCG guest exposed the ACPI Power Button in sysfs but lacked event devices for logind. Loading evdev inside that guest created both event nodes. The runner check asserts the boot-time module on both variants and the live check exercises normal shutdown.
+
 None.
 
 ## Evidence

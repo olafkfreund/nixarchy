@@ -21,6 +21,9 @@ in
 
   nixarchy.workMounts.manifest = "/mnt/host/work";
 
+  # Serial-only guests need evdev before logind can open QEMU's ACPI button.
+  boot.kernelModules = lib.mkIf pkgs.stdenv.hostPlatform.isx86 [ "evdev" ];
+
   # The CLI's virtiofsd translation presents the host caller as this guest user.
   users.users.dev = {
     uid = 1000;

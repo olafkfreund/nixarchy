@@ -274,6 +274,11 @@ pkgs.runCommand "nixarchy-microvm-template"
 
       for variant in kvm tcg; do
         if [ "$variant" = kvm ]; then system="$kvmSys"; else system="$tcgSys"; fi
+        if ${lib.boolToString pkgs.stdenv.hostPlatform.isx86} &&
+           ! grep -qxF evdev "$system/etc/modules-load.d/nixos.conf"; then
+          echo "${name} $variant: evdev must load before logind can receive QEMU's power button" >&2
+          fail=1
+        fi
         if [ ! -x "$system/sw/bin/nixarchy-secrets-shell" ] ||
            ! grep -Eq '^secrets[[:space:]]+/run/nixarchy-secrets[[:space:]]+virtiofs[[:space:]]+([^[:space:]]+,)?ro(,|[[:space:]])' "$system/etc/fstab"; then
           echo "${name} $variant: missing secrets shell or direct read-only secrets mount" >&2

@@ -40,12 +40,15 @@ dependencies:
 
 2. Use the existing presence-guarded `delegate` path for
    `omarchy-update-apple-graphics` and `omarchy-update-legacy-mac-check`.
-   Keep upstream hidden and summary metadata, drop the sudo marker, and
+   Keep upstream hidden and summary metadata, drop the graphics helper's
+   sudo marker, and
    refuse both direct entry points with NixOS guidance before reading or
    modifying Arch state. Add edge-only patch rows to the command ledger.
    Extend `quattro-boot-refusals` with recording stubs for hardware detection
-   and package operations. Require both refusal paths and the exact existing
-   `nh os switch --update` call through the packaged updater. For each
+   and package operations. Require the graphics helper for Edge pins at or
+   after timestamp `1796338377` and the advisory at or after `1796338741`.
+   The replaced NixOS updater never calls the Arch advisory. Require both
+   refusal paths and the exact existing `nh os switch --update` call. For each
    refusal restore the raw body in a disposable fixture and show it fails.
    Deps: known exact upstream sources.
    Traps: existing Edge and stable pins may lack these files. Use no real package or hardware commands.
@@ -55,7 +58,8 @@ dependencies:
    `microsoft-surface-pro-12th-edition-support`. Extend the migration
    fixture to prove neither source is listed, installed or run. Break one
    disposition to prove the fixture detects a runnable migration. Verify
-   NixOS hardware discovery contains no dispatch to vendored Surface setup.
+   `rg -n 'install/hardware/all\.sh|surface-pro-12th-edition\.sh' installer/install.sh installer/hardware-modules.sh`
+   has no matching dispatch to the vendored setup.
    Deps: known exact upstream sources.
    Traps: the ordinary `iptsd` disposition and NixOS hardware discovery remain valid.
 
@@ -75,3 +79,10 @@ dependencies:
 Retain the verified public Edge ref if any gate fails. On a deployment
 failure, use the previous verified host generation and correct the candidate
 through the existing publication workflow.
+
+## Review triage
+
+- Claude's review route returned `denied_actions` and supplied actionable read-only findings.
+- Its missing-command finding is covered by the two exact introduction cutoffs.
+- The Surface exclusion has a check against both NixOS installer entry files.
+- Only the mutating graphics script carried the sudo metadata. The upstream advisory is read-only.

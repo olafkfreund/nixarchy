@@ -17,18 +17,41 @@
 #
 # nix and cachix are stubs; the scripts are the real files, copied together
 # because build-unless-proven.sh calls its siblings by path.
+let
+  manifest = {
+    install = {
+      drvPath = "/nix/store/11111111111111111111111111111111-install.drv";
+      output = "/nix/store/44444444444444444444444444444444-install";
+    };
+    free-space = {
+      drvPath = "/nix/store/22222222222222222222222222222222-free-space.drv";
+      output = "/nix/store/55555555555555555555555555555555-free-space";
+    };
+    installer-refusal = {
+      drvPath = "/nix/store/33333333333333333333333333333333-installer-refusal.drv";
+      output = "/nix/store/66666666666666666666666666666666-installer-refusal";
+    };
+  };
+  manifestFile = rows: builtins.toFile "install-proof.json" (builtins.toJSON rows);
+in
 pkgs.runCommand "nixarchy-proof-push"
   {
     nativeBuildInputs = with pkgs; [
       bash
       coreutils
       gnugrep
+      gnused
       jq
+      (python3.withPackages (ps: [ ps.pyyaml ]))
     ];
     buildUnlessProven = ../.github/scripts/build-unless-proven.sh;
     cachixPush = ../.github/scripts/cachix-push.sh;
     generatedChecks = ../.github/scripts/generated-checks.sh;
     alreadyProven = ../.github/scripts/already-proven.sh;
+    installWorkflow = ../.github/workflows/install-check.yml;
+    vmHostSample = ../.github/scripts/vm-host-sample.sh;
+    installManifest = manifestFile manifest;
+    collapsedManifest = manifestFile (manifest // { install = manifest.install.output; });
   }
   ''
         mkdir -p stubs sut calls
@@ -332,6 +355,360 @@ pkgs.runCommand "nixarchy-proof-push"
     }
     grep -q 'proven: 2   to build: 10' par.err
     echo "parallel evaluation keeps argument order, and an unmeetable memory floor does not stall it"
+
+    # #2080: run the workflow's own steps against a private, stubbed store and cache.
+    mkdir -p fixture/.github/scripts
+    cp "$cachixPush" fixture/.github/scripts/cachix-push.sh
+    cp "$vmHostSample" fixture/.github/scripts/vm-host-sample.sh
+    REAL_MKFIFO=$(command -v mkfifo)
+    export REAL_MKFIFO
+    cat > fixture/install-workflow.py <<'PY'
+    #!/usr/bin/env python3
+    import json
+    import os
+    from pathlib import Path
+    import re
+    import subprocess
+    import sys
+
+    manifest = Path(os.environ["installManifest"])
+    mapped = json.loads(manifest.read_text())
+    names = ("install", "free-space", "installer-refusal")
+    drvs = [mapped[name]["drvPath"] for name in names]
+    outputs = [mapped[name]["output"] for name in names]
+    rows = [dict(drvPath=drvs[i], outputs={"out": outputs[i]}) for i in (2, 0, 1)]
+    selectors = [".#checks.x86_64-linux." + name for name in names]
+    urls = [f"https://nixarchy.cachix.org/{Path(path).name.split('-')[0]}.narinfo" for path in outputs]
+    calls = Path(os.environ["CALLS"])
+
+
+    def record(kind, line):
+        with (calls / kind).open("a") as log:
+            print(line, file=log)
+
+
+    def recorded(kind):
+        path = calls / kind
+        return path.read_text().splitlines() if path.exists() else []
+
+
+    def stub(command, args):
+        case = os.environ["FIXTURE_CASE"]
+        if command == "mkfifo":
+            if case == "sampler-diagnostic":
+                return 1
+            os.execv(os.environ["REAL_MKFIFO"], [command, *args])
+        if command == "curl":
+            url = args[-1]
+            first = not recorded("curl")
+            record("curl", url)
+            timeout = next((args[i + 1] for i, arg in enumerate(args) if arg in ("--max-time", "-m")), None)
+            assert timeout and 0 < float(timeout) <= 30, args
+            if first and case == "http-404":
+                print("404", end="")
+            else:
+                # A failed transport can report an HTTP code already received.
+                print("200", end="")
+                if first and case == "curl-timeout":
+                    return 28
+            return 0
+
+        if command == "nix-store":
+            attempt = len(recorded("eval"))
+            gone = case == "persistent-loss" or (case == "dangling-root" and attempt == 1)
+            if "--add-root" in args:
+                link = Path(args[args.index("--add-root") + 1])
+                assert link.name == "resolved-root" and not link.is_symlink(), args
+                if case == "registration-error":
+                    return 1
+                link.symlink_to(str(manifest) + "-missing" if gone else args[-1])
+                (calls / "manifest-root").write_text(f"{link} -> {args[-1]}\n")
+                return 0
+            if "--check-validity" in args:
+                paths = args[1:]
+                missing = [p for p in paths if p in (str(manifest), drvs[0])] if gone else []
+                if case == "drv-disappears" and attempt == 1 and drvs[0] in paths:
+                    missing = [drvs[0]]
+                if missing and "--print-invalid" not in args:
+                    return 1
+                for path in missing:
+                    print(path)
+                return 0
+            if "--references" in args:
+                print(*drvs[1:] if case == "bad-references" else drvs, sep="\n")
+                return 0
+            if "--roots" in args:
+                output_roots = recorded("output-roots")
+                if case == "missing-output-root":
+                    output_roots = output_roots[1:]
+                elif case == "wrong-output-root" and output_roots:
+                    output_roots[0] = output_roots[0].split(" -> ")[0] + " -> /nix/store/" + "7" * 32 + "-wrong"
+                manifest_roots = [] if case == "missing-manifest-root" else recorded("manifest-root")
+                for root in output_roots + manifest_roots:
+                    if root.split(" -> ")[-1] in args:
+                        print(root)
+                return 0
+
+        if command == "nix":
+            action, *arguments = args
+            if action == "eval":
+                record("eval", json.dumps(arguments))
+                assert ".#checks.x86_64-linux" in arguments and "--raw" in arguments, args
+                projection = arguments[arguments.index("--apply") + 1]
+                assert all(json.dumps(name) in projection for name in names), projection
+                print(os.environ["collapsedManifest"] if case == "invalid-resolution" else manifest)
+                return 0
+            if action == "shell":
+                assert arguments[:2] == ["--inputs-from", "."], args
+                boundary = arguments.index("-c")
+                tools, child = arguments[2:boundary], arguments[boundary + 1:]
+                assert "nixpkgs#jq" in tools, args
+                if Path(child[0]).name == "cachix-push.sh":
+                    assert "nixpkgs#cachix" in tools and child[1] == "--proof", args
+                    for entry in child[2:]:
+                        record("proof", entry)
+                os.execvp(child[0], child)
+            if action == "run":
+                assert arguments[:3] == ["--inputs-from", ".", "nixpkgs#curl"], args
+                return stub("curl", arguments[arguments.index("--") + 1:])
+            if action == "build":
+                record("build", json.dumps(arguments))
+                assert "--json" in arguments, args
+                prefix = Path(arguments[arguments.index("--out-link") + 1])
+                for index, row in enumerate(rows):
+                    link = prefix if index == 0 else prefix.with_name(f"{prefix.name}-{index}")
+                    output = row["outputs"]["out"]
+                    link.symlink_to(output)
+                    record("output-roots", f"{link} -> {output}")
+                print("build child stderr", file=sys.stderr)
+                if case == "partial-build":
+                    print("[{", end="")
+                    return 7
+                print(json.dumps(rows))
+                for name, drv in zip(names, drvs):
+                    if case == "fail-" + name and drv + "^out" in arguments:
+                        print(f"{name}: target failed", file=sys.stderr)
+                        return 7
+                return 0
+            if action == "path-info":
+                output = arguments[-1]
+                assert output in outputs, args
+                if case == "missing-local":
+                    return 1
+                if "--json" in arguments:
+                    print(json.dumps([{"narSize": 1048577 if case == "large-nar" else 112}]))
+                else:
+                    print(output)
+                    if "-r" in arguments and case == "closure":
+                        print(drvs[0])
+                return 0
+
+        raise AssertionError((command, args))
+
+
+    if Path(sys.argv[0]).name != "install-workflow.py":
+        sys.exit(stub(Path(sys.argv[0]).name, sys.argv[1:]))
+
+    import yaml
+
+    steps = yaml.safe_load(Path(os.environ["installWorkflow"]).read_text())["jobs"]["install"]["steps"]
+    gate = "needs.gate.outputs.relevant == 'true' && needs.gate.outputs.fork != 'true'"
+    expected_steps = {
+        "build": ("Install onto a blank disk, and into free space beside a neighbour", gate),
+        "proof": ("Push the proof, so nobody has to prove it twice", gate),
+        "cleanup": ("Clean up install proof roots", "always() && " + gate),
+    }
+    for kind, (name, condition) in expected_steps.items():
+        matches = [step for step in steps if step.get("name") == name]
+        assert len(matches) == 1 and matches[0].get("run"), f"missing or duplicate workflow step: {name}"
+        step = matches[0]
+        assert step["if"] == condition, (name, step["if"])
+        Path(f"{kind}.bash").write_text(step["run"])
+        subprocess.run(["bash", "-n", f"{kind}.bash"], check=True)
+
+    build = Path("build.bash").read_text()
+    for selector in selectors:
+        literal = rf"(?<!\S){re.escape(selector)}(?!\S)"
+        assert sum(len(re.findall(literal, step.get("run", ""))) for step in steps) == 1, selector
+        assert any(line.strip() == selector for line in build.splitlines()), selector
+    assert any(line.lstrip().startswith(".github/scripts/vm-host-sample.sh --quiet 1200 --label install-check --")
+               for line in build.splitlines()), "install build stopped using the quiet sampler"
+
+
+    def step(kind, env, status=0):
+        result = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", f"{kind}.bash"],
+                                env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+        assert result.returncode == status, (env["FIXTURE_CASE"], kind, result.returncode, result.stdout)
+        return result.stdout
+
+
+    def build_case(case, status=0, attempts=1, target_build=True):
+        global calls
+        base = Path("cases", case).resolve()
+        calls = base / "calls"
+        calls.mkdir(parents=True)
+        env = {"PATH": os.environ["PATH"], "GITHUB_JOB": "install", "FIXTURE_CASE": case,
+               "installManifest": str(manifest), "collapsedManifest": os.environ["collapsedManifest"],
+               "REAL_MKFIFO": os.environ["REAL_MKFIFO"], "CALLS": str(calls),
+               "CACHIX_AUTH_TOKEN": "" if case == "no-token" else "fixture-token",
+               "PUSH_FAILS": "1" if case == "push-fails" else "0"}
+        for var, name in (("HOME", "home"), ("XDG_CONFIG_HOME", "config"), ("RUNNER_TEMP", "runner temp"),
+                          ("TMPDIR", "tmp"), ("VM_HOST_PROC", "proc")):
+            path = base / name
+            path.mkdir()
+            env[var] = str(path)
+        for var, name in (("GITHUB_ENV", "env"), ("GITHUB_STEP_SUMMARY", "summary")):
+            path = base / name
+            path.touch()
+            env[var] = str(path)
+
+        log = step("build", env, status)
+        evaluations = list(map(json.loads, recorded("eval")))
+        assert len(evaluations) == attempts, (case, evaluations, log)
+        assert "--no-eval-cache" not in evaluations[0], evaluations
+        if attempts == 2:
+            assert "--no-eval-cache" in evaluations[1], evaluations
+            assert [arg for arg in evaluations[1] if arg != "--no-eval-cache"] == evaluations[0], evaluations
+        builds = list(map(json.loads, recorded("build")))
+        assert len(builds) == int(target_build), (case, builds, log)
+        assignment = Path(env["GITHUB_ENV"]).read_text().splitlines()
+        assert len(assignment) == 1 and assignment[0].startswith("INSTALL_PROOF_DIR="), assignment
+        # Actions would import this assignment for the next step. Treat it as data.
+        directory = Path(assignment[0].split("=", 1)[1])
+        env["INSTALL_PROOF_DIR"] = str(directory)
+        assert directory.parent == Path(env["RUNNER_TEMP"]), directory
+        assert re.fullmatch(r"nixarchy-install-proof\.[a-zA-Z0-9]{6}", directory.name), directory
+        assert directory.stat().st_mode & 0o777 == 0o700, directory
+        if target_build:
+            assert sorted(arg for arg in builds[0] if arg.endswith("^out")) == sorted(drv + "^out" for drv in drvs), builds
+            assert not any(arg.startswith(".#") for arg in builds[0]), builds
+            assert "build child stderr" in log, (case, log)
+            data = (directory / "build.json").read_text()
+            if case == "partial-build":
+                assert data == "[{", data
+            else:
+                assert json.loads(data) == rows, (case, data)
+            if case.startswith("fail-"):
+                assert case[5:] + ": target failed" in log, (case, log)
+        if status:
+            assert "::error::" in log or target_build, (case, log)
+            no_cache(case)
+        Path(env["GITHUB_STEP_SUMMARY"]).write_text("")
+        return env, directory, log
+
+
+    def no_cache(case):
+        assert not any(recorded(kind) for kind in ("proof", "push", "curl")), case
+
+
+    def proof_case(env):
+        evals = recorded("eval")
+        log = step("proof", env)
+        assert recorded("eval") == evals, (env["FIXTURE_CASE"], "proof re-evaluated a check")
+        return log, Path(env["GITHUB_STEP_SUMMARY"]).read_text()
+
+
+    def published(case, uploaded=True):
+        assert sorted(recorded("proof")) == (sorted(f"{n}={p}" for n, p in zip(names, outputs)) if uploaded else []), case
+        assert sorted(recorded("push")) == (sorted(f"PUSH {p}" for p in outputs) if uploaded else []), case
+        assert sorted(recorded("curl")) == sorted(urls), (case, recorded("curl"))
+
+
+    def mentions(line, name):
+        return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", line)
+
+
+    good, owned, _ = build_case("shuffled")
+    log, _ = proof_case(good)
+    published("shuffled")
+    assert all(any(mentions(line, name) and "200" in line for line in log.splitlines()) for name in names), log
+
+    _, _, log = build_case("sampler-diagnostic")
+    assert "vm-host-quiet: diagnostics unavailable" in log, log
+
+    for case in ("partial-build", *("fail-" + name for name in names)):
+        build_case(case, status=7)
+    for case in ("invalid-resolution", "registration-error", "missing-manifest-root", "bad-references"):
+        build_case(case, status=1, target_build=False)
+    for case in ("drv-disappears", "dangling-root"):
+        build_case(case, attempts=2)
+    build_case("persistent-loss", status=1, attempts=2, target_build=False)
+
+    # Keep valid retention in the row tests, so only provenance can reject them.
+    wrong_drv = "/nix/store/" + "7" * 32 + "-unexpected.drv"
+    broken_rows = {
+        "missing-record": rows[:2],
+        "extra-record": [*rows, dict(rows[0], drvPath=wrong_drv)],
+        "duplicate-derivation": [rows[0], rows[0], rows[2]],
+        "null-output": [dict(rows[0], outputs={"out": None}), *rows[1:]],
+        "swapped-outputs": [dict(rows[0], outputs=rows[1]["outputs"]), dict(rows[1], outputs=rows[0]["outputs"]), rows[2]],
+        "unexpected-derivation": [dict(rows[0], drvPath=wrong_drv), *rows[1:]],
+    }
+    for case in (*broken_rows, "missing-json", "malformed-json", "missing-manifest", "collapsed-record",
+                 "missing-output-root", "wrong-output-root"):
+        env, directory, _ = build_case(case)
+        evidence = directory / "build.json"
+        root = directory / "resolved-root"
+        if case in broken_rows:
+            evidence.write_text(json.dumps(broken_rows[case]))
+        elif case == "missing-json":
+            evidence.unlink()
+        elif case == "malformed-json":
+            evidence.write_text("[{")
+        elif case in ("missing-manifest", "collapsed-record"):
+            root.unlink()
+            if case == "collapsed-record":
+                root.symlink_to(os.environ["collapsedManifest"])
+        log, summary = proof_case(env)
+        no_cache(case)
+        assert "::warning::" in log and summary.strip(), (case, log, summary)
+
+    for case in ("no-token", "push-fails", "http-404", "curl-timeout"):
+        env, _, _ = build_case(case)
+        log, summary = proof_case(env)
+        published(case, uploaded=case != "no-token")
+        if case in ("http-404", "curl-timeout"):
+            name = names[urls.index(recorded("curl")[0])]
+            error = r"404" if case == "http-404" else r"(?:transport|timeout|curl|28)"
+            assert all(any(mentions(line, name) and re.search(error, line, re.I) for line in report.splitlines())
+                       for report in (log, summary)), (case, log, summary)
+        elif case == "no-token":
+            assert all(all(mentions(report, name) for name in names) and re.search(r"token|credential", report, re.I)
+                       for report in (log, summary)), (case, log, summary)
+        else:
+            assert all(all(f"pushing the proof of {name} failed" in report for name in names)
+                       for report in (log, summary)), (case, log, summary)
+
+    for case, diagnostic in (("missing-local", "has no built result"), ("closure", "2 paths"),
+                             ("large-nar", "1048577 bytes")):
+        env, _, _ = build_case(case)
+        result = subprocess.run(["bash", ".github/scripts/cachix-push.sh", "--proof", f"install={outputs[0]}"],
+                                env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
+        assert len(recorded("eval")) == 1, (case, recorded("eval"))
+        no_cache(case)
+        assert "install" in result.stdout and diagnostic in result.stdout, (case, result.stdout)
+
+    runner = Path(good["RUNNER_TEMP"])
+    outside = runner.parent / "nixarchy-install-proof.ABC123"
+    outside.mkdir()
+    unowned = runner / "unowned"
+    unowned.mkdir()
+    linked = runner / "nixarchy-install-proof.DEF456"
+    linked.symlink_to(outside, target_is_directory=True)
+    step("cleanup", {key: value for key, value in good.items() if key != "INSTALL_PROOF_DIR"})
+    for path in (outside, linked, unowned):
+        step("cleanup", dict(good, INSTALL_PROOF_DIR=str(path)))
+        assert path.is_dir(), path
+    step("cleanup", good)
+    assert not owned.exists() and all(p.is_dir() for p in (outside, linked, unowned)), owned
+    print("install proof workflow validates the complete build, retained roots and cache readback")
+    PY
+    sed -i "1s|.*|#!$(command -v python3)|" fixture/install-workflow.py
+    chmod +x fixture/install-workflow.py fixture/.github/scripts/*.sh
+    sed -i "1s|.*|#!$(command -v bash)|" fixture/.github/scripts/*.sh
+    rm stubs/nix
+    for stub in nix nix-store curl mkfifo; do ln -s ../fixture/install-workflow.py "stubs/$stub"; done
+    (cd fixture && python3 install-workflow.py)
 
         touch $out
   ''

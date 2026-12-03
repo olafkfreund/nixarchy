@@ -970,17 +970,17 @@
         "omarchroma": "omarchroma"
       },
       "locked": {
-        "lastModified": 1796281699,
-        "narHash": "sha256-8+Hyyt02YiIpnpEl8099dhIjHp1KYwvGsEjArKkBgjQ=",
+        "lastModified": 1796280545,
+        "narHash": "sha256-/IVC0jCOmBNOewrbqz6khh47wPcsgxykMPI7No8wXdc=",
         "owner": "olafkfreund",
         "repo": "nixarchy-omatheme",
-        "rev": "5419940937d3d03e7778424348f0bfea7d4922dd",
+        "rev": "84afb3af39486ca372cc816814ef3b1eb0e27e41",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-omatheme",
-        "rev": "5419940937d3d03e7778424348f0bfea7d4922dd",
+        "rev": "84afb3af39486ca372cc816814ef3b1eb0e27e41",
         "type": "github"
       }
     },
@@ -1217,11 +1217,11 @@
     "omarchroma": {
       "flake": false,
       "locked": {
-        "lastModified": 1790565012,
-        "narHash": "sha256-fpKmUgyt67sUOszi4EgiSj9Hr2115dQFaHXHzTv7yes=",
+        "lastModified": 1796090012,
+        "narHash": "sha256-agLONKljrubKk6lri/yWndbTnKmJ7YyYWVzj0cM52RA=",
         "owner": "NobleDoodle",
         "repo": "omarchroma",
-        "rev": "7048180b8c7261a6057d5218bd297f0d5ada24d0",
+        "rev": "195269b404312c9ee883a3e67690c03a32793c44",
         "type": "github"
       },
       "original": {

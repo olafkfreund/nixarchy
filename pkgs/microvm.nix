@@ -45,12 +45,14 @@
   systemd,
   virtiofsd,
   self,
+  sandboxSkillDir ? ./omarchy/skills/microvm-sandbox,
   prebuilt ? { },
   # The same templates built the way NIXPKGS_ALLOW_UNFREE=1 builds them (#2088).
   prebuiltUnfree ? { },
   variantForTest ? null,
 }:
 let
+  mcpPython = python3.withPackages (ps: [ ps.pyyaml ]);
   templates = import ../data/microvm-templates.nix;
   refusedShares = import ../data/microvm-refused-shares.nix;
 
@@ -1186,6 +1188,7 @@ writeShellApplication {
               run) operands='[--detach] [--ssh-agent] [--gpg-agent] <name>' ;;
               wait-ready) operands='<name> [--timeout s]' ;;
               exec) operands='<name> [--result-fd N] -- <program> [arg ...]' ;;
+              mcp) operands='[--owner-file PATH]' ;;
               console) operands='<name>' ;;
               set-template) operands='<name> <template> [--keep-volumes]' ;;
               stop|rm) operands='[--] <name>' ;;
@@ -1248,6 +1251,16 @@ writeShellApplication {
           run) shift; run_cmd "$@" ;;
           wait-ready|exec)
             exec ${python3}/bin/python3 -IB ${./microvm-commands.py} host ${./microvm-secrets.py} "$stateDir" "$@" ;;
+          mcp)
+            shift
+            if [ "$#" = 0 ]; then
+              exec ${mcpPython}/bin/python3 -IB ${./microvm_mcp.py} --guide-root ${lib.escapeShellArg "${sandboxSkillDir}"}
+            fi
+            if [[ $# = 2 && $1 = --owner-file && $2 = /* ]]; then
+              exec ${mcpPython}/bin/python3 -IB ${./microvm_mcp.py} --guide-root ${lib.escapeShellArg "${sandboxSkillDir}"} --cli "$(readlink -f -- "$0")" "$@"
+            fi
+            echo 'usage: nixarchy vm mcp [--owner-file PATH]' >&2
+            exit 1 ;;
           console) shift; dispatch_name console_vm 1 "$@" ;;
           set-template) shift; dispatch_name set_template 2 "$@" ;;
           stop) shift; dispatch_name stop_vm 1 "$@" ;;
@@ -1268,6 +1281,8 @@ writeShellApplication {
                                       Wait for the current guest to accept commands (default 30s)
       nixarchy vm exec <name> [--result-fd N] -- <program> [arg ...]
                                       Run a literal command as dev and stream its result
+      nixarchy vm mcp [--owner-file PATH]
+                                      Serve the sandbox guide and optionally bind a client owner
       nixarchy vm console <name>      Attach to a detached VM -- Ctrl-] leaves it running
       nixarchy vm set-template <name> <template> [--keep-volumes]
                                       Switch a stopped VM's template; the next run rebuilds.

@@ -1,4 +1,4 @@
-"""Stdio negotiation VM tool and packaged guide tests for pkgs/microvm_mcp.py.
+"""Stdio negotiation, VM tool and packaged guide tests for pkgs/microvm_mcp.py.
 
 Run: python3 -I tests/microvm_mcp.py
 MICROVM_MCP_SERVER=<path> tests another copy of the server (used for break proofs).
@@ -193,7 +193,8 @@ class Skills(unittest.TestCase):
             self.assertEqual(body, raw, uri)
 
     def test_landed_guide(self):
-        root = Path(__file__).resolve().parents[1] / "pkgs/omarchy/skills/microvm-sandbox"
+        root = Path(os.environ.get("MICROVM_MCP_GUIDE") or
+                    Path(__file__).resolve().parents[1] / "pkgs/omarchy/skills/microvm-sandbox")
         files = [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and not p.is_symlink()]
         self.assertEqual(files, ["SKILL.md"])  # #2037 acceptance baseline
         self.verify_guide(root, files)
@@ -438,6 +439,28 @@ class Binding(ToolFixture):
         for call in self.calls():
             self.assertEqual(call[:3], ["exec", "vm", "--result-fd"])
             self.assertEqual(call[4:], ["--", *argv])
+
+
+@unittest.skipUnless(os.environ.get("MICROVM_MCP_GUIDE"), "set packaged CLI and guide paths")
+class Packaged(ToolFixture):
+    def test_entrypoint(self):
+        cli = os.environ["MICROVM_MCP_REAL_CLI"]
+        opts = {"capture_output": True, "env": self.env, "timeout": 20, "check": True}
+        help_result = subprocess.run([cli, "mcp", "--help"], input=b"", **opts)
+        self.assertIn(b"usage: nixarchy vm mcp", help_result.stdout)
+        self.assertEqual(list(Path(self.env["XDG_STATE_HOME"]).iterdir()), [])
+
+        uri = Skills.guide_uri
+        messages = [discover(), req(2, "resources/read", {"uri": uri, "_meta": META}),
+                    self.call("templates", {})]
+        wire = b"".join(json.dumps(m).encode() + b"\n" for m in messages)
+        proc = subprocess.run([cli, "mcp", "--owner-file", self.root / "alice"], input=wire, **opts)
+        self.assertEqual(proc.stderr, b"")
+        caps, guide, templates = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
+        self.assertEqual(caps["capabilities"], {"tools": {}, "resources": {}, "extensions": {M + "skills": {}}})
+        expected = (Path(os.environ["MICROVM_MCP_GUIDE"]) / "SKILL.md").read_bytes()
+        self.assertEqual(guide["contents"][0]["text"].encode(), expected)
+        self.assertFalse(templates["isError"])
 
 
 @unittest.skipUnless(os.environ.get("MICROVM_MCP_REAL_CLI"), "set MICROVM_MCP_REAL_CLI to the built preview")

@@ -6,9 +6,9 @@ coders:
   2: codex # Independent drive command compatibility.
   3: codex # Independent Tiny and notification compatibility.
 reviewers:
-  - claude
-  - agy
-  - claude (diff)
+  - claude # Review the complete source inventory and normal login behavior.
+  - agy # Check storage refusal and preservation at direct entry points.
+  - claude (diff) # Review the tested carry independently of the implementers.
 tiers:
   1: "light — exact input lock with an existing package build"
   2: "heavy — direct storage commands must preserve mounts and existing user data"
@@ -41,28 +41,37 @@ dependencies:
    they enumerate or act on any device. Give existing user-level removable
    storage guidance. Keep the existing unlock callback and its documented
    failure result. Classify the completion command by its actual packaged
-   body and exercise a safe read-only completion. Use a separate drive port
-   script or the existing desktop compatibility file to avoid Step 3 file
-   ownership. Add ledger rows and a disposable recording check that detects
-   drive actions without exercising a real device.
+   body and exercise a safe read-only completion, including the updated
+   drive group. Own `quattro-desktop-compat.sh`, the drive and completion
+   ledger rows, and a disposable recording check that detects drive actions
+   without exercising a real device. Leave the lock and boot paths alone.
    Deps: 1.
    Traps: do not copy upstream's mountpoint heuristics into NixOS.
 
-3. Detect the old and renamed Tiny entry points in the existing Quattro
-   compatibility path. Refuse either exact packaged command. Keep the
-   consumer startup block out of regular login, remove both menu action
-   shapes, and classify the new launcher package and its migration as inert.
-   Reconcile the notification patch context exactly and retain the
-   user-visible normal desktop route. Independently check the new System
-   Commands digest while retaining `cb2febca` as a source-specific fallback.
-   Use recording test stubs for both command shapes. Coordinate bin-ledger
-   insertions with the drive work through separate worktrees.
+3. In `quattro-script-ports.sh`, detect the old and renamed Tiny entry
+   points. Refuse both exact command shapes and give the renamed command its
+   own source-scoped ledger row. Keep the startup block out of regular login
+   and remove the menu row and modifier. Fail if a shipped Tiny startup or
+   menu reference has no recognized command shape. Leave the Tiny launcher
+   package and migration 1796321125 inert. Verify both old and renamed
+   versions with recording stubs and prove that restoring the old-name-only
+   guard fails on the new source.
+   Classify the Tiny terminal, theme and UWSM paths as inactive. Verify that
+   normal desktop notifications return the numeric ID used by the first-run
+   tile hint. Recheck existing patch anchors, changing them only on a real
+   reject. Keep the boot sync and shell restart behavior across comment
+   changes. Check that the vendored `default/splash/plymouth` unlock hook
+   remains absent from the NixOS initrd and greeter under both backends.
+   Pin the new System Commands digest and retain the exact `cb2febca` digest.
+   Own the Tiny and splash fixtures and ledger rows in a separate worktree.
    Deps: 1.
    Traps: do not enable the Tiny environment or disturb greetd and SDDM.
 
 4. Reconcile against current public main and verify newest, previous
    candidate, published fallback and stable checks where each source
-   differs. Run generated and affected claimed checks and the established
+   differs, including package, bin/package/user-migration ledgers,
+   `skill-parity`, `menu-guidance` and `install-phase-budget`. Run
+   generated and affected claimed checks and the established
    hosted rehearsal. Publish only a verified candidate and follow the
    existing fleet rollout for razer and p620. Read back public Edge, the
    active systems and greetd before closing the issue.
@@ -78,3 +87,10 @@ publish a new corrective commit through the existing Edge workflow.
 ## Evidence
 
 ## Review triage
+
+- claude r1: 5 findings
+- claude r1 F1 [blocker] Boot splash and small executable changes lacked dispositions => fixed (Step 3)
+- claude r1 F2 [blocker] Old-only guard and test skip the renamed Tiny source => fixed (Step 3 now checks both exact shapes and breaks the former guard)
+- claude r1 F3 Existing notification patch was assumed without evidence => fixed (verify the normal route and change anchors only if needed)
+- claude r1 F4 The verification section did not name all affected gates => fixed (Step 4)
+- claude r1 F5 File ownership and install phase budget were ambiguous => fixed (Steps 2–4)

@@ -121,3 +121,21 @@ policy and the updater App's existing permission boundary.
 ## Deviations
 
 None yet.
+
+## Review triage
+
+- agy r1: not obtained (denied_actions)
+- claude r1: 4 findings
+- claude r1 F1 A later run refuses an orphan from a failed push-and-create sequence => fixed (documented and tested rerun of the original failed job using its producer artifact).
+- claude r1 F2 A real rerun increments the attempt number => fixed (the retry fixture uses attempt 2 and confirms the earlier draft stays disarmed).
+- claude r1 F3 Recovery checks lacked direct mutation coverage => fixed (`publish-orphan` and `publish-readback` mutations).
+- claude r1 F4 The lost push response exercised an unread return code => fixed (an unsuccessful push reports that it is checking the remote, and the fixture verifies that path).
+
+The observed orphan is held on later runs. To reconcile an updater-owned
+orphan, read its commit marker and rerun the **failed jobs of the original
+run** while its bump artifact is still available. That rerun reuses the
+artifact and preserves the candidate SHA. If the original attempt
+created or pushed a protected candidate, a later attempt can restore its
+draft publication. The maintainer then reviews that draft or closes it
+unmerged to release the protected hold. An unrelated ref or an unavailable
+original artifact needs maintainer investigation before any ref action.

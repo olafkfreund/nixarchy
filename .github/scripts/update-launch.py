@@ -292,7 +292,7 @@ def publish():
                     observed, closed = observe(branch, "closed")
                     if observed != previous or not any(p["head"]["sha"] == previous and p["user"]["login"] == bot
                                                        and p["user"]["type"] == "Bot" and p["base"]["ref"] == "main" for p in closed):
-                        raise ValueError(f"unrelated orphan at {previous}")
+                        raise ValueError(f"unrelated orphan at {previous}; inspect its commit and rerun the original failed publication if it belongs to the updater")
 
             sha = previous if resume else git("commit-tree", tree, "-p", base, "-m", marker + current,
                                               env=identity).decode().strip()
@@ -300,7 +300,9 @@ def publish():
                 if observe(branch) != (previous, []):
                     raise ValueError("ref or open PR changed before publication")
                 if not resume:
-                    subprocess.run(["git", "push", f"--force-with-lease={ref}:{previous}", "origin", f"{sha}:{ref}"])
+                    pushed = subprocess.run(["git", "push", f"--force-with-lease={ref}:{previous}", "origin", f"{sha}:{ref}"])
+                    if pushed.returncode:
+                        summary(f"Push to {branch} exited {pushed.returncode}; checking the remote ref before proceeding.")
                 observed, opened = observe(branch)
                 if observed != sha:
                     raise ValueError(f"push readback expected {sha}, found {observed}")
@@ -340,6 +342,8 @@ def publish():
                 print(f"::warning::Could not label PR #{number}")
             if not manual and attempt == current:
                 protected = number, sha
+            elif not manual:
+                summary(f"Protected PR #{number} belongs to attempt {attempt}. It stays in draft for maintainer disposition.")
         except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as exc:
             summary(f"Failed to publish {branch}: {exc}")
             raise

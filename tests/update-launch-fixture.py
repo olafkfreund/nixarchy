@@ -24,6 +24,8 @@ if len(sys.argv) > 2:
     mutations = {
         "scope": ('if not APP.fullmatch(path) or old_mode != "100644" or new_mode != "100644":', 'if old_mode != "100644" or new_mode != "100644":'),
         "publish-attempt": ("if not manual and attempt == current:", "if not manual:"),
+        "publish-orphan": ('if observed != previous or not any(p["head"]["sha"] == previous', 'if False and not any(p["head"]["sha"] == previous'),
+        "publish-readback": ('if observed != sha:\n                    raise ValueError(f"push readback', 'if False:\n                    raise ValueError(f"push readback'),
         "split-routing": ('if kind in ("cli", "gui"):', 'if kind in ("cli", "gui", "manual"):'),
         "settle": ('and any(now.get("address") == address and now.get("pid") == client["pid"]\n                        for now in settled)', 'and True'),
         "readiness-once": ('time.sleep(min(1, remaining))', 'break'),
@@ -213,8 +215,24 @@ class Publication(unittest.TestCase):
         heads = self.heads()
         self.assertEqual(len(heads.splitlines()), 2)
         self.assertIn("PR #1 at", self.summary.read_text())
-        self.assertIn("pr=1\n", self.publish(LOST_CREATE="1"))
+        self.assertIn("exited 1; checking the remote ref", self.summary.read_text())
+        self.assertEqual(self.publish(GITHUB_RUN_ATTEMPT="2", LOST_CREATE="1"), "")
+        self.assertIn("belongs to attempt 1", self.summary.read_text())
         self.assertEqual(self.heads(), heads)
+        self.assertEqual(len(json.loads(self.state.read_text())), 2)
+        self.assertEqual(self.publish(GITHUB_RUN_ID="43"), "")
+        self.assertIn("Holding update/pinned-packages PR #1", self.summary.read_text())
+
+    def test_protected_orphan_recovers_only_in_the_original_run(self):
+        self.publish("missing expected PR", FAIL_PROTECTED="1")
+        heads = self.heads()
+        self.assertTrue(heads.endswith("update/pinned-packages"))
+        self.publish("unrelated orphan", GITHUB_RUN_ID="43")
+        self.assertIn("rerun the original failed publication", self.summary.read_text())
+        self.assertEqual(self.heads(), heads)
+        self.assertEqual(self.publish(GITHUB_RUN_ATTEMPT="2"), "")
+        self.assertIn("belongs to attempt 1", self.summary.read_text())
+        self.assertIn(heads, self.heads())
         self.assertEqual(len(json.loads(self.state.read_text())), 2)
 
     def test_wrong_app_and_unrelated_orphan(self):
@@ -275,6 +293,8 @@ elif endpoint == "pulls":
     fields = dict(arg.split("=", 1) for arg in sys.argv[3:] if "=" in arg)
     branch = fields["head"]
     if branch.endswith("-manual") and env.get("FAIL_MANUAL"):
+        sys.exit(1)
+    if branch == "update/pinned-packages" and env.get("FAIL_PROTECTED"):
         sys.exit(1)
     head = git("ls-remote", "origin", "refs/heads/" + branch).split()[0]
     number = len(prs) + 1

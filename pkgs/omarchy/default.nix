@@ -2289,8 +2289,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail '  function activateIndex(index, fromPointer) {' "$(cat ${./1305-menu-right-enters.js})"$'\n\n'"  function activateIndex(index, fromPointer) {"
                     # Bug 2: a request the next one displaces releases its caller.
                     substituteInPlace $out/share/omarchy/shell/plugins/menu/Menu.qml \
-                      --replace-fail "  function openExistingMenu(initialMenu) {"$'\n'"${lib.optionalString isEdge "    altHeld = false\n"}    requestSerial += 1" "$(cat ${./1305-menu-release-displaced.js})"$'\n\n'"  function openExistingMenu(initialMenu) {"$'\n'"${lib.optionalString isEdge "    altHeld = false\n"}    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1" \
-                      --replace-fail "  function openDmenu(payload) {"$'\n'"    requestSerial += 1" "  function openDmenu(payload) {"$'\n'"    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1"
+                      --replace-fail "  function openExistingMenu(initialMenu) {" "$(cat ${./1305-menu-release-displaced.js})"$'\n\n'"  function openExistingMenu(initialMenu) {"$'\n'"    root.releaseDisplacedRequest()" \
+                      --replace-fail "  function openDmenu(payload) {" "  function openDmenu(payload) {"$'\n'"    root.releaseDisplacedRequest()"
 
                     # Why: pkgs/AGENTS.md#the-menu-fits-its-widest-label-1339
                     if grep -q 'root.wideMenus\[root.activeMenu\]' $out/share/omarchy/shell/plugins/menu/Menu.qml; then

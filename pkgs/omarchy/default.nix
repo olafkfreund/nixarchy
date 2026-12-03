@@ -136,6 +136,25 @@
   symlinkJoin,
 }:
 let
+  modelIconInstall = writeText "2085-model-icons-install.sh" ''
+    root=$out/share/omarchy
+    helper=$root/bin/omarchy-models-launchers
+    if [[ -e $helper || -L $helper ]]; then
+      direct=$(grep -Fxc '    draw_icon "$vendor" "$ICONS/$icon.svg" || icon="omarchy-agent"' "$helper" || :)
+      fallback=$(grep -Fxc '    if draw_icon "$vendor" "$FALLBACK_ICONS/$icon.svg"; then' "$helper" || :)
+      case "$direct:$fallback" in
+        1:0) icon_patch=${./2085-model-icons-direct.patch} ;;
+        0:1) icon_patch=${./2085-model-icons-fallback.patch} ;;
+        *) echo "omarchy-models-launchers: unknown or ambiguous icon write sites" >&2; exit 1 ;;
+      esac
+      patch -d "$root" -p1 --forward --fuzz=0 < "$icon_patch"
+      install -m644 ${./user-migrations/legacy-model-icons.sha256} "$root/lib/legacy-model-icons.sha256"
+      substitute ${./model-icon-guards.sh} "$root/lib/model-icon-guards.sh" \
+        --replace-fail '@python@' '${python3}/bin/python3' \
+        --replace-fail '@lib@' "$root/lib"
+      substituteInPlace "$helper" --replace-fail '@omarchy@' "$root"
+    fi
+  '';
   isQuattro = import ./is-quattro.nix lib;
   isEdge = isQuattro version;
   hasExitCover = lib.hasInfix "cover_shown" (builtins.readFile "${src}/bin/omarchy-system");
@@ -550,22 +569,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
                     runHook preInstall
 
-                    # Upstream resolves everything through $OMARCHY_PATH, so the tree is kept
-                    # intact under share/ rather than being split across the FHS-ish outputs.
-                    # See default/hypr/bootstrap.lua, which builds its Lua package.path from it.
-                    #
-                    # Copied wholesale minus dev-only directories, rather than as an allowlist
-                    # of the directories that look important. An allowlist silently drops what
-                    # upstream adds next -- and already did: the root icon.png/logo.txt that
-                    # omarchy-show-logo, omarchy-branding-about and omarchy-plymouth-set read,
-                    # one of which default/chromium/extensions/copy-url symlinks to.
+                    # Why: pkgs/AGENTS.md#keep-the-vendored-omarchy-tree-together
                     mkdir -p $out/share/omarchy
                     cp -r . $out/share/omarchy/
                     rm -rf $out/share/omarchy/{.git,.github,docs,manual,test,plans,agents}
                     ${lib.optionalString isEdge ". ${./quattro-boot-refuse.sh}"}
                     # Shared ownership guard for scripts that edit user files (#1304).
                     install -Dm644 ${./nixarchy-store-owned.sh} $out/share/omarchy/lib/nixarchy-store-owned.sh
-
+                    . ${modelIconInstall}
 
                     # Why: pkgs/AGENTS.md#osaka-jade-is-bundled-again-1698
                     theme_dir=$out/share/omarchy/themes/osaka-jade

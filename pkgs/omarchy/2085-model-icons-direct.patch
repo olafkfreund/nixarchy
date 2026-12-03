@@ -1,0 +1,119 @@
+--- a/bin/omarchy-models-launchers
++++ b/bin/omarchy-models-launchers
+@@ -16,17 +16,18 @@
+
+ APPLICATIONS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+ ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
+-LOGOS="$OMARCHY_PATH/shell/plugins/agents/assets"
++LOGOS="@omarchy@/shell/plugins/agents/assets"
+ PREFIX="omarchy-models-"
+ STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/agent-local"
+
++source @omarchy@/lib/model-icon-guards.sh || exit 1
+ shopt -s nullglob
+
+ # The vendor's logo on a dark tile, which reads under any theme: most of the
+ # logos are white, drawn for the dark agents panel. The logo's own <svg> turns
+ # into a group scaled to the tile, keeping the fill its root may carry.
+ draw_icon() {
+-  local vendor=$1 target=$2 logo svg attrs body x y w h transform
++  local vendor=$1 logo svg attrs body x y w h transform
+   logo="$LOGOS/$vendor.svg"
+   [[ -f $logo ]] || logo="$LOGOS/local.svg"
+
+@@ -42,36 +43,36 @@
+   }')
+   attrs=$(sed -E 's/ (xmlns|viewBox|width|height|style)="[^"]*"//g' <<<"$attrs")
+
+-  cat >"$target.tmp" <<SVG
++  cat <<SVG
+ <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+   <rect x="32" y="32" width="448" height="448" rx="104" fill="#16161e" stroke="#3b3d52" stroke-width="8"/>
+   <g transform="$transform"$attrs>$body</g>
+ </svg>
+ SVG
+-  mv -f "$target.tmp" "$target"
+ }
+-
+-mkdir -p "$APPLICATIONS" "$ICONS" "$STATE"
+
+ # omarchy-models and the shell can both run this after the same
+ # setup or removal. Each removes what isn't in its own reading of the models,
+ # so one at a time, from that reading to the last file removed.
+-exec 9>"$STATE/launchers.lock"
+-flock 9
++ensure_dir "$STATE" && open_lock "$STATE" launchers.lock 9 || exit 0
+
+ # A reading that fails says nothing about which models are gone, so the
+ # launchers stay as they are rather than all being taken away. Models still
+ # downloading, or on their way out, have nothing to open yet.
+ if ! status=$(omarchy-models status --json 2>/dev/null) ||
+-  ! jq -e '.models | type == "object"' <<<"$status" >/dev/null 2>&1; then
++  ! jq -se 'length == 1 and (.[0].models | type == "object" and all(.[]; type == "object"))' <<<"$status" >/dev/null 2>&1; then
+   echo "Couldn't read which local models are set up" >&2
+   exit 1
+ fi
+-mapfile -t models < <(jq -r '
++rows=$(jq -r '
+   .models | to_entries[]
+   | select(.value.unit != "installing" and .value.unit != "removing")
+   | select((.value.kind // "text") == "text")
+-  | [.key, (.value.name // .key | gsub("[[:cntrl:]]"; " ")), (.value.vendor // "local")] | @tsv' <<<"$status")
++  | [.key, (.value.name // .key | gsub("[[:cntrl:]]"; " ")), (.value.vendor // "local")] | @tsv' <<<"$status") || exit 1
++mapfile -t models <<<"$rows"
++
++ensure_dir "$APPLICATIONS" && safe_dir "$APPLICATIONS" && cd -P -- "$APPLICATIONS" || exit 0
++ensure_dir "$ICONS" || :
+
+ declare -A entries=() icons=()
+
+@@ -88,11 +89,17 @@
+   entries[$entry]=1
+
+   if [[ -z ${icons[$icon.svg]:-} ]]; then
+-    draw_icon "$vendor" "$ICONS/$icon.svg" || icon="omarchy-agent"
+-    icons[$icon.svg]=1
++    if model_icon refresh "$ICONS" "$vendor" || [[ -f $ICONS/$icon.svg ]]; then
++      icons[$icon.svg]=$icon
++    else
++      icons[$icon.svg]=omarchy-agent
++    fi
+   fi
++  icon=${icons[$icon.svg]}
+
+-  cat >"$APPLICATIONS/$entry.tmp" <<ENTRY
++  (
++    safe_dir "$APPLICATIONS" && [[ . -ef $APPLICATIONS ]] && new_sibling || exit 1
++    cat >/proc/self/fd/6 <<ENTRY || exit 1
+ [Desktop Entry]
+ Version=1.0
+ Name=$name
+@@ -105,16 +112,22 @@
+ Categories=Development;
+ X-Omarchy-Dock-Click=new
+ ENTRY
+-  chmod 644 "$APPLICATIONS/$entry.tmp"
+-  mv -f "$APPLICATIONS/$entry.tmp" "$APPLICATIONS/$entry"
++    chmod 644 /proc/self/fd/6 &&
++      safe_dir "$APPLICATIONS" && [[ . -ef $APPLICATIONS && ! -L $tmp && $tmp -ef /proc/self/fd/6 ]] &&
++      mv -fT -- "$tmp" "./$entry"
++  ) || exit 1
+ done
+
+ # What a model removed since the last run left behind.
+-for entry in "$APPLICATIONS/$PREFIX"*.desktop; do
++for entry in ./"$PREFIX"*.desktop; do
++  safe_dir "$APPLICATIONS" && [[ . -ef $APPLICATIONS ]] || exit 0
+   [[ -n ${entries[${entry##*/}]:-} ]] || rm -f "$entry"
+ done
+-for icon in "$ICONS/$PREFIX"*.svg; do
+-  [[ -n ${icons[${icon##*/}]:-} ]] || rm -f "$icon"
++for tile in "$ICONS"/"$PREFIX"*.svg; do
++  file=${tile##*/}
++  [[ -z ${icons[$file]:-} ]] || continue
++  vendor=${file#"$PREFIX"}
++  model_icon prune "$ICONS" "${vendor%.svg}" || :
+ done
+
+-update-desktop-database "$APPLICATIONS" 2>/dev/null || true
++safe_dir "$APPLICATIONS" && [[ . -ef $APPLICATIONS ]] && update-desktop-database . 2>/dev/null || true

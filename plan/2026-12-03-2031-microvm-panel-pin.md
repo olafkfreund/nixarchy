@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2031
 spec: spec/2026-12-03-2031-microvm-panel-pin.md
 tiers:

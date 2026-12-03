@@ -177,6 +177,11 @@ GUEST
     wait_for 1200 ready || die "dev login, workspace or power button unavailable"
     wait_for 30 listing "$name" "$lanes" true || die "active lanes (JSON)"
     text_lanes "$name" "$lanes" || die "active lanes (text)"
+    "$cli" list --json | jq -e --arg n "$name" --arg mode "$mode" '
+        .[] | select(.name == $n) | .timing |
+        .source == "flake" and (.build_ms | numbers >= 0) and
+        (if $mode == "attached" then .start_ms == null else (.start_ms | numbers >= 0) end)
+    ' >/dev/null || die "launch timing"
     [[ $(realpath -e "$dir/current") == "$runner" ]]
     if [[ -n $lanes ]]; then
         private_delivery "$mode"

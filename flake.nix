@@ -69,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/v4.6.0-rc2";
+      url = "github:basecamp/omarchy/v4.6.0-rc3";
       flake = false;
     };
 
@@ -423,7 +423,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "4.6.0-rc2";
+      omarchyVersion = "4.6.0-rc3";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).
@@ -3023,6 +3023,7 @@
             in
             import ./tests/microvm-template.nix {
               pkgs = pkgsFor.${system};
+              fixturePkgs = nixpkgs-stable.legacyPackages.${system};
               inherit lib;
               reference = inputs.self.nixosConfigurations.reference;
               serialDisabledHasUnit = hasSerialDeviceUnit "x86_64-linux" false;

@@ -142,8 +142,8 @@
      // Only a new card waits while the deck is held; an update changes a card in place.
      if (service.holding() && service.rowIndexFor(key) < 0) {
 @@ -1074,7 +1188,7 @@
-   // action, then its window, then its site.
-   function activate(key, instant) {
+     // A newer choice outranks the answer still owed to an older one.
+     raiseUntil = 0
      var at = rowIndexFor(key)
 -    var row = at >= 0 ? toasts.get(at) : null
 +    var row = at >= 0 ? toasts.get(at) : ((liveKeys[key] && liveKeys[key].row) || null)

@@ -486,6 +486,27 @@ def remaining(deadline):
     return left
 
 
+def write_detach_timing():
+    timing = os.environ.pop("NIXARCHY_VM_FORWARD_TIMING", "")
+    if not timing:
+        return
+    temporary = None
+    try:
+        t0, t1, source = timing.split(":")
+        t0, t1, t2 = int(t0), int(t1), time.time_ns()
+        with tempfile.NamedTemporaryFile(mode="w", dir=".", prefix=".timing.", delete=False) as file:
+            temporary = Path(file.name)
+            json.dump({"build_ms": (t1 - t0) // 1_000_000, "start_ms": (t2 - t1) // 1_000_000,
+                       "source": source, "at": t2 // 1_000_000_000}, file)
+        temporary.replace("timing")
+    except (OSError, ValueError):
+        if temporary is not None:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def detach(cli, lanes, pins, deadline):
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     info = runtime.lstat()
@@ -519,6 +540,7 @@ def detach(cli, lanes, pins, deadline):
             if response.startswith(b"error "):
                 raise LaunchError(response[6:].decode("ascii", errors="replace"))
             require(response == b"owned", "detached owner did not start")
+            write_detach_timing()
             os.close(9)
             os.close(6)
             conn.settimeout(remaining(deadline))

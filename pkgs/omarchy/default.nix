@@ -1283,6 +1283,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         ./1625-no-mise.patch
                     }
                     ${lib.optionalString (isEdge && hasAccountDispatch) ''
+                      # A word, not a patch hunk: quattro keeps adding names to this line (#1985).
+                      substituteInPlace "$out/share/omarchy/default/bash/init" --replace-fail ' _omarchy_transform_mise_init ' ' '
                       substituteInPlace "$out/share/omarchy/bin/omarchy-agent" \
                         --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
                         --replace-fail $'\nif [[ $inline == "true" ]]; then' $'\ncommand=(env "PATH=@omarchyDispatch@:$PATH" "''${command[@]}")\nif [[ $inline == "true" ]]; then'

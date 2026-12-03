@@ -25,14 +25,14 @@ fi
 
 for name in omarchy-install-gaming-xbox-controllers omarchy-remove-gaming-xbox-controllers; do
   if [ -e "$tree/bin/$name" ]; then
-    delegate "$name" 'echo "Manage Xbox controller drivers through your NixOS configuration." >&2
+    delegate "$name" 'echo "Manage Xbox controller drivers with hardware.xpadneo.enable and hardware.bluetooth.enable in your NixOS configuration." >&2
 exit 1'
   fi
 done
 
 for name in omarchy-apply-bluetooth-privacy omarchy-network-wifi-powersave; do
   if [ -e "$tree/bin/$name" ]; then
-    delegate "$name" 'echo "Manage Bluetooth and Wi-Fi settings through your NixOS configuration." >&2
+    delegate "$name" 'echo "Manage Bluetooth privacy (hardware.bluetooth.settings.General.Privacy) or Wi-Fi power saving through your NixOS configuration." >&2
 exit 1'
   fi
 done

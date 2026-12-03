@@ -104,6 +104,18 @@ running kernel and loaded, which is what `hardware.xpadneo.enable` does, so
 the row enables that option. Pair with `Super + Ctrl + B` afterwards. A
 controller on a USB-C cable does not need it.
 
+If a Bluetooth LE controller repeatedly reports "PIN or Key Missing" after
+pairing, you can enable BlueZ device privacy in your NixOS configuration.
+
+```nix
+hardware.bluetooth.enable = true;
+hardware.bluetooth.settings.General.Privacy = "device";
+```
+
+After applying the configuration and restarting Bluetooth, you may need to
+pair devices again. Nixarchy preserves any Bluetooth privacy setting you have
+already chosen.
+
 ## Battle.net and GeForce NOW
 
 These two run upstream's install scripts unchanged, and each begins by asking

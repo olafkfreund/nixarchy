@@ -230,10 +230,12 @@
 
   "## System Commands" = {
     class = "adapted";
-    upstream = "45c566024503";
+    upstream = "b8c673d83d55";
+    upstream_885482ad0c17a54e8fdc4f4fe7998a21a911f14a = "45c566024503";
+    upstream_68a637db93ab5bdfcb839bff3005814445533ab4 = "45c566024503";
     tag_upstream = "0e08895d8c64";
     anchor = "omarchy update                  # nix flake update + nixos-rebuild switch";
-    reason = "The command list is upstream's; the comment on `omarchy update` names what it runs here, for the same reason the command-group row does. Quattro 2eb7eb3 adds `omarchy system logout` and `firmware`, and splits reinstall into `reinstall configs` and the full one; not carried here yet (#1847, #1882).";
+    reason = "The command list uses NixOS commands and names what `omarchy update` runs here. The upstream logout, firmware and split reinstall routes are omitted (#1847, #1882). Tiny reboot is unsupported on NixOS (#1985).";
   };
 
   "## Troubleshooting" = {

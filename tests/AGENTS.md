@@ -57,6 +57,11 @@ own fixtures still build and don't get silently shadowed — it cannot see
 fonts (no known failing case) or a real host config, only what a fixture
 names.
 
+`checks.menu-guidance` uses recording stubs to verify that the packaged
+Bluetooth start and stop commands refuse service changes and that status is
+read-only. Bluetooth LE pairing and reconnection with BlueZ device privacy
+require a real adapter and controller. The fixture has neither (#1985).
+
 ## The manual username case
 
 `tests/install-matrix.py` is not a check. It boots a **published** `.iso` in

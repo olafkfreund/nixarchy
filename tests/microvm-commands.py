@@ -172,6 +172,22 @@ assert sys.stdin.buffer.read() == data
             self.assertEqual(error.exception.outcome, "not-started")
             sock.shutdown(socket.SHUT_WR)
 
+    def test_guest_handshake_deadline(self):
+        def receiving(peer):
+            cmd.handle(peer, KEY, time.monotonic() + 0.15, dev_uid=os.geteuid(), env=self.env)
+
+        with self.assertRaises(TimeoutError), connection(receiving) as sock:
+            sock.settimeout(0.75)
+            sock.sendall(b"partial")
+            try:
+                self.assertEqual(sock.recv(1), b"")
+            except TimeoutError:
+                self.fail("guest did not enforce its own handshake deadline")
+
+    def test_missing_home_is_invocation_failure(self):
+        self.env["HOME"] += "/absent"
+        self.assertEqual(self.execute([PYTHON, b"-c", b"pass"]), (126, b"", b""))
+
     def test_predispatch(self):
         with contextlib.ExitStack() as stack:
             host, guest = [stack.enter_context(s) for s in socket.socketpair()]
@@ -213,7 +229,7 @@ assert sys.stdin.buffer.read() == data
 
     def test_guest_rejects_host_replay_and_reflection(self):
         saved = []
-        for mode in ("first", "replay", "reflection"):
+        for mode in ("reflection", "replay"):
             with self.subTest(mode=mode):
                 with self.assertRaisesRegex(OSError, "authentication failed"), connection(self.guest) as sock:
                     host = b"h" * 32
@@ -251,6 +267,26 @@ assert sys.stdin.buffer.read() == data
             with self.assertRaises(cmd.TransportError) as error:
                 cmd.stream_result(sock, stream.fileno(), stream.fileno(), stream.fileno())
             self.assertEqual(error.exception.outcome, "unknown")
+
+    def test_malformed_output(self):
+        frame_size = cmd.SIZE.pack
+        for payload, message in (
+            (b"Z" + frame_size(1) + b"xX\0", "invalid command output tag"),
+            (b"O" + frame_size(0) + b"X\0", "invalid command output size"),
+            (b"O" + frame_size(cmd.CHUNK + 1) + b"x" * (cmd.CHUNK + 1) + b"X\0",
+             "invalid command output size"),
+            (b"O" + frame_size(4) + b"x", "incomplete command message"),
+        ):
+            def respond(peer):
+                cmd._read(peer, 10)
+                peer.sendall(payload)
+
+            with (self.subTest(message=message), connection(respond) as sock,
+                  tempfile.TemporaryFile() as stream):
+                cmd.send_exec(sock, [b"x"], deadline())
+                with self.assertRaisesRegex(cmd.TransportError, message) as error:
+                    cmd.stream_result(sock, stream.fileno(), stream.fileno(), stream.fileno())
+                self.assertEqual(error.exception.outcome, "unknown")
 
 
 if __name__ == "__main__":

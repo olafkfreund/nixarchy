@@ -219,7 +219,8 @@ def handle(sock, key, deadline, *, dev_uid, env):
     Integration supplies dev's UID and explicit launch environment (HOME, PATH
     and granted access). Groups and sandbox restrictions come from the service.
     """
-    if os.geteuid() != dev_uid or not env.get("PATH") or not os.path.isabs(env["HOME"]):
+    home = env.get("HOME", "")
+    if os.geteuid() != dev_uid or not env.get("PATH") or not os.path.isabs(home):
         raise ValueError("invalid dev command context")
     host = _read(sock, 32, deadline)
     guest = os.urandom(32)
@@ -236,10 +237,10 @@ def handle(sock, key, deadline, *, dev_uid, env):
     argv = _argv(sock, deadline)
     sock.settimeout(None)
     try:
-        child = subprocess.Popen(argv, cwd=env["HOME"], env=env, stdin=subprocess.PIPE,
+        child = subprocess.Popen(argv, cwd=home, env=env, stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except FileNotFoundError:
-        code = 127
+        code = 127 if os.path.isdir(home) else 126
     except OSError:
         code = 126
     else:

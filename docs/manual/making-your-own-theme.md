@@ -20,6 +20,17 @@ wallpaper all restyle together when a theme is applied:
 
 ![Three full desktop restyles in a row: applying a theme recolours the bar, the terminal, the window borders and the wallpaper in one step](../img/features/themes.gif)
 
+## Theme activation in Omarchy 4.6
+
+Omarchy applies Qt colors. Thunderbird and Vesktop themes are opt-in through
+`programs.nixarchyThemeEngine.targets.thunderbird` and
+`programs.nixarchyThemeEngine.targets.vesktop`.
+
+Home Manager installs the Neovim theme bridge under `$XDG_DATA_HOME/nvim/site`.
+An explicit Neovim colorscheme takes precedence at startup. Disable
+`programs.nixarchyThemeEngine.targets.neovim` if you manage the bridge yourself.
+Disable the Starship target to keep your shell's `STARSHIP_CONFIG`.
+
 ## Video backgrounds
 
 A theme's `backgrounds/` directory, and the picker that reads it, accept a

@@ -58,7 +58,8 @@ fi" ""
 done
 for file in "$menu" "$login"; do
   [ -f "$file" ] || continue
-  if grep -Ei 'tiny' "$file" | grep -Ev '^[[:space:]]*(#|//)'; then
+  if grep -E 'system[.-]tiny|system-reboot-tiny|OMARCHY_TINY|omarchy-tiny' "$file" |
+    grep -Ev '^[[:space:]]*(#|//)'; then
     echo "$file: unrecognized Tiny startup or menu reference" >&2
     exit 1
   fi

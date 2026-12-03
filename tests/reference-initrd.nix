@@ -73,6 +73,7 @@ let
 in
 pkgs.runCommand "nixarchy-reference-initrd"
   {
+    nativeBuildInputs = [ pkgs.zstd ];
     isoCount = toString (builtins.length iso);
     refCount = toString (builtins.length reference);
     unexplained = builtins.concatStringsSep " " unexplained;

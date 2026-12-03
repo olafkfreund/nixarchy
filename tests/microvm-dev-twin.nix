@@ -113,6 +113,7 @@ in
   check =
     assert (home selected).home.homeDirectory == "/home/dev";
     assert selected.microvm.writableStoreOverlay == "/nix/.rw-store";
+    assert selected.fileSystems."/nix/store".overlay.upperdir == "/nix/.rw-store/store";
     assert alternate.microvm.writableStoreOverlay == "/nix/.rw-store";
     assert builtins.elem portableTool (home selected).home.packages;
     assert (home selected).programs.bash.shellAliases.twin == "twin-tool";

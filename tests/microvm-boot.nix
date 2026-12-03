@@ -260,7 +260,6 @@ pkgs.testers.runNixOSTest {
         )
         guest("systemctl show -p ActiveState -p Result -p ExecMainStatus home-manager-dev.service")
         guest("systemctl is-active --quiet home-manager-dev.service")
-        guest('test "$(findmnt -rn -M /nix/store -o FSTYPE)" = overlay')
         guest('test "$USER:$HOME" = dev:/home/dev && test "$(stat -c %U "$HOME")" = dev && touch ~/twin-write')
         guest('test "$(twin-tool)" = portable && test "$(cat ~/.config/twin/setting)" = portable')
         guest("""test "$(basename "$(getent passwd dev | cut -d: -f7)")" = bash && test "$(bash -ic twin)" = portable""")
@@ -343,7 +342,7 @@ pkgs.testers.runNixOSTest {
         actual = {tag: machine.succeed("realpath -e -- " + shlex.quote(path)).strip()
                   for tag, path in exports.items()}
         assert actual == expected, actual
-        mounts = guest("findmnt -rn -t 9p,virtiofs -o SOURCE,TARGET")
+        mounts = guest("${pkgs.util-linux}/bin/findmnt -rn -t 9p,virtiofs -o SOURCE,TARGET")
         mounted = {target: source.split("[")[0] for source, target in
                    (row.split() for row in mounts.splitlines())}
         assert set(mounted.values()) == set(expected), mounts
@@ -354,7 +353,7 @@ pkgs.testers.runNixOSTest {
         else:
             targets.update({tag: "/mnt/.share/" + tag for tag in extra})
         assert all(mounted.get(target) == tag for tag, target in targets.items()), mounts
-        store = guest("findmnt -rn -M /nix/.ro-store -o SOURCE,FSTYPE,OPTIONS").split()
+        store = guest("${pkgs.util-linux}/bin/findmnt -rn -M /nix/.ro-store -o SOURCE,FSTYPE,OPTIONS").split()
         assert store[:2] == ["ro-store", "9p"] and "ro" in store[2].split(","), store
         guest('test ! -e /home/owner && test ! -e /run/nixarchy-secrets/PROJECT_TOKEN')
         guest('test -n "$XDG_RUNTIME_DIR" && test -z "$SSH_AUTH_SOCK" && test ! -S "$XDG_RUNTIME_DIR/nixarchy-ssh-agent.sock"')

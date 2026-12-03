@@ -330,13 +330,46 @@ nobody. Pass `--keep-volumes` to switch anyway.
 
 ### For scripts: `--json`
 
-`nixarchy vm list --json` includes `name`, `template`, `running`, `dir`, and
-`shares`. Each share reports its `host`, `guest`, and `mode`. A VM with no
-extra folders reports `shares: []`.
+`nixarchy vm list --json` includes `name`, `template`, `running`, `dir`,
+`shares`, `secrets` and `timing`. Each share reports its `host`, `guest`, and
+`mode`. A VM with no extra folders reports `shares: []`. `timing` is the last
+run's `{build_ms, start_ms, source, at}`, or `null` before the first run:
+`build_ms` is the build step, `start_ms` the time until the runner was up
+(`null` for an attached run), `source` is `prebuilt` or `flake`, and `at` is
+the Unix time.
 
 `nixarchy vm templates --json` prints `[{"name", "label", "note"}]`. The
 text output is unchanged. Fields are only ever added, never renamed or
 removed: the nixarchy.microvm panel reads these.
+
+## Faster starts
+
+Every `nixarchy vm run` builds the template's runner with
+`nix build github:olafkfreund/nixarchy/<rev>#microvm-<template>`. When the
+runner is already built, that step is still a flake evaluation: about 8 s on
+a workstation, and it needs the network. To skip it for the templates you use
+most, build their runners with the system:
+
+```nix
+programs.nixarchy.vm.prebuild = [ "agent-claude" "python" ];
+```
+
+After `nixarchy-apply`, `run` builds those templates from their store path
+instead, which needs no evaluation and no network, and `list --json` reports
+`"source": "prebuilt"` in `timing`.
+
+- **It costs disk.** Each template adds its runner's closure to the system:
+  about 1.6 GiB for `shell`, and 17.7 GiB for `nixarchy-desktop`. The
+  default is none.
+- **The runner is built from this system's inputs.** If your flake makes
+  nixarchy's `nixpkgs` follow your own, the prebuilt runner uses that
+  `nixpkgs`, which matches the system it ships with.
+- **It is not used** on a machine without KVM (the TCG runner still
+  builds), with `NIXPKGS_ALLOW_UNFREE` set (that build differs by design),
+  or when nixarchy came from a dirty tree. Those runs build as before.
+- **To measure it**, run `tests/bench/microvm-start.sh [template...]` from a
+  nixarchy checkout. It creates `bench-<template>`, starts it three times,
+  prints the timings and removes it again.
 
 ## On-disk layout, and the GC root
 

@@ -636,6 +636,10 @@
     edge = "only";
     skip = "Surface Pro 11 (Snapdragon) board support; aarch64 hardware, not targeted.";
   };
+  "microsoft-surface-pro-12th-edition-support" = {
+    edge = "only";
+    skip = "Surface Pro 12th Edition (Snapdragon X2) board support for Arch. A Surface host selects its hardware support in the NixOS configuration (#1985).";
+  };
   "apple-bcm-firmware-fetcher" = {
     skip = "Apple Silicon hardware; this port targets x86_64.";
   };

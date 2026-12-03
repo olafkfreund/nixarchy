@@ -734,4 +734,14 @@
     decision = "declined";
     reason = "runs the Snapdragon video-decode installer, which writes Arch-specific decoder flags to the user's Chromium and Chrome configuration (#1985)";
   };
+  "1796291500" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "swaps Mesa and Vulkan packages for the Arch linux-aurora kernel on Apple Silicon. NixOS selects graphics drivers in the system configuration (#1985)";
+  };
+  "1796291601" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "replaces legacy Apple Silicon builds of voxtype and the screen-share picker through pacman. NixOS supplies these packages (#1985)";
+  };
 }

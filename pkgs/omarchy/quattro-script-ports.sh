@@ -37,6 +37,13 @@ exit 1'
   fi
 done
 
+for name in omarchy-update-apple-graphics omarchy-update-legacy-mac-check; do
+  if [ -e "$tree/bin/$name" ]; then
+    delegate "$name" 'echo "Manage Apple graphics drivers and package sources through your NixOS configuration." >&2
+exit 1'
+  fi
+done
+
 if [ -e "$tree/bin/omarchy-install-flatpak" ]; then
   delegate omarchy-install-flatpak 'echo "Enable services.flatpak.enable in your NixOS configuration." >&2
 exit 1'

@@ -1046,7 +1046,7 @@ case_quattro_cursor_redraw() (
 )
 case_quattro_dec2_migrations() (
   local list=$NIXARCHY_USER_MIGRATIONS/list id bin machine
-  for id in 1796127612 1796190364 1796229600 1796300946 1796318271 1796321125; do
+  for id in 1796127612 1796190364 1796229600 1796291500 1796291601 1796300946 1796318271 1796321125; do
     if grep -qP "^$id\t" "$list"; then fail "$id: unexpected runner row"; fi
     [[ ! -e $NIXARCHY_USER_MIGRATIONS/scripts/$id.sh && ! -L $NIXARCHY_USER_MIGRATIONS/scripts/$id.sh ]] || fail "$id: unexpected script"
   done
@@ -1095,7 +1095,7 @@ case_quattro_dec2_migrations() (
   run_port || rc=$?
   [[ ! -s $CALL_LOG ]] || fail "declined migration entered or invoked a system command: $(cat "$CALL_LOG")"
   [[ $rc == 0 ]] || fail "runner exited $rc"
-  for id in 1795986613 1796165559; do
+  for id in 1795986613 1796165559 1796291500 1796291601; do
     [[ ! -e $OMARCHY_MIGRATION_STATE/$id.sh ]] || fail "$id: unexpected marker"
     if grep -qP "^$id\t" "$list"; then fail "$id: declined migration in runner list"; fi
   done

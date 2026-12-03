@@ -8,6 +8,8 @@ pkgs.runCommand "quattro-boot-refusals"
     nativeBuildInputs = [ pkgs.jq ];
     upstream = "${omarchySrc}/bin";
     shipped = "${omarchy}/share/omarchy/bin";
+    edgeTimestamp =
+      if pkgs.lib.hasPrefix "edge-" omarchy.version then omarchySrc.lastModified or 0 else 0;
     # Quattro 35a994f3 ships both commands. Use the pin date so a rename cannot skip the check.
     requireBootCommands =
       import ../pkgs/omarchy/is-quattro.nix pkgs.lib omarchy.version
@@ -32,9 +34,12 @@ pkgs.runCommand "quattro-boot-refusals"
     : > calls
     for name in sudo pkexec bootctl efibootmgr reboot systemctl omarchy-system script \
       btrfs mount umount mkinitcpio ukify sbsign systemd-sbsign snapper \
-      limine-snapper-restore omarchy-boot-backend omarchy-boot-switch gum; do
+      limine-snapper-restore omarchy-boot-backend omarchy-boot-switch gum \
+      pacman pacman-conf vercmp omarchy-update-pacman omarchy-i18n \
+      omarchy-update-apple-graphics omarchy-update-legacy-mac-check; do
       stub "$name" 'echo "''${0##*/} $*" >> calls; exit 97'
     done
+    stub omarchy-hw-aarch64-apple 'echo apple >> calls; exit 0'
     stub findmnt '[[ ''${!#} == /boot ]] && echo "vfat $PWD/boot/esp"'
     stub lsblk '[[ "$*" == "-dno PARTTYPE $PWD/boot/esp" ]] && echo c12a7328-f81f-11d2-ba4b-00a0c93ec93b'
 
@@ -58,6 +63,20 @@ pkgs.runCommand "quattro-boot-refusals"
       if "$shipped/$name" "$@" > stdout 2> stderr; then die "$name unexpectedly succeeded"; fi
       [[ ! -s calls && ! -s stdout ]] && grep -Fq "$guidance" stderr || die "$name lost its refusal"
     }
+    apple_refusal() {
+      local name=$1 onset=$2
+      if (( edgeTimestamp >= onset )); then
+        [[ -f "$upstream/$name" ]] || die "missing upstream $name"
+      fi
+      if present "$name"; then
+        refuse 'through your NixOS configuration' "$name"
+        grep -Fxq '# omarchy:hidden=true' "$shipped/$name" &&
+          grep -Fxq "$(grep '^# omarchy:summary=' "$upstream/$name")" "$shipped/$name" &&
+          ! grep -q '^# omarchy:requires-sudo=' "$shipped/$name" || die "$name has incorrect command metadata"
+      fi
+    }
+    apple_refusal omarchy-update-apple-graphics 1796338377
+    apple_refusal omarchy-update-legacy-mac-check 1796338741
     boot_refusal() { refuse 'configure the NixOS bootloader in your flake' "$@"; }
     if present omarchy-boot-partitions; then
       expected=$(printf '/boot\t/boot\t%s\t%s' "$PWD/boot/esp" "$PWD/boot/esp")

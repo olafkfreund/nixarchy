@@ -1075,6 +1075,16 @@
     class = "patch";
     reason = "Refuse the Arch writer for the ESP and root-owned splash files. The Nixarchy publisher handles the login palette, and NixOS owns the boot splash.";
   };
+  "omarchy-update-apple-graphics" = {
+    edge = "only";
+    class = "patch";
+    reason = "NixOS manages the graphics stack. Refuse the Arch Mesa and Vulkan package swap before probing the hardware.";
+  };
+  "omarchy-update-legacy-mac-check" = {
+    edge = "only";
+    class = "patch";
+    reason = "NixOS manages package sources in the flake. Refuse the legacy Mac repository advisory before querying pacman-conf.";
+  };
   "omarchy-update-boot-splash" = {
     edge = "only";
     class = "patch";

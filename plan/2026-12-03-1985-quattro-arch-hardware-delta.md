@@ -1,0 +1,77 @@
+---
+status: draft
+issue: 1985
+spec: spec/2026-12-03-1985-quattro-arch-hardware-delta.md
+coders:
+  2: "codex — independent command guards and their packaged recording fixture"
+  3: "codex — independent ledgers and migration exclusion fixture"
+tiers:
+  1: "light — one verified Omarchy input and lock node"
+  2: "heavy — reject direct Arch update entry points before hardware or package operations"
+  3: "heavy — keep Arch boot and package changes out of the migration runner"
+  4: "heavy — verify both channel pins and publish a fleet rollout"
+reviewers:
+  - "claude — check source inventory and the plan's refusal and publication scope"
+files:
+  - flake.nix
+  - flake.lock
+  - data/bin-ledger.nix
+  - data/user-migrations.nix
+  - data/omarchy-packages.nix
+  - pkgs/omarchy/quattro-script-ports.sh
+  - tests/quattro-boot-refusals.nix
+  - tests/user-migrations/run
+  - plan/2026-12-03-1985-quattro-arch-hardware-delta.md
+dependencies:
+  - flake.nix
+  - flake.lock
+---
+
+# Plan: Carry the Quattro Apple and Surface delta
+
+## Steps
+
+1. Set the Omarchy input to `c82aef5ea06b0bb53757085c5d377517be7c702b`
+   with `sha256-2PJYA2WuJYnyIT40aLDZoCs3KWb50w2c7udZiMDTohQ=`.
+   Confirm the dated literal and lock agree. Inspect every non-translation
+   change from `e52b69d3`.
+   Deps: none.
+   Traps: preserve the published Edge merge parent and previous compatibility carries.
+
+2. Use the existing presence-guarded `delegate` path for
+   `omarchy-update-apple-graphics` and `omarchy-update-legacy-mac-check`.
+   Keep upstream hidden and summary metadata, drop the sudo marker, and
+   refuse both direct entry points with NixOS guidance before reading or
+   modifying Arch state. Add edge-only patch rows to the command ledger.
+   Extend `quattro-boot-refusals` with recording stubs for hardware detection
+   and package operations. Require both refusal paths and the exact existing
+   `nh os switch --update` call through the packaged updater. For each
+   refusal restore the raw body in a disposable fixture and show it fails.
+   Deps: known exact upstream sources.
+   Traps: existing Edge and stable pins may lack these files. Use no real package or hardware commands.
+
+3. Record upstream migrations `1796291500` and `1796291601` as edge-only
+   `not-needed`, with no runnable body. Add the edge-only package skip for
+   `microsoft-surface-pro-12th-edition-support`. Extend the migration
+   fixture to prove neither source is listed, installed or run. Break one
+   disposition to prove the fixture detects a runnable migration. Verify
+   NixOS hardware discovery contains no dispatch to vendored Surface setup.
+   Deps: known exact upstream sources.
+   Traps: the ordinary `iptsd` disposition and NixOS hardware discovery remain valid.
+
+4. Build the exact package, command, package and migration ledgers,
+   update refusal, hardware, coexistence and generated checks. Compare
+   the targeted checks on `e52b69d3`, the published Edge fallback and
+   main's RC3 pin. Run whole-tree pinned lint and format before dispatch.
+   Start the established Edge workflow so it verifies and publishes the
+   exact candidate. Read back the published revision and deploy through
+   the verified fleet path. Confirm greetd and active revisions on razer
+   and p620.
+   Deps: 1–3.
+   Traps: no change to the default greetd selection. P620 switch waits for self-hosted jobs.
+
+## Rollback
+
+Retain the verified public Edge ref if any gate fails. On a deployment
+failure, use the previous verified host generation and correct the candidate
+through the existing publication workflow.

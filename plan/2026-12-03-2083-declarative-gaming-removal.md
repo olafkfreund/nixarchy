@@ -59,14 +59,25 @@ Revert the affected ports, fixtures and ledger changes together. Preserve any in
 
 ## Deviations
 
-None at draft.
+Step 1 removes the obsolete Battle.net hazard row. The action no longer reaches the deletion or process operations that row described. Its menu action and visibility are unchanged. The exact menu checker still needs to confirm this on the packaged trees.
 
 ## Evidence
 
 Draft source inventory confirms eleven gaming removers on RC2 and retained Quattro and twelve on RC3. Seven of the eight scoped commands ship on all three pins. Epic is RC3-only. Local inspection shows mapped menu removal already uses the independent selection writer. Builds and negative controls remain pending.
 
+- 1: `bash -n pkgs/omarchy/quattro-script-ports.sh` and a disposable static replay of the package's `delegate` definition → matched all seven RC2 and Quattro bodies and all eight RC3 bodies, with the four unrelated commands byte-identical. No remover was executed.
+- 1 red: the same body preflight before staging the transformed commands → rejected every scoped original body on all three pins.
+- 2: `python3 -I /mnt/data/vmtest/codex-next-wave-checks.MjaKbP/2083-fixture-replay.py` → the shipped-wrapper fixture fragment passed against all three replays with isolated recorder paths and intact sentinels. The sandboxed package run remains pending.
+- 2 red: the same replay → rejected the restored Steam upstream body and the wrong-ID delegate by name before the execution path on all three pins.
+- 1: `nix build --no-link --keep-going -L .#packages.x86_64-linux.omarchy .#checks.x86_64-linux.bin-ledger` → passed on RC2 `e129b057`, RC3 `c060d735`, and retained Quattro `ac980b06`.
+- 2: `nix build --no-link --keep-going -L .#checks.x86_64-linux.menu-guidance .#checks.x86_64-linux.menu-actions` → passed on the same three snapshots. The packaged RC3 Epic command also passed the session check's `/usr/` scan when inspected directly. The full RC3 session check is separate.
+
 ## Review triage
 
 - agy-plan r1: not obtained (timed_out)
 - claude-plan r1: not obtained (timed_out)
-- claude-diff r1: pending implementation.
+- claude-diff r1: 4 findings
+- claude-diff r1 F1 [blocker] An edge-only Epic row would disappear from the RC3 tag check => rejected: `tests/bin-ledger.nix` selects `--edge` through `is-quattro.nix`, which accepts both `edge-` versions and versions at least `4.6.0`. Nix compares RC3 above `4.6.0`. A packaged RC3 check remains required.
+- claude-diff r1 F2 The sandboxed package and checks are pending => fixed (three-pin matrix started, exact results still required to publish)
+- claude-diff r1 F3 Prefer probing the package for Epic presence => rejected: probing the pinned source keeps a missing packaged copy an explicit packaging error through `delegate`. The fixture compares both inventories.
+- claude-diff r1 F4 Snapshot file modes as well as bytes and link targets => rejected: the fixtures verify the approved state observations and exact bodies, which contain no chmod or upstream execution path.

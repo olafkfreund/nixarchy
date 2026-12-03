@@ -27,7 +27,7 @@ MAX_REQUEST = 2 * 1024 * 1024
 DOMAIN = b"nixarchy/microvm-commands/v1\0"
 
 
-class UnsupportedTemplate(ValueError):
+class UnsupportedCommands(ValueError):
     pass
 
 
@@ -394,6 +394,16 @@ def runner_live(vm, launch, deadline):
         raise ValueError("VM launch ended")
 
 
+def command_capable(runner):
+    if not (runner / "share/microvm/system/etc/systemd/system/nixarchy-commands.service").is_file():
+        return False
+    try:
+        os.close(os.open("/dev/vhost-vsock", os.O_RDWR))
+    except OSError:
+        return False
+    return True
+
+
 def run_host(private, root, name, argv, deadline):
     if not re.fullmatch("[a-zA-Z][a-zA-Z0-9_-]*", name):
         raise ValueError("invalid VM name")
@@ -410,9 +420,8 @@ def run_host(private, root, name, argv, deadline):
 
         def unavailable():
             runner = Path(f"/proc/self/fd/{vm}/current")
-            unit = runner / "share/microvm/system/etc/systemd/system/nixarchy-commands.service"
-            if runner.exists() and not unit.is_file():
-                raise UnsupportedTemplate("template does not support commands")
+            if runner.exists() and not command_capable(runner):
+                raise UnsupportedCommands("this VM does not support commands on this host")
             raise ValueError("VM is stopped")
 
         try:
@@ -451,9 +460,9 @@ def run_host(private, root, name, argv, deadline):
                 raise ValueError("VM instance changed")
             data = os.pread(generation, 256, 0)
             if data == b"unsupported\n":
-                raise UnsupportedTemplate("template does not support commands")
+                raise UnsupportedCommands("this VM does not support commands on this host")
             try:
-                fcntl.flock(lifetime, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(lifetime, fcntl.LOCK_SH | fcntl.LOCK_NB)
             except BlockingIOError:
                 pass
             else:
@@ -536,6 +545,13 @@ def host_cli(helper, root, verb, *args):
                 if timeout < 1:
                     raise ValueError("expected positive timeout")
         elif verb == "exec":
+            try:
+                os.fstat(0)
+            except OSError as exc:
+                if exc.errno != errno.EBADF:
+                    raise
+                # Single-threaded CLI: the lowest available descriptor is stdin.
+                os.open(os.devnull, os.O_RDONLY)
             if args[:1] == ["--result-fd"]:
                 if len(args) < 2 or not re.fullmatch("[0-9]+", args[1]):
                     raise ValueError("invalid result descriptor")
@@ -556,7 +572,7 @@ def host_cli(helper, root, verb, *args):
     except (OSError, ValueError, OverflowError) as exc:
         code = 125
         record = {"kind": "transport", "outcome": getattr(exc, "outcome", "not-started")}
-        if result_fd is None or isinstance(exc, UnsupportedTemplate):
+        if result_fd is None or isinstance(exc, UnsupportedCommands):
             print(f"nixarchy-vm: {exc}", file=sys.stderr)
     if result_fd is not None:
         data = (json.dumps(record, separators=(",", ":")) + "\n").encode()
@@ -570,6 +586,8 @@ def host_cli(helper, root, verb, *args):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["capable"]:
+        sys.exit(0 if command_capable(Path(sys.argv[2])) else 1)
     if sys.argv[1:2] == ["host"]:
         sys.exit(host_cli(*sys.argv[2:]))
     try:

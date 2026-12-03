@@ -16,7 +16,7 @@ import shutil
 import time
 import tempfile
 import unittest
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, chdir
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -49,6 +49,16 @@ class EndpointTests(unittest.TestCase):
         listener.listen()
         listener.setblocking(False)
         return listener
+
+    def test_detached_timing(self):
+        with chdir(self.path.parent), patch.dict(os.environ, NIXARCHY_VM_FORWARD_TIMING="1000000:4000000:prebuilt"):
+            with patch.object(time, "time_ns", return_value=9000000):
+                helper.write_detach_timing()
+            self.assertNotIn("NIXARCHY_VM_FORWARD_TIMING", os.environ)
+            record = Path("timing")
+            self.assertEqual(json.loads(record.read_text()),
+                             {"build_ms": 3, "start_ms": 5, "source": "prebuilt", "at": 0})
+            self.assertFalse(list(Path(".").glob(".timing.*")))
 
     def test_missing(self):
         with self.assertRaises(FileNotFoundError), pin_endpoint(self.path):

@@ -893,6 +893,11 @@
     upstreamFile = "bin/omarchy-system-reboot-tiny";
     reason = "Refuses Tiny before touching reboot markers, audio and Bluetooth services or login settings.";
   };
+  "omarchy-system-tiny" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-system-tiny";
+    reason = "Refuses all Tiny operations before marker, service or login changes. Removing the UWSM take hook keeps the Tiny terminal and theme paths inactive during normal login.";
+  };
   "omarchy-theme-set" = {
     class = "patch";
     reason = "Three edits: `cp -r` from $OMARCHY_THEMES_PATH preserves the store's read-only directory modes, so the next switch cannot clean up; omarchy-theme-set-zed is appended, which upstream has no equivalent of; and the #1153 video-backgrounds backport (omacom/omarchy #6792, #12429) adds is_video_path and the staged-background lookups it needs, carried as a patch and deleted by the quattro bump with the rest of it.";

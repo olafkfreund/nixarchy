@@ -42,16 +42,27 @@ if [ -e "$tree/bin/omarchy-install-flatpak" ]; then
 exit 1'
 fi
 
-if [ -e "$tree/bin/omarchy-system-reboot-tiny" ]; then
-  delegate omarchy-system-reboot-tiny 'echo "Tiny is unavailable on NixOS. Use your normal login or select another NixOS generation." >&2
+menu=$tree/default/omarchy/omarchy-menu.jsonc
+login=$tree/default/uwsm/default
+for name in omarchy-system-reboot-tiny omarchy-system-tiny; do
+  [ -e "$src/bin/$name" ] || continue
+  delegate "$name" 'echo "Tiny is unavailable on NixOS. Use your normal login or select another NixOS generation." >&2
 exit 1'
-  menu=$tree/default/omarchy/omarchy-menu.jsonc
-  row=$(grep -F '"system.tiny":' "$menu")
+  action=$name
+  [ "$name" != omarchy-system-tiny ] || action="$name on"
+  row=$(grep -F '"system.tiny":' "$menu" | grep -F "\"action\":\"$action\"")
   substituteInPlace "$menu" --replace-fail "$row" "" --replace-fail '"ctrl":"system.tiny",' ''
-  substituteInPlace "$tree/default/uwsm/default" --replace-fail 'if omarchy-system-reboot-tiny take; then
+  substituteInPlace "$login" --replace-fail "if $name take; then
   export OMARCHY_TINY=1
-fi' ""
-fi
+fi" ""
+done
+for file in "$menu" "$login"; do
+  [ -f "$file" ] || continue
+  if grep -Ei 'tiny' "$file" | grep -Ev '^[[:space:]]*(#|//)'; then
+    echo "$file: unrecognized Tiny startup or menu reference" >&2
+    exit 1
+  fi
+done
 
 usage=$tree/bin/omarchy-agent-usage-agy
 if [ -e "$usage" ] && grep -qF 'symlink_to("/usr/bin/true")' "$usage"; then

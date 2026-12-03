@@ -279,6 +279,10 @@
     edge = "only";
     skip = "Tiny session startup is disabled in the NixOS port.";
   };
+  "omarchy-tiny-launcher" = {
+    edge = "only";
+    skip = "Only the disabled Tiny session starts the launcher.";
+  };
   "omarchy-tiny-status" = {
     edge = "only";
     skip = "Tiny session startup is disabled in the NixOS port.";

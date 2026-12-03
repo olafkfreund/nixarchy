@@ -1046,7 +1046,7 @@ case_quattro_cursor_redraw() (
 )
 case_quattro_dec2_migrations() (
   local list=$NIXARCHY_USER_MIGRATIONS/list id bin machine
-  for id in 1796127612 1796190364 1796229600 1796300946 1796318271; do
+  for id in 1796127612 1796190364 1796229600 1796300946 1796318271 1796321125; do
     if grep -qP "^$id\t" "$list"; then fail "$id: unexpected runner row"; fi
     [[ ! -e $NIXARCHY_USER_MIGRATIONS/scripts/$id.sh && ! -L $NIXARCHY_USER_MIGRATIONS/scripts/$id.sh ]] || fail "$id: unexpected script"
   done

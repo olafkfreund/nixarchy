@@ -92,6 +92,8 @@ publish a new corrective commit through the existing Edge workflow.
 
 ## Evidence
 
+- 4 red: Hosted rehearsal `47213955920` built the stable pin and passed the option shards, then Statix rejected repeated `boot` keys in the coexistence fixture. The same pinned Statix reproduced it locally.
+
 - 2 red: Run the recording drive fixture with each upstream body restored separately → both commands attempted the synthetic `lsblk -dno TYPE /dev/nixarchy-test` query and failed the no-side-effects assertion.
 - 2: Run the recording drive fixture on the guarded copy → both refused before the stub, the saved file and udiskie config matched, and the read-only completion included both new subcommands.
 - 3 red: Restore the old-name-only Tiny guard on an exact e52 copy with writers stubbed → the menu refusal fixture detected a marker write and an attempted reboot.
@@ -103,6 +105,9 @@ publish a new corrective commit through the existing Edge workflow.
 - 4: Supply the normal-login Tiny predicate in the fixture → the exact packaged bindings toggled Voxtype and left the keys unbound when the selected backend was missing.
 
 ## Deviations
+
+Group the boot options in the coexistence fixture to satisfy the stable
+lint gate. The bootloader, kernel and display-manager settings are identical.
 
 The claimed plugin check now observes the completed login before explicitly
 restarting Home Manager in its activation test. The old fixture could

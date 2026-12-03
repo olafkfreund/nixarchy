@@ -186,11 +186,27 @@ GUEST
     fi
 }
 guest() {
-    rm -f "$share/result"
-    printf 'set -eu -o pipefail\n%s\n' "$1" > "$share/probe"
+    local result_timeout=60
+    [[ $variant != tcg ]] || result_timeout=180
+    rm -f "$share/result" "$share/failure-line"
+    cat > "$share/run-probe" <<'GUEST'
+set +e
+bash /mnt/host/probe >/dev/null 2>&1
+printf '%s\n' "$?" | sudo tee /mnt/host/result >/dev/null
+GUEST
+    {
+        cat <<'GUEST'
+set -eu -o pipefail
+trap 'echo "$LINENO" | sudo tee /mnt/host/failure-line >/dev/null' ERR
+GUEST
+        printf '%s\n' "$1"
+    } > "$share/probe"
+    chmod 644 "$share/run-probe"
     chmod 644 "$share/probe"
-    console_input "$console" 'bash /mnt/host/probe >/dev/null 2>&1; echo $? | sudo tee /mnt/host/result >/dev/null'
-    wait_for 60 test -s "$share/result" && [[ $(cat "$share/result") == 0 ]] || die "guest assertion"
+    console_input "$console" 'bash /mnt/host/run-probe'
+    wait_for "$result_timeout" test -s "$share/result" || die "guest probe timed out"
+    [[ $(cat "$share/result") == 0 ]] ||
+        die "guest assertion at line $(cat "$share/failure-line" 2>/dev/null || echo unknown)"
 }
 private_delivery() {
     local records=("$dir"/.launch-*/forwarding.json)

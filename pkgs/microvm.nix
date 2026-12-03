@@ -1257,11 +1257,13 @@ writeShellApplication {
             [[ $# == 4 && $4 =~ ^[0-9a-f]{32}$ ]] || exit 1
             owned_action=true
             expected_instance=$4
-            case "$2" in
-              stop) stop_vm false "$3" ;;
-              rm) rm_vm false "$3" ;;
-              *) exit 1 ;;
-            esac ;;
+            if [[ $2 = stop ]]; then
+              stop_vm false "$3"
+            elif [[ $2 = rm ]]; then
+              rm_vm false "$3"
+            else
+              exit 1
+            fi ;;
           --create-with-refs)
             shift
             while [[ ''${1:-} != -- ]]; do

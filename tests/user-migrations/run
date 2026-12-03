@@ -1024,8 +1024,32 @@ case_quattro_dock() {
   fi
   cmp "$FIXTURE_C" "$HOME/.config/omarchy/shell.json" || fail "$case: config outside XDG_CONFIG_HOME changed"
 }
+case_quattro_cursor_redraw() (
+  local id=1796213685 current variant
+  [[ -f $oracle/migrations/$id.sh ]] || return 0
+  for variant in managed writable; do
+    case=cursor-redraw-$variant
+    setup "$case" "$fixture_c"
+    current=$XDG_STATE_HOME/omarchy/current
+    mkdir -p "$current" "$XDG_DATA_HOME"/{applications,icons/hicolor/scalable/apps} "$HOME/bin" "$HOME/dotfiles"
+    if [[ $variant == managed ]]; then ln -s "$HOME/dotfiles" "$current/icons"; fi
+    printf '%s\n' "#!$BASH" 'echo redraw >> "$HOME/calls"' 'exit 1' > "$HOME/bin/omarchy-theme-set-icons"
+    chmod +x "$HOME/bin/omarchy-theme-set-icons"
+    PATH="$HOME/bin:$PATH" run_ids "$id"
+    [[ -f $OMARCHY_MIGRATION_STATE/$id.sh ]] || fail "$case: completion marker missing"
+    if [[ $variant == managed ]]; then
+      [[ ! -e $HOME/calls ]] || fail "$case: redraw called with managed icons"
+    else
+      [[ $(cat "$HOME/calls") == redraw ]] || fail "$case: expected one redraw"
+    fi
+  done
+)
 case_quattro_dec2_migrations() (
   local list=$NIXARCHY_USER_MIGRATIONS/list id bin machine
+  for id in 1796127612 1796190364 1796229600 1796300946 1796318271; do
+    if grep -qP "^$id\t" "$list"; then fail "$id: unexpected runner row"; fi
+    [[ ! -e $NIXARCHY_USER_MIGRATIONS/scripts/$id.sh && ! -L $NIXARCHY_USER_MIGRATIONS/scripts/$id.sh ]] || fail "$id: unexpected script"
+  done
   if grep -qP '^1796163594\t' "$list"; then fail 'Cliamp migration in user runner'; fi
   if [[ ! -f $oracle/migrations/1796165559.sh ]]; then return; fi
 
@@ -1405,6 +1429,7 @@ case_2085
 if [[ -f $oracle/migrations/1795602376.sh ]]; then
   ! grep -q $'^1795602376\t' "$NIXARCHY_USER_MIGRATIONS/list" || fail 'quattro: Chromium-to-Chrome offer is in the runner'
 fi
+case_quattro_cursor_redraw
 case_quattro_dec2_migrations
 case_quattro_agent_launchers
 case_quattro_dock floating floating '{"bar":{"position":"bottom"},"dock":{"pinned":["folio"]},"version":2,"custom":true}' '.dock.position = "right" | .dock.visibility = "first-app"'

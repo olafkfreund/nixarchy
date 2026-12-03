@@ -726,7 +726,12 @@
   "1796213685" = {
     edge = "only";
     decision = "ported";
-    run = "upstream";
-    reason = "redraws the icon set so Cursor's launcher shows Grok Build's mark (#2070)";
+    run = "edited";
+    reason = "redraws Cursor's icon as Grok Build's mark when the icon outputs are unmanaged (#1985)";
+  };
+  "1796229600" = {
+    edge = "only";
+    decision = "declined";
+    reason = "runs the Snapdragon video-decode installer, which writes Arch-specific decoder flags to the user's Chromium and Chrome configuration (#1985)";
   };
 }

@@ -328,6 +328,11 @@ runCommand "nixarchy-user-migrations"
                 lib.escapeShellArg (iconGuard + "omarchy-theme-set-icons || exit 0")
               }
               ;;
+            1796213685)
+              substituteInPlace "$script" --replace-fail 'omarchy-theme-set-icons || true' ${
+                lib.escapeShellArg (iconGuard + "omarchy-theme-set-icons || true")
+              }
+              ;;
             *) echo "no edit defined for $id" >&2; exit 1 ;;
           esac
           ;;

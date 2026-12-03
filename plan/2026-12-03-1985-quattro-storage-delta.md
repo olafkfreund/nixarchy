@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 1985
 spec: spec/2026-12-03-1985-quattro-storage-delta.md
 coders:
@@ -84,7 +84,16 @@ Leave the public branch on its currently verified history until verification.
 If a later rollout fails, use the verified preceding system generation and
 publish a new corrective commit through the existing Edge workflow.
 
+## Tests
+
+- Run `nix build .#omarchy .#checks.x86_64-linux.{bin-ledger,omarchy-package-ledger,user-migrations-ledger,menu-guidance,skill-parity,install-phase-budget}` on the new revision and repeat the affected checks for each retained input.
+- The drive fixture covers an omitted argument, synthetic device and mountpoint forms, and a declarative `/mnt/data` argument. Restore each raw drive body separately and require the device-query recorder to detect it before any real writes.
+- Exercise `on` for the new Tiny command alongside the other modes. Verify the Tiny migration has no packaged runnable body. Reintroduce the old-name-only check with stubbed writers and require the new source fixture to fail.
+
 ## Evidence
+
+- 2 red: Run the recording drive fixture with each upstream body restored separately → both commands attempted the synthetic `lsblk -dno TYPE /dev/nixarchy-test` query and failed the no-side-effects assertion.
+- 2: Run the recording drive fixture on the guarded copy → both refused before the stub, the saved file and udiskie config matched, and the read-only completion included both new subcommands.
 
 ## Review triage
 
@@ -94,3 +103,9 @@ publish a new corrective commit through the existing Edge workflow.
 - claude r1 F3 Existing notification patch was assumed without evidence => fixed (verify the normal route and change anchors only if needed)
 - claude r1 F4 The verification section did not name all affected gates => fixed (Step 4)
 - claude r1 F5 File ownership and install phase budget were ambiguous => fixed (Steps 2–4)
+
+- agy r1: 4 findings
+- agy r1 F1 [blocker] Assumed notification patch for the changed command => fixed (Step 3 verifies normal delivery and existing anchors)
+- agy r1 F2 [blocker] Need exact negative cases and migration absence => fixed (Tests and both worker assignments)
+- agy r1 F3 [blocker] Be explicit about test registration and ownership => fixed (Tests and manager-owned menu registration)
+- agy r1 F4 Retain the old and fallback inputs explicitly => fixed (Step 4)

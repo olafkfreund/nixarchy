@@ -2,7 +2,7 @@
 # run with stubs by tests/dock-pins.nix. Why: modules/AGENTS.md#dock-pins-2068
 # The path omarchy-dock writes and the shell loads, whatever XDG_CONFIG_HOME says.
 config=$HOME/.config/omarchy/shell.json
-[[ -s $config ]] || exit 0
+[[ -s $config ]] || exit 0 # a fresh home: the shell seeds its own pins
 export OMARCHY_SHELL_IPC_TIMEOUT=${OMARCHY_SHELL_IPC_TIMEOUT:-30s}
 
 log() { printf 'dock-pins: %s\n' "$*" | systemd-cat -t nixarchy-dock-pins; }
@@ -49,6 +49,7 @@ settled() {
     echo "shell $live, file $disk"
     return 1
   fi
+  echo "shell $live"
 }
 
 # The shell may still be starting; a restart refuses one that is not running.
@@ -68,7 +69,10 @@ for attempt in 1 2 3; do
   if ((attempt > 1 && SECONDS - start > 120)); then
     break
   fi
-  current=$(omarchy-dock pinned) || exit 0
+  current=$(omarchy-dock pinned) || {
+    log "attempt $attempt: could not read the pins"
+    exit 0
+  }
   if fixed=$(repaired "$current"); then
     mapfile -t pins <<<"$fixed"
     ((attempt > 1)) || wait_ready
@@ -77,8 +81,9 @@ for attempt in 1 2 3; do
       exit 0
     }
   elif ((attempt == 1)); then
-    exit 0 # nothing stale: leave the shell alone
-  elif settled >/dev/null; then
+    exit 0 # nothing stale: leave the shell alone, and the journal quiet
+  elif found=$(settled); then
+    log "attempt $attempt: held: $found"
     exit 0
   fi
   # A write beneath the running shell leaves IPC targets dead until a restart
@@ -90,7 +95,10 @@ for attempt in 1 2 3; do
     wait_ready
     continue
   fi
-  found=$(settled) && exit 0
+  if found=$(settled); then
+    log "attempt $attempt: repaired: $found"
+    exit 0
+  fi
 done
 log "gave up after $attempt attempts: $found"
 exit 0

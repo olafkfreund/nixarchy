@@ -9,6 +9,7 @@
   #   nix run .#deps-report
   bash,
   coreutils,
+  diffutils,
   util-linux,
   findutils,
   gnused,
@@ -157,6 +158,11 @@ let
   '';
   isQuattro = import ./is-quattro.nix lib;
   isEdge = isQuattro version;
+  launcherAliases = writeText "omarchy-launcher-aliases.sh" (
+    builtins.replaceStrings [ "@cmp@" ] [ "${diffutils}/bin/cmp" ] (
+      builtins.readFile ./2096-launcher-aliases.sh
+    )
+  );
   hasExitCover = lib.hasInfix "cover_shown" (builtins.readFile "${src}/bin/omarchy-system");
   # Derived from the pinned source, so one line holds under both Omarchy pins
   # (v4.5.0 ships Evince and no qtengine). `src` is a flake input path: no IFD.
@@ -1718,22 +1724,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         "$out/share/icons/hicolor/256x256/apps/$name.png"
                     done
 
-                    # Nothing may ship an unprefixed desktop file. Upstream's names are the
-                    # names of real programs -- Zoom, Discord, Docker -- and a user who has any
-                    # of those packages gets a profile buildEnv refuses to construct, with a
-                    # message that never mentions nixarchy. The prefix is what makes that
-                    # impossible, so it is checked rather than assumed.
-                    for desktop in $out/share/applications/*.desktop; do
-                      case "$(basename "$desktop")" in
-                        omarchy-*) ;;
-                        *)
-                          echo "$(basename "$desktop") is not prefixed; it can collide with a" >&2
-                          echo "package of the same name in a user's profile." >&2
-                          exit 1
-                          ;;
-                      esac
-                    done
-
                     # Every Icon= must resolve, or the entry shows up in the launcher as a
                     # blank tile. This is the drift guard: an upstream release that adds a
                     # desktop file, or renames an icon, fails here rather than shipping.
@@ -2371,6 +2361,29 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   '';
 
   postInstall = ''
+    # Nothing may ship an unprefixed desktop file. Upstream's names are the
+    # names of real programs -- Zoom, Discord, Docker -- and a user who has any
+    # of those packages gets a profile buildEnv refuses to construct, with a
+    # message that never mentions nixarchy. The prefix is what makes that
+    # impossible, so it is checked rather than assumed.
+    for desktop in $out/share/applications/*.desktop; do
+      case "$(basename "$desktop")" in
+        omarchy-*) ;;
+        *)
+          echo "$(basename "$desktop") is not prefixed; it can collide with a" >&2
+          echo "package of the same name in a user's profile." >&2
+          exit 1
+          ;;
+      esac
+    done
+
+    launcherTree=$out/share/omarchy
+    patch -d "$launcherTree" -p1 --forward --fuzz=0 < ${./2096-app-library-aliases.patch}
+    substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" \
+      --replace-fail '@stock-applications@' "$launcherTree/applications"
+    substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "$launcherTree/bin/omarchy-refresh-applications" \
+      --replace-fail '@launcher-aliases@' '${launcherAliases}'
+
     # Why: pkgs/AGENTS.md#the-greeter-follows-the-omarchy-theme-1927
     patch -d "$out/share/sddm/themes/omarchy" -p1 --forward --fuzz=0 < ${./1927-greeter-theme.patch}
     install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"

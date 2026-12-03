@@ -83,10 +83,13 @@ for attempt in 1 2 3; do
   fi
   # A write beneath the running shell leaves IPC targets dead until a restart
   # (#847), and the replacement loads the file fresh.
-  omarchy-restart-shell >/dev/null 2>&1 || {
-    log "the shell did not restart (locked, or not ready); the repair may not hold"
-    exit 0
-  }
+  if ! why=$(omarchy-restart-shell 2>&1 >/dev/null); then
+    # Refused while locked or still starting: the next attempt waits and retries.
+    found="the shell did not restart: ${why:-no reason given}"
+    log "attempt $attempt: $found"
+    wait_ready
+    continue
+  fi
   found=$(settled) && exit 0
 done
 log "gave up after $attempt attempts: $found"

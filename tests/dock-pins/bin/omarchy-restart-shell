@@ -4,7 +4,12 @@
 # replacement keeps a stale copy instead, with the file left as it is.
 set -eu
 echo restart >>"$STATE/calls"
-[ ! -e "$STATE/refuse" ] || exit 1
+n=$(cat "$STATE/refuse")
+if [ "$n" -gt 0 ]; then
+  echo $((n - 1)) >"$STATE/refuse"
+  echo "Refusing to restart Omarchy shell while the session is locked." >&2
+  exit 1
+fi
 cfg=$HOME/.config/omarchy/shell.json
 n=$(cat "$STATE/clobber")
 if [ "$n" -gt 0 ]; then

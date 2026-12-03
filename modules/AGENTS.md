@@ -2526,14 +2526,21 @@ So the hook writes, restarts the shell, and then checks two things: the file
 needs no further repair, and the running shell's own copy
 (`shell listShellConfig`) matches it. It tries at most three times. Each
 retry re-reads the pins and repairs only what is still stale, so a pin the
-user changed meanwhile is kept. If the restart is refused (a locked session)
-or the third attempt still differs, it says so in the journal as
-`nixarchy-dock-pins` and lets post-boot carry on.
+user changed meanwhile is kept. A refused restart (a locked session, or a
+shell that is not ready) is logged with the restart's own reason, then the
+hook waits for the shell and retries. After the third attempt, it says so in
+the journal as `nixarchy-dock-pins` and lets post-boot carry on.
 
-`checks.dock-pins` runs the same file against stub shells, in ten cases:
+The refused-restart retry exists because the first CI run of this fix
+failed that way on a hosted runner. The PR's own `checks.plugin` logged
+`the shell did not restart`, then the stale pin came back, while the same
+derivation passed on p620.
+
+`checks.dock-pins` runs the same file against stub shells, in eleven cases:
 - a shell that clobbers once, one that clobbers always, and one that clobbers
   during the verify read;
-- one that loads stale, and one that refuses to restart;
+- one that loads stale, one that refuses to restart once, and one that
+  always refuses;
 - a writer that fails;
 - a duplicate pin, a `shell.json` that names no pins, and a home with nothing
   to repair.

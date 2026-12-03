@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 fail=0
 
 # case_ <name> <settings> <restarts> <writes> <file pins|-> <log|-> <pin>...
-# settings: comma-separated clobber=N, stale-load=N, list-clobber=N, refuse,
+# settings: comma-separated clobber=N, stale-load=N, list-clobber=N, refuse=N,
 # write-fails, no-pins (shell.json names no pins; the defaults hold <pin>...).
 case_() {
   local name=$1 settings=$2 restarts=$3 writes=$4 want=$5 wantlog=$6
@@ -20,12 +20,12 @@ case_() {
   pins=$(printf '%s\n' "$@" | jq -R . | jq -s .)
   jq -n --argjson p "$pins" '{version: 1, dock: {pinned: $p}}' >"$d/state/defaults.json"
   jq -n --argjson p "$pins" '{version: 1, dock: {pinned: $p}}' >"$d/state/stale"
-  cp "$d/state/stale" "$d/.config/omarchy/shell.json"
-  for k in clobber stale-load list-clobber; do echo 0 >"$d/state/$k"; done
+  cp "$d/state/stale" "$d/.config/omarchy/shell.json" # 847-allow: a fixture home, no shell runs
+  for k in clobber stale-load list-clobber refuse; do echo 0 >"$d/state/$k"; done
   for k in ${settings//,/ }; do
     case $k in
-      no-pins) echo '{"version": 1}' >"$d/.config/omarchy/shell.json" ;;
-      refuse | write-fails) touch "$d/state/$k" ;;
+      no-pins) echo '{"version": 1}' >"$d/.config/omarchy/shell.json" ;; # 847-allow: a fixture home
+      write-fails) touch "$d/state/$k" ;;
       *=*) echo "${k#*=}" >"$d/state/${k%%=*}" ;;
     esac
   done
@@ -48,7 +48,7 @@ case_() {
   [ "$got_writes" = "$writes" ] || bad="$bad writes=$got_writes(want $writes)"
   if [ "$want" != - ]; then
     [ "$got_pins" = "$want" ] || bad="$bad file=$got_pins(want $want)"
-    [[ $settings == *refuse* ]] || [ "$got_mem" = "$want" ] || bad="$bad shell=$got_mem(want $want)"
+    [[ $settings == refuse=9 ]] || [ "$got_mem" = "$want" ] || bad="$bad shell=$got_mem(want $want)"
   fi
   case "$wantlog" in
     -) [ -z "$got_log" ] || bad="$bad log=[$got_log]" ;;
@@ -72,6 +72,7 @@ case_ duplicate    ""             1 1 "$fixed" - folio "Game Vibes" "omarchy-Gam
 case_ no-pins      no-pins        1 1 "$fixed" - folio "Game Vibes"
 case_ nothing      ""             0 0 "$fixed" - folio "omarchy-Game Vibes"
 case_ always       clobber=9      3 3 - "gave up after 3 attempts" folio "Game Vibes"
-case_ refused      refuse         1 1 "$fixed" "did not restart" folio "Game Vibes"
+case_ refused-once refuse=1       2 1 "$fixed" "Refusing to restart" folio "Game Vibes"
+case_ refused      refuse=9       3 1 '["folio","omarchy-Game Vibes"]' "gave up after 3 attempts" folio "Game Vibes"
 case_ write-fails  write-fails    0 0 '["folio","Game Vibes"]' "could not write" folio "Game Vibes"
 exit "$fail"

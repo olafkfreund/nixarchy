@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from urllib.parse import quote
 
@@ -26,8 +27,8 @@ class ChecksPending(ValueError):
     pass
 
 
-def git(*args):
-    return subprocess.check_output(["git", *args])
+def git(*args, env=None):
+    return subprocess.check_output(["git", *args], env=env)
 
 
 def normalized(data, path):
@@ -89,15 +90,53 @@ def tree_entry(rev, path):
     return mode, git("show", f"{rev}:{path}")
 
 
-def scope_git(base, head):
-    paths = git("diff", "--no-renames", "--name-only", "-z", base, head).decode().split("\0")[:-1]
+def tree_changes(base, head):
+    paths = git("diff", "--no-renames", "--ignore-submodules=none", "--name-only", "-z", base, head).decode().split("\0")[:-1]
     changes = {}
     for path in paths:
         old_mode, old = tree_entry(base, path)
         new_mode, new = tree_entry(head, path)
         changes[path] = old_mode, new_mode, old, new
-    probes = json.loads((Path(__file__).resolve().parents[2] / "data/update-launch.json").read_text())
-    return scope(changes, probes)
+    return changes
+
+
+def scope_git(base, head, *, split=False):
+    changes = tree_changes(base, head)
+    probes = json.loads(git("show", f"{base}:data/update-launch.json"))
+    paths = scope(changes, probes)
+    if not split:
+        return paths
+
+    protected = []
+    manual = {}
+    for path in paths:
+        probe = probes[Path(path).stem]
+        kind = probe["kind"]
+        if kind in ("cli", "gui"):
+            protected.append(path)
+        elif kind == "manual":
+            reason = probe["reason"]
+            if not isinstance(reason, str) or not reason.strip():
+                raise ValueError(f"{path}: empty manual probe reason")
+            manual[path] = reason
+        else:
+            raise ValueError(f"{path}: unknown probe kind {kind!r}")
+
+    if set(protected) & manual.keys() or set(protected) | manual.keys() != changes.keys():
+        raise ValueError("probe subsets do not partition the validated diff")
+    result = {"manual_reasons": manual}
+    for name, subset in (("protected_tree", protected), ("manual_tree", manual)):
+        result[name] = None
+        if subset:
+            with tempfile.TemporaryDirectory() as tmp:
+                env = os.environ | {"GIT_INDEX_FILE": str(Path(tmp) / "index")}
+                git("read-tree", base, env=env)
+                git("restore", "--source", head, "--staged", "--", *subset, env=env)
+                tree = git("write-tree", env=env).decode().strip()
+            if tree_changes(base, tree) != {path: changes[path] for path in subset}:
+                raise ValueError(f"{name}: generated tree differs from validated subset")
+            result[name] = tree
+    return result
 
 
 def observed(before, opened, settled, expected, alive):
@@ -307,16 +346,16 @@ NOT_ELIGIBLE = 3  # stays a draft; distinct from 1, a real failure
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("scope", "eligible", "candidate", "requirements", "started", "policy"))
+    parser.add_argument("command", choices=("scope", "split", "eligible", "candidate", "requirements", "started", "policy"))
     parser.add_argument("--base")
     parser.add_argument("--head")
     parser.add_argument("--verdict")
     args = parser.parse_args()
     try:
-        if args.command == "scope":
+        if args.command in ("scope", "split"):
             if not args.base or not args.head:
                 raise ValueError("base and head are required")
-            print(json.dumps(scope_git(args.base, args.head)))
+            print(json.dumps(scope_git(args.base, args.head, split=args.command == "split")))
         elif args.command in ("candidate", "requirements", "started", "policy"):
             repo, head = os.environ["GH_REPO"], args.head or ""
             if not SHA.fullmatch(head):

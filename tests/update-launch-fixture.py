@@ -22,6 +22,7 @@ mutations = {}
 if len(sys.argv) > 2:
     mutations = {
         "scope": ('if not APP.fullmatch(path) or old_mode != "100644" or new_mode != "100644":', 'if old_mode != "100644" or new_mode != "100644":'),
+        "split-routing": ('if kind in ("cli", "gui"):', 'if kind in ("cli", "gui", "manual"):'),
         "settle": ('and any(now.get("address") == address and now.get("pid") == client["pid"]\n                        for now in settled)', 'and True'),
         "readiness-once": ('time.sleep(min(1, remaining))', 'break'),
         "omarchy": ('for name, producer in sorted(required.items()) if (name, producer) not in seen',
@@ -151,6 +152,82 @@ class Fixture(unittest.TestCase):
     def test_accept_qt_and_arch_map(self):
         self.assertEqual(launch.scope(changed("pkgs/apps/omacut.nix", QT, QT.replace(b"0.1.0", b"0.2.0"))), ["pkgs/apps/omacut.nix"])
         self.assertEqual(launch.scope(changed("pkgs/apps/hey-cli.nix", HEY, HEY.replace(b"a" * 64, b"c" * 64))), ["pkgs/apps/hey-cli.nix"])
+
+    def test_split_git_trees(self):
+        script = Path(source).resolve()
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            env = {"PATH": os.environ["PATH"], "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=repo, env=env).decode().strip()
+
+            def split(base, head):
+                return subprocess.run([sys.executable, script, "split", "--base", base, "--head", head],
+                                      cwd=repo, env=env, text=True, capture_output=True)
+
+            git("init", "-q")
+            catalog = repo / "data/update-launch.json"
+            catalog.parent.mkdir()
+            probes = {"once": {"kind": "cli"}, "omacut": {"kind": "gui"},
+                      "cards": {"kind": "manual", "reason": "game startup"}}
+            catalog.write_text(json.dumps(probes))
+            apps = repo / "pkgs/apps"
+            apps.mkdir(parents=True)
+            for app in probes:
+                (apps / f"{app}.nix").write_bytes(QT)
+            git("add", ".")
+            base = git("write-tree")
+            # Leave a conflicting unstaged catalog so only the base classifies correctly.
+            catalog.write_text("{}")
+
+            def bumped(*names):
+                git("read-tree", base)
+                for name in names:
+                    path = apps / f"{name}.nix"
+                    path.write_bytes(QT.replace(b"0.1.0", b"0.2.0"))
+                    git("add", str(path))
+                return git("write-tree")
+
+            protected = bumped("once", "omacut")
+            manual = bumped("cards")
+            mixed = bumped(*probes)
+            for head, expected_protected, expected_manual in (
+                    (protected, protected, None), (manual, None, manual), (mixed, protected, manual)):
+                with self.subTest(head=head):
+                    outcome = split(base, head)
+                    self.assertEqual(outcome.returncode, 0, outcome.stderr)
+                    self.assertEqual(json.loads(outcome.stdout), {
+                        "protected_tree": expected_protected, "manual_tree": expected_manual,
+                        "manual_reasons": {"pkgs/apps/cards.nix": "game startup"} if expected_manual else {}})
+                    self.assertEqual(git("write-tree"), mixed)
+
+            def rejected(base, head, message):
+                outcome = split(base, head)
+                self.assertEqual(outcome.returncode, 1)
+                self.assertEqual(outcome.stdout, "")
+                self.assertIn(message, outcome.stderr)
+
+            rejected(base, base, "empty PR diff")
+            git("update-index", "--chmod=+x", "pkgs/apps/cards.nix")
+            rejected(base, git("write-tree"), "mode changed")
+            git("read-tree", mixed)
+            git("add", str(catalog))
+            rejected(base, git("write-tree"), "outside approved regular app files")
+            for entry, message in ((None, "no launch probe mapping"), ({}, "kind"),
+                                   ({"kind": "invalid"}, "unknown probe kind")):
+                with self.subTest(entry=entry):
+                    git("read-tree", base)
+                    mapping = probes.copy()
+                    if entry is None:
+                        del mapping["cards"]
+                    else:
+                        mapping["cards"] = entry
+                    catalog.write_text(json.dumps(mapping))
+                    git("add", str(catalog))
+                    bad_base = git("write-tree")
+                    git("add", str(apps))
+                    rejected(bad_base, git("write-tree"), message)
 
     def test_refuse_scope(self):
         good = ("100644", "100644", QT, QT.replace(b"0.1.0", b"0.2.0"))

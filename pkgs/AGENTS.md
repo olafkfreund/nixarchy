@@ -697,6 +697,18 @@ moves to `__structuredAttrs`, which takes the phase out of the environment
 and the limit with it. The budget is one line in
 `tests/install-phase-budget.nix`.
 
+## Keep the vendored Omarchy tree together
+
+Upstream resolves everything through $OMARCHY_PATH, so the tree is kept
+intact under share/ rather than being split across the FHS-ish outputs.
+See default/hypr/bootstrap.lua, which builds its Lua package.path from it.
+
+Copied wholesale minus dev-only directories, rather than as an allowlist
+of the directories that look important. An allowlist silently drops what
+upstream adds next -- and already did: the root icon.png/logo.txt that
+omarchy-show-logo, omarchy-branding-about and omarchy-plymouth-set read,
+one of which default/chromium/extensions/copy-url symlinks to.
+
 ## The web-app keybinding upstream breaks, and the one-word fix
 
 Upstream's bug, carried here because it breaks every web app keybinding

@@ -190,6 +190,27 @@ in
       );
     };
 
+    profiles = lib.mkOption {
+      default = { };
+      description = ''
+        Prebuilt disposable VM runners keyed by profile name. Names must begin
+        with an ASCII letter and contain only ASCII letters, digits, "-" or "_".
+        Supply at least one acceleration variant. Built-in template names are reserved.
+      '';
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = lib.genAttrs [ "kvm" "tcg" ] (
+            variant:
+            lib.mkOption {
+              type = lib.types.nullOr lib.types.package;
+              default = null;
+              description = "Prebuilt ${variant} runner for this profile.";
+            }
+          );
+        }
+      );
+    };
+
     machines = lib.mkOption {
       default = { };
       description = ''
@@ -322,6 +343,28 @@ in
       environment.etc."nixarchy/microvm-secret-providers.json" = {
         text = builtins.toJSON svc.secretProviders;
         mode = "0444";
+      };
+    })
+
+    (lib.mkIf (cfg.enable && svc.profiles != { }) {
+      environment.etc."nixarchy/microvm-profiles.json" = {
+        mode = "0444";
+        text = builtins.toJSON (
+          lib.mapAttrs (
+            name: profile:
+            let
+              variants = lib.filterAttrs (_: runner: runner != null) profile;
+            in
+            if builtins.match "[A-Za-z][A-Za-z0-9_-]*" name == null then
+              throw "MicroVM profile '${name}': invalid profile name."
+            else if templates ? ${name} then
+              throw "MicroVM profile '${name}': name collides with a built-in template."
+            else if variants == { } then
+              throw "MicroVM profile '${name}': supply at least one kvm or tcg runner."
+            else
+              variants
+          ) svc.profiles
+        );
       };
     })
 

@@ -72,12 +72,24 @@ let
     variantForTest:
     pkgs.callPackage ../pkgs/microvm.nix {
       inherit variantForTest;
+      profileRegistry = pkgs.writeText "microvm-profiles.json" (
+        builtins.toJSON {
+          twin = {
+            kvm = stubRunner;
+            tcg = stubRunnerUnfree;
+          };
+          fast.kvm = stubRunner;
+          broken.kvm = pkgs.writeTextDir "bin/microvm-run" "unexecutable";
+        }
+      );
       self.rev = dirtyRev;
       prebuilt.shell = stubRunner;
     };
   # A separate store path, so the test sees which runner an unfree run took.
   stubRunnerUnfree = fixturePkgs.runCommandLocal "microvm-stub-runner-unfree" { } ''
     cp -r ${stubRunner} "$out"
+    chmod u+w "$out/bin" "$out/bin/microvm-run"
+    substituteInPlace "$out/bin/microvm-run" --replace-fail "stub guest running" "second stub running"
   '';
   prebuiltVmUnfree = pkgs.callPackage ../pkgs/microvm.nix {
     variantForTest = "kvm";
@@ -1306,6 +1318,80 @@ pkgs.runCommand "nixarchy-microvm-template"
       echo "failed-build: changed earlier timing after all builds failed" >&2
       fail=1
     fi
+
+    echo "== nixarchy vm: host profiles (#2028) =="
+    (
+      set -eu
+      export STUB_RUN_SECONDS=0
+      # The build sandbox has no daemon. Record the exact GC-root request.
+      nix-store() {
+        echo "$*" >> "$calls"
+        [[ $# == 4 && $1 == --realise && $3 == --add-root && $4 == /*/current ]] || return 1
+        case "''${STUB_ROOT_FAILURE:-}" in
+          fail) return 1 ;;
+          stale) return 0 ;;
+        esac
+        ln -sfnT -- "$2" "$4"
+      }
+      export -f nix-store
+      "$kvm_vm" templates --json | jq -e '
+        any(.[]; . == {name:"twin", label:"twin", note:"Host profile"}) and any(.[]; .name == "shell")
+      ' >/dev/null
+      "$kvm_vm" templates > rows
+      grep -A1 -E '^  twin +twin$' rows | grep -F 'Host profile'
+      "$kvm_vm" create prof --template twin
+      profdir=$vmdir/prof
+      for variant in kvm tcg; do
+        cli=$kvm_vm runner=$store_runner marker="stub guest running"
+        if [[ $variant == tcg ]]; then
+          cli=$tcg_vm runner=$unfree_runner marker="second stub running"
+        fi
+        : > "$calls"
+        "$cli" run prof
+        [[ $(cat "$calls") == "--realise $runner --add-root $profdir/current" ]]
+        [[ $(readlink "$profdir/current") == "$runner" && $(cat "$profdir/run.marker") == "$marker" ]]
+      done
+
+      # A previously successful current is still present throughout these refusals.
+      rm "$profdir/run.marker"
+      for profile in fast broken twin; do
+        "$kvm_vm" set-template prof "$profile"
+        cli=$kvm_vm
+        case "$profile" in
+          fast) cli=$tcg_vm ;;
+          twin) cli=$norev_vm ;; # This package sees no host registry.
+        esac
+        : > "$calls"
+        if "$cli" run prof > refusal 2>&1; then exit 1; fi
+        grep -F "'$profile'" refusal
+        [[ ! -s $calls && ! -e $profdir/run.marker ]]
+      done
+      for failure in stale fail; do
+        # Even a matching old link cannot excuse a failed GC-root registration.
+        if [[ $failure == fail ]]; then ln -sfnT "$store_runner" "$profdir/current"; fi
+        : > "$calls"
+        if STUB_ROOT_FAILURE=$failure "$kvm_vm" run prof > refusal 2>&1; then exit 1; fi
+        grep -F "profile 'twin'" refusal
+        [[ $(cat "$calls") == "--realise $store_runner --add-root $profdir/current" && ! -e $profdir/run.marker ]]
+      done
+
+      # Try another run after registration, while the detached parent hands off.
+      systemd-run() {
+        if "$kvm_vm" run prof > "$T/profile-contender" 2>&1; then return 1; fi
+        grep -q 'already running' "$T/profile-contender" || return 1
+        while [[ $1 != -- ]]; do shift; done
+        shift 2
+        dtach "$@" 9>&- > "$T/profile-detached" 2>&1 &
+      }
+      export kvm_vm
+      export -f systemd-run
+      : > "$calls"
+      STUB_RUN_SECONDS=2 "$kvm_vm" run --detach prof
+      for _ in $(seq 1 50); do [[ -s $profdir/run.marker ]] && break; sleep 0.1; done
+      [[ $(cat "$profdir/run.marker") == "stub guest running" ]]
+      [[ $(readlink "$profdir/current") == "$store_runner" ]]
+      [[ $(cat "$calls") == "--realise $store_runner --add-root $profdir/current" ]]
+    )
 
     $vm create detached > /dev/null
     if ! $vm run --detach detached > detach.log 2>&1; then

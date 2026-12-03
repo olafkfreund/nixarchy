@@ -116,3 +116,5 @@ checks when wiring the launcher.
 
 - 2 red: Direct registry evaluation on the baseline → the host module did not expose `profiles`.
 - 2: Direct registry evaluation → checked disabled, empty, single-variant, dual-variant, malformed and built-in collision cases while preserving the permanent service behavior. The JSON retains both runner outputs in its derivation context.
+- 3 red: Launch a removed host profile with a saved `current` on the integrated preview baseline → the regression probe observed attempts to build the pinned flake and `main`.
+- 3: Run the profile and #2088 fixture cases through the updated CLI → a removed profile and unavailable variant refused, and the real Nix daemon listed the registered `current` root for each selected fixture runner.

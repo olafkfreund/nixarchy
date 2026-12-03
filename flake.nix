@@ -1498,7 +1498,7 @@
 
           nixarchy-vm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix {
             inherit self;
-            sandboxSkillDir = "${pkgsFor.${system}.omarchy}/share/omarchy/skills/microvm-sandbox";
+            sandboxSkillDir = "${pkgsFor.${system}.omarchy}/share/omarchy/default/agents/skills/microvm-sandbox";
           };
 
           # Every pinned box image in one entry, so the main-only cache publisher
@@ -3006,7 +3006,7 @@
 
           microvm-mcp = import ./tests/microvm-mcp.nix {
             pkgs = pkgsFor.${system};
-            sandboxSkillDir = "${pkgsFor.${system}.omarchy}/share/omarchy/skills/microvm-sandbox";
+            sandboxSkillDir = "${pkgsFor.${system}.omarchy}/share/omarchy/default/agents/skills/microvm-sandbox";
             inherit (inputs) self;
           };
 

@@ -140,8 +140,9 @@ console_input() { printf '%s\n' "$2" | dtach -p "$1"; }
 ready() {
     [[ -S $console ]] || return 1
     if [[ ! -f $share/ready ]]; then
+        # TCG can reach the shell while logind still has no power button handler.
         # shellcheck disable=SC2016 # The login shell evaluates the identity.
-        console_input "$console" 'test "$(id -un)" = dev && mountpoint -q /mnt/host && sudo touch /mnt/host/ready' || return 1
+        console_input "$console" 'test "$(id -un)" = dev && mountpoint -q /mnt/host && sudo journalctl -b -u systemd-logind --no-pager -q -o cat -g "Watching system buttons on .*[(]Power Button[)]" | grep -F "Power Button" >/dev/null && sudo touch /mnt/host/ready' || return 1
     fi
     [[ -f $share/ready ]]
 }
@@ -164,7 +165,7 @@ start() {
         dtach -n "$console" env "${envs[@]}" SHELL="$BASH" \
             script --quiet --flush --return --command "$launch_command" "$root/attached.log"
     fi
-    wait_for 1200 ready || die "dev login or workspace unavailable"
+    wait_for 1200 ready || die "dev login, workspace or power button unavailable"
     wait_for 30 listing "$name" "$lanes" true || die "active lanes (JSON)"
     text_lanes "$name" "$lanes" || die "active lanes (text)"
     [[ $(realpath -e "$dir/current") == "$runner" ]]

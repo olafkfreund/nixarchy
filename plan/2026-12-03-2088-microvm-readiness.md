@@ -69,6 +69,10 @@ None.
 
 ## Evidence
 
+- 2: `nix build --no-link .#checks.x86_64-linux.options-microvm .#checks.x86_64-linux.microvm-template` → both passed on razer at b529cdf9, including the expanded registered selection and root fixtures.
+- 1 red: `nix build --no-link .#checks.x86_64-linux.options-microvm` → removing the graph safety guard failed the fixture because impure and pure inputs both registered.
+- 2 red: `nix build --no-link .#checks.x86_64-linux.microvm-template` → bypassing registered lookup reached the unexpected pinned build. Separately bypassing root success made the registered-runner failure fixture exit nonzero.
+
 - 1: `nix eval --json .#checks.x86_64-linux.options-microvm.registryFixtureIdentity` → matched the nested lock graph in pure evaluation, returned null for the same fixture in impure evaluation, and incorrectly returned an identity under impure evaluation after removing the guard.
 - 1: `nix eval --json .#lib --apply 'lib: (lib.mkMicrovmRegistry { selection.shell = [ "kvm" ]; system = "x86_64-linux"; }).identity'` → a clean real lock graph returned a runner identity at `f56a3b44`. The earlier tree missed because Nix also exposes sourceInfo for non-flake leaves.
 - 2: `nix build --no-link .#checks.x86_64-linux.options-microvm .#checks.x86_64-linux.microvm-template` → passed at `5dd49d66`, including packaged runner selection, stale root rejection, and impurity bypass. Expanded coverage at `383b4ff9` is queued separately.

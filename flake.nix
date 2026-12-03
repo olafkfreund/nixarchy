@@ -1921,6 +1921,10 @@
             "gliff-runpath"
             # Every pipe into grep -q is rewritten or allowlisted with a reason (#1060).
             "grep-q-pipefail"
+            # Every Why: pointer opens the section it names (#2065).
+            "why-pointers"
+            # The post-boot dock repair survives a shell that rewrites shell.json (#2068).
+            "dock-pins"
             "hardware-modules"
             # A missing Hyprland user file loads its shipped default (#1950).
             "hypr-seedless"

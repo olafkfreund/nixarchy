@@ -1459,9 +1459,9 @@ release.yml would have to start splitting it. Failing here says so
 while there is still something to do about it, rather than at the
 next tag.
 
-## nixi
-
 <a id="nixi"></a>
+
+## nixi
 
 The guide that should come with nixarchy: an Omarchy overlay card (since
 nixi 0.10, #709) with a hands-on tour, a manual search grounded in the
@@ -1593,9 +1593,9 @@ hanging (#102); herdr writes always ask, and a voice front end can read and
 open agent sessions (#95); the optional snowflake companion (#94); and two
 races, a settings write and YOLO during a switch to Guide (#103, #106).
 
-## ai-mirror
-
 <a id="ai-mirror"></a>
+
+## ai-mirror
 
 ai-mirror tracks its master on nixi's terms (#1432; 2026-10-28, after
 ai-mirror#81 sat behind a commit pin when it was merged): the input names

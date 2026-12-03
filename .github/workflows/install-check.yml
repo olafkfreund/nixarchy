@@ -504,18 +504,76 @@ jobs:
       - name: Install onto a blank disk, and into free space beside a neighbour
         if: needs.gate.outputs.relevant == 'true' && needs.gate.outputs.fork != 'true'
         run: |
-          # --extra-substituters rather than the cachix action: the action
-          # installs a post-job push step, and this job must not push what it
-          # did not build. The key is public; pulling needs no token, which is
-          # also why this works on a runner whose secrets we would rather not
-          # widen.
+          set -euo pipefail
+          die() { echo "::error::$*" >&2; exit 1; }
+          temp=$(realpath -e -- "${RUNNER_TEMP:?}")
+          dir=$(mktemp -d -- "$temp/nixarchy-install-proof.XXXXXX")
+          echo "INSTALL_PROOF_DIR=$dir" >> "$GITHUB_ENV"
+          root=$dir/resolved-root
+          selectors=(
+            .#checks.x86_64-linux.install
+            .#checks.x86_64-linux.free-space
+            .#checks.x86_64-linux.installer-refusal
+          )
+          names=$(printf '"%s" ' "${selectors[@]##*.}")
+          projection='checks: let
+            rows = map (name: let d = builtins.getAttr name checks; in {
+              inherit name; value = { inherit (d) drvPath; output = d.outPath; };
+            }) [ '"$names"' ];
+            payload = builtins.toJSON (builtins.listToAttrs rows);
+            drvs = map (r: builtins.unsafeDiscardOutputDependency r.value.drvPath) rows;
+          in builtins.toFile "install-proof.json" (builtins.appendContext
+            (builtins.unsafeDiscardStringContext payload)
+            (builtins.getContext (builtins.concatStringsSep "" drvs)))'
+
+          cache=()
+          for attempt in 1 2; do
+            manifest=$(nix eval --raw "${cache[@]}" .#checks.x86_64-linux --apply "$projection")
+            [[ $manifest =~ ^/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-install-proof\.json$ ]] ||
+              die "resolver returned an invalid manifest path"
+            registered=true
+            nix-store --option substitute false --add-root "$root" --realise "$manifest" >/dev/null || registered=false
+            if [[ $registered == true ]]; then
+              roots=$(nix-store --query --roots "$manifest") &&
+                grep -qxF -- "$root -> $manifest" <<<"$roots" || registered=false
+            fi
+            # --print-invalid returns missing paths on stdout. A daemon error
+            # exits nonzero and fails the step without retrying the evaluation.
+            invalid=$(nix-store --check-validity --print-invalid "$manifest")
+            if [[ -z $invalid ]]; then
+              [[ $registered == true ]] || die "could not root $manifest"
+              list=$(nix shell --inputs-from . nixpkgs#jq -c jq -ers '
+                def path: type == "string" and
+                  test("^/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-(?!\\.{1,2}(?:-|\\z))[a-zA-Z0-9+._?=-]{1,211}\\z");
+                select(length == 1) | .[0] |
+                select(type == "object" and keys == ["free-space","install","installer-refusal"]) |
+                select(all(.[]; type == "object" and keys == ["drvPath","output"] and
+                  (.drvPath | path and endswith(".drv")) and (.output | path and (endswith(".drv") | not)))) |
+                select(([.[].drvPath] | unique | length) == 3 and ([.[].output] | unique | length) == 3) |
+                [.[].drvPath] | sort[]' "$root") || die "invalid install proof map"
+              mapfile -t drvs <<<"$list"
+              invalid=$(nix-store --check-validity --print-invalid "${drvs[@]}")
+              if [[ -z $invalid ]]; then
+                refs=$(nix-store --query --references "$manifest")
+                sorted=$(LC_ALL=C sort <<<"$refs")
+                [[ $sorted == "$list" ]] || die "manifest references differ from resolved derivations"
+                break
+              fi
+            fi
+            [[ $attempt == 1 ]] || die "store paths disappeared again: $invalid"
+            echo "store paths disappeared before rooting: $invalid; retrying resolution" >&2
+            rm -f -- "$root"
+            cache=(--no-eval-cache)
+          done
+
+          # Expand the build arguments and redirect stdout inside the sampled child.
+          # shellcheck disable=SC2016
           .github/scripts/vm-host-sample.sh --quiet 1200 --label install-check -- \
-            nix build --print-build-logs --max-jobs 3 \
+            bash -c 'json=$1; shift; exec nix build "$@" >"$json"' _ "$dir/build.json" \
+              --json --out-link "$dir/result" --print-build-logs --max-jobs 3 \
               --extra-substituters https://nixarchy.cachix.org \
               --extra-trusted-public-keys nixarchy.cachix.org-1:05JOuIlsQOWY2/5DQMq7JEA1hwlhgvmMWowMfka8mMM= \
-              .#checks.x86_64-linux.install \
-              .#checks.x86_64-linux.free-space \
-              .#checks.x86_64-linux.installer-refusal
+              "${drvs[@]/%/^out}"
 
       # The proof that this passed, made durable and queryable.
       #
@@ -641,3 +699,16 @@ jobs:
           fi
           echo "install class: $class"
           echo "- install class: $class" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up install proof roots
+        if: always() && needs.gate.outputs.relevant == 'true' && needs.gate.outputs.fork != 'true'
+        continue-on-error: true
+        run: |
+          dir=${INSTALL_PROOF_DIR:-}
+          [[ -n $dir ]] || exit 0
+          temp=$(realpath -e -- "${RUNNER_TEMP:?}")
+          if [[ ${dir%/*} == "$temp" && ${dir##*/} =~ ^nixarchy-install-proof\.[a-zA-Z0-9]{6}$ && -d $dir && ! -L $dir ]]; then
+            rm -rf -- "$dir"
+          else
+            echo "::warning::refusing to clean unexpected install proof directory: $dir"
+          fi

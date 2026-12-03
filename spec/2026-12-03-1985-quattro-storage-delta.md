@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 1985
 intent: intent/2026-12-03-1985-quattro-storage-delta.md
 ---
@@ -19,8 +19,10 @@ installed command catalogue.
 Recognize both Tiny command shapes. Refuse their direct invocation before
 any service, session or boot operation, omit the submenu action and remove
 the startup hook. Leave the Tiny launcher package and migration inert.
-Keep greetd as the Edge default and explicit SDDM available. Rebase the
-existing notification patch to preserve the normal desktop behavior.
+Keep greetd as the Edge default and explicit SDDM available. Verify the
+updated notification and tile hint on a normal desktop. If an existing
+patch rejects the new source, adjust only its context.
+The upstream splash unlock hook stays out of the NixOS boot path.
 Record the supported System Commands text for each reviewed input.
 
 ## Alternatives rejected

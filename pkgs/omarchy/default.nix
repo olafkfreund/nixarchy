@@ -156,6 +156,10 @@ let
   hasAccountDispatch = lib.hasInfix "_omarchy_transform_mise_init()" (
     builtins.readFile "${src}/default/bash/init"
   );
+  # Quattro 15a2294 dropped the menu's Alt reset that rc3 and 885482a still have (#1985).
+  hasMenuAltReset = lib.hasInfix "function openExistingMenu(initialMenu) {\n    altHeld = false" (
+    builtins.readFile "${src}/shell/plugins/menu/Menu.qml"
+  );
   # rc3 moved the account dispatchers to ~/.local/state; edge's 885482a still has ~/.local/share (#2070).
   hasStateDispatch =
     builtins.pathExists "${src}/bin/omarchy-agent-account-dispatch"
@@ -2290,7 +2294,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail '  function activateIndex(index, fromPointer) {' "$(cat ${./1305-menu-right-enters.js})"$'\n\n'"  function activateIndex(index, fromPointer) {"
                     # Bug 2: a request the next one displaces releases its caller.
                     substituteInPlace $out/share/omarchy/shell/plugins/menu/Menu.qml \
-                      --replace-fail "  function openExistingMenu(initialMenu) {"$'\n'"${lib.optionalString isEdge "    altHeld = false\n"}    requestSerial += 1" "$(cat ${./1305-menu-release-displaced.js})"$'\n\n'"  function openExistingMenu(initialMenu) {"$'\n'"${lib.optionalString isEdge "    altHeld = false\n"}    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1" \
+                      --replace-fail "  function openExistingMenu(initialMenu) {"$'\n'"${lib.optionalString hasMenuAltReset "    altHeld = false\n"}    requestSerial += 1" "$(cat ${./1305-menu-release-displaced.js})"$'\n\n'"  function openExistingMenu(initialMenu) {"$'\n'"${lib.optionalString hasMenuAltReset "    altHeld = false\n"}    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1" \
                       --replace-fail "  function openDmenu(payload) {"$'\n'"    requestSerial += 1" "  function openDmenu(payload) {"$'\n'"    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1"
 
                     # Why: pkgs/AGENTS.md#the-menu-fits-its-widest-label-1339

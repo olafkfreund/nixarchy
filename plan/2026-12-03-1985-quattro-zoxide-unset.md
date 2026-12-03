@@ -57,3 +57,7 @@ Codex reviewed read-only. It confirmed that the guard covers exactly rc3 and qua
 ## Rollback
 
 Revert the commit. Edge keeps refusing quattro head, as it does today.
+
+## Deviations
+
+- **A second drift on quattro `15a2294`, found by the green build.** After hunk 4, the #1305 "displaced request" substitution failed on `shell/plugins/menu/Menu.qml`. It expected `altHeld = false` at the top of `openExistingMenu` whenever `isEdge`, and quattro removed that line. The condition is now `hasMenuAltReset`, read from the source. That keeps rc3 and `885482a` (which have the line) and older tags (which do not) unchanged.

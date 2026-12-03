@@ -112,6 +112,8 @@ in
   inherit guestModule marker;
   check =
     assert (home selected).home.homeDirectory == "/home/dev";
+    assert selected.microvm.writableStoreOverlay == "/nix/.rw-store";
+    assert alternate.microvm.writableStoreOverlay == "/nix/.rw-store";
     assert builtins.elem portableTool (home selected).home.packages;
     assert (home selected).programs.bash.shellAliases.twin == "twin-tool";
     assert (home selected).xdg.configFile."twin/setting".text == "portable";

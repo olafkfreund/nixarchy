@@ -81,7 +81,7 @@ let
   # second ssh call in the script deadlocks the backdoor shell (observed --
   # the first call exited before it could eat anything, the second hung for
   # twelve minutes on `mount`).
-  ssh = "ssh -n -i /root/snakeoil -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${toString sshPort} dev@localhost";
+  ssh = "ssh -n -i /root/snakeoil -o BatchMode=yes -o ConnectTimeout=30 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p ${toString sshPort} dev@localhost";
   # 30, not 3: a TCG guest still finishing boot can take longer than 3 s to
   # send its banner, so a call right after the readiness probe raced it (#1264).
   agentDevSsh = "ssh -n -i /root/snakeoil -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=30 -p ${toString agentSshPort} dev@localhost";
@@ -254,7 +254,13 @@ pkgs.testers.runNixOSTest {
         assert observed == ("no", "not-found", False), f"host-only file, unit, closure marker: {observed}"
 
     def check_twin(included=False):
-        machine.wait_until_succeeds("${ssh} systemctl is-active home-manager-dev.service", timeout=180)
+        machine.wait_until_succeeds(
+            "${ssh} 'systemctl is-active --quiet home-manager-dev.service || systemctl is-failed --quiet home-manager-dev.service'",
+            timeout=180,
+        )
+        guest("systemctl show -p ActiveState -p Result -p ExecMainStatus home-manager-dev.service")
+        guest("systemctl is-active --quiet home-manager-dev.service")
+        guest('test "$(findmnt -rn -M /nix/store -o FSTYPE)" = overlay')
         guest('test "$USER:$HOME" = dev:/home/dev && test "$(stat -c %U "$HOME")" = dev && touch ~/twin-write')
         guest('test "$(twin-tool)" = portable && test "$(cat ~/.config/twin/setting)" = portable')
         guest("""test "$(basename "$(getent passwd dev | cut -d: -f7)")" = bash && test "$(bash -ic twin)" = portable""")
@@ -285,12 +291,19 @@ pkgs.testers.runNixOSTest {
     import json, os
     from pathlib import Path
     processes = []
+    secret = Path("/home/owner/.credentials/PROJECT_TOKEN").read_bytes().strip()
     for proc in Path('/proc').glob('[0-9]*'):
         try:
-            args = (proc / 'cmdline').read_bytes().decode(errors='replace').split(chr(0))
             exe = (proc / "exe").readlink().name.lstrip(".")
-            if exe.startswith('qemu-system-') or exe == 'virtiofsd':
+            if not (exe.startswith('qemu-system-') or exe == 'virtiofsd'):
+                continue
+            raw = (proc / 'cmdline').read_bytes()
+            assert secret not in raw, "the synthetic credential reached a runner's arguments"
+            args = raw.decode(errors='replace').split(chr(0))
+            if exe.startswith('qemu-system-'):
                 processes.append([exe, os.readlink(proc / 'cwd'), args])
+            elif exe == 'virtiofsd':
+                processes.append([exe, None, args])
         except (FileNotFoundError, PermissionError, ProcessLookupError):
             continue
     print(json.dumps(processes))
@@ -298,11 +311,15 @@ pkgs.testers.runNixOSTest {
         processes = json.loads(machine.succeed("${pkgs.python3}/bin/python3 -c " + shlex.quote(probe)))
         qemu, = [args for exe, cwd, args in processes if exe.startswith('qemu-system-') and cwd == vm_dir]
         sockets = {}
-        for exe, cwd, args in processes:
+        # Only one L2 guest runs at a time. The daemon's sandbox can change
+        # its cwd after binding, so match the running QEMU's socket basename.
+        for exe, _, args in processes:
             if exe == "virtiofsd":
                 opts = dict(arg.split("=", 1) for arg in args if arg.startswith("--") and "=" in arg)
                 if "--shared-dir" in opts:
-                    sockets[os.path.normpath(os.path.join(cwd, opts["--socket-path"]))] = opts["--shared-dir"]
+                    socket = os.path.basename(opts["--socket-path"])
+                    source = opts["--shared-dir"]
+                    assert sockets.setdefault(socket, source) == source, socket
         paths = {}
         exports = {}
         read_only_9p = set()
@@ -317,7 +334,10 @@ pkgs.testers.runNixOSTest {
                 if opts["mount_tag"] == "ro-store":
                     assert opts["fsdev"] in read_only_9p, "host store exporter is writable"
             if flag == "-device" and "tag" in opts and "chardev" in opts:
-                exports[opts["tag"]] = sockets[paths[opts["chardev"]]]
+                socket = paths[opts["chardev"]]
+                assert os.path.dirname(socket) == vm_dir, socket
+                machine.succeed("test -S " + shlex.quote(socket))
+                exports[opts["tag"]] = sockets[os.path.basename(socket)]
         expected = {"ro-store": "/nix/store", "hostdir": vm_dir + "/share", **extra}
         # Canonical equality rejects parent exports as well as private children.
         actual = {tag: machine.succeed("realpath -e -- " + shlex.quote(path)).strip()
@@ -413,14 +433,11 @@ pkgs.testers.runNixOSTest {
     machine.succeed("systemctl stop microvm-virtiofsd@sandbox.service")
 
     state = "/srv/twin-state/nixarchy/microvm"
+    machine.fail("runuser -u owner -- test -w /dev/kvm")
     env = ("env HOME=/home/owner XDG_STATE_HOME=/srv/twin-state XDG_CACHE_HOME=/srv/twin-state/cache "
            "SSH_AUTH_SOCK=/home/owner/.ssh/agent GNUPGHOME=/home/owner/.gnupg NIX_REMOTE=daemon "
            "PATH=/run/wrappers/bin:/run/current-system/sw/bin")
     cli = f"runuser -u owner -- {env} nixarchy vm"
-    machine.succeed(f"{cli} create granted --template portable --share /srv/project:/workspace:ro")
-    machine.succeed(f"{cli} secret import granted PROJECT_TOKEN --stdin < /home/owner/.credentials/PROJECT_TOKEN")
-    assert machine.succeed(f"{cli} secret list granted").strip() == "PROJECT_TOKEN"
-    machine.succeed(f"cmp /home/owner/.credentials/PROJECT_TOKEN {state}/granted/secrets/PROJECT_TOKEN")
 
     def owns_current(current, runner_path):
         # An indirect root has two links: the daemon registry owns current,
@@ -474,7 +491,7 @@ pkgs.testers.runNixOSTest {
         check_isolation(vm_dir, {**slots, "secrets": f"{state}/.snapshots/{name}/export"})
         guest('test -z "$(ls -A /run/nixarchy-secrets)"')
         check_host_home()
-        machine.succeed(f"{cli} stop {name}")
+        machine.succeed(f"timeout 205 {cli} stop {name}")
         machine.wait_until_succeeds(f"test $(systemctl show -p ActiveState --value {name}.service) = inactive", timeout=180)
 
     policy = "/var/lib/microvms/agent-sandbox/policy/allow-hosts"

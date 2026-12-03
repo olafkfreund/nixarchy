@@ -118,6 +118,9 @@ Step 4 makes the backing store read-only both in QEMU and in the guest.
 The existing read-only bind of `/nix/store` does not constrain the backing
 9p mount. The fixture asks the Nix daemon for the roots of the specific
 synthetic runner with `nix-store --query --roots`.
+Home Manager needs the guest-local writable store overlay to activate. The
+shared backing store remains read-only, and the upper layer stays in the
+guest's root filesystem.
 
 ## Evidence
 
@@ -125,3 +128,4 @@ synthetic runner with `nix-store --query --roots`.
 - 2: Direct registry evaluation → checked disabled, empty, single-variant, dual-variant, malformed and built-in collision cases while preserving the permanent service behavior. The JSON retains both runner outputs in its derivation context.
 - 3 red: Launch a removed host profile with a saved `current` on the integrated preview baseline → the regression probe observed attempts to build the pinned flake and `main`.
 - 3: Run the profile and #2088 fixture cases through the updated CLI → a removed profile and unavailable variant refused, and the real Nix daemon listed the registered `current` root for each selected fixture runner.
+- 4 red: Declared TCG guest at `3f21f97f` → SSH reached the guest, but the Home Manager service failed during activation with the guest Nix daemon unavailable.

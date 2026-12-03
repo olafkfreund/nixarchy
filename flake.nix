@@ -3002,6 +3002,7 @@
           };
 
           microvm-dev-twin = twinFixture.check;
+          # Rehearse the declared and disposable TCG guests inside the test host.
           microvm-boot = import ./tests/microvm-boot.nix {
             inherit inputs twinFixture;
             pkgs = pkgsFor.${system};

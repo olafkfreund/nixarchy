@@ -4,6 +4,44 @@ let
   shipped = pkgs.nixarchy-omarchy or pkgs.omarchy;
   isEdge = import ../pkgs/omarchy/is-quattro.nix pkgs.lib shipped.version;
   migrations = shipped.passthru.userMigrations;
+  # A source-only override can label these pins "dev" and bypass the edge check.
+  modelPins = {
+    "c3bc97e5a35245fc57e81048227e214a1ca64ee5" = "4.6.0-rc2";
+    "885482ad0c17a54e8fdc4f4fe7998a21a911f14a" = "edge-20261203-885482a";
+    "68a637db93ab5bdfcb839bff3005814445533ab4" = "4.6.0-rc3";
+  };
+  expectedVersion = modelPins.${shipped.src.rev or ""} or shipped.version;
+  modelHashes = {
+    "4.6.0-rc2" = "b58d1a35b2a9c6a57c27424805d15941b30e5123ff56669f276cb8ae9e654691";
+    "edge-20261203-885482a" = "b58d1a35b2a9c6a57c27424805d15941b30e5123ff56669f276cb8ae9e654691";
+    "4.6.0-rc3" = "187a96e9df3825636412ae9e5b1de2e44758ab801ea17b95d7145ff075d0e99e";
+  };
+  modelHelper = "${shipped.src}/bin/omarchy-models-launchers";
+  hasModelHelper = builtins.pathExists modelHelper;
+  modelSource = if hasModelHelper then builtins.readFile modelHelper else "";
+  directIcons = pkgs.lib.hasInfix ''draw_icon "$vendor" "$ICONS/$icon.svg" || icon="omarchy-agent"'' modelSource;
+  fallbackIcons = pkgs.lib.hasInfix ''if draw_icon "$vendor" "$FALLBACK_ICONS/$icon.svg"; then'' modelSource;
+  modelShape =
+    if !hasModelHelper then
+      ""
+    else if directIcons == fallbackIcons then
+      throw "home-links-quattro: unknown or ambiguous model icon write sites"
+    else if directIcons then
+      "direct"
+    else
+      "fallback";
+  modelTools = with pkgs; [
+    bash
+    coreutils
+    diffutils
+    fakeroot
+    findutils
+    gawk
+    gnugrep
+    gnused
+    jq
+    util-linux
+  ];
   header = "<!-- Your instructions for every coding agent. Omarchy links this file into each agent harness (Claude Code, Codex, Pi, OpenCode, and the rest), so what you write here applies to all of them. -->";
 
   claudeDir = pkgs.writeTextDir "CLAUDE.md" "${header}\n";
@@ -18,6 +56,7 @@ let
   dockConfig = ''{"bar":{"position":"bottom"},"dock":{"pinned":["folio"]}}'';
   shellConfigDir = pkgs.writeTextDir "shell.json" "${dockConfig}\n";
 in
+assert expectedVersion == shipped.version;
 pkgs.runCommand "nixarchy-home-links-quattro"
   {
     nativeBuildInputs = [
@@ -33,7 +72,7 @@ pkgs.runCommand "nixarchy-home-links-quattro"
     ];
   }
   (
-    if !isEdge then
+    if !isEdge && modelShape == "" then
       ''
         echo "SKIP home-links-quattro: edge pin only"
         touch "$out"
@@ -43,6 +82,7 @@ pkgs.runCommand "nixarchy-home-links-quattro"
         set -euo pipefail
         export LC_ALL=C
 
+        [[ $TMPDIR == "''${NIX_BUILD_TOP:?}" && $TMPDIR == /* && $TMPDIR != / && $(realpath -e "$TMPDIR") == "$TMPDIR" ]]
         export HOME=$TMPDIR/home
         export XDG_CONFIG_HOME=$HOME/.config
         export XDG_DATA_HOME=$HOME/.local/share
@@ -74,13 +114,14 @@ pkgs.runCommand "nixarchy-home-links-quattro"
         }
 
         reset_home() {
+          [[ $HOME == "$TMPDIR/home" && $(realpath -m "$HOME") == "$HOME" ]] || return 1
           rm -rf "$HOME"
           mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_STATE_HOME" "$XDG_CACHE_HOME"
         }
 
         snapshot() {
-          find "$HOME" -printf '%y %p %l\n' | sort
-          find -L "$HOME" -printf '%y %p %l\n' | sort
+          find "$HOME" -printf '%y %m %n %u %p %l\n' | sort
+          find -L "$HOME" -printf '%y %m %n %u %p %l\n' | sort
           find -L "$HOME" -type f -print0 | sort -z | xargs -0 -r sha256sum
         }
 
@@ -99,6 +140,22 @@ pkgs.runCommand "nixarchy-home-links-quattro"
             fail "$name" "home snapshot changed"
           fi
         }
+
+        ${pkgs.lib.optionalString (modelShape != "") ''
+          (
+            modelShape=${modelShape}
+            modelTools=${pkgs.lib.makeBinPath modelTools}
+            upstreamHelper=${modelHelper}
+            upstreamHash=${pkgs.lib.escapeShellArg (modelHashes.${shipped.version} or "")}
+            modelMigrationPresent=${
+              if builtins.pathExists "${shipped.src}/migrations/1796124612.sh" then "1" else "0"
+            }
+            migrationPackage=${migrations}
+            legacyTile=${./fixtures/quattro-model-icons/legacy-model-local.svg}
+            storeDir=${emptyAgentsDir}
+            source ${./fixtures/quattro-model-icons/check.sh}
+          )
+        ''}
 
         # 1. ~/.claude a link to a store dir holding CLAUDE.md.
         reset_home

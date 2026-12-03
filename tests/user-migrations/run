@@ -813,6 +813,130 @@ case_1847() {
     [[ -e $OMARCHY_MIGRATION_STATE/$id.sh ]] || fail "1847: marker missing for $id"
   done
 }
+# Include inode metadata so rewriting identical protected bytes still fails.
+model_snapshot() {
+  local path
+  for path in "$@"; do
+    find "$path" -printf '%p %y %i %m %n %C@ %l\n' | sort
+    find "$path" -type f -exec sha256sum -- {} + | sort
+  done
+}
+
+case_model_icons() {
+  local id=$1 variant=$2 work case dir helper links entry tile fallback current set_dir marker
+  local legacy_hash=e78a6037a7341ddcd04061e51df1d7f9069565972cf4a77c8bbd263764792570
+  local -a build_path
+  case="model-icons-$id-$variant"
+  [[ -n ${NIX_BUILD_TOP:-} && ${NIX_BUILD_TOP:0:1} == / &&
+     $(realpath -e -- "$NIX_BUILD_TOP") == "$NIX_BUILD_TOP" && $NIX_BUILD_TOP != / ]] ||
+    fail "$case: missing physical Nix builder root"
+  work=$(mktemp -d "$NIX_BUILD_TOP/$case.XXXXXXXX")
+  [[ -d $work && $(realpath -e -- "$work") == "$work" ]] || fail "$case: unsafe fixture root"
+  export XDG_RUNTIME_DIR="$work/runtime" XDG_CONFIG_DIRS="$work/config-dirs" XDG_DATA_DIRS="$work/data-dirs"
+  export TMPDIR="$work/tmp" TMP="$work/tmp" TEMP="$work/tmp"
+  unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS DBUS_SYSTEM_BUS_ADDRESS HYPRLAND_INSTANCE_SIGNATURE
+  mkdir -m 700 "$XDG_RUNTIME_DIR" "$XDG_CONFIG_DIRS" "$XDG_DATA_DIRS" "$TMPDIR" "$work/bin" "$work/dotfiles"
+  setup home "$FIXTURE_C"
+  if [[ $id == 1795277141 ]]; then
+    export XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state"
+  fi
+  links=$XDG_DATA_HOME/icons/hicolor/scalable/apps
+  entry=$XDG_DATA_HOME/applications/omarchy-models-demo.desktop
+  tile=$links/omarchy-models-local.svg
+  fallback=$XDG_STATE_HOME/omarchy/agent-local/icons/${tile##*/}
+  current=$HOME/.local/state/omarchy/current
+  marker=$OMARCHY_MIGRATION_STATE/$id.sh
+  mkdir -p "$links" "$OMARCHY_MIGRATION_STATE"
+  touch "$OMARCHY_MIGRATION_STATE"/{1790042972,1791968925,1791969355}.sh
+
+  IFS=: read -ra build_path <<< "$PATH"
+  PATH="$work/bin"
+  for dir in "${build_path[@]}"; do
+    [[ $dir != /nix/store/* ]] || PATH+=":$dir"
+  done
+  helper="$OMARCHY_PATH/bin/omarchy-models-launchers"
+  [[ $(type -P omarchy-models-launchers) -ef $helper ]] || fail "$case: packaged helper missing from PATH"
+  printf '%s\n' "#!$BASH" 'exit 0' > "$work/bin/omarchy-local-ai"
+  printf '%s\n' "#!$BASH" '[[ $# == 2 && $1 == status && $2 == --json ]] || exit 1' \
+    'echo status >> "$HOME/status.log"' 'cat "$HOME/models.json"' > "$work/bin/omarchy-models"
+  chmod +x "$work/bin/"*
+  echo '{"models":{"demo":{"name":"My model","kind":"text","vendor":"local"}}}' > "$HOME/models.json"
+  echo '<svg><!-- personal --></svg>' > "$work/dotfiles/mine.svg"
+
+  if [[ $id != 1796124612 ]]; then
+    ln -s "$work/dotfiles/mine.svg" "$tile"
+    model_snapshot "$tile" "$work/dotfiles" > "$work/before"
+    run_ids "$id"
+    [[ -f $marker ]] || fail "$case: completion marker missing"
+    [[ $(cat "$HOME/status.log") == status ]] || fail "$case: helper did not read fixture status once"
+    grep -Fxq 'Exec=omarchy-agent --local-model demo --app-id=org.omarchy.local.demo' "$entry"
+    grep -Fxq 'Icon=omarchy-models-local' "$entry"
+    model_snapshot "$tile" "$work/dotfiles" > "$work/after"
+    cmp "$work/before" "$work/after" || fail "$case: protected icon changed"
+  else
+    # Seed the exact RC3 fallback using the packaged draw, then recreate the old public tile and desktop.
+    "$helper"
+    echo "$legacy_hash  $fallback" | sha256sum -c -
+    cp --remove-destination "$fallback" "$tile"
+    sed -i '/^X-Omarchy-Titlebar-Icon=/d' "$entry"
+    chmod 640 "$entry"
+    sed '/^Icon=/a X-Omarchy-Titlebar-Icon=omarchy-models-local-logo' "$entry" > "$work/expected"
+    set_dir=$HOME/.config/omarchy/icons/test-set
+    mkdir -p "$set_dir"
+    echo test-set > "$current/icons.name"
+    echo '<svg><!-- selected --></svg>' > "$set_dir/${tile##*/}"
+    # A rectangle-matching custom tile catches the upstream migration's loose match.
+    sed 's@</svg>@<!-- personal --></svg>@' "$fallback" > "$links/omarchy-models-qwen.svg"
+    cp "$set_dir/${tile##*/}" "$set_dir/omarchy-models-qwen.svg"
+    if [[ $variant == managed ]]; then
+      ln -s "$work/dotfiles" "$current/icons"
+      model_snapshot "$current" "$links" "${entry%/*}" "${fallback%/*}" "$set_dir" "$work/dotfiles" > "$work/before"
+    else
+      model_snapshot "$links/omarchy-models-qwen.svg" "$fallback" "$set_dir" > "$work/before"
+    fi
+    run_ids "$id"
+    [[ -f $marker ]] || fail "$case: completion marker missing"
+    if [[ $variant == managed ]]; then
+      model_snapshot "$current" "$links" "${entry%/*}" "${fallback%/*}" "$set_dir" "$work/dotfiles" > "$work/after"
+      cmp "$work/before" "$work/after" || fail "$case: managed render guard allowed writes"
+    else
+      model_snapshot "$links/omarchy-models-qwen.svg" "$fallback" "$set_dir" > "$work/after"
+      cmp "$work/before" "$work/after" || fail "$case: protected icon or fallback changed"
+      [[ $(readlink "$tile") == "$current/icons/${tile##*/}" ]] || fail "$case: wrong render link"
+      cmp "$tile" "$set_dir/${tile##*/}"
+      cmp "$entry" "$work/expected"
+      [[ $(stat -c %a "$entry") == 640 ]] || fail "$case: desktop mode changed"
+      echo original > "$current/icons.name"
+      "$OMARCHY_PATH/bin/omarchy-theme-set-icons"
+      [[ $(readlink "$tile") == "$fallback" && -s $tile ]] || fail "$case: Original lost its fallback"
+      echo "$legacy_hash  $tile" | sha256sum -c -
+      echo 'Comment=Personal launcher' >> "$entry"
+      model_snapshot "$entry" "$current" "$links" "$fallback" > "$work/before"
+      run_ids "$id"
+      model_snapshot "$entry" "$current" "$links" "$fallback" > "$work/after"
+      cmp "$work/before" "$work/after" || fail "$case: second login changed user files"
+    fi
+    [[ $(cat "$HOME/status.log") == status ]] || fail "$case: migration called the bulk launcher helper"
+  fi
+  assert_markers 4
+  echo "$case: passed"
+}
+case_2085() {
+  local id=1796124612
+  if [[ ! -f $ORACLE_SOURCE/migrations/$id.sh ]]; then
+    ! grep -qP "^$id\t" "$NIXARCHY_USER_MIGRATIONS/list" || fail "2085: unexpected $id list row"
+    [[ ! -e $NIXARCHY_USER_MIGRATIONS/scripts/$id.sh && ! -L $NIXARCHY_USER_MIGRATIONS/scripts/$id.sh ]] ||
+      fail "2085: unexpected $id script"
+  fi
+  [[ -f $ORACLE_SOURCE/migrations/1795277141.sh || -f $ORACLE_SOURCE/bin/omarchy-models-launchers ]] || return 0
+  (case_model_icons 1794839007 launcher)
+  (case_model_icons 1795277141 launcher)
+  if [[ -f $ORACLE_SOURCE/migrations/$id.sh ]]; then
+    [[ $(grep -cP "^$id\t" "$NIXARCHY_USER_MIGRATIONS/list") == 1 ]] || fail "2085: expected one $id row"
+    (case_model_icons "$id" selected)
+    (case_model_icons "$id" managed)
+  fi
+}
 case_quattro_agent_launchers() {
   local apps shipped agent
   case=quattro-agent-launchers
@@ -1183,6 +1307,10 @@ case_1794330979
 case_1794341736
 case_1792902457
 case_1847
+case_2085
+if [[ -f $oracle/migrations/1795602376.sh ]]; then
+  ! grep -q $'^1795602376\t' "$NIXARCHY_USER_MIGRATIONS/list" || fail 'quattro: Chromium-to-Chrome offer is in the runner'
+fi
 case_quattro_agent_launchers
 case_quattro_dock floating floating '{"bar":{"position":"bottom"},"dock":{"pinned":["folio"]},"version":2,"custom":true}' '.dock.position = "right" | .dock.visibility = "first-app"'
 case_quattro_dock tiled dwindle '{"bar":{"position":"top"},"dock":{"pinned":["folio"]}}' '.dock.visibility = "hidden"'

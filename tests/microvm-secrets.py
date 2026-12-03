@@ -34,7 +34,7 @@ def holds_files(pid, *paths):
                 for path in paths[1:]
             ):
                 return True
-        except FileNotFoundError:
+        except (FileNotFoundError, PermissionError):
             pass
     children = Path(f"/proc/{pid}/task/{pid}/children")
     return children.exists() and any(holds_files(child, *paths) for child in children.read_text().split())

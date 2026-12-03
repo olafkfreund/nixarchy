@@ -133,6 +133,10 @@
     edge = "only";
     skip = "HP OmniBook 3 (Snapdragon) speakers and microphones; aarch64 hardware, not targeted.";
   };
+  "hp-omnibook-ultra-14-audio" = {
+    edge = "only";
+    skip = "HP OmniBook Ultra 14 (Snapdragon) speakers; aarch64 hardware, not targeted.";
+  };
   "hype" = {
     nix = "nixarchy-apps.hype";
   };
@@ -720,6 +724,10 @@
   };
   "linux-omarchy-headers" = {
     skip = "As linux-omarchy.";
+  };
+  "linux-omarchy-nvidia-580xx" = {
+    edge = "only";
+    skip = "Prebuilt NVIDIA 580xx modules for linux-omarchy; nixarchy uses the NixOS kernel, and the driver is the user own hardware.nvidia choice.";
   };
   "linux-omarchy-nvidia-open" = {
     edge = "only";

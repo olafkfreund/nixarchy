@@ -50,7 +50,9 @@
 #
 # `allow`, `edge_allow` and `tag_allow` are space-separated strings of distinct
 # groups. `edge_allow` applies only to an edge pin; `tag_allow` applies only to
-# a non-edge pin. `edge = "only"` keeps a whole row only on edge, while
+# a non-edge pin. `pending_allow` permits a group without requiring it, for a
+# call one supported pin makes and an older one does not yet; move it to
+# `allow` or `edge_allow` once every pin makes it. `edge = "only"` keeps a whole row only on edge, while
 # `edge = "absent"` keeps it only off edge. Every field is checked before a row
 # is filtered; unknown fields and non-string values are errors. `adopted` names
 # the quattro commit that ships the file unchanged: on an edge pin where it
@@ -264,6 +266,11 @@
     class = "patch";
     edge = "only";
     reason = "Leaves Home Manager mimeapps and desktop lists alone, counts NixOS's /etc/xdg list as a choice, reads aliases from shared-mime-info, and does not copy the handler into ~/.local/share (#1760).";
+  };
+  "omarchy-crash-watch" = {
+    class = "vendor";
+    pending_allow = "systemctl-user";
+    reason = "Vendored unchanged. Quattro rc3 asks the user manager whether a terminal scope survived an OOM kill; it reads unit state and starts or stops nothing. Pending because edge's 885482a predates the call.";
   };
   "omarchy-cursor-set" = {
     class = "new";
@@ -517,6 +524,11 @@
     reason = "omarchy-agent-local, renamed in quattro ebd2974. Upstream's `use` installs Podman with pacman or omarchy-pkg-add, which do not exist here. Replaced by the same preflight, naming programs.nixarchy.services.agent-local when Podman, the unlimited memlock limit, or an NVIDIA CDI spec is missing (#1577, #1896).";
     allow = "systemctl-user";
   };
+  "omarchy-models-launchers" = {
+    edge = "only";
+    class = "patch";
+    reason = "Preserve user and theme icons when generating or pruning local model launchers (#2085).";
+  };
   "omarchy-network-speedtest" = {
     class = "patch";
     reason = "Its default client path, /usr/lib/omarchy/speedtest from Arch's omarchy-speedtest package, is the store path of pkgs/apps/omarchy-speedtest.nix. OMARCHY_SPEEDTEST_BINARY still overrides it (#1485).";
@@ -645,6 +657,39 @@
   "omarchy-remove-dev-env" = {
     class = "replace";
     reason = "Upstream uninstalls language toolchains through mise and pacman. nixarchy ships no mise, so this refuses and names Remove > Development (#1625).";
+  };
+  "omarchy-remove-gaming-battlenet" = {
+    class = "patch";
+    reason = "Refuses with NixOS guidance to preserve running Wine processes and the Battle.net prefix.";
+  };
+  "omarchy-remove-gaming-epic" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuses removal before stopping the launcher, dropping its package or deleting Wine prefixes and saves (#2083).";
+  };
+  "omarchy-remove-gaming-heroic" = {
+    class = "patch";
+    reason = "Queues the Heroic selection change and preserves the game library and launcher settings.";
+  };
+  "omarchy-remove-gaming-lutris" = {
+    class = "patch";
+    reason = "Queues the Lutris selection change and preserves Wine prefixes and umu state.";
+  };
+  "omarchy-remove-gaming-minecraft" = {
+    class = "patch";
+    reason = "Queues the Minecraft selection change and preserves worlds and mods.";
+  };
+  "omarchy-remove-gaming-moonlight" = {
+    class = "patch";
+    reason = "Queues the Moonlight selection change and preserves paired hosts and settings.";
+  };
+  "omarchy-remove-gaming-retroarch" = {
+    class = "patch";
+    reason = "Queues the RetroArch selection change and preserves saves and configuration.";
+  };
+  "omarchy-remove-gaming-steam" = {
+    class = "patch";
+    reason = "Queues the Steam selection change and preserves running sessions and game libraries.";
   };
   "omarchy-remove-gaming-xbox-controllers" = {
     class = "vendor";

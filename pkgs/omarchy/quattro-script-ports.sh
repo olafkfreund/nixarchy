@@ -4,6 +4,17 @@
 # other, because a skipped patch reads as a working script.
 # Why: pkgs/AGENTS.md#quattro-script-ports
 
+# Queue the same app selections as the Remove menu without touching game data.
+for game in heroic lutris minecraft moonlight retroarch steam; do
+  delegate "omarchy-remove-gaming-$game" "exec nixarchy-app-disable $game"
+done
+delegate omarchy-remove-gaming-battlenet 'echo "Manage Battle.net in your NixOS configuration." >&2
+exit 1'
+if [ -e "${src:?}/bin/omarchy-remove-gaming-epic" ]; then
+  delegate omarchy-remove-gaming-epic 'echo "Manage game software declaratively in your NixOS configuration." >&2
+exit 1'
+fi
+
 fp=$out/share/omarchy/bin/omarchy-setup-security-fingerprint
 if grep -qF 'if omarchy-pkg-missing "${packages[@]}"; then' "$fp"; then
   substituteInPlace "$fp" \

@@ -263,9 +263,16 @@ def derive(upstream_bin, shipped_bin, nix_bin):
 
 
 def allowance(row, edge):
-    return set((row.get("allow") or "").split()) | set(
-        (row.get("edge_allow" if edge else "tag_allow") or "").split()
+    return (
+        set((row.get("allow") or "").split())
+        | set((row.get("edge_allow" if edge else "tag_allow") or "").split())
+        | pending(row)
     )
+
+
+def pending(row):
+    # Allowed but not required: a call one supported pin makes and an older one does not yet (#2070).
+    return set((row.get("pending_allow") or "").split())
 
 
 def problems(ledger, derived, upstream, shipped, shipped_bin, matched, edge):
@@ -405,7 +412,7 @@ def problems(ledger, derived, upstream, shipped, shipped_bin, matched, edge):
                 "the reason why that path is carried here, or patch it out. "
                 "The class only says the file changed; this says what it does."
             )
-        for group in sorted(declared - actual):
+        for group in sorted(declared - actual - pending(ledger.get(name, {}))):
             found.append(
                 f"{name}: allows `{group}` and no longer matches it.\n"
                 "    Upstream cleaned it up, or a patch of ours removed the "
@@ -468,7 +475,13 @@ def main():
         ):
             if name in ledger:
                 die(f"{name}: two rows in the ledger; the later one would silently replace the earlier")
-            row = {}
+            # Parsed apart from the known-field list below, which edge also edits, so the two merge cleanly.
+            pending_field = re.compile(r'\s*pending_allow\s*=\s*"((?:\\.|[^"\\])*)"\s*;')
+            pending_matches = pending_field.findall(row_body)
+            if len(pending_matches) > 1:
+                die(f"{name}: duplicate field 'pending_allow'")
+            row = {"pending_allow": pending_matches[0]} if pending_matches else {}
+            row_body = pending_field.sub("", row_body)
             field = re.compile(r'\s*(\w+)\s*=\s*"((?:\\.|[^"\\])*)"\s*;')
             position = 0
             while position < len(row_body):
@@ -498,7 +511,7 @@ def main():
         ):
             die(f"{name}: upstreamFile must be a relative source path")
         groups = set()
-        for key in ("allow", "edge_allow", "tag_allow"):
+        for key in ("allow", "edge_allow", "tag_allow", "pending_allow"):
             current = set((row.get(key) or "").split())
             for group in current:
                 if group not in PATTERNS:

@@ -136,6 +136,25 @@
   symlinkJoin,
 }:
 let
+  modelIconInstall = writeText "2085-model-icons-install.sh" ''
+    root=$out/share/omarchy
+    helper=$root/bin/omarchy-models-launchers
+    if [[ -e $helper || -L $helper ]]; then
+      direct=$(grep -Fxc '    draw_icon "$vendor" "$ICONS/$icon.svg" || icon="omarchy-agent"' "$helper" || :)
+      fallback=$(grep -Fxc '    if draw_icon "$vendor" "$FALLBACK_ICONS/$icon.svg"; then' "$helper" || :)
+      case "$direct:$fallback" in
+        1:0) icon_patch=${./2085-model-icons-direct.patch} ;;
+        0:1) icon_patch=${./2085-model-icons-fallback.patch} ;;
+        *) echo "omarchy-models-launchers: unknown or ambiguous icon write sites" >&2; exit 1 ;;
+      esac
+      patch -d "$root" -p1 --forward --fuzz=0 < "$icon_patch"
+      install -m644 ${./user-migrations/legacy-model-icons.sha256} "$root/lib/legacy-model-icons.sha256"
+      substitute ${./model-icon-guards.sh} "$root/lib/model-icon-guards.sh" \
+        --replace-fail '@python@' '${python3}/bin/python3' \
+        --replace-fail '@lib@' "$root/lib"
+      substituteInPlace "$helper" --replace-fail '@omarchy@' "$root"
+    fi
+  '';
   isQuattro = import ./is-quattro.nix lib;
   isEdge = isQuattro version;
   # Quattro 5f40bae rewrote exit_session around a cover; 745271c, the rc1 tag, did not (#1985).
@@ -156,6 +175,22 @@ let
   hasQtengine = builtins.pathExists "${src}/config/qtengine";
   hasAccountDispatch = lib.hasInfix "_omarchy_transform_mise_init()" (
     builtins.readFile "${src}/default/bash/init"
+  );
+  # rc3 moved the account dispatchers to ~/.local/state; edge's 885482a still has ~/.local/share (#2070).
+  hasStateDispatch =
+    builtins.pathExists "${src}/bin/omarchy-agent-account-dispatch"
+    && lib.hasInfix "local/state/omarchy/agent-accounts" (
+      builtins.readFile "${src}/bin/omarchy-agent-account-dispatch"
+    );
+  # rc3's activate() resets raiseUntil first, which moves 903's context (#2070).
+  # Claude sign-in seeds a browser extension through a root installer (#2070).
+  hasChromiumClaude =
+    builtins.pathExists "${src}/bin/omarchy-agent-account-add"
+    && lib.hasInfix "interruptible omarchy-install-chromium-claude" (
+      builtins.readFile "${src}/bin/omarchy-agent-account-add"
+    );
+  hasRaiseReset = lib.hasInfix "A newer choice outranks the answer still owed" (
+    builtins.readFile "${src}/shell/plugins/notifications/Service.qml"
   );
   hasRescanQueue = lib.hasInfix "property bool rescanQueued: false" (
     builtins.readFile "${src}/shell/services/PluginRegistry.qml"
@@ -539,22 +574,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
                     runHook preInstall
 
-                    # Upstream resolves everything through $OMARCHY_PATH, so the tree is kept
-                    # intact under share/ rather than being split across the FHS-ish outputs.
-                    # See default/hypr/bootstrap.lua, which builds its Lua package.path from it.
-                    #
-                    # Copied wholesale minus dev-only directories, rather than as an allowlist
-                    # of the directories that look important. An allowlist silently drops what
-                    # upstream adds next -- and already did: the root icon.png/logo.txt that
-                    # omarchy-show-logo, omarchy-branding-about and omarchy-plymouth-set read,
-                    # one of which default/chromium/extensions/copy-url symlinks to.
+                    # Why: pkgs/AGENTS.md#keep-the-vendored-omarchy-tree-together
                     mkdir -p $out/share/omarchy
                     cp -r . $out/share/omarchy/
                     rm -rf $out/share/omarchy/{.git,.github,docs,manual,test,plans,agents}
                     ${lib.optionalString isEdge ". ${./quattro-boot-refuse.sh}"}
                     # Shared ownership guard for scripts that edit user files (#1304).
                     install -Dm644 ${./nixarchy-store-owned.sh} $out/share/omarchy/lib/nixarchy-store-owned.sh
-
+                    . ${modelIconInstall}
 
                     # Why: pkgs/AGENTS.md#osaka-jade-is-bundled-again-1698
                     theme_dir=$out/share/omarchy/themes/osaka-jade
@@ -1262,8 +1289,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
                     # Why: pkgs/AGENTS.md#typed-agents-go-through-a-nix-dispatch-directory
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
-                      if isEdge && hasAccountDispatch then
+                      if isEdge && hasAccountDispatch && hasStateDispatch then
                         ./1625-no-mise-edge.patch
+                      else if isEdge && hasAccountDispatch then
+                        ./1625-no-mise-edge-share.patch
                       else if isEdge then
                         ./1625-no-mise-edge-364.patch
                       else
@@ -2212,7 +2241,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # The companion shows notifications itself while it holds a lease (#133). CARRIED until
                     # omacom/omarchy takes it; --fuzz=0 so a bump that rewords the handler fails here.
                     # Sits on 902: same file. checks.session delegates one and watches.
-                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./903-notification-delegate.patch}
+                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${
+                      if hasRaiseReset then
+                        ./903-notification-delegate.patch
+                      else
+                        ./903-notification-delegate-pre-rc3.patch
+                    }
 
                     # Why: pkgs/AGENTS.md#notification-history-keeps-text-for-the-newest-rows-1663
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./904-notification-history-text.patch}
@@ -2430,6 +2464,15 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       --replace-fail '@coreutils@' "${coreutils}" \
       --replace-fail '@greeterLua@' "$out/share/omarchy/default/splash/greeter.lua"
     chmod 0755 "$out/libexec/nixarchy-greetd"
+    ${lib.optionalString hasChromiumClaude ''
+      # Its installer writes /usr/share as root, so a Claude sign-in would raise polkit (#2070).
+      # Last, and skipped when gone: edge's carry removes the same block earlier, with its comment.
+      bin=$out/share/omarchy/bin
+      if grep -qF 'interruptible omarchy-install-chromium-claude' "$bin/omarchy-agent-account-add"; then
+        substituteInPlace "$bin/omarchy-agent-account-add" \
+          --replace-fail 'interruptible omarchy-install-chromium-claude </dev/null >/dev/null 2>&1 || true' ':'
+      fi
+    ''}
   '';
 
   # Upstream ships `#!/bin/bash`, which does not exist on NixOS.

@@ -3,7 +3,7 @@
 @@ -1,16 +1,3 @@
 -_omarchy_prioritize_agent_accounts_path() {
 -  local rc=$?
--  local dir="$HOME/.local/share/omarchy/agent-accounts/bin"
+-  local dir="$HOME/.local/state/omarchy/agent-accounts/bin"
 -  if [[ $PATH != "$dir":* && $PATH != "$dir" ]]; then
 -    local p=":$PATH:"
 -    p="${p//":$dir:"/:}"
@@ -91,7 +91,7 @@
  for dir in "${dirs[@]}"; do
    [[ $dir == "$dispatchers" ]] || cli_path+="${cli_path:+:}$dir"
  done
--if ! agent_binary=$(PATH=$cli_path type -P "$provider"); then
+-if ! read -r agent_binary < <(type -aP "$provider" | grep -vF /omarchy/agent-accounts/bin/); then
 -  rm -f "$dispatchers/$provider"
 -  echo "$provider: command not found" >&2
 +real_path=$(PATH=$cli_path omarchy-agent-real-path)
@@ -159,18 +159,11 @@
  # A model that is set up but not running, as one opened from its launcher may
 --- a/bin/omarchy-agent-account-dispatch
 +++ b/bin/omarchy-agent-account-dispatch
-@@ -10,32 +10,5 @@
+@@ -10,26 +10,5 @@
  # claude command before Claude Code is. Installing or removing an agent through
  # Omarchy runs this; with no agents named, every one is brought in line.
  
--dir="$HOME/.local/share/omarchy/agent-accounts/bin"
--
--# The real CLI is whatever PATH finds past the dispatchers.
--cli_path=""
--IFS=: read -r -a dirs <<<"$PATH"
--for entry in "${dirs[@]}"; do
--  [[ $entry == "$dir" ]] || cli_path+="${cli_path:+:}$entry"
--done
+-dir="$HOME/.local/state/omarchy/agent-accounts/bin"
 -
 -agents=("$@")
 -(( ${#agents[@]} )) || agents=(claude codex grok)
@@ -181,7 +174,8 @@
 -  *) continue ;;
 -  esac
 -
--  if PATH=$cli_path type -P "$agent" >/dev/null; then
+-  # The real CLI is whatever PATH finds past the dispatchers, this home's or not.
+-  if type -aP "$agent" | grep -qvF /omarchy/agent-accounts/bin/; then
 -    # Renamed into place, so a command starting while this runs never finds
 -    # the dispatcher half written.
 -    mkdir -p "$dir"

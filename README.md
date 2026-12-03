@@ -21,7 +21,7 @@ the parts that assume Arch, rather than reimplementing it in Nix.
 Tracking an upstream release is a source bump, not a re-port.
 
 What that buys you: the Install menu writes to a Nix config instead of running
-pacman, **81 applications** are selectable that way, **every other package and
+pacman, **82 applications** are selectable that way, **every other package and
 NixOS option is one `Install ▸ Search` away**, plugins and themes still install
 from a git URL at runtime the way upstream intends, and every command that
 assumed `/usr` either points at what NixOS uses or says why it cannot.
@@ -135,7 +135,7 @@ The notification is clickable and runs the rebuild.
 
 ### Anything the menu does not offer
 
-The 81 apps in the selection are the ones Omarchy's own menu lists, and a few
+The 82 apps in the selection are the ones Omarchy's own menu lists, and a few
 it does not. Everything else in nixpkgs —
 and every NixOS option — is behind **`Install ▸ Search`**, or `nixarchy-search`
 from a terminal:
@@ -160,7 +160,7 @@ from a terminal:
 ```
 
 **About 137,000 rows on a default install: some 25,000 NixOS options, 112,000
-packages, and 75 of the 81 apps** (the six with no nixpkgs equivalent cannot be
+packages, and 76 of the 82 apps** (the six with no nixpkgs equivalent cannot be
 indexed). The exact count is each machine's own, because the index is built from
 that system's options and package set. Three kinds,
 one picker, because you should not have to know which kind you want before you
@@ -489,7 +489,7 @@ is on [the site](https://olafkfreund.github.io/nixarchy/).
 | **`nixarchy` command** | this port's own commands, and a way through to Omarchy's 684 |
 | **Remove menu** | deselects apps, never touches your own config |
 | **Update menu** | `nh os switch --update <flake>` |
-| 81 apps in the selection | 53 from nixpkgs, 7 as NixOS modules, 15 built here, 6 with no equivalent |
+| 82 apps in the selection | 54 from nixpkgs, 7 as NixOS modules, 15 built here, 6 with no equivalent |
 | Learn menu | NixOS wiki, `search.nixos.org` packages and options |
 | Shell functions | bash and zsh source the chain; fish derives it from the same files |
 | RetroArch | 13 libretro cores, resolved from the store rather than `/usr/lib` |
@@ -565,7 +565,7 @@ behind the split, and the measurements behind refusing a CPU-only model, are in
 
 Almost nothing here waits on a maintainer.
 
-**60 of the 81 apps never touch this repo.** Chrome, VSCode, Signal and the rest
+**61 of the 82 apps never touch this repo.** Chrome, VSCode, Signal and the rest
 are installed as `pkgs.<name>` from **your** nixpkgs, and the five
 module-backed ones (Steam, 1Password, Tailscale, Firefox, Xbox controllers)
 come from there too — the module is NixOS', not this repo's. Your own
@@ -658,7 +658,7 @@ Most of it is not our job, and should not be:
 
 | where the app comes from | who updates it |
 |---|---|
-| nixpkgs (60 of 81 apps) | **nobody** — your own `nix flake update` |
+| nixpkgs (61 of 82 apps) | **nobody** — your own `nix flake update` |
 | pinned in this repo (2) | a nightly bot, opening a PR |
 | `zen` | upstream's own flake |
 | `retroarch` | nixpkgs, via this flake's own pin — it is a rebuild with cores |
@@ -779,7 +779,6 @@ somebody who only uses nixarchy, and that is the gap those posts fill.
 
 | epic | what it is for | |
 | --- | --- | --- |
-| [#1941](https://github.com/olafkfreund/nixarchy/issues/1941) | **Self-running maintenance** — the daily loop of bumps, reviews and deploys still needs a person at every step. Missed schedules restart themselves, a bump that builds and launches merges itself, Claude fixes the ones that break, and p620 and razer follow a green edge with rollback | 7 filed |
 | [#2031](https://github.com/olafkfreund/nixarchy/issues/2031) | **Agent sandboxes** — test in isolated MicroVMs with read-only project shares, scoped credentials, agent tools, and an optional copy of the owner's development environment | 8 filed + plugin |
 
 ### What is deliberately not planned

@@ -182,6 +182,10 @@
     shimOrderLines = [
       "PATH DEFAULT=@{HOME}/.local/share/omarchy/agent-accounts/bin:@{HOME}/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/bin:@{HOME}/.local/bin"
     ];
+    # rc3 moved the dispatchers to ~/.local/state (#2070); edge's 885482a has the line above.
+    stateDispatchLines = [
+      "PATH DEFAULT=@{HOME}/.local/state/omarchy/agent-accounts/bin:@{HOME}/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/bin:@{HOME}/.local/bin"
+    ];
   };
   "tree/install/omarchy-base.packages" = {
     reason = "a package name in a list nothing installs";

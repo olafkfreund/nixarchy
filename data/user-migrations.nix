@@ -668,4 +668,55 @@
     run = "edited";
     reason = "sets unset dock visibility from the upstream workspace layout, preserving explicit visibility and either value of legacy autohide (#1985)";
   };
+  "1796121281" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "adds the titlebar icon line to Foot's installed launcher, then redraws the icon set; edited to leave a launcher that is a link alone (#2070)";
+  };
+  "1796123140" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "adds the titlebar icon line to Activity Monitor's installed launcher, then redraws the icon set; edited to leave a launcher that is a link alone (#2070)";
+  };
+  "1796124612" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "replaces known local-model fallback tiles when the selected set has drawn a replacement and adds titlebar icons to unchanged generated launchers (#2085)";
+  };
+  "1796127612" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "edits /etc/security/pam_env.conf and runs omarchy-agent-account-dispatch; pam_env is generated here and the dispatchers live in the package (#1625)";
+  };
+  "1796128215" = {
+    edge = "only";
+    decision = "ported";
+    run = "edited";
+    reason = "when agy is already installed, fills in altScreenMode in ~/.gemini/antigravity-cli/settings.json without overwriting a choice; edited to skip a settings file Home Manager links through the store (store_owned), where the installer's temp file cannot be made (#2070)";
+  };
+  "1796159873" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "adds the apple GPU to btop's shown_gpus for Apple Silicon; aarch64 hardware, not targeted";
+  };
+  "1796163594" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "seeds ~/.config/cliamp/config.toml with welcome_track, which nixpkgs' cliamp 2.4.0 does not read; port it when cliamp reads the key (#2070)";
+  };
+  "1796126326" = {
+    edge = "only";
+    decision = "ported";
+    run = "upstream";
+    reason = "redraws the icon set so newly added default and optional app icons appear (#2070)";
+  };
+  "1796213685" = {
+    edge = "only";
+    decision = "ported";
+    run = "upstream";
+    reason = "redraws the icon set so Cursor's launcher shows Grok Build's mark (#2070)";
+  };
 }

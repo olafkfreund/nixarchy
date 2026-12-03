@@ -1,17 +1,7 @@
 {
   description = "Nixarchy - Omarchy, vendored for NixOS";
 
-  # Why: docs/internals/flake.md#for-the-person-who-has-never-seen-this-repository-
-  nixConfig = {
-    extra-substituters = [
-      "https://nixarchy.cachix.org"
-      "https://hyprland.cachix.org"
-    ];
-    extra-trusted-public-keys = [
-      "nixarchy.cachix.org-1:05JOuIlsQOWY2/5DQMq7JEA1hwlhgvmMWowMfka8mMM="
-      "hyprland.cachix.org-1:a7pgxzMz7+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
-    ];
-  };
+  # No nixConfig: the daemon drops its keys for untrusted users, so it only warned (#2090).
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -3039,6 +3029,7 @@
             in
             import ./tests/microvm-template.nix {
               pkgs = pkgsFor.${system};
+              fixturePkgs = nixpkgs-stable.legacyPackages.${system};
               inherit lib;
               reference = inputs.self.nixosConfigurations.reference;
               serialDisabledHasUnit = hasSerialDeviceUnit "x86_64-linux" false;

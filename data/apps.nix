@@ -261,6 +261,15 @@
     attr = "heroic";
     arch = "heroic-games-launcher-bin";
   };
+  epic = {
+    edge = "only";
+    menuId = "install.gaming.epic";
+    label = "Epic Games";
+    category = "Gaming";
+    attr = "epic-games-launcher";
+    unfree = true;
+    arch = "epic-games-launcher-bin";
+  };
   retroarch = {
     menuId = "install.gaming.retroarch";
     label = "RetroArch";

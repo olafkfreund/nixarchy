@@ -14,6 +14,7 @@ reviewers:
   - "claude — review the integrated diff and packaged regression"
 files:
   - pkgs/omarchy/2096-launcher-aliases.sh
+  - pkgs/omarchy/2096-app-library-aliases.patch
   - pkgs/omarchy/2113-webapp-remove.patch
   - pkgs/omarchy/default.nix
   - pkgs/omarchy/nix-bin/omarchy-refresh-applications
@@ -39,28 +40,38 @@ on RC3 `68a637db` and Quattro `c82aef5e`.
    lookup and removal. Identify stock entries from the shipped applications
    directory and the existing web-app Exec forms. Accept exact raw basenames
    or canonical IDs. Create a complete `Hidden=true` desktop override with
-   an ownership marker through exclusive creation in the user applications
-   directory. Do not overwrite a regular file or symlink at that ID. Accept
+   an ownership marker and no web-app Exec through exclusive creation in
+   the user applications directory. Do not overwrite a regular file or symlink at that ID. Accept
    a repeat only for the exact override written by this command. Remove a
    regular legacy alias only when its bytes match the bundled launcher and
    the canonical override succeeded. Preserve edited copies and links.
    Update `omarchy-refresh-applications` to skip reseeding an alias when the
    canonical entry is the exact override. Leave #2096's ordinary alias
-   visibility rule alone.
+   visibility rule alone. Normalize XDG data-home precedence in the
+   launcher scanner and Quick Launcher resolver, including fallback for
+   a relative data-home value. The installed Remove Preinstalls command
+   is a Nixarchy replacement and has its own existing local-only loop.
 
    Patch the shipped single and bulk commands through their package build
    in `pkgs/omarchy/default.nix`. Use the existing XDG data rules. Keep
-   nested regular local web apps reachable by their previous names, preserve
-   local-first lookup and add available canonical stock IDs to the picker.
-   When no eligible regular local launcher matches, delegate only known
-   bundled names to the shared function. A missing name refuses. On bulk
+   nested regular local web apps reachable by their previous names and
+   preserve local-first lookup for user-created entries. A regular alias
+   with the same bytes as stock takes the bundled route. List a bundled
+   entry only once, under its canonical ID, when its user override is
+   absent. A protected custom canonical entry is handled only as its
+   actual user-owned launcher, if removable. Add a read-only predicate
+   used by the menu's `when` so the picker is available for a stock-only
+   account. A missing direct name reports absence and succeeds, which
+   preserves the existing Xbox Cloud Gaming cleanup caller. Unrelated
+   desktop files are preserved. On bulk
    without an explicit directory, apply the bundled removal as well as
    the existing regular local cleanup. An explicit directory scans only
    that directory. Keep local icon behavior for actual local web apps.
    Bundled removal changes desktop entries only. Refresh the desktop
    index through the existing update-desktop-database path. The Quick
    Launcher already passes the actual desktop basename to the shipped
-   single command, so keep that dispatch and update its stale comment.
+   single command, so keep its dispatch. Update the explanation above
+   its substitution in `pkgs/omarchy/default.nix`.
    Deps: both pinned upstream command bodies compared.
    Traps: never identify an app by display name alone; never dereference
    an existing link to authorize deletion; do not modify NixOS options.
@@ -74,8 +85,11 @@ on RC3 `68a637db` and Quattro `c82aef5e`.
    native app, an edited alias, and a Home Manager symlink at the canonical
    or raw ID. Check the isolation of a redirected XDG data home, a repeated
    removal, an explicitly supplied bulk directory, no-argument bulk, and
-   refresh after removal. Reuse the existing desktop scanner outputs to
-   verify precedence, then run the packaged fixture on RC3 and Quattro.
+   refresh after removal. Assert that a stock-only account sees the Web
+   App menu predicate, a single removal's marker survives bulk and repeat
+   operations, and an absent direct name remains a successful no-op.
+   Reuse the scanner's hidden and stock-alias records for visibility,
+   then run the packaged fixture on RC3 and Quattro.
    Deps: test cases may be written from the spec before Step 1.
    Traps: test links with identical contents and distinguish command
    success from absence in the scanner.
@@ -83,7 +97,8 @@ on RC3 `68a637db` and Quattro `c82aef5e`.
 3. Document Remove > Web App and direct removal in the configuration
    manual and the packaged apps skill. Explain that bundled web-app
    removal applies to the current user and persists across generation
-   changes. The curated package selection still handles software.
+   changes. Mention the effect on associated URL handling and the dock.
+   The curated package selection still handles software.
    Check links, grep the installed help, and use the exact fixtures from
    Step 2 for the commands documented.
    Deps: 1 and 2.
@@ -104,3 +119,16 @@ Record red and green output with the PR.
 ## Deviations
 
 None yet.
+
+## Review triage
+
+- agy plan: `timed_out`.
+- Claude confirmed the exact scripts, ID mapping, Quick Launcher dispatch
+  and refresh regression. It found root omissions in the stock-only menu
+  condition and redirected XDG precedence. Both paths are in Step 1.
+- A marker without a web-app Exec stays outside the local scans. The alias
+  takes the bundled route and the picker reports each removable entry once.
+- The shipped Remove Preinstalls command is the local-only replacement.
+  The plan preserves successful absence for a direct cleanup name.
+- The manual will explain the dock and URL association effects. Quickshell
+  visibility remains covered through the shipped scanner contract.

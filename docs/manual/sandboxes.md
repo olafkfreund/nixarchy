@@ -375,6 +375,24 @@ failure before dispatch from an `unknown` outcome. If the record is
 incomplete or the outcome is unknown, inspect the guest before repeating
 the request.
 
+### Connect a coding agent over MCP
+
+On a Nixarchy host with `programs.nixarchy.mcp` enabled, Home Manager
+registers the `nixarchy-vm` server for Claude Code, Codex, and OpenCode. It
+also registers Pi when the installed version supports MCP. Reopen the
+client after activation so it reads the registration.
+
+Each registered client gets its own persistent identity under
+`$XDG_STATE_HOME/nixarchy/vm-mcp/owners`. The client labels its disposable
+VMs on creation, and the host checks that identity before the client can
+stop or remove a VM. Direct operator commands retain their usual behavior.
+Shares, credentials and signing agents still require a per-VM grant.
+
+Clients with MCP Skills support can fetch the sandbox guide over the same
+connection. Other clients can read the installed `microvm-sandbox` skill
+from their normal skills directory. Use plain `nixarchy vm mcp` over stdio
+when you only need the guide.
+
 ### For scripts: `--json`
 
 `nixarchy vm list --json` includes `name`, `template`, `running`, `dir`,

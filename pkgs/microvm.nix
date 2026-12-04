@@ -45,12 +45,14 @@
   systemd,
   virtiofsd,
   self,
+  sandboxSkillDir ? ./omarchy/skills/microvm-sandbox,
   prebuilt ? { },
   # The same templates built the way NIXPKGS_ALLOW_UNFREE=1 builds them (#2088).
   prebuiltUnfree ? { },
   variantForTest ? null,
 }:
 let
+  mcpPython = python3.withPackages (ps: [ ps.pyyaml ]);
   templates = import ../data/microvm-templates.nix;
   refusedShares = import ../data/microvm-refused-shares.nix;
 
@@ -118,7 +120,40 @@ let
 
     try:
         with ExitStack() as stack:
-            if operation != "select":
+            if operation == "init-mcp-owner":
+                require(name in ("claude", "codex", "opencode", "pi"), "invalid client")
+                path = Path(root) / "nixarchy"
+                require(path.is_absolute() and ".." not in path.parts, "invalid state path")
+                missing = []
+                while not os.path.lexists(path):
+                    missing.append(path.name)
+                    path = path.parent
+                parent = private["state_directory"](stack, path)
+                for part in reversed(missing):
+                    try:
+                        os.mkdir(part, 0o700, dir_fd=parent)
+                        os.fsync(parent)
+                    except FileExistsError:
+                        pass
+                    parent = private["opened"](stack, part, private["DIRECTORY"], parent)
+                    private["check_directory"](parent)
+                area = private["directory"](stack, parent, "vm-mcp", create=True)
+                state = private["directory"](stack, area, "owners", create=True)
+                if not os.path.lexists(f"/proc/self/fd/{state}/{name}"):
+                    # An unnamed inode has no incomplete or stale public name, even on interruption.
+                    fd = private["opened"](stack, ".", os.O_TMPFILE | os.O_RDWR, state)
+                    os.fchmod(fd, 0o600)
+                    generation = secrets.token_hex(32).encode()
+                    require(os.write(fd, generation) == len(generation), "short owner write")
+                    os.fsync(fd)
+                    try:
+                        os.link(f"/proc/self/fd/{fd}", name, dst_dir_fd=state)
+                        os.fsync(state)
+                        os.fsync(area)
+                        os.fsync(parent)
+                    except FileExistsError:
+                        pass
+            elif operation != "select":
                 state = private["state_directory"](stack, root)
             if operation == "select":
                 worktree(stack, args[0])
@@ -130,6 +165,20 @@ let
                     fd = private["opened"](stack, name + suffix,
                         os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, locks)
                     private["regular"](os.fstat(fd))
+            elif operation in ("read-owner", "init-mcp-owner"):
+                private["check_directory"](state, private=True)
+                fd = private["opened"](stack, name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, state)
+                private["regular"](os.fstat(fd))
+                if operation == "init-mcp-owner":
+                    require(os.fstat(fd).st_size == 64, "invalid owner generation")
+                with os.fdopen(fd, "r", encoding="utf-8", newline="", closefd=False) as stream:
+                    owner = stream.read()
+                require(owner and not any(c in owner for c in "\0\r\n"), "invalid launcher owner")
+                private["still_named"](state, name, fd)
+                if operation == "init-mcp-owner":
+                    require(re.fullmatch("[0-9a-f]{64}", owner), "invalid owner generation")
+                else:
+                    print(json.dumps(owner))
             elif operation == "initialize":
                 os.umask(0o077)
                 directory = Path(root, name)
@@ -156,7 +205,13 @@ let
                 require(instance is None or re.fullmatch("[0-9a-f]{32}", instance), "invalid VM instance")
                 require(owner is None or (instance and owner and not any(c in owner for c in "\0\r\n")),
                         "invalid VM owner")
-                if operation == "verify-worktree":
+                if operation in ("snapshot", "authorize"):
+                    require(owner and owner == os.environ.get("NIXARCHY_VM_MCP_OWNER"), "VM owner mismatch")
+                    if operation == "authorize":
+                        require(args == [instance], "VM instance changed")
+                    else:
+                        print(instance)
+                elif operation == "verify-worktree":
                     selected = record("worktree")
                     if selected or args:
                         fd = worktree(stack, selected)
@@ -226,6 +281,7 @@ writeShellApplication {
         unset NIXARCHY_VM_LAUNCH_DIR snapshot_fd
         forward=(${python3}/bin/python3 -I ${agentForwarding})
         lanes=()
+        credential_refs=()
 
         list_templates() {
           if [ "''${1:-}" = --json ]; then
@@ -560,16 +616,23 @@ writeShellApplication {
             exit 1
           fi
 
-          pending=$(mktemp -d -- "$stateDir/.create.XXXXXXXXXX")
-          trap 'rm -rf -- "$pending"' EXIT
+          pending_root=$(mktemp -d -- "$stateDir/.create.XXXXXXXXXX")
+          trap 'rm -rf -- "$pending_root"' EXIT
+          pending="$pending_root/$name"
+          mkdir -m 700 "$pending"
+          local i
+          for ((i=0; i<''${#credential_refs[@]}; i+=3)); do
+            stateDir="$pending_root" secret_cmd import "$name" "''${credential_refs[@]:i:3}"
+          done
           mkdir "$pending/share" "$pending/policy"
           printf '%s\n' "$template" > "$pending/template"
           printf '%s\n' "$name" > "$pending/share/hostname"
           if [ "$count" -gt 0 ]; then
             printf '%s\n' "''${shares[@]}" > "$pending/work"
           fi
-          ${python3}/bin/python3 -I ${metadata} initialize "$stateDir" "''${pending##*/}" "$owner" "$selected"
+          ${python3}/bin/python3 -I ${metadata} initialize "$pending_root" "$name" "$owner" "$selected"
           mv -T -- "$pending" "$dir"
+          rm -rf -- "$pending_root"
           trap - EXIT
 
           echo "Created '$name' from the '$template' template."
@@ -1061,6 +1124,14 @@ writeShellApplication {
           echo "'$name' now uses the '$template' template; the next 'nixarchy vm run $name' rebuilds it."
         }
 
+        # Set only by --owned-action. Direct verbs keep their legacy behavior.
+        owned_action=false
+        authorize_action() {
+          if "$owned_action"; then
+            ${python3}/bin/python3 -I ${metadata} authorize "$stateDir" "$name" "$expected_instance"
+          fi
+        }
+
         stop_vm() {
           name="''${2?usage: nixarchy vm stop <name>}"
           validate_name "$name" "$1"
@@ -1071,6 +1142,7 @@ writeShellApplication {
             exit 1
           fi
           [[ ! -L $dir ]] || share_error "refusing redirected VM directory"
+          authorize_action
           cd -- "$dir"
           exec 6<.
           exec 7<"$stateDir/.locks/$name.launch"
@@ -1085,8 +1157,20 @@ writeShellApplication {
             generation=$(stat -Lc '%d:%i' /proc/self/fd/8)
           fi
           exec 7<&-
-          exec 5<&-
-          flock 6
+          if "$owned_action"; then
+            # A detach holding the directory gate may need lifecycle for its handoff.
+            # Wait outside lifecycle, then retake both in launch order before dispatch.
+            while ! flock -n 6; do
+              flock -u 5
+              flock 6
+              flock -u 6
+              flock 5
+            done
+            authorize_action
+          else
+            exec 5<&-
+            flock 6
+          fi
           [ "$generation" = "$(stat -c '%d:%i' .generation 2>/dev/null || true)" ] || share_error "VM launch changed during stop"
           [ -e current ] || share_error "no VM named '$name'."
           if "''${forward[@]}" stop; then exit 0; else rc=$?; fi
@@ -1096,6 +1180,7 @@ writeShellApplication {
 
         remove_if_stopped() {
           local reason
+          authorize_action || exit 1
           if reason=$(secret_state remove "$name" "$BASH"); then return 0; fi
           [[ $reason = busy ]] || exit 1
           return 1
@@ -1142,6 +1227,7 @@ writeShellApplication {
               run) operands='[--detach] [--ssh-agent] [--gpg-agent] <name>' ;;
               wait-ready) operands='<name> [--timeout s]' ;;
               exec) operands='<name> [--result-fd N] -- <program> [arg ...]' ;;
+              mcp) operands='[--owner-file PATH]' ;;
               console) operands='<name>' ;;
               set-template) operands='<name> <template> [--keep-volumes]' ;;
               stop|rm) operands='[--] <name>' ;;
@@ -1156,6 +1242,38 @@ writeShellApplication {
         esac
 
         case "''${1:-}" in
+          --init-mcp-owner)
+            [[ $# == 3 ]] || exit 1
+            exec ${python3}/bin/python3 -I ${metadata} init-mcp-owner "$2" "$3" ;;
+          --read-owner)
+            [[ $# == 2 && $2 == /* ]] || exit 1
+            exec ${python3}/bin/python3 -I ${metadata} read-owner "''${2%/*}" "''${2##*/}" ;;
+          --owned-snapshot)
+            [[ $# == 2 ]] || exit 1
+            validate_name "$2"
+            lifecycle_lock "$2"
+            exec ${python3}/bin/python3 -I ${metadata} snapshot "$stateDir" "$2" ;;
+          --owned-action)
+            [[ $# == 4 && $4 =~ ^[0-9a-f]{32}$ ]] || exit 1
+            owned_action=true
+            expected_instance=$4
+            if [[ $2 = stop ]]; then
+              stop_vm false "$3"
+            elif [[ $2 = rm ]]; then
+              rm_vm false "$3"
+            else
+              exit 1
+            fi ;;
+          --create-with-refs)
+            shift
+            while [[ ''${1:-} != -- ]]; do
+              [[ $# -ge 3 && ( $2 == --op || $2 == --agenix ) ]] || exit 1
+              credential_refs+=("$1" "$2" "$3")
+              shift 3
+            done
+            [[ ''${2:-} == create ]] || exit 1
+            shift 2
+            create_vm "$@" ;;
           _forward-runner)
             need_vm unlocked "internal forwarding launch" "$2"
             [[ $3 =~ ^\.launch-[a-zA-Z0-9_-]+$ && $4 =~ ^[0-9]+$ ]] || exit 1
@@ -1177,6 +1295,16 @@ writeShellApplication {
           run) shift; run_cmd "$@" ;;
           wait-ready|exec)
             exec ${python3}/bin/python3 -IB ${./microvm-commands.py} host ${./microvm-secrets.py} "$stateDir" "$@" ;;
+          mcp)
+            shift
+            if [ "$#" = 0 ]; then
+              exec ${mcpPython}/bin/python3 -IB ${./microvm_mcp.py} --guide-root ${lib.escapeShellArg "${sandboxSkillDir}"}
+            fi
+            if [[ $# = 2 && $1 = --owner-file && $2 = /* ]]; then
+              exec ${mcpPython}/bin/python3 -IB ${./microvm_mcp.py} --guide-root ${lib.escapeShellArg "${sandboxSkillDir}"} --cli "$(readlink -f -- "$0")" "$@"
+            fi
+            echo 'usage: nixarchy vm mcp [--owner-file PATH]' >&2
+            exit 1 ;;
           console) shift; dispatch_name console_vm 1 "$@" ;;
           set-template) shift; dispatch_name set_template 2 "$@" ;;
           stop) shift; dispatch_name stop_vm 1 "$@" ;;
@@ -1197,6 +1325,8 @@ writeShellApplication {
                                       Wait for the current guest to accept commands (default 30s)
       nixarchy vm exec <name> [--result-fd N] -- <program> [arg ...]
                                       Run a literal command as dev and stream its result
+      nixarchy vm mcp [--owner-file PATH]
+                                      Serve the sandbox guide and optionally bind a client owner
       nixarchy vm console <name>      Attach to a detached VM -- Ctrl-] leaves it running
       nixarchy vm set-template <name> <template> [--keep-volumes]
                                       Switch a stopped VM's template; the next run rebuilds.

@@ -6,28 +6,23 @@
 # code nothing ran. This is that code, as a package, with a HOME it is safe to
 # ruin.
 #
-# The asymmetry these cases pin down: FOUR directories are cleaned, THREE are
-# linked. .codex is cleaned because earlier generations planted links there and
-# dropping it from the clean-up would strand them; it is not linked because
-# Codex reads ~/.agents/skills too and does not merge same-named skills, so
-# both listed every skill twice (#897).
 let
   testLib = import ./lib.nix { };
   relink = pkgs.callPackage ../pkgs/skills-relink.nix { };
 
-  # Real store paths, because the clean-up pattern is anchored at
-  # /nix/store. A fixture under $PWD cannot match `/nix/store/*/...`, so one
-  # built there would leave case 5 permanently red -- and "fixing" that by
-  # relaxing the pattern would weaken the real guard to match any path with
-  # those segments in it. Build the shape instead.
+  # Store-shaped targets exercise the old broad cleanup rule on upgrade.
   skillTree =
     name: dirs:
-    pkgs.runCommand name { } (
-      "mkdir -p " + builtins.concatStringsSep " " (map (d: "\"$out/${d}\"") dirs)
-    );
+    pkgs.runCommand name { } ''
+      for dir in ${builtins.concatStringsSep " " dirs}; do
+        mkdir -p "$out/$dir"
+        echo "$dir" > "$out/$dir/SKILL.md"
+      done
+    '';
   ownTree = skillTree "own-skills" [
     "agents/skills/nixos"
     "agents/skills/devenv"
+    "agents/skills/microvm-sandbox"
   ];
   inputTree = skillTree "input-skills" [
     "share/nix-skills/nix-language"
@@ -40,6 +35,7 @@ let
 in
 pkgs.runCommand "nixarchy-skills-relink" { nativeBuildInputs = [ pkgs.coreutils ]; } ''
   export HOME=$PWD/home
+  export XDG_STATE_HOME="$PWD/state"
   mkdir -p "$HOME"
   fails=0
   ${testLib.okBad}
@@ -61,7 +57,7 @@ pkgs.runCommand "nixarchy-skills-relink" { nativeBuildInputs = [ pkgs.coreutils 
     bad "own skills reached $linked of 3 directories: $got"
   fi
 
-  # ---- 2. .codex is cleaned, never linked (#897) -------------------------
+  # ---- 2. .codex is never populated (#897) -------------------------
   if [ ! -e "$HOME/.codex/skills/nixos" ]; then
     ok ".codex is not linked, so Codex does not list every skill twice"
   else
@@ -107,8 +103,6 @@ pkgs.runCommand "nixarchy-skills-relink" { nativeBuildInputs = [ pkgs.coreutils 
   fi
 
   # ---- 5. turning the option off removes the input's links ---------------
-  # The clean-up pattern for share/nix-skills is the only thing that makes an
-  # off switch actually turn it off.
   rm -rf "$HOME/.agents/skills/devenv-project"
   run --own "$own" --guarded "$guarded" >/dev/null 2>&1
   run --own "$own" >/dev/null 2>&1
@@ -159,6 +153,58 @@ pkgs.runCommand "nixarchy-skills-relink" { nativeBuildInputs = [ pkgs.coreutils 
     ok "our skills reach Gemini, Hermes and a Hermes profile"
   else
     bad "own skills reached $linked of 3 Gemini/Hermes directories"
+  fi
+
+  # An upgrade starts with links planted before ownership records existed.
+  export HOME="$PWD/upgrade" XDG_STATE_HOME="$PWD/upgrade-state"
+  native="$HOME/.agents/skills"
+  legacy="$HOME/.codex/skills"
+  claude="$HOME/.claude/skills"
+  mkdir -p "$native" "$legacy" "$claude" "$PWD/copy"
+  cp -r "$own/microvm-sandbox" "$PWD/copy/"
+  ln -s "$PWD/copy/microvm-sandbox" "$claude/microvm-sandbox"
+  ln -s "$own/nixos" "$native/nixos"
+  ln -s "$guarded/devenv-project" "$native/renamed"
+  ln -s "$own/removed" "$native/devenv"
+  ln -s "$own/removed" "$legacy/removed"
+  ln -s "$own/nixos" "$legacy/nixos"
+  echo mine > "$native/nix-language"
+  for generation in 1 2; do
+    run --own "$own" --guarded "$guarded"
+    if [[ $(readlink "$native/microvm-sandbox") == "$own/microvm-sandbox" &&
+          ! -e "$legacy/microvm-sandbox" && ! -L "$legacy/microvm-sandbox" &&
+          $(readlink "$claude/microvm-sandbox") == "$PWD/copy/microvm-sandbox" &&
+          $(readlink "$native/nixos") == "$own/nixos" &&
+          $(readlink "$native/renamed") == "$guarded/devenv-project" &&
+          $(readlink "$native/devenv") == "$own/removed" &&
+          $(readlink "$legacy/removed") == "$own/removed" &&
+          $(readlink "$legacy/nixos") == "$own/nixos" &&
+          $(cat "$native/nix-language") == mine ]]; then
+      ok "upgrade $generation preserves unrecorded links and uses the native Codex directory"
+    else
+      bad "upgrade $generation changed user skills"
+    fi
+  done
+
+  # A previous installer knew this one legacy destination and target.
+  state="$XDG_STATE_HOME/nixarchy/skills-relink"
+  [[ $(stat -c %a "$state") == 700 && $(stat -c %a "$state/links") == 600 ]] ||
+    bad "ownership records must be private"
+  mkdir -p "$state"
+  ln -s "$own/removed" "$legacy/proven"
+  printf '%s\0%s\0' "$legacy/proven" "$own/removed" >> "$state/links"
+  # Replace a recorded link with a different store link before the next run.
+  ln -sfnT "$own/nixos" "$claude/devenv"
+  mkdir -p "$PWD/new/microvm-sandbox" "$PWD/new/nixos"
+  run --own "$PWD/new"
+  if [[ ! -L "$legacy/proven" && $(readlink "$legacy/removed") == "$own/removed" &&
+        $(readlink "$claude/devenv") == "$own/nixos" &&
+        $(readlink "$native/nixos") == "$own/nixos" &&
+        $(readlink "$native/microvm-sandbox") == "$PWD/new/microvm-sandbox" &&
+        $(readlink "$claude/microvm-sandbox") == "$PWD/copy/microvm-sandbox" ]]; then
+    ok "new generation replaces and retires only exact recorded links"
+  else
+    bad "ownership was lost, inferred, or applied to a different destination or target"
   fi
 
   [ "$fails" -eq 0 ] || exit 1

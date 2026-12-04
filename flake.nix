@@ -926,7 +926,7 @@
           system,
           modules ? [ ],
         }:
-        nixpkgs.lib.nixosSystem {
+        inputs.nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = { inherit inputs; };
           modules = [
@@ -1496,7 +1496,10 @@
 
           gliff = pkgsFor.${system}.gliff;
 
-          nixarchy-vm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit self; };
+          nixarchy-vm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix {
+            inherit self;
+            sandboxSkillDir = "${pkgsFor.${system}.omarchy}/share/omarchy/default/agents/skills/microvm-sandbox";
+          };
 
           # Every pinned box image in one entry, so the main-only cache publisher
           # serves them all to cold box checks (#788, #800): its closure is each
@@ -1817,6 +1820,7 @@
 
         mkUserIso = mkUserIsoWith inputs;
         mkMicrovm = mkMicrovmWith inputs;
+        mkDevTwin = import ./modules/microvm/dev-twin.nix;
         refusedShare = import ./lib/microvm-refused-shares.nix;
       };
 
@@ -1827,6 +1831,10 @@
         let
           inputs = checkInputs;
           images = boxImages.${system};
+          twinFixture = import ./tests/microvm-dev-twin.nix {
+            inherit inputs stableInputs mkMicrovmSystem;
+            pkgs = pkgsFor.${system};
+          };
           # Checks whose file takes { inputs, pkgs } and whose name is the
           # file's. test-registration is handed this list (#1048), so a name
           # here counts as registered; one that needs other arguments stays
@@ -2979,6 +2987,13 @@
             reference = inputs.self.nixosConfigurations.reference;
           };
 
+          microvm-dev-twin = twinFixture.check;
+          # Exercise both Home Manager launch modes in the nightly TCG test.
+          microvm-dev-twin-boot = import ./tests/microvm-dev-twin-boot.nix {
+            inherit inputs twinFixture;
+            pkgs = pkgsFor.${system};
+          };
+
           microvm-work-slots = import ./tests/microvm-work-slots.nix {
             inherit inputs;
             pkgs = pkgsFor.${system};
@@ -2999,6 +3014,12 @@
                 template = (import ./data/microvm-templates.nix).persistent.module;
                 modules = [ ./modules/microvm/work-slots.nix ];
               }).config;
+          };
+
+          microvm-mcp = import ./tests/microvm-mcp.nix {
+            pkgs = pkgsFor.${system};
+            sandboxSkillDir = "${pkgsFor.${system}.omarchy}/share/omarchy/default/agents/skills/microvm-sandbox";
+            inherit (inputs) self;
           };
 
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix

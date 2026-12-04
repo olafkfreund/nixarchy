@@ -4288,6 +4288,7 @@ in
               # the real command. See pkgs/microvm.nix for what it does and why.
               (pkgs.callPackage ../pkgs/microvm.nix {
                 inherit (inputs) self;
+                sandboxSkillDir = "${cfg.tree}/default/agents/skills/microvm-sandbox";
                 # The flake's own outputs: the runners `nix build github:...#microvm-<t>` resolves to (#2088).
                 prebuilt = lib.genAttrs cfg.vm.prebuild (
                   t: inputs.self.packages.${pkgs.stdenv.hostPlatform.system}."microvm-${t}"

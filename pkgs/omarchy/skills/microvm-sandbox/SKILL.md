@@ -10,7 +10,7 @@ and its consent flow before starting a desktop VM.
 
 ## Choose a template and run it
 
-- `nixarchy vm templates` shows the templates on this installation. Use
+- `nixarchy vm templates` shows built-in templates and registered host profiles. Use
   `nixarchy vm templates --json` and `nixarchy vm list --json` for automation.
   Check the installed capabilities with `nixarchy vm <subcommand> --help`.
 - `nixarchy vm mcp` serves this guide over local stdio. A host-configured
@@ -21,6 +21,11 @@ and its consent flow before starting a desktop VM.
 - `nixarchy vm create "$vm"` selects the default `shell` template. Put
   `--template` after the name to select another template, for example
   `nixarchy vm create "$vm" --template python`.
+- Select an owner-registered dev twin the same way, for example
+  `nixarchy vm create "$vm" --template portable` when `portable` is listed.
+  It activates the owner's reviewed Home Manager modules in the guest's
+  `/home/dev`. Shares, credentials and agent forwarding each need their own
+  grant. For profile setup, see the [Sandboxes manual](https://olafkfreund.github.io/nixarchy/manual/sandboxes#reuse-a-development-environment).
 - `nixarchy vm run "$vm"` attaches to the guest console. For a background
   VM, put `--detach` before the name with `nixarchy vm run --detach "$vm"`.
 - When the operator requests signing, use `nixarchy vm run --ssh-agent --gpg-agent "$vm"`
@@ -30,7 +35,7 @@ and its consent flow before starting a desktop VM.
   from the per-VM `forwarding` array in `nixarchy vm list --json`.
   Attach later with `nixarchy vm console "$vm"` and use Ctrl-] to detach.
 - `nixarchy vm set-template "$vm" python` switches a stopped VM. The next
-  run rebuilds it. If volumes exist, the switch is refused by default.
+  run uses the new selection. If volumes exist, the switch is refused by default.
   Use `nixarchy vm set-template "$vm" python --keep-volumes` only when you
   intend to reuse the volumes and have checked their compatibility.
 

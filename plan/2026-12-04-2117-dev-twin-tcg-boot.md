@@ -31,7 +31,7 @@ dependencies: []
 3. Use an isolated test copy to restrict the guest sshd to loopback, leaving QEMU's host forwarding active. In that copy only, wait for the first guest network report and shorten the remaining SSH wait. Require a guest port 22 listener bound to loopback, a host port 2222 listener, a forwarded banner timeout and the original assertion. Capture the failing output in the PR. Run the full boot check without the deliberate fault. If the replay localizes a reproducible fault in DHCP, forwarding or guest execution, record that evidence and the corrective choice in a plan amendment before modifying the relevant behavior.
    Deps: 1, 2
    Traps: A diagnostics-only result cannot close the failure report. Keep the real SSH checks and the included control in the checked-in test.
-4. In `tests/microvm-dev-twin-boot.nix`, scope the SSH key, daemon diagnostics and port forward to the declared guest. In `mkRunner`, leave production networking as-is and enable lingering for `dev` in the disposable test profiles. After `systemd-run` starts the packaged runner, wait for that guest's `.generation` file to become nonempty before `nixarchy vm wait-ready`. Run the disposable guest probes through `nixarchy vm exec` with `bash -lc` and closed stdin. Use the pinned `findmnt --nocanonicalize` without `sudo` to query the read-only launch mount. Preserve the original four case assertions and deadlines. Require the genuine authenticated command channel, real `dev` shell, user manager, roots, included control and mount checks to pass for the full matrix. Run the final test on p620 once the production Edge verifier has released the runner host.
+4. In `tests/microvm-dev-twin-boot.nix`, scope the SSH key, daemon diagnostics and port forward to the declared guest. In `mkRunner`, leave production networking as-is and enable lingering for `dev` in the disposable test profiles. After `systemd-run` starts the packaged runner, allow up to 120 seconds for that guest's `.generation` file to become nonempty. Give authenticated `nixarchy vm wait-ready` the remaining time from the existing 1,200-second readiness budget. Run the disposable guest probes through `nixarchy vm exec` with `bash -lc` and stdin from `/dev/null`. Use the pinned `findmnt --nocanonicalize` without `sudo` to query the read-only launch mount. Require the genuine authenticated command channel, real `dev` shell, user manager, roots, included control and mount checks to pass for all four cases on razer and on p620. For the p620 run, check the AGENTS.md §6 VM tier immediately before launch. Allow at most two VM jobs, require no p620 system build or busy self-hosted runner, and treat an unknown state as busy.
    Deps: 2, 3
    Traps: The L2 command service does not elevate privileges or create a PAM login. Preserve its `dev` identity, use the guest mount table directly, and leave the user-unit assertions in place. The outer backdoor is not guest stdin. A missing generation is a pre-launch error, so use a bounded `test -s` wait without reading the file or ignoring stopped/unsupported errors.
 
@@ -59,7 +59,7 @@ None yet.
 - 3: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot --no-link` with forced loopback-only sshd in an isolated copy → QEMU listened on 2222, the guest reported `127.0.0.1:22`, and the original SSH banner timeout remained the failing assertion.
 - 4: Instrumented unmodified network fixture on razer → the included guest reported only `127.0.0.1/8` at guest uptime 253 seconds, then acquired `10.0.2.15/24` at 972 seconds and reached SSH at 986 seconds from launch.
 - 4: Static-address comparison on razer → only loopback was reported through at least 590 seconds of guest uptime, despite a live sshd listener. Stopped the experiment after it missed the readiness criterion and returned the machine to the command-channel test.
-- 4 red: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot --no-link` in the unsynchronized command-channel scratch tree → `wait-ready` failed with `VM is stopped` and exit 125 before the supervised launch published its generation.
+- 4 red: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot --no-link` in the unsynchronized command-channel scratch tree → `wait-ready` failed with `VM is stopped` and exit 125 immediately after `systemd-run` returned, before the launch was available to the client.
 
 ## Review triage
 
@@ -80,3 +80,9 @@ None yet.
 - claude r2 F4 Preserve the routes delivered by the test's DHCP server => fixed (step 4 leaves production guest networking intact)
 - claude-diff r2: 1 finding
 - claude-diff r2 F1 Explain why the static address matched the host forward => fixed (the static experiment was dropped)
+- claude r3: 5 findings
+- claude r3 F1 Apply the complete p620 VM-tier check => fixed (step 4)
+- claude r3 F2 Require the full razer run before calling verification complete => fixed (step 4)
+- claude r3 F3 Bound and explain the generation publication wait => fixed (step 4 keeps a bounded launch wait within the original budget)
+- claude r3 F4 Stdin is `/dev/null` rather than a closed descriptor => fixed (step 4)
+- claude r3 F5 Keep the combined readiness deadline and use typed timeout => fixed (step 4)

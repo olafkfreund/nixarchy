@@ -221,6 +221,13 @@ For disposable VM credential imports, declare host provider grants under
 and per-account `opFields` for 1Password, or `agenixRoots` for caller-readable
 runtime files. See the sandbox skill for the per-VM import and guest shell.
 
+To reuse reviewed Home Manager modules in the guest's `/home/dev`, put the
+`lib.mkDevTwin` module in `machines.<name>.modules` for a permanent VM. For
+a disposable twin, pass the same module to `lib.mkMicrovm` and declare its
+runner under `programs.nixarchy.services.microvm.profiles.<name>`. The
+[Sandboxes manual](https://olafkfreund.github.io/nixarchy/manual/sandboxes#reuse-a-development-environment)
+shows compatible pins, explicit exclusions and both declarations.
+
 ### Finding the right name
 
 Guessing attribute names wastes rebuilds. Search first, in this order:

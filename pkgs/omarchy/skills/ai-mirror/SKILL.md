@@ -46,6 +46,10 @@ nixarchy vm create "$vm" --template nixarchy-desktop --share "$(pwd -P):/work" &
   nixarchy vm run --detach "$vm"                            # then wait ~45 s for the vsock port
 ```
 
+- After the operator chooses a disposable VM, use an owner-registered profile
+  only if the operator wants it and its runner includes the graphical desktop
+  and AI Mirror vsock service. Profile selection gives no access to projects,
+  credentials or signing agents by itself.
 - If the app needs an authorized credential, import it into this VM between `create` and `run` using the sandbox skill. Start the app from `nixarchy-secrets-shell` in the guest so the value stays out of desktop input and staging.
 - If the operator authorizes host-agent signing, add the requested agent flag to the detached run as described in the sandbox skill. Disconnecting AI Mirror leaves the signing lane active until VM stop.
 - Run the example from the worktree you want to share. The guest can write in `/work`, and those writes stay in the guest until shutdown. Omit `--share` when you only need the host’s Nix store.

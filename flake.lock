@@ -945,17 +945,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1796355061,
-        "narHash": "sha256-nAnIwAQDY7nfW0vjjLwBEDz5HVcw2GIUw2UK/l87xr4=",
+        "lastModified": 1796378857,
+        "narHash": "sha256-x+IrfWcIpEuluJuC4b7Q8OrYoIK0/Wz4YhtkKpTAhB8=",
         "owner": "olafkfreund",
         "repo": "nixarchy-microvm",
-        "rev": "8d2aaa1cb41494f8b99f404fe10cc5a09bf4a578",
+        "rev": "562b61f6017e7990cbd918ed51e97c96293af180",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-microvm",
-        "rev": "8d2aaa1cb41494f8b99f404fe10cc5a09bf4a578",
+        "rev": "562b61f6017e7990cbd918ed51e97c96293af180",
         "type": "github"
       }
     },

@@ -373,6 +373,19 @@ nixarchy-language-select da     # record Danish
 nixarchy-language-select null   # back to the default set of locales
 ```
 
+Set the fallback glyphs for Han text when an app omits CJK language information
+or uses a language such as English for the whole page.
+
+```nix
+programs.nixarchy.fonts.cjkDefault = "zh-cn";
+```
+
+Choose `"zh-cn"` for Simplified Chinese, `"zh-tw"` for Traditional Chinese
+(Taiwan), `"zh-hk"` for Traditional Chinese (Hong Kong), or `"ko"` for Korean.
+The default `"ja"` keeps the Japanese fallback. The setting applies to
+Nixarchy's default Fontconfig configuration. A custom
+`fonts.fontconfig.localConf` takes precedence.
+
 On your own flake, set the option directly, as above. It accepts the codes
 in Omarchy's own language list. On v4.0.4, which has no list, only `null` is
 accepted. It adds one locale through `i18n.extraLocales`, next to any you add

@@ -824,6 +824,12 @@ Read from the flake input rather than from cfg.package, because
 readFile on a derivation output is import-from-derivation and would
 make this module unevaluatable without building Omarchy first.
 
+`programs.nixarchy.fonts.cjkDefault` selects the fallback for Han glyphs
+when the application supplies no usable CJK language. Its default keeps
+upstream's Japanese forms. Other settings change the fallback family tags
+and include Noto CJK Serif so the selected serif face is available. The
+language-specific rules use separate Fontconfig string tags.
+
 <a id="default-environment-d-10-omarchy-fcitx-conf-plus-t"></a>
 
 ### default/environment.d/10-omarchy-fcitx.conf, plus the daemon that reads

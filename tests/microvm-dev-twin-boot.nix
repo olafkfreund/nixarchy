@@ -93,7 +93,6 @@ pkgs.testers.runNixOSTest {
       };
     };
 
-    virtualisation.writableStore = true;
     users.users.owner.isNormalUser = true;
     systemd.services.twin-sources = {
       requiredBy = [ "microvm@sandbox.service" ];
@@ -128,10 +127,12 @@ pkgs.testers.runNixOSTest {
       "d /srv/twin-state 0700 owner users -"
     ];
 
-    virtualisation.memorySize = 4096;
-    # All four of the runner's cores: the single TCG vCPU thread, qemu's
-    # I/O threads and the host's own userspace were sharing two.
-    virtualisation.cores = 4;
+    virtualisation = {
+      writableStore = true;
+      memorySize = 4096;
+      # The guest's TCG and I/O threads share these cores with the host's userspace.
+      cores = 4;
+    };
   };
 
   testScript = ''

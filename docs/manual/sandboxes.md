@@ -332,6 +332,12 @@ nixarchy vm stop shell-1          # ask it to shut down
 nixarchy vm rm shell-1            # delete it and its state
 ```
 
+`nixarchy vm stop-agents` requests a graceful stop for the current host
+user's running agent-owned disposable VMs. The host checks that each
+selected launch still matches before it sends the request. The command
+reports changed or failed targets by name and preserves the VM state and
+volumes. Check `nixarchy vm list` to see when each guest finishes stopping.
+
 A second `run` of a name that is already attached refuses rather than racing
 a second qemu over the same shared directory — you get "already running",
 not a wedged guest.

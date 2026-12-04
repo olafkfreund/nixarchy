@@ -685,10 +685,17 @@ done
 mkdir -p "$state/prebuilt/current/bin"
 printf '#!%s\nexit 0\n' "$(command -v bash)" > "$state/prebuilt/current/bin/microvm-run"
 chmod +x "$state/prebuilt/current/bin/microvm-run"
+echo unsupported > "$state/prebuilt/.generation"
+exec {old_launch}<"$state/prebuilt/.generation"
 if ! "$vm" run --prebuilt prebuilt; then
   echo 'FAIL: the prebuilt runner refused its own active unit' >&2
   fail=1
 fi
+if [[ /proc/self/fd/$old_launch -ef $state/prebuilt/.generation ]]; then
+  echo 'FAIL: legacy prebuilt relaunch reused its launch identity' >&2
+  fail=1
+fi
+exec {old_launch}<&-
 
 # A status probe can own the same lock briefly. Its holder waits until the
 # mutation reaches flock, so a loaded builder cannot make the old -n pass by
@@ -811,5 +818,96 @@ fi
 touch "$work/release-busy"
 wait "$busy_holder"
 unset -f flock
+
+# Record operator stops with private fixture state and synthetic unit status.
+(
+  export XDG_STATE_HOME="$work/batch" BATCH_LOG="$work/batch.log"
+  state="$XDG_STATE_HOME/nixarchy/microvm"
+  systemctl() { local unit=${!#}; [[ -e $XDG_STATE_HOME/nixarchy/microvm/${unit#nixarchy-vm-}/live ]] && echo active; }
+  export -f systemctl
+  test "$("$vm" stop-agents --help)" = 'usage: nixarchy vm stop-agents'
+  if "$vm" stop-agents injected-name; then exit 1; fi
+  runner_fds=()
+  for name in first absent ended failed handoff human idle recreated relabeled relaunched slow stopping survivor unit-only; do
+    args=(--owner ' agent one ')
+    case "$name" in human) args=() ;; survivor) args=(--owner 'agent two') ;; esac
+    "$vm" create "$name" "${args[@]}" >/dev/null
+    dir="$state/$name"
+    mkdir -p "$dir/current/bin"
+    [[ $name = idle ]] || touch "$dir/live"
+    if [[ $name != idle && $name != unit-only ]]; then
+      exec {runner_fd}>"$dir/.lock"
+      command flock "$runner_fd"
+      runner_fds+=("$runner_fd")
+    fi
+    [[ $name = absent ]] || echo unsupported > "$dir/.generation"
+    if [[ $name = stopping ]]; then echo stopped > "$dir/.generation"; fi
+    {
+      printf '#!%s\n' "$(command -v bash)"
+      cat <<'RECORD'
+set -eu
+if read -r; then exit 90; fi
+if [[ ${PWD##*/} = slow ]]; then exec sleep 60; fi
+echo "$NIXARCHY_VM_MCP_OWNER" >&2
+echo "${PWD##*/}" >> "$BATCH_LOG"
+if [[ ${PWD##*/} = first ]]; then
+  printf replacement > ../relabeled/owner
+  mv ../recreated ../.old
+  cp -a ../.old ../recreated
+  # Preserve the launch inode so only the independent instance guard can refuse.
+  ln -f ../.old/.generation ../recreated/.generation
+  ln -f ../.old/.lock ../recreated/.lock
+  printf '%032d' 1 > ../recreated/instance
+fi
+[[ ${PWD##*/} != failed ]]
+RECORD
+    } > "$dir/current/bin/microvm-shutdown"
+    chmod +x "$dir/current/bin/microvm-shutdown"
+  done
+  flock() {
+    # Interpose on the child's locks, after selection. The second handoff
+    # acquisition models an incoming launch while stop dropped lifecycle.
+    if [[ ${selected_fd:-} && ${name:-} = relaunched && $* = 7 ]]; then
+      echo replacement > .incoming && mv .incoming .generation
+    elif [[ ${selected_fd:-} && ${name:-} = handoff && $* = '-n 6' && ! -e .handoff ]]; then
+      touch .handoff
+      echo handoff > .incoming
+      return 1
+    elif [[ ${selected_fd:-} && ${name:-} = handoff && $* = 5 && -e .incoming ]]; then
+      mv .incoming .generation
+    elif [[ ${selected_fd:-} && ${name:-} = ended && $* = 7 ]]; then
+      rm -f live .lock
+    fi
+    command flock "$@"
+  }
+  timeout() {
+    if [[ ${6:-} = slow ]]; then
+      command timeout -k "$2" 1 "${@:4}"
+    else
+      command timeout "$@"
+    fi
+  }
+  export -f flock timeout
+  if NIXARCHY_VM_MCP_OWNER=unrelated "$vm" stop-agents <<< n > "$work/batch-result" 2> "$work/batch-errors"; then
+    echo 'FAIL: batch reported success for refused targets' >&2
+    exit 1
+  fi
+  diff -u <(printf '%s\n' failed first survivor) "$BATCH_LOG"
+  test "$(head -n 1 "$work/batch-errors")" = 'nixarchy-vm: failed to stop: absent stopping ended failed handoff recreated relabeled relaunched slow unit-only'
+  if grep -Eq 'agent (one|two)|[a-f0-9]{32}' "$work/batch-result" "$work/batch-errors"; then exit 1; fi
+  grep -Fq "'slow' stop timed out" "$work/batch-result"
+  grep -Fq "'stopping' is still running after an earlier stop request" "$work/batch-result"
+  for name in absent ended failed handoff recreated relaunched; do
+    grep -Fq "'$name'" "$work/batch-result"
+  done
+  for name in human idle recreated relabeled ended unit-only; do test "$(cat "$state/$name/.generation")" = unsupported; done
+  test ! -e "$state/absent/.generation"
+  test "$(cat "$state/relaunched/.generation")" = replacement
+  test "$(cat "$state/handoff/.generation")" = handoff
+  rm -f "$state"/*/live
+  for runner_fd in "${runner_fds[@]}"; do exec {runner_fd}>&-; done
+  "$vm" stop-agents
+)
+
 [ "$fail" -eq 0 ]
 echo 'VM name validation, literal templates, host shares and post-lock unit checks passed'

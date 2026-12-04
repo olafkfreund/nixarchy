@@ -1216,7 +1216,8 @@ pkgs.runCommand "nixarchy-microvm-template"
     }
     dtach() {
       case "$1" in
-        -N) shift 3; "$@" ;;
+        # Like the service manager, start the child without the stub shell's saved descriptors.
+        -N) shift 3; exec "$@" ;;
         -a) echo "$*" > "$T/dtach-attach.args" ;;
       esac
     }
@@ -1467,7 +1468,7 @@ pkgs.runCommand "nixarchy-microvm-template"
       dtach "$@" 9>&- > "$T/racer.log" 2>&1 &
       echo $! > "$T/racer.pid"
     }
-    dtach() { [ "$1" = -N ] && { shift 3; "$@"; }; }
+    dtach() { [ "$1" = -N ] && { shift 3; exec "$@"; }; }
     export -f systemd-run dtach
     $vm create racer > /dev/null
     rm -f "$T/building" "$T/release"

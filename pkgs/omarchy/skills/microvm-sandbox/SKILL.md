@@ -73,6 +73,10 @@ takes effect on the next launch. The workload can retain a copy.
 
 ## Run and clean up a task
 
+For a task, follow the named cleanup below. The host operator can use
+`nixarchy vm stop-agents` to request a graceful stop for all currently
+running agent-owned disposable guests on this account.
+
 Use a unique task name that starts with an ASCII letter and contains only
 ASCII letters, digits, hyphens, or underscores, up to 40 characters. In a
 Bash task script, register cleanup after `create` succeeds so a failed

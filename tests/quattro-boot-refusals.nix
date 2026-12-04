@@ -5,7 +5,7 @@
 }:
 pkgs.runCommand "quattro-boot-refusals"
   {
-    nativeBuildInputs = [ pkgs.jq ];
+    nativeBuildInputs = [ pkgs.jq pkgs.gawk ];
     upstream = "${omarchySrc}/bin";
     shipped = "${omarchy}/share/omarchy/bin";
     edgeTimestamp =
@@ -122,6 +122,24 @@ pkgs.runCommand "quattro-boot-refusals"
     echo 'fixture EFI image' | cmp - boot/esp
     [[ $(ls -A boot) == esp && $(ls -A store) == state ]]
     grep -Fxq 'phase=trial' store/state
+    if grep -qF 'OMARCHY_SYSTEM_BIN_DIR=' "$upstream/omarchy"; then
+      grep -Fq 'OMARCHY_SYSTEM_BIN_DIR-/run/current-system/sw/bin' "$shipped/omarchy" ||
+        die 'router lost its default system profile'
+      mkdir router-dev router-system
+      cp "$shipped/omarchy" router-dev/
+      ln -s "$shipped/omarchy-boot-partitions" router-system/
+      printf '%s\n' '#!${pkgs.runtimeShell}' '# omarchy:summary=Independent fixture helper' 'echo router-probe' \
+        > router-system/omarchy-router-probe
+      chmod +x router-system/omarchy-router-probe
+      unset OMARCHY_PACKAGED_BIN_DIR
+      export OMARCHY_SYSTEM_BIN_DIR=$PWD/router-system
+      ./router-dev/omarchy commands --all --json > routes
+      jq -e 'any(.commands[]; .binary == "omarchy-router-probe") and
+             all(.commands[]; .binary != "omarchy-boot-partitions")' routes ||
+        die 'router exposed a retired packaged helper or lost an independent helper'
+      [[ $(./router-dev/omarchy router probe) == router-probe ]] ||
+        die 'router lost secondary helper dispatch'
+    fi
     echo 'packaged boot refusals and native recovery routes passed'
     touch "$out"
   ''

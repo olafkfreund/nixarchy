@@ -619,6 +619,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-select \
                       --replace-fail 'omarchy-shell shell summon omarchy.menu' 'OMARCHY_SHELL_IPC_TIMEOUT="''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" omarchy-shell shell summon omarchy.menu'
 
+                    # Quattro also discovers helpers through the system profile.
+                    if grep -qF 'OMARCHY_SYSTEM_BIN_DIR=' "$out/share/omarchy/bin/omarchy"; then
+                      substituteInPlace "$out/share/omarchy/bin/omarchy" \
+                        --replace-fail 'OMARCHY_SYSTEM_BIN_DIR-/usr/bin' 'OMARCHY_SYSTEM_BIN_DIR-/run/current-system/sw/bin' \
+                        --replace-fail 'OMARCHY_PACKAGED_BIN_DIR:-/usr/share/omarchy/bin' "OMARCHY_PACKAGED_BIN_DIR:-$out/share/omarchy/bin"
+                    fi
+
                     # bin/ is a symlink farm, NOT wrapProgram'd. `bin/omarchy` discovers its
                     # subcommands by grepping the first 80 lines of each sibling for
                     # `# omarchy:summary=` metadata; a generated wrapper script has no such

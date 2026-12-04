@@ -127,6 +127,11 @@
     class = "new";
     reason = "Not in upstream, whose `omarchy --version` answers only which Omarchy. Prints the nixarchy revision and date, spliced in by pkgs/omarchy/default.nix from what the flake actually built.";
   };
+  "omarchy" = {
+    edge = "only";
+    class = "patch";
+    reason = "Quattro discovers independent helpers in the NixOS system profile and recognizes symlinks to the packaged command tree.";
+  };
   "omarchy-agent" = {
     class = "patch";
     reason = "Three edits: the launch carries the agent dispatch directory, because the menu's `bash -c` sources no rc; a missing agent also sends a notification, because a keypress has no terminal; and an `antigravity` case is added, which upstream's launcher has no arm for.";

@@ -51,6 +51,9 @@ Report a failed disposable readiness wait with the same bounded outer-unit
 and CPU diagnostics as the declared guest. The SSH listener and guest SSH
 reports remain limited to the declared fixture. Check that `XDG_RUNTIME_DIR`
 is a directory, since the guest command service always sets the variable.
+Before the existing real CLI stop, wait for logind's ACPI power-button
+subscription as `tests/microvm-commands-live.sh` already does. The earlier
+disposable readiness means that SSH no longer delays the stop call.
 
 ## Evidence
 
@@ -63,7 +66,8 @@ is a directory, since the guest command service always sets the variable.
 - 4: Instrumented unmodified network fixture on razer → the included guest reported only `127.0.0.1/8` at guest uptime 253 seconds, then acquired `10.0.2.15/24` at 972 seconds and reached SSH at 986 seconds from launch.
 - 4: Static-address comparison on razer → only loopback was reported through at least 590 seconds of guest uptime, despite a live sshd listener. Stopped the experiment after it missed the readiness criterion and returned the machine to the command-channel test.
 - 4 red: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot --no-link` in the unsynchronized command-channel scratch tree → `wait-ready` failed with `VM is stopped` and exit 125 immediately after `systemd-run` returned, before the launch was available to the client.
-- 4: Synchronized command-channel fixture on razer → the first disposable launch published its generation within one second and answered the authenticated readiness probe in 372.2 seconds. The complete matrix remains in progress.
+- 4: Synchronized command-channel fixture on razer → the first disposable launch published its generation within one second and answered the authenticated readiness probe in 372.2 seconds, then passed its Home Manager and isolation probes.
+- 4 red: Synchronized command-channel comparison before the logind wait → the included guest passed its probes and the CLI stop request returned, but the launch unit did not become inactive within 180 seconds.
 - 4: `nix fmt -- --ci`, pinned statix and deadnix and `nix eval --raw .#checks.x86_64-linux.microvm-dev-twin-boot.driver.drvPath` → passed on the corrected implementation.
 
 ## Review triage

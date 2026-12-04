@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2128
 intent: intent/2026-12-04-2128-greeter-session-readiness.md
 ---
@@ -8,7 +8,7 @@ intent: intent/2026-12-04-2128-greeter-session-readiness.md
 
 ## Design
 
-Keep each existing login and theme assertion. Wait for successful SDDM authentication and session startup after the journal cursor. Identify the active seat0 Wayland user session by its logind properties before requesting logout. Verify that exact session disappears, independently of manager-session entries, and the greeter returns. Bound each wait.
+Keep each existing login and theme assertion. Wait for successful SDDM authentication and session startup after the journal cursor, and require a responsive user compositor. Keep the existing whole-user logout and verify that the user sessions disappear, including the user manager. The next test case already starts a fresh greeter. Bound each wait.
 
 ## Alternatives rejected
 

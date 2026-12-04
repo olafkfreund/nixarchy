@@ -5,7 +5,10 @@
 }:
 pkgs.runCommand "quattro-boot-refusals"
   {
-    nativeBuildInputs = [ pkgs.jq pkgs.gawk ];
+    nativeBuildInputs = [
+      pkgs.jq
+      pkgs.gawk
+    ];
     upstream = "${omarchySrc}/bin";
     shipped = "${omarchy}/share/omarchy/bin";
     edgeTimestamp =

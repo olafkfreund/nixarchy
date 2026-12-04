@@ -1189,15 +1189,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
                 # The App Library's Remove, for an app that came from the store.
                     #
-                    # omarchy-remove-launcher-entry handles four cases that all work here --
-                    # web apps, TUI entries, a user's own .desktop, and flatpaks -- and a fifth
-                    # that cannot: an entry owned by a system package, which it removes by
-                    # asking `pacman -Qqo` who owns the file and running `pacman -Rns`. The
-                    # shim makes that query fail cleanly, so the branch is skipped and the user
-                    # got "Don't know how to uninstall firefox.desktop" from the App Library.
-                    #
-                    # Only the dead end is replaced. Every branch above it is left exactly as
-                    # upstream wrote it, because every one of them already does the right thing.
+                    # Quick Launcher passes the selected desktop basename to webapp-remove,
+                    # which can hide a bundled entry for this user. For native packages
+                    # that reach the upstream fallback, explain how to edit the selection.
                     substituteInPlace $out/share/omarchy/bin/omarchy-remove-launcher-entry \
                       --replace-fail 'echo "Don'"'"'t know how to uninstall $desktop_file_name" >&2' \
                       'echo "$desktop_file_name comes from a package, not from your home directory." >&2
@@ -2386,9 +2380,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     launcherTree=$out/share/omarchy
     patch -d "$launcherTree" -p1 --forward --fuzz=0 < ${./2096-app-library-aliases.patch}
-    substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" \
+    patch -d "$launcherTree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./2113-webapp-remove.patch}
+    removalCommands=("$launcherTree/bin/omarchy-webapp-remove"{,-all})
+    substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "''${removalCommands[@]}" \
       --replace-fail '@stock-applications@' "$launcherTree/applications"
     substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "$launcherTree/bin/omarchy-refresh-applications" \
+      "$launcherTree/bin/omarchy-remove-service-microsoft" \
+      "$launcherTree/bin/omarchy-webapp-install" "$launcherTree/bin/omarchy-remove-launcher-entry" "''${removalCommands[@]}" \
       --replace-fail '@launcher-aliases@' '${launcherAliases}'
 
     # Why: pkgs/AGENTS.md#the-greeter-follows-the-omarchy-theme-1927

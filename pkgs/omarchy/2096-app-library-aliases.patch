@@ -9,7 +9,20 @@
  #   dock-click<TAB><mode><TAB><id>
  #     its X-Omarchy-Dock-Click: how a dock click on the running app answers,
  #     with a new window (new) or one on this workspace if any (workspace)
-@@ -40,9 +42,8 @@
+@@ -31,18 +33,19 @@
+   done < <(find "$dir" -type f -name '*.desktop' -print0 2>/dev/null | sort -z)
+ }
+
+-collect_dir "$HOME/.local/share/applications"
++# shellcheck source=/dev/null
++source '@launcher-aliases@'
++collect_dir "$(desktop_data_home)/applications"
+
+ IFS=":" read -ra data_dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+ for data_dir in "${data_dirs[@]}"; do
+-  [[ -n $data_dir ]] && collect_dir "$data_dir/applications"
++  [[ $data_dir == /* ]] && collect_dir "$data_dir/applications"
+ done
 
  collect_dir "$HOME/.nix-profile/share/applications"
 
@@ -21,7 +34,7 @@
    BEGIN {
      n = split(desktop_names, parts, ":")
      for (i = 1; i <= n; i++) {
-@@ -100,4 +101,9 @@
+@@ -100,4 +103,7 @@
        if (dock_click != "") printf "dock-click\t%s\t%s\n", dock_click, id
      }
    }
@@ -29,8 +42,6 @@
 +' "${files[@]}" 3< <(printf '%s\n' "${ids[@]}") || exit $?
 +fi
 +
-+# shellcheck source=/dev/null
-+source '@launcher-aliases@'
 +emit_stock_aliases '@stock-applications@'
 --- a/shell/services/AppLibrary.qml
 +++ b/shell/services/AppLibrary.qml

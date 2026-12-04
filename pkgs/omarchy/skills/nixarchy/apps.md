@@ -29,10 +29,15 @@ A web app opens a site in its own browser window with its own launcher entry; a 
 
 ```bash
 omarchy webapp install "YouTube" https://youtube.com https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/youtube.png
-omarchy webapp remove YouTube
+omarchy webapp remove "YouTube"
 omarchy tui install "Disk Usage" "dust" float <icon-url-or-name>   # window style: float or tile
 omarchy tui remove "Disk Usage"
 ```
+
+For a bundled web app, **Remove > Web App**, **Remove App** in Quick Launcher,
+and `omarchy webapp remove "YouTube"` hide the launcher for the current
+account across rebuilds. The dock and associated URL handling also stop
+showing the web app. Browser data is preserved.
 
 Run either without arguments for an interactive prompt. To put one on a key, use the `{ webapp = ... }` or `{ tui = ... }` binding forms in [`hyprland.md`](hyprland.md).
 

@@ -1252,27 +1252,29 @@ writeShellApplication {
         # template's control socket is nixos.sock (asserted by
         # checks.microvm-template); a running VM without one is refused.
         force_quit() {
-          local limit end
+          local limit end left rc
           if [ ! -S nixos.sock ]; then
-            # A subshell: lock_held reuses fd 8, which holds stop's revocation pin.
-            if (lock_held "$PWD"); then
+            # vm_status runs in a subshell and leaves stop's fd 8 pin intact.
+            if [ "$(vm_status "$PWD")" = running ]; then
               echo "nixarchy-vm: '$name' has no QEMU control socket; stop it from its own runner." >&2
               return 1
             fi
             return 0
           fi
-          printf '%s\n' '{"execute":"qmp_capabilities"}' '{"execute":"quit"}' |
-            socat STDIO UNIX:nixos.sock,shut-none > /dev/null 2>&1 || true
           limit=$(positive_or "''${NIXARCHY_VM_STOP_TIMEOUT:-}" 60)
           [ "$limit" -le 10 ] || limit=10
           end=$((SECONDS + limit))
-          while socat -u /dev/null UNIX:nixos.sock 2> /dev/null; do
-            if [ "$SECONDS" -ge "$end" ]; then
-              echo "nixarchy-vm: '$name' did not quit within ''${limit}s." >&2
-              return 1
-            fi
+          printf '%s\n' '{"execute":"qmp_capabilities"}' '{"execute":"quit"}' |
+            timeout --foreground -k 1 "$limit" socat STDIO UNIX:nixos.sock,shut-none > /dev/null 2>&1 || true
+          while left=$((end - SECONDS)); [ "$left" -gt 0 ]; do
+            rc=0
+            timeout --foreground -k 1 "$left" socat -u /dev/null UNIX:nixos.sock 2> /dev/null || rc=$?
+            [ "$rc" != 124 ] && [ "$rc" != 137 ] || break
+            if [ "$rc" != 0 ] && [ "$(vm_status "$PWD")" = stopped ]; then return 0; fi
             sleep 0.2
           done
+          echo "nixarchy-vm: '$name' did not quit within ''${limit}s." >&2
+          return 1
         }
 
         stop_vm() {

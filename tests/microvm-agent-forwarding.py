@@ -527,6 +527,9 @@ class LifecycleTests(unittest.TestCase):
         self.device = root / "vhost-vsock"
         self.device.touch()
         source = path.read_text().replace('"/dev/vhost-vsock"', repr(str(self.device)))
+        # Resend a lost power-off quickly enough for the fixture's 5 s waits.
+        self.assertIn("\nSTOP_RESEND = 10\n", source)
+        source = source.replace("\nSTOP_RESEND = 10\n", "\nSTOP_RESEND = 0.5\n")
         self.assertIn(hook, source)
         helper_copy.write_text(source.replace(hook, setup + hook))
         script = cli.read_text()
@@ -875,6 +878,19 @@ class LifecycleTests(unittest.TestCase):
         self.assert_clean()
         (self.dir / ".launch-stale").mkdir()
         self.assertEqual(self.listing()["forwarding"], [])
+
+    def test_stop_resends_a_lost_power_off(self):
+        # #2121: the first power-off is lost (it hangs); the owner must send another.
+        power = self.root / "runner/bin/microvm-shutdown"
+        power.write_text(f"#!{shutil.which('bash')}\necho call >> power-calls\n"
+                         '[ "$(wc -l < power-calls)" -gt 1 ] || exec sleep 600\ntouch stopping\n')
+        self.call("run", "--gpg-agent", "--detach", "--ssh-agent", "--", "sample")
+        self.call("stop", "sample")
+        self.await_state(lambda: (self.dir / "stopping").exists())
+        self.assertEqual((self.dir / "power-calls").read_text().splitlines(), ["call", "call"])
+        self.assertTrue(self.listing()["running"])
+        (self.dir / "exit").touch()
+        self.assert_clean()
 
     def test_handoff_failures_and_exec_failure(self):
         for marker in ("sender-failure", "receiver-failure"):

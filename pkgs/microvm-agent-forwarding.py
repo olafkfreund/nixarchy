@@ -315,6 +315,25 @@ def owner_address():
     return f"\0nixarchy-vm-{os.getuid()}-{vm.st_dev}-{vm.st_ino}"
 
 
+# A power-off sent while the guest boots is lost (#2121), and microvm-shutdown
+# then waits forever. Run it again every STOP_RESEND seconds until the runner
+# exits. The owner never ends QEMU itself: a forced end is `stop --force`.
+STOP_RESEND = 10
+
+
+async def shutdown_until_gone(runner):
+    while runner.poll() is None:
+        cmd = await asyncio.create_subprocess_exec("./current/bin/microvm-shutdown")
+        try:
+            code = await asyncio.wait_for(cmd.wait(), STOP_RESEND)
+        except TimeoutError:
+            cmd.kill()
+            await cmd.wait()
+            continue
+        require(code == 0, "runner shutdown failed")
+        await asyncio.to_thread(runner.wait)
+
+
 def query_owner(command):
     with socket.socket(socket.AF_UNIX) as sock:
         sock.settimeout(5)
@@ -501,9 +520,7 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                 revoked.set()
                 if requested_stop and committed and runner.poll() is None:
                     await asyncio.sleep(0)  # Reply to stop after all streams have closed.
-                    cmd = await asyncio.create_subprocess_exec("./current/bin/microvm-shutdown")
-                    require(await cmd.wait() == 0, "runner shutdown failed")
-                    await asyncio.to_thread(runner.wait)
+                    await shutdown_until_gone(runner)
                 require(committed, "runner stopped before guest agent readiness")
                 return runner.returncode if runner.returncode is not None else 1
             finally:

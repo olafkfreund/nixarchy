@@ -50,6 +50,15 @@ exit 1'
 fi
 
 menu=$tree/default/omarchy/omarchy-menu.jsonc
+for name in omarchy-setup-security-secure-boot omarchy-setup-security-secure-boot-resume; do
+  [ -e "$tree/bin/$name" ] || continue
+  delegate "$name" 'echo "Configure Secure Boot through the NixOS bootloader in your flake." >&2
+exit 1'
+done
+if [ -e "$src/bin/omarchy-setup-security-secure-boot" ]; then
+  row=$(grep -F '"setup.security.secure-boot":' "$menu")
+  substituteInPlace "$menu" --replace-fail "$row" ""
+fi
 login=$tree/default/uwsm/default
 for name in omarchy-system-reboot-tiny omarchy-system-tiny; do
   [ -e "$src/bin/$name" ] || continue

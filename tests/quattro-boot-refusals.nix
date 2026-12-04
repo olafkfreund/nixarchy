@@ -78,6 +78,23 @@ pkgs.runCommand "quattro-boot-refusals"
     apple_refusal omarchy-update-apple-graphics 1796338377
     apple_refusal omarchy-update-legacy-mac-check 1796338741
     boot_refusal() { refuse 'configure the NixOS bootloader in your flake' "$@"; }
+    for name in omarchy-setup-security-secure-boot omarchy-setup-security-secure-boot-resume; do
+      if (( edgeTimestamp >= 1796393495 )); then
+        [[ -f "$upstream/$name" ]] || die "missing upstream $name"
+      fi
+      if present "$name"; then
+        ! grep -q '^# omarchy:requires-sudo=' "$shipped/$name" &&
+          grep -Fxq "$(grep '^# omarchy:summary=' "$upstream/$name")" "$shipped/$name" ||
+          die "$name has incorrect command metadata"
+        if [[ $name == *-resume ]]; then
+          grep -Fxq '# omarchy:hidden=true' "$shipped/$name" || die "$name is visible"
+        fi
+        refuse 'Configure Secure Boot through the NixOS bootloader' "$name"
+      fi
+    done
+    if grep -Fq '"setup.security.secure-boot":' "$shipped/../default/omarchy/omarchy-menu.jsonc"; then
+      die 'Arch Secure Boot is reachable from the packaged menu'
+    fi
     if present omarchy-boot-partitions; then
       expected=$(printf '/boot\t/boot\t%s\t%s' "$PWD/boot/esp" "$PWD/boot/esp")
       actual=$(bash "$upstream/omarchy-boot-partitions" --devices --expect /boot /boot)

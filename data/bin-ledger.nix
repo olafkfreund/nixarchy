@@ -1314,6 +1314,16 @@
     class = "patch";
     reason = "Refuses Arch bootloader detection, which reads an Arch snapper marker; NixOS's bootloader is configured in the flake.";
   };
+  "omarchy-setup-security-secure-boot" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuses the Arch Secure Boot wizard before privileged EFI or key changes. NixOS boot configuration is declarative (#2132).";
+  };
+  "omarchy-setup-security-secure-boot-resume" = {
+    edge = "only";
+    class = "patch";
+    reason = "Refuses the Arch Secure Boot continuation before queuing actions or opening the wizard (#2132).";
+  };
   "omarchy-camera-guard" = {
     edge = "only";
     class = "vendor";

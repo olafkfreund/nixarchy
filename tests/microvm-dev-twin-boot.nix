@@ -442,6 +442,11 @@ pkgs.testers.runNixOSTest {
         check_host_home()
         # The nested fixture owns this unit. The live command check covers ACPI shutdown.
         machine.succeed(f"systemctl stop {unit}", timeout=timedelta(seconds=205))
-        machine.wait_until_succeeds(f"test $(systemctl show -p ActiveState --value {name}.service) = inactive", timeout=180)
+        lock = shlex.quote(vm_dir + "/.lock")
+        machine.wait_until_succeeds(
+            f"test $(systemctl show -p MainPID --value {unit}) = 0 && "
+            f"test -f {lock} && ${pkgs.util-linux}/bin/flock -sn {lock} true",
+            timeout=timedelta(seconds=180),
+        )
   '';
 }

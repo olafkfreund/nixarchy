@@ -52,9 +52,10 @@ and CPU diagnostics as the declared guest. The SSH listener and guest SSH
 reports remain limited to the declared fixture. Check that `XDG_RUNTIME_DIR`
 is a directory, since the guest command service always sets the variable.
 The disposable fixture uses the same outer-systemd shutdown boundary as the
-declared guest. It stops the service it launched and still verifies that the
-unit is inactive before starting the next case. Both the early CLI stop and
-waiting for the guest power-button subscription stalled in nested Q35.
+declared guest. Before the next case it checks that the service has no main
+process and that the launcher has released the VM lock. Its supervised
+runner exits with status 1 when the test service is stopped. Both the early
+CLI stop and waiting for the guest power-button subscription stalled in nested Q35.
 `tests/microvm-commands-live.sh` continues to exercise the shipped graceful
 CLI stop after logind has subscribed.
 
@@ -72,6 +73,7 @@ CLI stop after logind has subscribed.
 - 4: Synchronized command-channel fixture on razer → the first disposable launch published its generation within one second and answered the authenticated readiness probe in 372.2 seconds, then passed its Home Manager and isolation probes.
 - 4 red: Synchronized command-channel comparison before the logind wait → the included guest passed its probes and the CLI stop request returned, but the launch unit did not become inactive within 180 seconds.
 - 4 red: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot --no-link` on `5cbd04b3` → the included guest passed the command, Home Manager and isolation checks, then the nested guest still did not report a power-button subscription within 180 seconds.
+- 4 red: The host-owned teardown on `88e36293` stopped the included unit in 0.26 seconds. Its main process ended with status 1, so the strict `ActiveState=inactive` test did not observe the stopped runner.
 - 4: `nix fmt -- --ci`, pinned statix and deadnix and `nix eval --raw .#checks.x86_64-linux.microvm-dev-twin-boot.driver.drvPath` → passed on the corrected implementation.
 
 ## Review triage

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2134
 intent: intent/2026-12-04-2134-forwarding-ordinary.md
 ---

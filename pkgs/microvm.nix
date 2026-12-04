@@ -33,7 +33,9 @@
   writeShellApplication,
   writeText,
   runCommandLocal,
+  bash,
   coreutils,
+  git,
   gnugrep,
   gnupg,
   util-linux,
@@ -43,12 +45,15 @@
   systemd,
   virtiofsd,
   self,
+  sandboxSkillDir ? ./omarchy/skills/microvm-sandbox,
   prebuilt ? { },
   # The same templates built the way NIXPKGS_ALLOW_UNFREE=1 builds them (#2088).
   prebuiltUnfree ? { },
   variantForTest ? null,
+  profileRegistry ? "/etc/nixarchy/microvm-profiles.json",
 }:
 let
+  mcpPython = python3.withPackages (ps: [ ps.pyyaml ]);
   templates = import ../data/microvm-templates.nix;
   refusedShares = import ../data/microvm-refused-shares.nix;
 
@@ -75,6 +80,152 @@ let
   fallbackUrl = "github:olafkfreund/nixarchy/main";
   agentForwarding = runCommandLocal "microvm-agent-forwarding.py" { } ''
     substitute ${./microvm-agent-forwarding.py} "$out" --replace-fail '"gpgconf"' '"${gnupg}/bin/gpgconf"'
+  '';
+
+  metadata = writeText "microvm-metadata.py" ''
+    import json
+    import os
+    import re
+    import runpy
+    import secrets
+    import subprocess
+    import sys
+    from contextlib import ExitStack
+    from pathlib import Path
+
+    private = runpy.run_path("${./microvm-secrets.py}")
+    operation, root, name, *args = sys.argv[1:]
+    require = private["require"]
+
+    def worktree(stack, root):
+        require(root and os.path.isabs(root), "labeled writable shares require --worktree")
+        fd = private["opened"](stack, root, private["DIRECTORY"])
+        os.fchdir(fd)
+        def git(*args):
+            result = subprocess.run(["${git}/bin/git", "--literal-pathspecs", *args],
+                env={"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"},
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            require(result.returncode == 0, "invalid Git worktree")
+            return result.stdout
+        path = os.fsencode(root)
+        require(git("rev-parse", "--is-inside-work-tree", "--show-toplevel") == b"true\n" + path + b"\n",
+                "expected the exact Git worktree root")
+        entries = git("worktree", "list", "--porcelain", "-z").split(b"\0\0")
+        require(any(entry.split(b"\0", 1)[0] == b"worktree " + path for entry in entries),
+                "unregistered Git worktree")
+        return fd
+
+    def contained(root, source):
+        require(source == os.path.realpath(source, strict=True), "writable share source changed")
+        require(root and os.path.commonpath([root, source]) == root, "writable share outside selected worktree")
+
+    try:
+        with ExitStack() as stack:
+            if operation == "init-mcp-owner":
+                require(name in ("claude", "codex", "opencode", "pi"), "invalid client")
+                path = Path(root) / "nixarchy"
+                require(path.is_absolute() and ".." not in path.parts, "invalid state path")
+                missing = []
+                while not os.path.lexists(path):
+                    missing.append(path.name)
+                    path = path.parent
+                parent = private["state_directory"](stack, path)
+                for part in reversed(missing):
+                    try:
+                        os.mkdir(part, 0o700, dir_fd=parent)
+                        os.fsync(parent)
+                    except FileExistsError:
+                        pass
+                    parent = private["opened"](stack, part, private["DIRECTORY"], parent)
+                    private["check_directory"](parent)
+                area = private["directory"](stack, parent, "vm-mcp", create=True)
+                state = private["directory"](stack, area, "owners", create=True)
+                if not os.path.lexists(f"/proc/self/fd/{state}/{name}"):
+                    # An unnamed inode has no incomplete or stale public name, even on interruption.
+                    fd = private["opened"](stack, ".", os.O_TMPFILE | os.O_RDWR, state)
+                    os.fchmod(fd, 0o600)
+                    generation = secrets.token_hex(32).encode()
+                    require(os.write(fd, generation) == len(generation), "short owner write")
+                    os.fsync(fd)
+                    try:
+                        os.link(f"/proc/self/fd/{fd}", name, dst_dir_fd=state)
+                        os.fsync(state)
+                        os.fsync(area)
+                        os.fsync(parent)
+                    except FileExistsError:
+                        pass
+            elif operation != "select":
+                state = private["state_directory"](stack, root)
+            if operation == "select":
+                worktree(stack, args[0])
+                for source in args[1:]:
+                    contained(args[0], source)
+            elif operation == "lock":
+                locks = private["directory"](stack, state, ".locks", create=True)
+                for suffix in (".lifecycle", ".launch"):
+                    fd = private["opened"](stack, name + suffix,
+                        os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, locks)
+                    private["regular"](os.fstat(fd))
+            elif operation in ("read-owner", "init-mcp-owner"):
+                private["check_directory"](state, private=True)
+                fd = private["opened"](stack, name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, state)
+                private["regular"](os.fstat(fd))
+                if operation == "init-mcp-owner":
+                    require(os.fstat(fd).st_size == 64, "invalid owner generation")
+                with os.fdopen(fd, "r", encoding="utf-8", newline="", closefd=False) as stream:
+                    owner = stream.read()
+                require(owner and not any(c in owner for c in "\0\r\n"), "invalid launcher owner")
+                private["still_named"](state, name, fd)
+                if operation == "init-mcp-owner":
+                    require(re.fullmatch("[0-9a-f]{64}", owner), "invalid owner generation")
+                else:
+                    print(json.dumps(owner))
+            elif operation == "initialize":
+                os.umask(0o077)
+                directory = Path(root, name)
+                owner = os.fsencode(args[0]).decode("utf-8")
+                if owner:
+                    (directory / "owner").write_text(owner, encoding="utf-8")
+                if args[1]:
+                    (directory / "worktree").write_bytes(os.fsencode(args[1]))
+                (directory / "instance").write_text(secrets.token_hex(16), encoding="ascii")
+            else:
+                vm = private["opened"](stack, name, private["DIRECTORY"], state)
+                private["check_directory"](vm)
+                def record(key):
+                    try:
+                        fd = private["opened"](stack, key, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, vm)
+                    except FileNotFoundError:
+                        return None
+                    private["check_directory"](vm, private=True)
+                    private["regular"](os.fstat(fd))
+                    with os.fdopen(fd, "rb", closefd=False) as f:
+                        return os.fsdecode(f.read()) if key == "worktree" else f.read().decode("utf-8")
+
+                owner, instance = record("owner"), record("instance")
+                require(instance is None or re.fullmatch("[0-9a-f]{32}", instance), "invalid VM instance")
+                require(owner is None or (instance and owner and not any(c in owner for c in "\0\r\n")),
+                        "invalid VM owner")
+                if operation in ("snapshot", "authorize"):
+                    require(owner and owner == os.environ.get("NIXARCHY_VM_MCP_OWNER"), "VM owner mismatch")
+                    if operation == "authorize":
+                        require(args == [instance], "VM instance changed")
+                    else:
+                        print(instance)
+                elif operation == "verify-worktree":
+                    selected = record("worktree")
+                    if selected or args:
+                        fd = worktree(stack, selected)
+                        if args:
+                            source, = args
+                            contained(selected, source)
+                            for part in Path(source).relative_to(selected).parts:
+                                fd = private["opened"](stack, part, private["DIRECTORY"], fd)
+                            require(os.path.samestat(os.fstat(fd), os.fstat(7)), "writable share identity changed")
+                else:
+                    print(json.dumps(owner))
+    except (OSError, ValueError) as error:
+        sys.exit("nixarchy-vm: " + str(error))
   '';
 
   # One file per template plus a tab-separated index -- same shape as
@@ -124,6 +275,7 @@ writeShellApplication {
   text = ''
         stateDir="''${XDG_STATE_HOME:-$HOME/.local/state}/nixarchy/microvm"
         templates=${templateDir}
+        profileRegistry=${lib.escapeShellArg profileRegistry}
         prebuilt=${prebuiltDir}
         prebuiltUsable=${if self ? rev then "true" else "false"}
         flakeUrl=${lib.escapeShellArg flakeUrl}
@@ -131,26 +283,41 @@ writeShellApplication {
         unset NIXARCHY_VM_LAUNCH_DIR snapshot_fd
         forward=(${python3}/bin/python3 -I ${agentForwarding})
         lanes=()
+        credential_refs=()
+
+        template_rows() {
+          cat "$templates/index.tsv"
+          if [ -f "$profileRegistry" ]; then
+            jq -r 'keys[] | [., ., "Host profile"] | @tsv' "$profileRegistry"
+          fi
+        }
 
         list_templates() {
           if [ "''${1:-}" = --json ]; then
-            jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {name: .[0], label: .[1], note: .[2]})' \
-              < "$templates/index.tsv"
+            template_rows | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {name: .[0], label: .[1], note: .[2]})'
             return
           fi
           echo "Templates:"
-          while IFS=$'\t' read -r name label note; do
+          template_rows | while IFS=$'\t' read -r name label note; do
             printf '  %-10s %s\n' "$name" "$label"
             printf '  %-10s   %s\n' "" "$note"
-          done < "$templates/index.tsv"
+          done
         }
 
-        template_exists() {
+        builtin_template() {
           local candidate rest
           while IFS=$'\t' read -r candidate rest; do
             [ "$candidate" != "$1" ] || return 0
           done < "$templates/index.tsv"
           return 1
+        }
+
+        profile_exists() {
+          [ -f "$profileRegistry" ] && jq -e --arg name "$1" 'has($name)' "$profileRegistry" >/dev/null
+        }
+
+        template_exists() {
+          builtin_template "$1" || profile_exists "$1"
         }
 
         # KVM present and writable -> the real thing. Absent or not (yet) writable
@@ -194,7 +361,7 @@ writeShellApplication {
         lock_held() {
           [ -e "$1/.lock" ] || return 1
           exec 8<>"$1/.lock"
-          if flock -n 8; then
+          if flock -s -n 8; then
             exec 8>&-
             return 1
           fi
@@ -238,14 +405,29 @@ writeShellApplication {
           secret_state "$@"
         }
 
+        lifecycle_lock() {
+          # The helper checks ancestors and opens the persistent lock without following links.
+          # Only the owner can replace the checked entry before this shell opens it.
+          ${python3}/bin/python3 -I ${metadata} lock "$stateDir" "$1"
+          exec 5<"$stateDir/.locks/$1.lifecycle"
+          flock 5
+        }
+
+        vm_owner() {
+          ${python3}/bin/python3 -I ${metadata} owner "$stateDir" "$1"
+        }
+
         list_vms() {
-          local shares secrets forwarding timing
+          local shares secrets forwarding timing owner_json
           local -a dirs=("$stateDir"/*/)
           # Fields are only ever added: nixarchy.microvm reads this (#762).
           if [ "''${1:-}" = --json ]; then
             for dir in "''${dirs[@]}"; do
               [ -d "$dir" ] || continue
               dir=''${dir%/}
+              lifecycle_lock "''${dir##*/}"
+              [ -d "$dir" ] || continue
+              owner_json=$(vm_owner "''${dir##*/}") || return 1
               forwarding=$(cd -- "$dir" && "''${forward[@]}" list) || forwarding='[]'
               secrets=$(secret_state list "''${dir##*/}" | jq -Rs 'split("\n") | map(select(length > 0))') || return 1
               shares='[]'
@@ -256,9 +438,10 @@ writeShellApplication {
               jq -n --arg name "$(basename "$dir")" \
                 --arg template "$(cat "$dir/template" 2>/dev/null || echo "?")" \
                 --argjson running "$([ "$(vm_status "$dir")" = running ] && echo true || echo false)" \
-                --arg dir "$dir" --argjson forwarding "$forwarding" \
+                --arg dir "$dir" --argjson owner "$owner_json" --argjson forwarding "$forwarding" \
                 --argjson shares "$shares" --argjson secrets "$secrets" --argjson timing "$timing" \
-                '{name: $name, template: $template, running: $running, dir: $dir, shares: $shares, secrets: $secrets, forwarding: $forwarding, timing: $timing}'
+                '{name: $name, owner: $owner, template: $template, running: $running, dir: $dir, shares: $shares, secrets: $secrets, forwarding: $forwarding, timing: $timing}'
+              exec 5<&-
             done | jq -s .
             return
           fi
@@ -270,11 +453,15 @@ writeShellApplication {
           for dir in "''${dirs[@]}"; do
             [ -d "$dir" ] || continue
             name=$(basename "$dir")
+            lifecycle_lock "$name"
+            [ -d "$dir" ] || continue
+            vm_owner "$name" >/dev/null
             secrets=$(secret_state list "$name" | paste -sd, -) || return 1
             tmpl=$(cat "$dir/template" 2>/dev/null || echo "?")
             status=$(vm_status "$dir")
             forwarding=$(cd -- "$dir" && "''${forward[@]}" list | jq -r 'join(",")') || forwarding=
             printf '  %-16s template=%-10s %s%s%s\n' "$name" "$tmpl" "$status" "''${secrets:+ secrets=$secrets}" "''${forwarding:+ forwarding=$forwarding}"
+            exec 5<&-
           done
         }
 
@@ -368,15 +555,26 @@ writeShellApplication {
         }
 
         create_vm() {
-          name="''${1?usage: nixarchy vm create <name> [--template t] [--share host:guest[:ro|:rw]]}"
+          name="''${1?usage: nixarchy vm create <name> [--template t] [--owner agent-id] [--worktree root] [--share host:guest[:ro|:rw]]}"
           shift
           template=shell
-          local spec host guest mode count=0
-          local -a shares=()
+          local spec host guest mode count=0 owner="" selected=""
+          local -a shares=() writable=()
           validate_name "$name"
           [ "''${#name}" -le 40 ] || share_error "name must be at most 40 characters."
           while [ $# -gt 0 ]; do
             case "$1" in
+              --worktree)
+                [[ -z $selected && -n ''${2:-} ]] || share_error "--worktree requires one existing directory"
+                IFS= read -r -d "" selected < <(realpath -ez -- "$2") ||
+                  share_error "--worktree requires one existing directory"
+                shift 2
+                ;;
+              --owner)
+                [[ -z $owner && -n ''${2:-} && $2 != *[$'\r\n']* ]] || share_error "--owner requires one nonempty single-line label"
+                owner=$2
+                shift 2
+                ;;
               --template)
                 template="''${2:?--template needs a value}"
                 shift 2
@@ -403,6 +601,7 @@ writeShellApplication {
                 fi
                 [[ $host != *[$'\t\n']* ]] || share_error "bad share source: $host"
                 check_share_source "$host"
+                if [ "$mode" = rw ]; then writable+=("$host"); fi
                 shares+=("work$count"$'\t'"$host"$'\t'"$guest"$'\t'"$mode")
                 count=$((count + 1))
                 shift 2
@@ -414,6 +613,11 @@ writeShellApplication {
             esac
           done
 
+          if [[ -n $selected || ( -n $owner && ''${#writable[@]} -gt 0 ) ]]; then
+            [ -n "$selected" ] || share_error "labeled writable shares require --worktree"
+            ${python3}/bin/python3 -I ${metadata} select "$stateDir" . "$selected" "''${writable[@]}"
+          fi
+
           if ! template_exists "$template"; then
             echo "nixarchy-vm: no template '$template'." >&2
             list_templates >&2
@@ -421,31 +625,42 @@ writeShellApplication {
           fi
 
           dir="$stateDir/$name"
-          if [ -e "$dir" ]; then
+          (umask 077; mkdir -p -- "$stateDir")
+          lifecycle_lock "$name"
+          if [ -e "$dir" ] || [ -L "$dir" ]; then
             echo "nixarchy-vm: '$name' already exists." >&2
             exit 1
           fi
 
-          mkdir -p "$stateDir"
-          mkdir -- "$dir"
-          mkdir -p "$dir/share" "$dir/policy"
-          echo "$template" > "$dir/template"
-          # #1076: the 9p share has no security_model, so a guest can plant
-          # share/hostname as a symlink; rm first so the host never opens
-          # through it and overwrites whatever it points at.
-          rm -f "$dir/share/hostname"
-          echo "$name" > "$dir/share/hostname"
+          pending_root=$(mktemp -d -- "$stateDir/.create.XXXXXXXXXX")
+          trap 'rm -rf -- "$pending_root"' EXIT
+          pending="$pending_root/$name"
+          mkdir -m 700 "$pending"
+          local i
+          for ((i=0; i<''${#credential_refs[@]}; i+=3)); do
+            stateDir="$pending_root" secret_cmd import "$name" "''${credential_refs[@]:i:3}"
+          done
+          mkdir "$pending/share" "$pending/policy"
+          printf '%s\n' "$template" > "$pending/template"
+          printf '%s\n' "$name" > "$pending/share/hostname"
           if [ "$count" -gt 0 ]; then
-            printf '%s\n' "''${shares[@]}" > "$dir/work"
+            printf '%s\n' "''${shares[@]}" > "$pending/work"
           fi
+          ${python3}/bin/python3 -I ${metadata} initialize "$pending_root" "$name" "$owner" "$selected"
+          mv -T -- "$pending" "$dir"
+          rm -rf -- "$pending_root"
+          trap - EXIT
 
           echo "Created '$name' from the '$template' template."
           echo "  nixarchy vm run $name"
         }
 
         need_vm() {
+          local locking=$1
+          shift
           name="''${2?$1}"
           validate_name "$name"
+          if [ "$locking" = locked ]; then lifecycle_lock "$name"; fi
           dir="$stateDir/$name"
           if [ ! -d "$dir" ]; then
             echo "nixarchy-vm: no VM named '$name'. 'nixarchy vm create $name' first." >&2
@@ -456,8 +671,21 @@ writeShellApplication {
         build_vm() {
           local vmVariant runner runnerFile
           template=$(cat "$dir/template")
-          attr="microvm-$template"
           vmVariant=$(variant)
+          if ! builtin_template "$template"; then
+            profile_exists "$template" || share_error "no template '$template'."
+            runner=$(jq -er --arg name "$template" --arg variant "$vmVariant" '.[$name][$variant] | strings' "$profileRegistry") ||
+              share_error "profile '$template' has no $vmVariant runner."
+            [[ $runner == /nix/store/* && -f $runner/bin/microvm-run && -x $runner/bin/microvm-run ]] ||
+              share_error "profile '$template' has an unusable $vmVariant runner."
+            if ! nix-store --realise "$runner" --add-root "$dir/current" >/dev/null ||
+              [[ $(readlink -- "$dir/current") != "$runner" ]]; then
+              share_error "could not root the $vmVariant runner for profile '$template'."
+            fi
+            buildSource=prebuilt
+            return
+          fi
+          attr="microvm-$template"
           [ "$vmVariant" = tcg ] && attr="$attr-tcg"
 
           buildSource=flake
@@ -503,11 +731,6 @@ writeShellApplication {
         # A second `run` of the same name hits this while the
         # first is still up, and refuses instead of two qemus racing over one
         # 9p share and one volume image.
-        take_lock() {
-          exec 9<>"$dir/.lock"
-          flock_vm 9 "$@"
-        }
-
         flock_vm() {
           local fd=$1
           shift
@@ -517,17 +740,37 @@ writeShellApplication {
           fi
         }
 
-        # A detached unit can become active before its runner takes the lock.
-        # Check after acquiring it so an earlier inactive observation cannot
-        # authorize a mutation during that handoff. The prebuilt runner uses
-        # take_lock directly: it is the active unit we refuse everywhere else.
+        # Try the actual mutation lock. On contention, pin its inode, drop
+        # lifecycle for the bounded wait, then retry once in lifecycle-first order.
+        with_runner_slot() {
+          [[ ! -L $dir ]] || share_error "refusing redirected VM directory"
+          [[ ! -L $dir/.lock && ( ! -e $dir/.lock || -f $dir/.lock ) ]] || share_error "invalid VM lock"
+          if "$@"; then return; fi
+          exec 8<"$dir/.lock"
+          exec 5<&-
+          flock_vm 8 -w 2
+          flock -u 8
+          lifecycle_lock "$name"
+          [[ /proc/self/fd/8 -ef "$dir/.lock" ]] || share_error "VM changed while waiting for runner lock"
+          exec 8<&-
+          if ! "$@"; then
+            echo "nixarchy-vm: '$name' is already running." >&2
+            exit 1
+          fi
+        }
+
         lock_stopped_vm() {
-          exec 9<>"$dir/.lock"
-          lock_stopped_fd 9
+          exec 9<>"$dir/.lock" || exit 1
+          lock_stopped_fd 9 >/dev/null
         }
 
         lock_stopped_fd() {
-          flock_vm "$1" -w 2
+          flock -n -E 75 "$1" || {
+            [ "$?" -eq 75 ] || exit 1
+            echo busy
+            return 1
+          }
+          # A detached unit may have become active just before lock acquisition.
           if unit_busy "$dir"; then
             echo "nixarchy-vm: '$name' is already running -- 'nixarchy vm stop $name' first." >&2
             exit 1
@@ -546,6 +789,7 @@ writeShellApplication {
           if [ -n "$runner_pid" ]; then
             wait "$runner_pid" 2>/dev/null || true
           fi
+          if [[ -n ''${serving_dir:-} ]]; then rm -rf -- "$serving_dir"; fi
           if [ -n "$snapshot_id" ]; then
             exec 9>&-
             secret_state finish "$name" "$snapshot_id" || exit 1
@@ -580,6 +824,18 @@ writeShellApplication {
             done < work
           fi
 
+          if [[ $launch_owner != null ]]; then
+            for slot in "''${slots[@]}"; do
+              [[ ''${modes[$slot]:-ro} == rw ]] || continue
+              source=''${sources[$slot]}
+              exec {fd}<"$source/."
+              ${python3}/bin/python3 -I ${metadata} verify-worktree "$stateDir" "$name" "$source" 7<&"$fd"
+              ${python3}/bin/python3 -I ${./microvm-secrets.py} verify-source "$source" 8<&"$fd"
+              check_share_source "$source"
+              check_private_overlap "$source"
+              exec {fd}<&-
+            done
+          fi
           mkdir -p work-empty
           uid=$(id -u)
           gid=$(id -g)
@@ -603,7 +859,6 @@ writeShellApplication {
               check_private_overlap "$path"
               if [ -n "''${sources[$slot]+defined}" ]; then check_share_source "$path"; fi
             fi
-            # shortcut: namespace setup replaces /proc before opening the root; pass the checked path until virtiofsd supports an fd.
             # Map the caller to namespace root for setup, then present it as dev in the guest.
             flags+=(--shared-dir="$path" --socket-path="$slot.sock" --sandbox=namespace
               --uid-map=":0:$uid:1:" --gid-map=":0:$gid:1:"
@@ -612,6 +867,17 @@ writeShellApplication {
             if [ "$slot" = secrets ]; then
               ${python3}/bin/python3 -I ${./microvm-secrets.py} export "$path" "$snapshot_id" \
                 ${virtiofsd}/bin/virtiofsd "''${flags[@]}" 7<&"$fd" {fd}<&- 9>&- &
+            elif [[ $launch_owner != null && ''${modes[$slot]:-ro} == rw ]]; then
+              ${python3}/bin/python3 -I ${metadata} verify-worktree "$stateDir" "$name" "$source" 7<&"$fd"
+              # shellcheck disable=SC2016 # Expanded in the private mount namespace.
+              ${util-linux}/bin/unshare --user --map-root-user --mount --propagation private ${bash}/bin/bash -euc '
+                exec 6<"$1/."
+                [[ /proc/self/fd/6 -ef /proc/self/fd/7 ]] || { echo "writable share identity changed" >&2; exit 1; }
+                ${util-linux}/bin/mount --no-canonicalize --bind /proc/self/fd/6 "$2"
+                exec 6<&- 7<&-
+                exec ${virtiofsd}/bin/virtiofsd --shared-dir="$2" --socket-path="$3.sock" --sandbox=namespace \
+                  --translate-uid=map:1000:0:1 --translate-gid=map:100:0:1
+              ' _ "$source" "$serving_dir/pin" "$slot" 7<&"$fd" {fd}<&- 9>&- &
             else
               virtiofsd "''${flags[@]}" {fd}<&- 9>&- &
             fi
@@ -632,14 +898,18 @@ writeShellApplication {
           if [ -n "$snapshot_id" ]; then secret_state leased "$name" "$snapshot_id"; fi
 
           # The previous guest could have planted a symlink at this path (#1076).
-          rm -f share/work
+          rm -f "$exchange/work"
           if [ "''${#manifest[@]}" -gt 0 ]; then
-            printf '%s\n' "''${manifest[@]}" > share/work
+            printf '%s\n' "''${manifest[@]}" > "$exchange/work"
           fi
         }
 
         exec_vm() {
           # The guest sees share/ only (#1076); made here too, for VMs created before it.
+          local launch_owner exchange serving_dir=""
+          local -a runner=(./current/bin/microvm-run)
+          launch_owner=$(vm_owner "$name") || exit 1
+          exchange="$dir/share"
           snapshot_id=
           daemon_pids=()
           runner_pid=
@@ -666,20 +936,34 @@ writeShellApplication {
           if [ -e "$dir/share/allow-hosts" ]; then
             echo "nixarchy-vm: ignoring legacy '$dir/share/allow-hosts'; copy reviewed entries to '$dir/policy/allow-hosts' on the host." >&2
           fi
+          if [[ $launch_owner != null ]]; then
+            ${python3}/bin/python3 -I ${metadata} verify-worktree "$stateDir" "$name"
+            serving_dir=$(mktemp -d -- "$dir/.serving.XXXXXXXXXX")
+            exchange="$serving_dir/metadata"
+            mkdir -- "$exchange" "$serving_dir/pin"
+            # The runner (including older prebuilt runners) resolves its 9p source as ./share.
+            # shellcheck disable=SC2016 # Expanded in the private mount namespace.
+            runner=(${util-linux}/bin/unshare --user --map-current-user --keep-caps --mount --propagation private ${bash}/bin/bash -euc '
+              ${util-linux}/bin/mount --bind "$1" share
+              ${util-linux}/bin/mount -o remount,bind,ro share
+              exec ${util-linux}/bin/setpriv --bounding-set=-all --inh-caps=-all --ambient-caps=-all ./current/bin/microvm-run
+            ' _ "$exchange")
+          fi
           # #1076: rm first -- a previous guest could have planted
           # share/hostname as a symlink (no security_model on the 9p share),
           # and we hold the flock here, so there is no race to overwrite it.
-          rm -f "$dir/share/hostname"
-          echo "$name" > "$dir/share/hostname"
+          rm -f "$exchange/hostname"
+          echo "$name" > "$exchange/hostname"
           cd -P -- "$dir"
           if [ ! -f current/share/microvm/virtiofs/work0/socket ]; then
             [ ! -f work ] || share_error "this runner does not support work shares."
             [ -z "$snapshot_id" ] || share_error "incomplete runner; rebuild the disposable runner"
-            exec ./current/bin/microvm-run
+            if [[ $launch_owner == null ]]; then exec ./current/bin/microvm-run; fi
+          else
+            start_share_daemons
           fi
-          start_share_daemons
           spawning=1
-          env --default-signal=INT,QUIT ./current/bin/microvm-run <&0 &
+          env --default-signal=INT,QUIT "''${runner[@]}" <&0 &
           runner_pid=$!
           finish_spawn
           local status=0
@@ -699,16 +983,33 @@ writeShellApplication {
 
         run_vm() {
           local t0 t1 buildSource
-          need_vm "usage: nixarchy vm run [--detach] <name>" "$@"
-          lock_stopped_vm
+          need_vm locked "usage: nixarchy vm run [--detach] <name>" "$@"
+          vm_owner "$name" >/dev/null
+          with_runner_slot lock_stopped_vm
           launch_gate
+          exec 5<&-
           t0=$(date +%s%N)
           build_vm
           t1=$(date +%s%N)
           write_timing "$(((t1 - t0) / 1000000))" null "$buildSource" "$((t1 / 1000000000))"
-          if (( ''${#lanes[@]} )); then forward_launch attached; fi
+          if supervised_launch; then forward_launch attached; fi
           exec 6<&-
           exec_vm
+        }
+
+        command_capable() {
+          ${python3}/bin/python3 -IB ${./microvm-commands.py} capable "$dir/current"
+        }
+
+        supervised_launch() {
+          if command_capable; then
+            return 0
+          fi
+          exec 7<"$stateDir/.locks/$name.launch"
+          flock 7 || exit 1
+          if [ ! -s "$dir/.generation" ]; then echo unsupported > "$dir/.generation" || exit 1; fi
+          exec 7<&-
+          (( ''${#lanes[@]} ))
         }
 
         forward_launch() {
@@ -723,15 +1024,31 @@ writeShellApplication {
           flock 6
           local generation
           generation=$(mktemp -- "$dir/.generation.XXXXXXXXXX")
+          exec 7<"$stateDir/.locks/$name.launch"
+          flock 7
           mv -Tf -- "$generation" "$dir/.generation"
+          exec 7<&-
         }
 
         # The half a detached unit runs: already built, so lock and launch.
         # Waits rather than refusing: detach_vm still holds the lock when the
         # unit starts, and its start-up poll takes it for an instant after.
         launch_vm() {
-          need_vm "usage: nixarchy vm run --prebuilt <name>" "$@"
-          take_lock -w 30
+          need_vm locked "usage: nixarchy vm run --prebuilt <name>" "$@"
+          vm_owner "$name" >/dev/null
+          exec 9<>"$dir/.lock"
+          if ! flock -n 9; then
+            # The detached parent still owns this exact runner lock during handoff.
+            exec 5<&-
+            flock_vm 9 -w 30
+            [[ /proc/self/fd/9 -ef "$dir/.lock" ]] || share_error "VM changed during handoff"
+          else
+            exec 5<&-
+          fi
+          if command_capable; then
+            launch_gate
+            forward_launch attached
+          fi
           exec_vm
         }
 
@@ -744,13 +1061,15 @@ writeShellApplication {
         # holds the lock itself. Back only once it does.
         detach_vm() {
           local t0 t1 t2 buildSource
-          need_vm "usage: nixarchy vm run --detach <name>" "$@"
-          lock_stopped_vm
+          need_vm locked "usage: nixarchy vm run --detach <name>" "$@"
+          vm_owner "$name" >/dev/null
+          with_runner_slot lock_stopped_vm
           launch_gate
+          exec 5<&-
           t0=$(date +%s%N)
           build_vm
           t1=$(date +%s%N)
-          if (( ''${#lanes[@]} )); then
+          if supervised_launch; then
             export NIXARCHY_VM_FORWARD_TIMING="$t0:$t1:$buildSource"
             forward_launch detach
           fi
@@ -794,7 +1113,7 @@ writeShellApplication {
         }
 
         console_vm() {
-          need_vm "usage: nixarchy vm console <name>" "$@"
+          need_vm unlocked "usage: nixarchy vm console <name>" "$@"
           if [ ! -S "$dir/console.sock" ]; then
             echo "nixarchy-vm: '$name' is not detached -- 'nixarchy vm run $name' attaches directly." >&2
             exit 1
@@ -805,7 +1124,7 @@ writeShellApplication {
         }
 
         set_template() {
-          need_vm "usage: nixarchy vm set-template <name> <template> [--keep-volumes]" "$@"
+          need_vm locked "usage: nixarchy vm set-template <name> <template> [--keep-volumes]" "$@"
           template="''${2:?usage: nixarchy vm set-template <name> <template> [--keep-volumes]}"
           keep=false
           [ "''${3:-}" = --keep-volumes ] && keep=true
@@ -814,7 +1133,8 @@ writeShellApplication {
             list_templates >&2
             exit 1
           fi
-          lock_stopped_vm
+          vm_owner "$name" >/dev/null
+          with_runner_slot lock_stopped_vm
           # A volume belongs to the template that made it: k3s's disk under a
           # node VM is at best dead weight and at worst mounted where the new
           # template puts something else.
@@ -833,37 +1153,81 @@ writeShellApplication {
           echo "'$name' now uses the '$template' template; the next 'nixarchy vm run $name' rebuilds it."
         }
 
+        # Set only by --owned-action. Direct verbs keep their legacy behavior.
+        owned_action=false
+        authorize_action() {
+          if "$owned_action"; then
+            ${python3}/bin/python3 -I ${metadata} authorize "$stateDir" "$name" "$expected_instance"
+          fi
+        }
+
         stop_vm() {
           name="''${2?usage: nixarchy vm stop <name>}"
           validate_name "$name" "$1"
+          lifecycle_lock "$name"
           dir="$stateDir/$name"
           if [ ! -d "$dir" ]; then
             echo "nixarchy-vm: no VM named '$name'." >&2
             exit 1
           fi
-          (
-            cd -- "$dir"
-            exec 6<.
-            generation=$(stat -c '%d:%i:%z' .generation 2>/dev/null || true)
+          [[ ! -L $dir ]] || share_error "refusing redirected VM directory"
+          authorize_action
+          cd -- "$dir"
+          exec 6<.
+          exec 7<"$stateDir/.locks/$name.launch"
+          flock 7
+          generation=
+          if [ -e .generation ]; then
+            local revoked
+            revoked=$(mktemp .generation.XXXXXXXXXX)
+            echo stopped > "$revoked"
+            exec 8<"$revoked"
+            mv -Tf -- "$revoked" .generation
+            generation=$(stat -Lc '%d:%i' /proc/self/fd/8)
+          fi
+          exec 7<&-
+          if "$owned_action"; then
+            # A detach holding the directory gate may need lifecycle for its handoff.
+            # Wait outside lifecycle, then retake both in launch order before dispatch.
+            while ! flock -n 6; do
+              flock -u 5
+              flock 6
+              flock -u 6
+              flock 5
+            done
+            authorize_action
+          else
+            exec 5<&-
             flock 6
-            [ "$generation" = "$(stat -c '%d:%i:%z' .generation 2>/dev/null || true)" ] || share_error "VM launch changed during stop"
-            [ -e current ] || share_error "no VM named '$name'."
-            if "''${forward[@]}" stop; then exit 0; else rc=$?; fi
-            [ "$rc" = 2 ] || exit "$rc"
-            ./current/bin/microvm-shutdown
-          )
+          fi
+          [ "$generation" = "$(stat -c '%d:%i' .generation 2>/dev/null || true)" ] || share_error "VM launch changed during stop"
+          [ -e current ] || share_error "no VM named '$name'."
+          if "''${forward[@]}" stop; then exit 0; else rc=$?; fi
+          [ "$rc" = 2 ] || exit "$rc"
+          ./current/bin/microvm-shutdown
+        }
+
+        remove_if_stopped() {
+          local reason
+          authorize_action || exit 1
+          if reason=$(secret_state remove "$name" "$BASH"); then return 0; fi
+          [[ $reason = busy ]] || exit 1
+          return 1
         }
 
         rm_vm() {
           name="''${2?usage: nixarchy vm rm <name>}"
           validate_name "$name" "$1"
+          lifecycle_lock "$name"
           dir="$stateDir/$name"
           if [ ! -d "$dir" ]; then
             echo "nixarchy-vm: no VM named '$name'." >&2
             exit 1
           fi
-          export -f lock_stopped_fd flock_vm unit_busy
-          secret_state remove "$name" "$BASH"
+          # The helper owns the validated removal fd. Report only lock contention
+          # over stdout so other errors can never trigger a destructive retry.
+          export -f lock_stopped_fd unit_busy
+          with_runner_slot remove_if_stopped
           echo "Removed '$name'."
         }
 
@@ -888,8 +1252,11 @@ writeShellApplication {
           -h|--help)
             case "''${1:-}" in
               templates|list) operands='[--json]' ;;
-              create) operands='<name> [--template t] [--share host:guest[:ro|:rw]]' ;;
+              create) operands='<name> [--template t] [--owner agent-id] [--worktree root] [--share host:guest[:ro|:rw]]' ;;
               run) operands='[--detach] [--ssh-agent] [--gpg-agent] <name>' ;;
+              wait-ready) operands='<name> [--timeout s]' ;;
+              exec) operands='<name> [--result-fd N] -- <program> [arg ...]' ;;
+              mcp) operands='[--owner-file PATH]' ;;
               console) operands='<name>' ;;
               set-template) operands='<name> <template> [--keep-volumes]' ;;
               stop|rm) operands='[--] <name>' ;;
@@ -904,8 +1271,40 @@ writeShellApplication {
         esac
 
         case "''${1:-}" in
+          --init-mcp-owner)
+            [[ $# == 3 ]] || exit 1
+            exec ${python3}/bin/python3 -I ${metadata} init-mcp-owner "$2" "$3" ;;
+          --read-owner)
+            [[ $# == 2 && $2 == /* ]] || exit 1
+            exec ${python3}/bin/python3 -I ${metadata} read-owner "''${2%/*}" "''${2##*/}" ;;
+          --owned-snapshot)
+            [[ $# == 2 ]] || exit 1
+            validate_name "$2"
+            lifecycle_lock "$2"
+            exec ${python3}/bin/python3 -I ${metadata} snapshot "$stateDir" "$2" ;;
+          --owned-action)
+            [[ $# == 4 && $4 =~ ^[0-9a-f]{32}$ ]] || exit 1
+            owned_action=true
+            expected_instance=$4
+            if [[ $2 = stop ]]; then
+              stop_vm false "$3"
+            elif [[ $2 = rm ]]; then
+              rm_vm false "$3"
+            else
+              exit 1
+            fi ;;
+          --create-with-refs)
+            shift
+            while [[ ''${1:-} != -- ]]; do
+              [[ $# -ge 3 && ( $2 == --op || $2 == --agenix ) ]] || exit 1
+              credential_refs+=("$1" "$2" "$3")
+              shift 3
+            done
+            [[ ''${2:-} == create ]] || exit 1
+            shift 2
+            create_vm "$@" ;;
           _forward-runner)
-            need_vm "internal forwarding launch" "$2"
+            need_vm unlocked "internal forwarding launch" "$2"
             [[ $3 =~ ^\.launch-[a-zA-Z0-9_-]+$ && $4 =~ ^[0-9]+$ ]] || exit 1
             export NIXARCHY_VM_LAUNCH_DIR="$3"
             snapshot_fd=$4
@@ -923,6 +1322,18 @@ writeShellApplication {
           list) shift; list_vms "$@" ;;
           create) shift; dispatch_name create_vm 1 "$@" ;;
           run) shift; run_cmd "$@" ;;
+          wait-ready|exec)
+            exec ${python3}/bin/python3 -IB ${./microvm-commands.py} host ${./microvm-secrets.py} "$stateDir" "$@" ;;
+          mcp)
+            shift
+            if [ "$#" = 0 ]; then
+              exec ${mcpPython}/bin/python3 -IB ${./microvm_mcp.py} --guide-root ${lib.escapeShellArg "${sandboxSkillDir}"}
+            fi
+            if [[ $# = 2 && $1 = --owner-file && $2 = /* ]]; then
+              exec ${mcpPython}/bin/python3 -IB ${./microvm_mcp.py} --guide-root ${lib.escapeShellArg "${sandboxSkillDir}"} --cli "$(readlink -f -- "$0")" "$@"
+            fi
+            echo 'usage: nixarchy vm mcp [--owner-file PATH]' >&2
+            exit 1 ;;
           console) shift; dispatch_name console_vm 1 "$@" ;;
           set-template) shift; dispatch_name set_template 2 "$@" ;;
           stop) shift; dispatch_name stop_vm 1 "$@" ;;
@@ -933,12 +1344,18 @@ writeShellApplication {
 
       nixarchy vm templates [--json] List what's available
       nixarchy vm list [--json]       List VMs you have created
-      nixarchy vm create <name> [--template t] [--share host:guest[:ro|:rw]]
+      nixarchy vm create <name> [--template t] [--owner agent-id] [--worktree root] [--share host:guest[:ro|:rw]]
                                       Make one (default template: shell)
       nixarchy vm run [--detach] [--ssh-agent] [--gpg-agent] <name>
                                       Build (if needed) and attach -- Ctrl-A X to
                                        leave the console without stopping the VM.
                                        --detach runs it in the background instead
+      nixarchy vm wait-ready <name> [--timeout s]
+                                      Wait for the current guest to accept commands (default 30s)
+      nixarchy vm exec <name> [--result-fd N] -- <program> [arg ...]
+                                      Run a literal command as dev and stream its result
+      nixarchy vm mcp [--owner-file PATH]
+                                      Serve the sandbox guide and optionally bind a client owner
       nixarchy vm console <name>      Attach to a detached VM -- Ctrl-] leaves it running
       nixarchy vm set-template <name> <template> [--keep-volumes]
                                       Switch a stopped VM's template; the next run rebuilds.

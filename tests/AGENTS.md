@@ -42,6 +42,7 @@ package itself as well as the function check after changing its shell source.
 | `free-space` | installing beside an existing OS without eating it | self-hosted |
 | `session` | a booted desktop; **does not run locally**, CI only | self-hosted |
 | `microvm-boot` | a guest actually boots, not just builds | `-tcg` runner |
+| `microvm-dev-twin-boot` | Home Manager activates in both launch modes, with excluded inputs and ungranted host data absent | nightly, `-tcg` runner |
 
 VM tests run from `/mnt/data/vmtest`, never `/tmp` — `/tmp` is a 32G tmpfs and
 a VM test that runs out of room does not fail cleanly, it wedges.
@@ -1004,6 +1005,35 @@ assertion, then restore the guard and rerun. The shell runners do not contain
 the AI Mirror desktop listener or the agent template's egress policy.
 Their port-7000 and controlled SSH-destination probes require those respective
 templates. A passing shell run cannot supply that evidence.
+
+For #2029, use the same host and prebuilt outputs, with Git on PATH.
+
+```bash
+bash tests/microvm-commands-live.sh kvm "$cli_output" "$microvm_shell_output"
+bash tests/microvm-commands-live.sh tcg "$cli_output" "$microvm_shell_tcg_output"
+```
+
+The two detached shell guests have separate temporary worktrees and secrets.
+The harness checks literal argv, binary streams, exit records, concurrent
+commands with synthetic SSH forwarding, one vsock device per guest, and
+host-copy preservation under a read-only overlay. It presents the other
+guest's key, the forwarding credential and the pre-restart key to a command
+endpoint. Each must return a pre-dispatch transport result. The replacement
+must remain ready after its serial login ends with forwarding disabled.
+Record each variant separately, including exit 77 for missing hardware.
+
+Use the packaged lifecycle fixture in `checks.microvm-template` for the
+stalled one-second deadline (0.9–2 seconds including CLI startup), replacement
+during a pinned wait and disconnect after dispatch with an unknown result.
+The exporter swap has its own barrier in `checks.microvm-work-slots`.
+
+`microvm-dev-twin-boot` covers the declared guest and three disposable
+launches with the actual packaged CLI. Its included control proves the
+excluded module would have been activated. It checks the guest system
+closure separately from the read-only shared store and exercises a
+project share without its host credential grant.
+Agent-template egress, forced CID reuse and GPG forwarding are outside this
+shell command harness.
 
 ## A detached rebuild is proven failing, never succeeding
 

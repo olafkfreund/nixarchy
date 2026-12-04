@@ -420,6 +420,21 @@ let
     home:
     home.home.sessionVariables ? GTK_MODULES
     || home.home.sessionVariables ? QT_LINUX_ACCESSIBILITY_ALWAYS_ON;
+  vmClients = [
+    "Claude"
+    "Codex"
+    "Opencode"
+    "Pi"
+  ];
+  vmWrites =
+    home: client: !(pkgs.lib.hasInfix " remove " home.home.activation."nixarchyVmMcp${client}".data);
+  vmScripts =
+    home:
+    pkgs.writeText "vm-mcp-writers.sh" (
+      pkgs.lib.concatMapStringsSep "\n" (
+        client: home.home.activation."nixarchyVmMcp${client}".data
+      ) vmClients
+    );
   mcpActivationNames = [
     "nixarchyMcpClaude"
     "nixarchyMcpCodex"
@@ -776,6 +791,17 @@ let
   };
 
   casesB = {
+    vmMcpGates = {
+      on = builtins.all (vmWrites piMcpNewPiHome) vmClients;
+      off =
+        builtins.any (home: builtins.any (vmWrites home) vmClients) [
+          defaultHome
+          fixtureNixarchyOff
+          (homeOn { mcp = false; } { })
+        ]
+        || vmWrites piMcpReferenceHome "Pi"
+        || vmWrites defaultHomeOn "Pi";
+    };
     # ---- #623: the NixOS MCP server, in the agents that have one ---------
     #
     # All three in one case, because "off" has to be all of them and a
@@ -854,6 +880,8 @@ let
         off =
           hasAny piMcpReferenceHome names
           || hasAny defaultHomeOn names
+          || vmWrites withoutPi "Pi"
+          || vmWrites mcpOffWithPi "Pi"
           || hasAny withoutPi names
           || hasAny mcpOffWithPi [ "nixarchyMcpPi" ];
       };
@@ -2573,6 +2601,16 @@ let
     # modules/services/microvm.nix (leaving the import) makes every case in
     # this group fail at once, because every one of them is a consequence of
     # that single gate rather than of anything they individually configure.
+    microvmProfiles =
+      let
+        file = "nixarchy/microvm-profiles.json";
+      in
+      {
+        on =
+          mvPolicyOnly.environment.etc.${file}.text == builtins.toJSON { dev.tcg = pkgs.hello; }
+          && !mvPolicyOnly.microvm.host.enable;
+        off = mvOff.environment.etc ? ${file} || mvPolicyDisabled.environment.etc ? ${file};
+      };
     microvmSecretProviders = {
       on =
         let
@@ -3586,10 +3624,12 @@ let
   };
   mvPolicyOnly = configWith {
     services.microvm.secretProviders = mvProviderPolicy;
+    services.microvm.profiles.dev.tcg = pkgs.hello;
   };
   mvPolicyDisabled = configWith {
     enable = false;
     services.microvm.secretProviders = mvProviderPolicy;
+    services.microvm.profiles.dev.tcg = pkgs.hello;
   };
   mvOn = configWith {
     user = "someone";
@@ -4441,6 +4481,22 @@ pkgs.runCommand "nixarchy-options-files"
     mcpActivations = pkgs.lib.concatStringsSep "\n" (
       map (n: defaultHomeOn.home.activation.${n}.data) mcpActivationNames
     );
+    vmMcpOn = vmScripts piMcpNewPiHome;
+    vmMcpOff = vmScripts (homeOn { mcp = false; } { });
+    vmMcpProfile = piMcpNewPiHome.home.profileDirectory;
+    vmMcpLaunchers = pkgs.lib.concatStringsSep " " (
+      map
+        (
+          p: toString (p.override { cli = "${inputs.self.packages.${system}.nixarchy-vm}/bin/nixarchy-vm"; })
+        )
+        (
+          builtins.filter (
+            p: pkgs.lib.hasPrefix "nixarchy-vm-mcp-" (p.name or "")
+          ) piMcpNewPiHome.home.packages
+        )
+    );
+    vmMcpSkills = "${nixarchyPkgs.omarchy}/share/omarchy/default/agents/skills";
+    vmMcpRelink = "${pkgs.callPackage ../pkgs/skills-relink.nix { }}/bin/nixarchy-skills-relink";
     nixdActivationScripts = pkgs.lib.concatStringsSep "\n" (
       map (n: (homeOn everyEditor { }).home.activation.${n}.data) nixdActivationNames
     );
@@ -7082,6 +7138,8 @@ pkgs.runCommand "nixarchy-options-files"
         else
           echo "nixarchy-doctor no longer names nix-locate; nothing to pair"
         fi
+
+        python3 -IB ${./home-vm-mcp.py}
 
         # ---- #623: what actually lands in each agent's file --------------
         #

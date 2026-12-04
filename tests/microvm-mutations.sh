@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2329 # Exported stubs are invoked by the CLI.
 set -euo pipefail
 vm=$1
 work=$(mktemp -d)
@@ -36,6 +37,69 @@ for op in create run console set-template stop rm; do
 done
 mkdir -p "$state"
 "$vm" create safe-name_1 >/dev/null
+# A stale owner/instance pair must fail even when the label is reused.
+owner='  agent "one"\two  '
+"$vm" create labeled --owner "$owner" >/dev/null
+for generation in first replacement; do
+  [[ $(stat -c %a "$state/labeled" "$state/.locks") == $'700\n700' ]]
+  [[ $(stat -c %a "$state/labeled/owner" "$state/labeled/instance" "$state/.locks/labeled.lifecycle") == $'600\n600\n600' ]]
+  cmp <(printf '%s' "$owner") "$state/labeled/owner"
+  instance=$(cat "$state/labeled/instance")
+  [[ $instance =~ ^[0-9a-f]{32}$ ]]
+  if [ "$generation" = first ]; then
+    previous=$instance
+    "$vm" rm labeled >/dev/null
+    "$vm" create labeled --owner "$owner" >/dev/null
+  elif [[ $instance == "$previous" ]]; then
+    echo 'FAIL: same-name, same-owner recreation retained the old VM instance' >&2
+    exit 1
+  fi
+done
+mkdir "$state/legacy"
+"$vm" list --json | jq -e --arg owner "$owner" '
+  any(.[]; .name == "legacy" and has("owner") and .owner == null) and
+  any(.[]; .name == "safe-name_1" and has("owner") and .owner == null) and
+  any(.[]; .name == "labeled" and .owner == $owner and (has("instance") | not))
+' >/dev/null
+for label in "" $'left\nright' $'left\rright' $'\xff'; do
+  if "$vm" create invalid --owner "$label" >"$work/error" 2>&1 ||
+    [ -e "$state/invalid" ] || compgen -G "$state/.create.*" >/dev/null; then
+    echo 'FAIL: invalid owner published a VM' >&2
+    exit 1
+  fi
+done
+if "$vm" create invalid --owner "$owner" --template missing >"$work/error" 2>&1 || [ -e "$state/invalid" ]; then
+  echo 'FAIL: failed create published a VM' >&2
+  exit 1
+fi
+chmod 644 "$state/labeled/owner"
+if "$vm" list --json >"$work/error" 2>&1 || ! grep -q "unsafe file" "$work/error" ||
+   "$vm" run labeled >"$work/error" 2>&1 || ! grep -q "unsafe file" "$work/error"; then
+  echo 'FAIL: damaged private owner metadata accepted' >&2
+  exit 1
+fi
+chmod 600 "$state/labeled/owner"
+(
+  # Pause a real listing at the name lock and change the row under its feet.
+  exec 7<"$state/.locks/labeled.lifecycle"
+  command flock 7
+  export LIST_BARRIER="$work/list-waiting"
+  flock() {
+    if [[ $* == 5 && $(readlink /proc/self/fd/5) == */labeled.lifecycle ]]; then touch "$LIST_BARRIER"; fi
+    command flock "$@"
+  }
+  export -f flock
+  "$vm" list --json 7<&- > "$work/list" &
+  listing=$!
+  for _ in {1..200}; do [ ! -e "$LIST_BARRIER" ] || break; sleep 0.02; done
+  test -e "$LIST_BARRIER"
+  printf '%s' replacement > "$state/labeled/owner"
+  exec 7<&-
+  wait "$listing"
+  jq -e 'any(.[]; .name == "labeled" and .owner == "replacement")' "$work/list" >/dev/null
+)
+"$vm" rm labeled >/dev/null
+"$vm" rm legacy >/dev/null
 for template in '.*' 'shell$' $'shell\npersistent'; do
   if "$vm" create bad-template --template "$template" > "$work/error" 2>&1; then
     echo "FAIL: create accepted literal nonexistent template '$template'" >&2
@@ -47,6 +111,67 @@ for template in '.*' 'shell$' $'shell\npersistent'; do
     fail=1
   fi
 done
+
+# Both public startup paths must release lifecycle while the guest is alive.
+(
+  export RUNNER_STUB="$work/lifetime"
+  mkdir -p "$RUNNER_STUB/bin"
+  lifetime_vm="$work/lifetime-vm"
+  # This is a lock-order test. The work-slots VM test runs the real mount
+  # namespace, which is unavailable in a hosted Nix build sandbox.
+  sed -E "s|runner=\(/nix/store/[^/]+/bin/unshare --user --map-current-user|runner=($RUNNER_STUB/bin/namespace --user --map-current-user|" "$vm" > "$lifetime_vm"
+  grep -Fq "runner=($RUNNER_STUB/bin/namespace --user --map-current-user" "$lifetime_vm"
+  chmod 0755 "$lifetime_vm"
+  {
+    printf '#!%s\n' "$(command -v bash)"
+    cat <<'NAMESPACE'
+set -eu
+[[ $# == 11 && $1 == --user && $2 == --map-current-user && $4 == --mount &&
+   $8 == -euc && ${10} == _ && -f ${11}/hostname ]]
+exec ./current/bin/microvm-run
+NAMESPACE
+  } > "$RUNNER_STUB/bin/namespace"
+  nix() { ln -sfnT "$RUNNER_STUB" "${!#}"; }
+  systemd-run() {
+    while [ "$1" != -- ]; do shift; done
+    shift 5 # -- dtach -N SOCKET -z
+    "$@" 9>&- > "$RUNNER_STUB/unit.log" 2>&1 &
+  }
+  export -f nix systemd-run
+  {
+    printf '#!%s\n' "$(command -v bash)"
+    cat <<'RUNNER'
+set -eu
+command flock -n "../.locks/${PWD##*/}.lifecycle" true || {
+  echo 'FAIL: lifecycle lock still held while the runner is alive' >&2
+  exit 1
+}
+if command flock -n .lock true; then exit 1; fi
+touch started
+for _ in {1..300}; do [ ! -e finished ] || exit 0; sleep 0.05; done
+exit 1
+RUNNER
+  } > "$RUNNER_STUB/bin/microvm-run"
+  {
+    printf '#!%s\n' "$(command -v bash)"
+    # shellcheck disable=SC2016 # Expand in the stub runner.
+    printf '%s\n' 'command flock -n "../.locks/${PWD##*/}.lifecycle" true && touch finished'
+  } > "$RUNNER_STUB/bin/microvm-shutdown"
+  chmod +x "$RUNNER_STUB/bin/"*
+  for mode in attached detached; do
+    "$vm" create "$mode" --owner "$owner" >/dev/null
+    args=(run)
+    [ "$mode" != detached ] || args+=(--detach)
+    NIXARCHY_VM_DETACH_TIMEOUT=5 "$lifetime_vm" "${args[@]}" "$mode" > "$work/start.log" 2>&1 &
+    starter=$!
+    for _ in {1..150}; do [ ! -e "$state/$mode/started" ] || break; sleep 0.05; done
+    test -e "$state/$mode/started" || { cat "$work/start.log" >&2; exit 1; }
+    if [ "$mode" = detached ]; then wait "$starter"; fi
+    timeout 5 "$vm" list --json | jq -e --arg mode "$mode" 'any(.[]; .name == $mode and .running)' >/dev/null
+    timeout 5 "$vm" stop "$mode"
+    if [ "$mode" = attached ]; then wait "$starter"; fi
+  done
+)
 
 # Mirror the refused-share table with real directories. Relocate the static
 # roots in a copy of the CLI so the check also runs in a Nix build sandbox.
@@ -111,6 +236,44 @@ reject_share_create() {
 mkdir -p "$HOME/src" "$work/"$'tab\tdir' "$work/"$'line\ndir'
 touch "$work/file"
 ln -s "$work/"$'line\ndir' "$work/line-alias"
+repo="$HOME/fixture"
+linked="$HOME/linked checkout"
+git init -q "$repo"
+git -C "$repo" worktree add -q --orphan -b linked "$linked"
+mkdir -p "$linked/sub" "$linked-sibling" "$HOME/fake/.git"
+git init -q --bare "$HOME/bare"
+ln -s "$linked-sibling" "$linked/escape"
+reject_share_create reject 'require --worktree' --owner agent --share "$linked:/work:rw"
+for root in "$HOME/fake" "$HOME/src" "$HOME/bare" "$linked/sub"; do
+  GIT_DIR="$repo/.git" GIT_WORK_TREE="$repo" \
+    reject_share_create reject 'Git worktree' --owner agent --worktree "$root" --share "$root:/work:rw"
+done
+for source in "$linked-sibling" "$linked/escape"; do
+  reject_share_create reject 'outside selected worktree' --owner agent --worktree "$linked" --share "$source:/work:rw"
+done
+mkdir -p "$HOME/.ssh"
+git init -q "$HOME/.ssh"
+reject_share_create reject 'overlaps protected path' --owner agent --worktree "$HOME/.ssh" --share "$HOME/.ssh:/work:rw"
+for root in "$repo" "$linked"; do
+  GIT_DIR="$HOME/bare" GIT_WORK_TREE="$HOME/fake" \
+    "$vm" create selected --worktree "$root" --share "$root:/work:rw" --owner agent >/dev/null
+  [[ $(stat -c %a "$state/selected/worktree") == 600 ]]
+  cmp "$state/selected/worktree" <(printf '%s' "$root")
+  "$vm" rm selected >/dev/null
+done
+"$vm" create guarded --owner agent --worktree "$linked" --share "$linked/sub:/work:rw" >/dev/null
+mkdir -p "$state/guarded/current/share/microvm/virtiofs/work0"
+touch "$state/guarded/current/share/microvm/virtiofs/work0/socket"
+mv "$linked/sub" "$linked/saved"
+ln -s "$linked-sibling" "$linked/sub"
+if "$vm" run --prebuilt guarded >"$work/error" 2>&1; then exit 1; fi
+grep -Eq 'Not a directory|refusing|changed' "$work/error"
+test ! -S "$state/guarded/work0.sock"
+git -C "$repo" worktree move "$linked" "$HOME/moved"
+if GIT_WORK_TREE="$repo" "$vm" run --prebuilt guarded >"$work/error" 2>&1; then exit 1; fi
+grep -Fq "$linked" "$work/error"
+"$vm" rm guarded >/dev/null
+
 reject_share_create reject '--share needs host:guest[:ro|:rw]' --share
 reject_share_create reject '--share needs host:guest[:ro|:rw]' --share "$HOME/src"
 reject_share_create reject 'bad share mode: rx' --share "$HOME/src:/work:rx"
@@ -217,6 +380,7 @@ for slot in work{0..3} secrets; do
   [ -S "$slot.sock" ] || exit 2
 done
 if command flock -n .lock true; then exit 3; fi
+command flock -n ../.locks/shared.lifecycle true || exit 4
 if [ -e "$SHARE_DAEMON_FIXTURE/hold" ]; then
   echo "$$" > "$SHARE_DAEMON_FIXTURE/holding"
   while [ -e "$SHARE_DAEMON_FIXTURE/hold" ]; do sleep 0.05; done
@@ -497,7 +661,7 @@ unset -f virtiofsd unshare
 # the lock is acquired. A post-lock unit check must refuse every mutator.
 flock() {
   command flock "$@" || return
-  touch "$MUTATION_STATE"
+  if [[ $(readlink "/proc/self/fd/${!#}") == */.lock ]]; then touch "$MUTATION_STATE"; fi
 }
 export -f flock
 for op in rm set-template run detach; do
@@ -566,6 +730,44 @@ else
   echo 'brief status lock released before rm acquired the mutation lock'
 fi
 wait "$brief_holder"
+
+# Interpose a real shared probe at the final mutation flock (after any
+# preliminary probe). Release it only once the failed attempt drops lifecycle.
+for op in rm set-template run; do
+  "$vm" create "late-$op" >/dev/null
+  export LATE_VM="$state/late-$op" LATE_READY="$work/late-$op"
+  touch "$LATE_VM/.lock"
+  (
+    for _ in {1..300}; do [ ! -e "$LATE_READY.start" ] || break; sleep .01; done
+    test -e "$LATE_READY.start"
+    exec 7<"$LATE_VM/.lock"
+    command flock -s 7
+    touch "$LATE_READY.held"
+    command flock -w 2 "$state/.locks/late-$op.lifecycle" true
+  ) &
+  holder=$!
+  (
+    flock() {
+      if [[ $1 = -n && $(readlink "/proc/self/fd/${!#}") = "$LATE_VM/.lock" &&
+            " ${FUNCNAME[*]} " = *" lock_stopped_fd "* && ! -e $LATE_READY.start ]]; then
+        touch "$LATE_READY.start"
+        for _ in {1..200}; do [ ! -e "$LATE_READY.held" ] || break; sleep .01; done
+        test -e "$LATE_READY.held" || exit 1
+      fi
+      command flock "$@"
+    }
+    export -f flock
+    args=("$op" "late-$op")
+    [ "$op" != set-template ] || args+=(persistent)
+    if [ "$op" = run ]; then
+      if NIX_CALL_MARKER="$work/late-run-build" "$vm" "${args[@]}" >"$work/late-run.log" 2>&1; then exit 1; fi
+      test -e "$work/late-run-build"
+    else
+      "$vm" "${args[@]}"
+    fi
+  ) || { echo "FAIL: $op refused a status probe at final lock acquisition" >&2; fail=1; }
+  wait "$holder"
+done
 
 # A real runner owns its lock indefinitely. Run must refuse within the
 # two-second bound with the same error, before calling nix build.

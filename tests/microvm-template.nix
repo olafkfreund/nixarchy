@@ -72,12 +72,24 @@ let
     variantForTest:
     pkgs.callPackage ../pkgs/microvm.nix {
       inherit variantForTest;
+      profileRegistry = pkgs.writeText "microvm-profiles.json" (
+        builtins.toJSON {
+          twin = {
+            kvm = stubRunner;
+            tcg = stubRunnerUnfree;
+          };
+          fast.kvm = stubRunner;
+          broken.kvm = pkgs.writeTextDir "bin/microvm-run" "unexecutable";
+        }
+      );
       self.rev = dirtyRev;
       prebuilt.shell = stubRunner;
     };
   # A separate store path, so the test sees which runner an unfree run took.
   stubRunnerUnfree = fixturePkgs.runCommandLocal "microvm-stub-runner-unfree" { } ''
     cp -r ${stubRunner} "$out"
+    chmod u+w "$out/bin" "$out/bin/microvm-run"
+    substituteInPlace "$out/bin/microvm-run" --replace-fail "stub guest running" "second stub running"
   '';
   prebuiltVmUnfree = pkgs.callPackage ../pkgs/microvm.nix {
     variantForTest = "kvm";
@@ -162,6 +174,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     nativeBuildInputs = with pkgs; [
       gnugrep
       coreutils
+      git # disposable linked-worktree fixtures
       util-linux # flock, for the CLI half below
       bash
       jq # reads the guest's users-groups.json, for the uid cross-check below
@@ -222,6 +235,10 @@ pkgs.runCommand "nixarchy-microvm-template"
       fi
       if ! grep -q 'mount_tag=ro-store' "$run"; then
         echo "${name}: bin/microvm-run has no ro-store 9p share -- the host store is not shared" >&2
+        fail=1
+      fi
+      if ! grep -qE 'path=/nix/store,[^[:space:]]*readonly=true' "$run"; then
+        echo "${name}: bin/microvm-run does not export the host store read-only" >&2
         fail=1
       fi
       # #1076: the read-write share is share/, never the VM directory holding current.
@@ -1113,8 +1130,12 @@ pkgs.runCommand "nixarchy-microvm-template"
     # (b) A stopped VM exposes the public fields and has no forwarded agents.
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
-    if [ "$keys" != '["dir","forwarding","name","running","secrets","shares","template","timing"]' ]; then
+    if [ "$keys" != '["dir","forwarding","name","owner","running","secrets","shares","template","timing"]' ]; then
       echo "(b) 'list --json' returned unexpected public fields: $keys" >&2
+      fail=1
+    fi
+    if ! $vm list --json | jq -e '.[0] | has("owner") and .owner == null' >/dev/null; then
+      echo "(b) an unlabeled VM must report owner=null" >&2
       fail=1
     fi
     if ! $vm list --json | jq -e '.[0].forwarding == []' >/dev/null; then
@@ -1306,6 +1327,80 @@ pkgs.runCommand "nixarchy-microvm-template"
       fail=1
     fi
 
+    echo "== nixarchy vm: host profiles (#2028) =="
+    (
+      set -eu
+      export STUB_RUN_SECONDS=0
+      # The build sandbox has no daemon. Record the exact GC-root request.
+      nix-store() {
+        echo "$*" >> "$calls"
+        [[ $# == 4 && $1 == --realise && $3 == --add-root && $4 == /*/current ]] || return 1
+        case "''${STUB_ROOT_FAILURE:-}" in
+          fail) return 1 ;;
+          stale) return 0 ;;
+        esac
+        ln -sfnT -- "$2" "$4"
+      }
+      export -f nix-store
+      "$kvm_vm" templates --json | jq -e '
+        any(.[]; . == {name:"twin", label:"twin", note:"Host profile"}) and any(.[]; .name == "shell")
+      ' >/dev/null
+      "$kvm_vm" templates > rows
+      grep -A1 -E '^  twin +twin$' rows | grep -F 'Host profile'
+      "$kvm_vm" create prof --template twin
+      profdir=$vmdir/prof
+      for variant in kvm tcg; do
+        cli=$kvm_vm runner=$store_runner marker="stub guest running"
+        if [[ $variant == tcg ]]; then
+          cli=$tcg_vm runner=$unfree_runner marker="second stub running"
+        fi
+        : > "$calls"
+        "$cli" run prof
+        [[ $(cat "$calls") == "--realise $runner --add-root $profdir/current" ]]
+        [[ $(readlink "$profdir/current") == "$runner" && $(cat "$profdir/run.marker") == "$marker" ]]
+      done
+
+      # A previously successful current is still present throughout these refusals.
+      rm "$profdir/run.marker"
+      for profile in fast broken twin; do
+        "$kvm_vm" set-template prof "$profile"
+        cli=$kvm_vm
+        case "$profile" in
+          fast) cli=$tcg_vm ;;
+          twin) cli=$norev_vm ;; # This package sees no host registry.
+        esac
+        : > "$calls"
+        if "$cli" run prof > refusal 2>&1; then exit 1; fi
+        grep -F "'$profile'" refusal
+        [[ ! -s $calls && ! -e $profdir/run.marker ]]
+      done
+      for failure in stale fail; do
+        # Even a matching old link cannot excuse a failed GC-root registration.
+        if [[ $failure == fail ]]; then ln -sfnT "$store_runner" "$profdir/current"; fi
+        : > "$calls"
+        if STUB_ROOT_FAILURE=$failure "$kvm_vm" run prof > refusal 2>&1; then exit 1; fi
+        grep -F "profile 'twin'" refusal
+        [[ $(cat "$calls") == "--realise $store_runner --add-root $profdir/current" && ! -e $profdir/run.marker ]]
+      done
+
+      # Try another run after registration, while the detached parent hands off.
+      systemd-run() {
+        if "$kvm_vm" run prof > "$T/profile-contender" 2>&1; then return 1; fi
+        grep -q 'already running' "$T/profile-contender" || return 1
+        while [[ $1 != -- ]]; do shift; done
+        shift 2
+        dtach "$@" 9>&- > "$T/profile-detached" 2>&1 &
+      }
+      export kvm_vm
+      export -f systemd-run
+      : > "$calls"
+      STUB_RUN_SECONDS=2 "$kvm_vm" run --detach prof
+      for _ in $(seq 1 50); do [[ -s $profdir/run.marker ]] && break; sleep 0.1; done
+      [[ $(cat "$profdir/run.marker") == "stub guest running" ]]
+      [[ $(readlink "$profdir/current") == "$store_runner" ]]
+      [[ $(cat "$calls") == "--realise $store_runner --add-root $profdir/current" ]]
+    )
+
     $vm create detached > /dev/null
     if ! $vm run --detach detached > detach.log 2>&1; then
       echo "(e) 'run --detach' failed:" >&2
@@ -1478,7 +1573,7 @@ pkgs.runCommand "nixarchy-microvm-template"
             errors.append(f"'nixarchy vm {command} --help' did not print subcommand usage")
             continue
         usage_tokens = set(re.split(token_separator, usage[1] or ""))
-        if "--" in usage_tokens and not re.search(
+        if command in ("stop", "rm") and "--" in usage_tokens and not re.search(
             rf"nixarchy[ \t]+vm[ \t]+{command}[ \t]+--(?=[ \t]|$)", examples
         ):
             errors.append(f"microvm-sandbox is missing a legacy 'nixarchy vm {command} --' example")
@@ -1486,11 +1581,15 @@ pkgs.runCommand "nixarchy-microvm-template"
             if re.fullmatch(flag_pattern, token):
                 errors.append(f"microvm-sandbox is missing flag '{token}' in code for 'nixarchy vm {command}'")
 
+    if "exec" in commands and not re.search(r"nixarchy[ \t]+vm[ \t]+exec[ \t]+[^\n]+[ \t]--[ \t]+\S", examples):
+        errors.append("microvm-sandbox is missing an exec example with the program after --")
     if errors:
         sys.exit("\n".join(f"(h) {error}" for error in errors))
     PY
 
-    ${pkgs.python3}/bin/python3 -I ${./microvm-agent-forwarding.py} --helper ${nixarchyVm.agentForwarding}
+    ${pkgs.python3}/bin/python3 -I ${./microvm-agent-forwarding.py} \
+      --helper ${nixarchyVm.agentForwarding} --vm ${nixarchyVm}/bin/nixarchy-vm
+    ${pkgs.python3}/bin/python3 -IB ${./microvm-commands.py} --helper ${../pkgs/microvm-commands.py}
     python3 ${./microvm-secrets.py} ${nixarchyVm}/bin/nixarchy-vm
     bash ${./microvm-mutations.sh} ${nixarchyVm}/bin/nixarchy-vm
 

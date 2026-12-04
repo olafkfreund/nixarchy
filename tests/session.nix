@@ -2760,7 +2760,11 @@ pkgs.testers.runNixOSTest {
                  "omarchy-crash-watch",
                  # Quattro compares this fallback with -ef after a failed IPC call.
                  # The fallback path does not exist here, so the redirect is skipped.
-                 "omarchy-shell"]
+                 "omarchy-shell",
+                 # quattro c82aef5 (#1985): the dispatcher also scans /usr/bin for
+                 # omarchy-* commands, which holds only env on NixOS, and compares
+                 # with /usr/share/omarchy/bin by -ef, which does not exist here.
+                 "omarchy"]
       # The offender list comes back from one plain shell command and the
       # filtering happens here. A first version did the allowlisting in shell
       # too, with a grep -v -x -F against a generated list, and it matched

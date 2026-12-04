@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2117
 spec: spec/2026-12-04-2117-dev-twin-tcg-boot.md
 coders:

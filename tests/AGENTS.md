@@ -1005,6 +1005,29 @@ the AI Mirror desktop listener or the agent template's egress policy.
 Their port-7000 and controlled SSH-destination probes require those respective
 templates. A passing shell run cannot supply that evidence.
 
+For #2029, use the same host and prebuilt outputs, with Git on PATH.
+
+```bash
+bash tests/microvm-commands-live.sh kvm "$cli_output" "$microvm_shell_output"
+bash tests/microvm-commands-live.sh tcg "$cli_output" "$microvm_shell_tcg_output"
+```
+
+The two detached shell guests have separate temporary worktrees and secrets.
+The harness checks literal argv, binary streams, exit records, concurrent
+commands with synthetic SSH forwarding, one vsock device per guest, and
+host-copy preservation under a read-only overlay. It presents the other
+guest's key, the forwarding credential and the pre-restart key to a command
+endpoint. Each must return a pre-dispatch transport result. The replacement
+must remain ready after its serial login ends with forwarding disabled.
+Record each variant separately, including exit 77 for missing hardware.
+
+Use the packaged lifecycle fixture in `checks.microvm-template` for the
+stalled one-second deadline (0.9–2 seconds including CLI startup), replacement
+during a pinned wait and disconnect after dispatch with an unknown result.
+The exporter swap has its own barrier in `checks.microvm-work-slots`.
+Agent-template egress, forced CID reuse and GPG forwarding are outside this
+shell command harness.
+
 ## A detached rebuild is proven failing, never succeeding
 
 `checks.session` runs `nixarchy-apply --detach --yes` against **real**

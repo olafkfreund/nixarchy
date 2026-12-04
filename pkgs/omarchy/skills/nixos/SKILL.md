@@ -210,6 +210,12 @@ programs.nixarchy.services.microvm = {
 
 For a throwaway VM, or sharing a folder with one, use the `microvm-sandbox`
 skill (`nixarchy vm create --share`), which needs no rebuild.
+For scripted guest commands, use `nixarchy vm wait-ready` and
+`nixarchy vm exec` as described in that skill. Owner-labeled VMs use
+explicit worktree shares for host files.
+With `programs.nixarchy.mcp` enabled, use the host-configured `nixarchy-vm`
+server for supported coding clients. Its tool inventory and installed
+sandbox skill describe the operations available to that client.
 For one disposable run, `nixarchy vm run --ssh-agent` and `--gpg-agent`
 grant the guest access to the invoking user's signing agents. See the sandbox skill.
 

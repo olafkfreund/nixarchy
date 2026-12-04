@@ -182,6 +182,10 @@ let
   hasAccountDispatch = lib.hasInfix "_omarchy_transform_mise_init()" (
     builtins.readFile "${src}/default/bash/init"
   );
+  # Quattro 15a2294 dropped the menu's Alt reset that rc3 and 885482a still have (#1985).
+  hasMenuAltReset = lib.hasInfix "  function openExistingMenu(initialMenu) {\n    altHeld = false\n    requestSerial += 1" (
+    builtins.readFile "${src}/shell/plugins/menu/Menu.qml"
+  );
   # rc3 moved the account dispatchers to ~/.local/state; edge's 885482a still has ~/.local/share (#2070).
   hasStateDispatch =
     builtins.pathExists "${src}/bin/omarchy-agent-account-dispatch"
@@ -1304,11 +1308,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       else
                         ./1625-no-mise.patch
                     }
-                    ${lib.optionalString (isEdge && hasAccountDispatch && hasStateDispatch) ''
-                      substituteInPlace "$out/share/omarchy/default/bash/init" \
-                        --replace-fail 'unset -f _omarchy_source_cached_init _omarchy_transform_mise_init ' 'unset -f _omarchy_source_cached_init '
-                    ''}
                     ${lib.optionalString (isEdge && hasAccountDispatch) ''
+                      # A word, not a patch hunk: quattro keeps adding names to this line (#1985).
+                      substituteInPlace "$out/share/omarchy/default/bash/init" --replace-fail ' _omarchy_transform_mise_init ' ' '
+                      if grep -q '^unset -f.*_omarchy_transform_mise_init' "$out/share/omarchy/default/bash/init"; then echo "bash/init: unset -f still names the mise transform (#1985)" >&2; exit 1; fi
                       # Menu and uwsm launches do not source the shell rc; the column-0 branch is the final launch.
                       substituteInPlace "$out/share/omarchy/bin/omarchy-agent" \
                         --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
@@ -2279,8 +2282,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail '  function activateIndex(index, fromPointer) {' "$(cat ${./1305-menu-right-enters.js})"$'\n\n'"  function activateIndex(index, fromPointer) {"
                     # Bug 2: a request the next one displaces releases its caller.
                     substituteInPlace $out/share/omarchy/shell/plugins/menu/Menu.qml \
-                      --replace-fail "  function openExistingMenu(initialMenu) {" "$(cat ${./1305-menu-release-displaced.js})"$'\n\n'"  function openExistingMenu(initialMenu) {"$'\n'"    root.releaseDisplacedRequest()" \
-                      --replace-fail "  function openDmenu(payload) {" "  function openDmenu(payload) {"$'\n'"    root.releaseDisplacedRequest()"
+                      --replace-fail "  function openExistingMenu(initialMenu) {"$'\n'"${lib.optionalString hasMenuAltReset "    altHeld = false\n"}    requestSerial += 1" "$(cat ${./1305-menu-release-displaced.js})"$'\n\n'"  function openExistingMenu(initialMenu) {"$'\n'"${lib.optionalString hasMenuAltReset "    altHeld = false\n"}    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1" \
+                      --replace-fail "  function openDmenu(payload) {"$'\n'"    requestSerial += 1" "  function openDmenu(payload) {"$'\n'"    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1"
 
                     # Why: pkgs/AGENTS.md#the-menu-fits-its-widest-label-1339
                     if grep -q 'root.wideMenus\[root.activeMenu\]' $out/share/omarchy/shell/plugins/menu/Menu.qml; then

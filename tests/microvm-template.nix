@@ -162,6 +162,7 @@ pkgs.runCommand "nixarchy-microvm-template"
     nativeBuildInputs = with pkgs; [
       gnugrep
       coreutils
+      git # disposable linked-worktree fixtures
       util-linux # flock, for the CLI half below
       bash
       jq # reads the guest's users-groups.json, for the uid cross-check below
@@ -1113,8 +1114,12 @@ pkgs.runCommand "nixarchy-microvm-template"
     # (b) A stopped VM exposes the public fields and has no forwarded agents.
     $vm create sandbox > /dev/null
     keys=$($vm list --json 2>/dev/null | jq -c '[.[0] | keys[]]' 2>/dev/null || echo unparseable)
-    if [ "$keys" != '["dir","forwarding","name","running","secrets","shares","template","timing"]' ]; then
+    if [ "$keys" != '["dir","forwarding","name","owner","running","secrets","shares","template","timing"]' ]; then
       echo "(b) 'list --json' returned unexpected public fields: $keys" >&2
+      fail=1
+    fi
+    if ! $vm list --json | jq -e '.[0] | has("owner") and .owner == null' >/dev/null; then
+      echo "(b) an unlabeled VM must report owner=null" >&2
       fail=1
     fi
     if ! $vm list --json | jq -e '.[0].forwarding == []' >/dev/null; then
@@ -1478,7 +1483,7 @@ pkgs.runCommand "nixarchy-microvm-template"
             errors.append(f"'nixarchy vm {command} --help' did not print subcommand usage")
             continue
         usage_tokens = set(re.split(token_separator, usage[1] or ""))
-        if "--" in usage_tokens and not re.search(
+        if command in ("stop", "rm") and "--" in usage_tokens and not re.search(
             rf"nixarchy[ \t]+vm[ \t]+{command}[ \t]+--(?=[ \t]|$)", examples
         ):
             errors.append(f"microvm-sandbox is missing a legacy 'nixarchy vm {command} --' example")
@@ -1486,11 +1491,15 @@ pkgs.runCommand "nixarchy-microvm-template"
             if re.fullmatch(flag_pattern, token):
                 errors.append(f"microvm-sandbox is missing flag '{token}' in code for 'nixarchy vm {command}'")
 
+    if "exec" in commands and not re.search(r"nixarchy[ \t]+vm[ \t]+exec[ \t]+[^\n]+[ \t]--[ \t]+\S", examples):
+        errors.append("microvm-sandbox is missing an exec example with the program after --")
     if errors:
         sys.exit("\n".join(f"(h) {error}" for error in errors))
     PY
 
-    ${pkgs.python3}/bin/python3 -I ${./microvm-agent-forwarding.py} --helper ${nixarchyVm.agentForwarding}
+    ${pkgs.python3}/bin/python3 -I ${./microvm-agent-forwarding.py} \
+      --helper ${nixarchyVm.agentForwarding} --vm ${nixarchyVm}/bin/nixarchy-vm
+    ${pkgs.python3}/bin/python3 -IB ${./microvm-commands.py} --helper ${../pkgs/microvm-commands.py}
     python3 ${./microvm-secrets.py} ${nixarchyVm}/bin/nixarchy-vm
     bash ${./microvm-mutations.sh} ${nixarchyVm}/bin/nixarchy-vm
 

@@ -13,6 +13,11 @@ and its consent flow before starting a desktop VM.
 - `nixarchy vm templates` shows the templates on this installation. Use
   `nixarchy vm templates --json` and `nixarchy vm list --json` for automation.
   Check the installed capabilities with `nixarchy vm <subcommand> --help`.
+- `nixarchy vm mcp` serves this guide over local stdio. A host-configured
+  client launcher supplies its private owner file with
+  `nixarchy vm mcp --owner-file "$owner_file"` when it needs VM tools.
+  Use that launcher so stop and removal are scoped to the client's own
+  disposable VMs. Older clients can read this guide from disk.
 - `nixarchy vm create "$vm"` selects the default `shell` template. Put
   `--template` after the name to select another template, for example
   `nixarchy vm create "$vm" --template python`.
@@ -45,6 +50,8 @@ The guest mounts the host's `/nix/store` read-only. For file transfers, use
 the VM's `share/` directory, mounted read-write in the guest at `/mnt/host`.
 Get the VM directory from the `dir` field in `nixarchy vm list --json`. Copy
 task inputs into its `share/` and retrieve outputs from there before cleanup.
+For an owner-labeled VM, `/mnt/host` contains read-only launch metadata.
+Use an explicit worktree share for task files in those VMs.
 Guest workloads can read staged files and any credentials you grant them.
 Stage only task-specific files and give authorized workloads narrowly scoped,
 short-lived credentials.
@@ -90,8 +97,15 @@ cleanup() {
 trap 'cleanup || exit 1' EXIT
 
 nixarchy vm run --detach "$vm" || exit 1
-nixarchy vm console "$vm"
+nixarchy vm wait-ready "$vm" --timeout 120 || exit 1
+nixarchy vm exec "$vm" --result-fd 3 -- printf '%s\n' 'literal argument' 3>result.json
 ```
+
+Use `nixarchy vm console "$vm"` for an interactive session. With
+`nixarchy vm exec`, every argument after the program passes through
+literally. The result descriptor distinguishes a guest exit of 125 from
+a transport failure. If the record is incomplete or says the outcome is
+`unknown`, inspect guest state before repeating the command.
 
 `nixarchy vm stop "$vm"` requests shutdown. Wait until `nixarchy vm list`
 shows the VM as `stopped` before calling `nixarchy vm rm "$vm"`. Bound the
@@ -115,6 +129,15 @@ nixarchy vm create "$vm" --share "$(pwd -P):/work"
 You can add up to four shares. A share is read-only by default. The guest
 can write through an overlay in memory, and its changes vanish when the
 VM shuts down. Add `:rw` only for a worktree you mean to change on the host.
+For a labeled VM, select an exact registered Git worktree before granting
+write access.
+
+```sh
+worktree=$(git rev-parse --show-toplevel) || exit 1
+nixarchy vm create "$vm" --owner "$agent_id" --worktree "$worktree" --share "$worktree:/work:rw"
+```
+
+Use an operator-assigned `agent_id` and a fresh VM name for this command.
 
 The whole home directory is refused. The CLI also refuses shares that
 overlap `~/.ssh`, `~/.gnupg`, `~/.config/op`, `~/.password-store`,

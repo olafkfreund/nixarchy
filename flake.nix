@@ -1497,7 +1497,10 @@
 
           gliff = pkgsFor.${system}.gliff;
 
-          nixarchy-vm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit self; };
+          nixarchy-vm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix {
+            inherit self;
+            sandboxSkillDir = "${pkgsFor.${system}.omarchy}/share/omarchy/default/agents/skills/microvm-sandbox";
+          };
 
           # Every pinned box image in one entry, so the main-only cache publisher
           # serves them all to cold box checks (#788, #800): its closure is each
@@ -3010,6 +3013,12 @@
                 template = (import ./data/microvm-templates.nix).persistent.module;
                 modules = [ ./modules/microvm/work-slots.nix ];
               }).config;
+          };
+
+          microvm-mcp = import ./tests/microvm-mcp.nix {
+            pkgs = pkgsFor.${system};
+            sandboxSkillDir = "${pkgsFor.${system}.omarchy}/share/omarchy/default/agents/skills/microvm-sandbox";
+            inherit (inputs) self;
           };
 
           # Builds a runner and reads it. Boots nothing -- see tests/microvm-template.nix

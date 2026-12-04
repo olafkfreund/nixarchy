@@ -83,13 +83,21 @@ their entries. Deleting the matching user marker restores visibility.
 
 ## Deviations
 
-None yet.
+The follow-up keeps a dangling launcher ID reserved, continues bulk
+removal after reporting a profile write failure, and handles an
+Omarchy web app invoked through `env`. The packaged fixture covers
+the reserved link and the wrapped command.
 
 ## Evidence
 
 - 1: Isolated packaged baseline at Edge c82aef5 writes the bundled
   YouTube marker, while Quick Launcher reports the missing profile
   entry and its menu and bulk paths skip it.
+- 2: The old RC3 package failed `profile-quick-after` with a missing
+  regular marker and a still-visible profile entry.
+- 3: The first implementation at `ca9c0c12` passed the packaged
+  launcher and four related checks on stable RC3 and Edge
+  `3d91d15f`. The pinned formatter reported zero changes.
 
 ## Review triage
 
@@ -99,3 +107,8 @@ None yet.
   steps cover those cases. The review ended with `head_moved` because
   the manager recorded plan approval while it was running. The
   reviewer made no edits.
+- Claude's diff review found an unguarded bulk marker error, missing
+  dangling-link coverage and narrower handling of commands wrapped in
+  `env`. The follow-up addresses all three. The reviewer also requested
+  the build results that were still running at review time.
+- agy diff review returned `timed_out` with no verdict.

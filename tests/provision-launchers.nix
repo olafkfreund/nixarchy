@@ -493,9 +493,11 @@ pkgs.runCommand "nixarchy-provision-launchers"
     printf 'Icon=profile-web\n' >> "$profile_provider/Profile Web.desktop"
     printf 'provider icon\n' > "$profile_icons/profile-web.png"
     printf 'user icon\n' > "$user_icons/profile-web.png"
-    for id in YouTube ProfileBulk ProfileShadow; do
+    for id in YouTube ProfileBulk ProfileShadow ProfileDangling; do
       cp custom-webapp "$profile_provider/$id.desktop"
     done
+    sed 's/^Exec=/Exec=env WEBAPP_FIXTURE=1 /' custom-webapp > "$profile_provider/ProfileEnv.desktop"
+    ln -s "$TMPDIR/missing-profile-target" "$A/ProfileDangling.desktop"
     for key in Hidden NoDisplay; do
       cp custom-webapp "$profile_provider/Profile$key.desktop"
       printf '%s=true\n' "$key" >> "$profile_provider/Profile$key.desktop"
@@ -529,6 +531,10 @@ pkgs.runCommand "nixarchy-provision-launchers"
     fi
     expect_absent "$A/ProfileMissing.desktop"
 
+    run_command profile-env "$tree/bin/omarchy-remove-launcher-entry" ProfileEnv.desktop 'Wrapped Profile Web'
+    scan_entries profile-env-after
+    expect_profile_hidden profile-env-after ProfileEnv
+
     run_command profile-raw "$cli" webapp remove YouTube
     scan_entries profile-raw-after
     expect_profile_hidden profile-raw-after YouTube
@@ -555,6 +561,8 @@ pkgs.runCommand "nixarchy-provision-launchers"
     for id in ProfileShadow ProfileHidden ProfileNoDisplay; do
       expect_absent "$A/$id.desktop"
     done
+    [[ -L $A/ProfileDangling.desktop && $(readlink "$A/ProfileDangling.desktop") == "$TMPDIR/missing-profile-target" ]] ||
+      fail "bulk removal changed a dangling user launcher link"
     if bash -c "$menu_when"; then
       fail "Web App removal menu offered hidden or shadowed profile web apps"
     fi

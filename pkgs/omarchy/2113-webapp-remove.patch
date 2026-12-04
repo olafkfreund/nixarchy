@@ -217,22 +217,26 @@
    app_name=$(basename "$file" .desktop)
    icon_name=$(printf '%s\n' "$app_name" | tr '[:upper:]' '[:lower:]' | sed 's/[^[:alnum:]]\+/-/g; s/^-//; s/-$//')
    echo "Removing web app: $app_name"
-@@ -30,8 +61,26 @@
+@@ -30,8 +61,31 @@
    rm -f "$ICON_DIR/$icon_name.png" "$ICON_DIR/$app_name.png" "$OLD_ICON_DIR/$app_name.png"
  done
 
 +removed_profile=false
++failed_profile=false
 +if (( $# == 0 )); then
 +  while IFS= read -r -d '' id && IFS= read -r -d '' file; do
 +    # The bundled pass already handled the package's own entries.
 +    if ! profile_stock_source "$stock_dir" "$id" "$file" >/dev/null; then
-+      write_webapp_marker "$APP_DIR/$id.desktop"
-+      removed_profile=true
++      if write_webapp_marker "$APP_DIR/$id.desktop"; then
++        removed_profile=true
++      else
++        failed_profile=true
++      fi
 +    fi
 +  done < <(profile_webapp_sources "${stock_dir%/applications}")
 +fi
 +
-+if (( ${#webapp_desktop_files[@]} == 0 )) && [[ $removed_stock == false && $removed_profile == false ]]; then
++if (( ${#webapp_desktop_files[@]} == 0 )) && [[ $removed_stock == false && $removed_profile == false && $failed_profile == false ]]; then
 +  echo "No web apps found."
 +  exit 0
 +fi
@@ -244,6 +248,7 @@
 +  done
  fi
 
++if "$failed_profile"; then exit 1; fi
  echo "Web apps removed successfully."
 --- a/bin/omarchy-remove-launcher-entry
 +++ b/bin/omarchy-remove-launcher-entry
@@ -402,17 +407,21 @@
  done
 --- a/shell/services/desktop-entries.sh
 +++ b/shell/services/desktop-entries.sh
-@@ -11,6 +11,9 @@
+@@ -11,6 +11,13 @@
  #     with a new window (new) or one on this workspace if any (workspace)
 
  desktop_names=${1:-}
 +profile_mode=${2:-}
 +find_options=()
-+[[ $profile_mode != --profile-webapps ]] || find_options=(-L)
++file_types=(-type f)
++if [[ $profile_mode == --profile-webapps ]]; then
++  find_options=(-L)
++  file_types=('(' -type f -o -type l ')')
++fi
 
  declare -A seen_ids=()
  files=()
-@@ -18,6 +21,7 @@
+@@ -18,6 +25,7 @@
 
  collect_dir() {
    local dir=$1
@@ -420,21 +429,23 @@
    local file id
 
    [[ -d $dir ]] || return 0
-@@ -26,16 +30,20 @@
+@@ -26,16 +34,22 @@
      id=${file#"$dir"/}
      id=${id%.desktop}
      id=${id//\//-}
 +    if [[ $profile_mode == --profile-webapps ]]; then
 +      [[ -n $id && $id != -* && $id != "." && $id != ".." &&
-+         $id != *[[:cntrl:]]* && -f $file ]] || continue
++         $id != *[[:cntrl:]]* ]] || continue
 +    fi
      [[ -n ${seen_ids[$id]+set} ]] && continue
      seen_ids[$id]=1
++    # A dangling higher-priority entry still reserves its ID, but cannot be read.
++    [[ -f $file ]] || continue
      files+=("$file")
 -    ids+=("$id")
 -  done < <(find "$dir" -type f -name '*.desktop' -print0 2>/dev/null | sort -z)
 +    ids+=("$profile$id")
-+  done < <(find "${find_options[@]}" "$dir" -type f -name '*.desktop' -print0 2>/dev/null | sort -z)
++  done < <(find "${find_options[@]}" "$dir" "${file_types[@]}" -name '*.desktop' -print0 2>/dev/null | sort -z)
  }
 
  # shellcheck source=/dev/null
@@ -444,7 +455,7 @@
 
  IFS=":" read -ra data_dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
  for data_dir in "${data_dirs[@]}"; do
-@@ -45,7 +53,7 @@
+@@ -45,7 +59,7 @@
  collect_dir "$HOME/.nix-profile/share/applications"
 
  if (( ${#files[@]} > 0 )); then
@@ -453,9 +464,18 @@
    BEGIN {
      n = split(desktop_names, parts, ":")
      for (i = 1; i <= n; i++) {
-@@ -62,12 +70,15 @@
+@@ -61,13 +75,25 @@
+     return 0
    }
 
++  function runs_webapp(command) {
++    sub(/^[[:space:]]*/, "", command)
++    if (sub(/^"?([^[:space:]"]*\/)?env"?[[:space:]]+/, "", command)) {
++      while (sub(/^[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+/, "", command)) {}
++    }
++    return command ~ /^"?([^[:space:]"]*\/)?omarchy-(launch-webapp|webapp-handler)([[:space:]"]|$)/
++  }
++
    BEGINFILE {
 -    if ((getline id < "/dev/fd/3") <= 0) id = ""
 +    if ((getline entry < "/dev/fd/3") <= 0) entry = ""
@@ -467,19 +487,21 @@
      not_show_in = ""
      dock_click = ""
 +    webapp = 0
++    saw_exec = 0
      if (ERRNO != "") nextfile
    }
 
-@@ -92,6 +103,8 @@
+@@ -92,6 +118,9 @@
        not_show_in = value
      } else if (key == "X-Omarchy-Dock-Click") {
        dock_click = value
-+    } else if (key == "Exec") {
-+      webapp = value ~ /^[[:space:]]*"?([^[:space:]"]*\/)?omarchy-(launch-webapp|webapp-handler)([[:space:]"]|$)/
++    } else if (key == "Exec" && !saw_exec) {
++      saw_exec = 1
++      webapp = runs_webapp(value)
      }
    }
 
-@@ -99,11 +112,17 @@
+@@ -99,11 +128,17 @@
      if (id != "") {
        if (only_show_in != "" && !desktop_matches(only_show_in)) hidden = 1
        if (not_show_in != "" && desktop_matches(not_show_in)) hidden = 1

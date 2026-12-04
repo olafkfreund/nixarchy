@@ -44,3 +44,28 @@ dependencies: []
 ## Rollback
 
 Revert the carry and retain the published Quattro pin.
+
+## Deviations
+
+- Submit the compatibility carry to main. The Edge workflow will merge main and set both Omarchy pin declarations and the lock file. Rehearse candidate pin changes in detached worktrees. The published Edge already supplies the Tiny launcher and session refusals.
+- The browser stop stub follows the existing launch stub's successful diagnostic return when prewarming is disabled. Only pins that ship the stop helper get the stub.
+
+## Evidence
+
+- 1 red: `nix build --no-link .#checks.x86_64-linux.sleep-lock-generation` → with only the candidate's Tiny guard removed, the fixture failed because the running shell received no lock request. The original official package also failed its exact sleep-lock substitution in run 47331048000.
+- 1: `nix build --no-link .#checks.x86_64-linux.sleep-lock-generation` → passed on RC3, retained c7e5070 and candidate 9d4db78. The candidate exercised real Quickshell IPC with an inherited Tiny variable and no Tiny session actions.
+- 2: `nix build --no-link .#checks.x86_64-linux.user-migrations-ledger .#checks.x86_64-linux.omarchy-package-ledger .#checks.x86_64-linux.bin-ledger` → all passed on the three pins. The official preparation log had identified 1796371830 as unclassified.
+- 3: `nix build --no-link .#checks.x86_64-linux.retroarch-paths` → passed on the three pins. The worker's isolated shell fixture failed on the candidate when the helper was removed from PATH.
+- 4: `nix build --no-link .#checks.x86_64-linux.user-migrations .#checks.x86_64-linux.menu-guidance` → passed on the three pins along with steps 1–3. The final candidate package's hidden prewarm stop command returned the disabled-service diagnostic.
+
+## Review triage
+
+- claude-plan r1: 7 findings
+- claude-plan r1 F1 State how the carry reaches Edge => fixed (main PR followed by the official Edge workflow)
+- claude-plan r1 F2 Exercise the helper with the Tiny variable and detect logout => fixed (tests/sleep-lock-generation.sh)
+- claude-plan r1 F3 Preserve each pin's IPC deadline => fixed (pkgs/omarchy/default.nix)
+- claude-plan r1 F4 Only port the existing stop helper and match the launch diagnostic => fixed (pkgs/omarchy/default.nix)
+- claude-plan r1 F5 Retain the full desktop unit lifetime => fixed (the packaged helper keeps the full desktop path and the unit definition is unchanged)
+- claude-plan r1 F6 Account for all five migrations => fixed (1796371830 is recorded, while 1796346000, 1796372352, 1796372353 and 1796379325 are system-only)
+- claude-plan r1 F7 Verify the named checks on exact stable, retained and candidate pins => fixed (stable RC3, retained c7e5070 and candidate 9d4db78 in detached checks, with the official Edge promotion serialized)
+- agy-diff r1: not obtained (timed_out)

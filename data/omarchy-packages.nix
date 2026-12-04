@@ -896,6 +896,10 @@
   };
 
   # ── nixpkgs has it; this port does not install it by default ──────────────
+  "amdsmi" = {
+    edge = "only";
+    skip = "Optional AMD GPU telemetry via rocmPackages.amdsmi. Keep it opt-in (#2132).";
+  };
   "cmake" = {
     skip = "the omarchy-app skill builds through its own Nix flake, which brings CMake";
     edge = "only";
@@ -928,6 +932,14 @@
   };
   "qemu-user-static-binfmt" = {
     skip = "Not installed by default.";
+  };
+  "rocminfo" = {
+    edge = "only";
+    skip = "Optional AMD GPU diagnostics via rocmPackages.rocminfo. Keep it opt-in (#2132).";
+  };
+  "rocm-smi-lib" = {
+    edge = "only";
+    skip = "Optional AMD GPU management via rocmPackages.rocm-smi. Keep it opt-in (#2132).";
   };
   "superwhisper-bin" = {
     skip = "Packaged here, but arrives only when the person chooses it.";

@@ -826,6 +826,11 @@
     edge = "only";
     reason = "The hidden-browser user service is inactive on NixOS. Its launcher reports that browser prewarming is disabled without invoking Arch browser executable paths (#1985).";
   };
+  "omarchy-cmd-browser-prewarm-stop" = {
+    class = "patch";
+    edge = "only";
+    reason = "Reports that browser prewarming is disabled without stopping any browser processes (#2132).";
+  };
   "omarchy-restart-browser" = {
     class = "patch";
     edge = "only";
@@ -1053,7 +1058,8 @@
   };
   "omarchy-system-sleep-lock" = {
     class = "patch";
-    reason = "Use the packaged IPC helper so a long-lived monitor can lock a shell from either generation without following stale PATH entries.";
+    pending_allow = "systemctl-user";
+    reason = "Use the packaged IPC helper so a long-lived monitor can lock a shell from either generation. The disabled Tiny function body contains a read-only systemctl --user list-units query that older pins lack (#2132).";
   };
   "omarchy-dictation-superwhisper" = {
     class = "vendor";

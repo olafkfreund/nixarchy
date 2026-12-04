@@ -31,6 +31,9 @@ printf '#!%s\necho "t 3000000"\n' "$TEST_BASH" > stub/busctl
 printf '#!%s\nexit 0\n' "$TEST_BASH" > stub/omarchy-hyprland-monitor-clamshell
 # shellcheck disable=SC2016 # HOME is read when the notification stub runs.
 printf '#!%s\necho notified >> "$HOME/notifications"\n' "$TEST_BASH" > stub/omarchy-notification-send
+# shellcheck disable=SC2016 # HOME and the invoked command are read by the stub.
+printf '#!%s\nprintf "%%s\\n" "$0 $*" >> "$HOME/tiny-commands"\n' "$TEST_BASH" > stub/systemctl
+cp stub/systemctl stub/omarchy-system
 chmod +x stub/*
 export PATH=$PWD/stub:$package_tree/bin:$PATH
 
@@ -80,6 +83,9 @@ consume "$new_tree" "new service tree with the old shell still running"
 consume "$new_tree" "already-secure shell with a different service tree"
 qs ipc -p "$running_tree/shell" call lock reset
 consume /collected-tree "collected caller tree"
+qs ipc -p "$running_tree/shell" call lock reset
+OMARCHY_TINY=1 consume "$new_tree" "Tiny environment still locks the full session"
+[[ ! -e $HOME/tiny-commands ]] || fail "the helper queried or signed out a Tiny session"
 
 # Hold a real monitor process across a shell replacement, without changing its
 # environment. Its next event must find the new shell, not its startup tree.

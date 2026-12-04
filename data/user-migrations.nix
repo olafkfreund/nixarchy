@@ -719,4 +719,9 @@
     run = "upstream";
     reason = "redraws the icon set so Cursor's launcher shows Grok Build's mark (#2070)";
   };
+  "1796371830" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "Tiny is disabled and NixOS owns the sleep-lock user unit, which retains its graphical-session.target lifetime for the full desktop (#2132)";
+  };
 }

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2132
 spec: spec/2026-12-04-2132-quattro-sleep-lock.md
 coders:

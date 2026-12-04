@@ -93,6 +93,11 @@ Retain the verified public Edge ref if any gate fails. On a deployment
 failure, use the previous verified host generation and correct the candidate
 through the existing publication workflow.
 
+## Deviations
+
+`pkgs/AGENTS.md` records the package-level session path scan after the Edge
+VM exposed both router defaults.
+
 ## Evidence
 
 - 5 red: `omarchy commands --all --json` → the unpatched Quattro package exposed both the independent fixture helper and the retired packaged boot helper.

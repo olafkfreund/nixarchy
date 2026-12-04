@@ -1439,6 +1439,18 @@ The patch uses /run/wrappers/bin first, then the system profile: the same two di
 
 New in 4.0.3, and `checks.session` caught it. That check scans every shipped command for /usr and is the reason this is a patch rather than a surprise on somebody's laptop.
 
+## Check command paths before queueing Edge
+
+Quattro added a secondary command-discovery directory and a packaged directory
+for identifying retired helpers. Both had Arch defaults. Use the NixOS system
+profile for discovery and the packaged command tree for the inode comparison.
+Keep the explicit overrides so checkout testing can control both directories.
+
+Before dispatching a changed Omarchy pin, apply the scan in `tests/session.nix`
+to the packaged `share/omarchy/bin` files. Compare its results with that test's
+named exceptions. This catches a new runtime path before the session VM runs
+and distinguishes an active lookup from an inert path that warrants an exception.
+
 <a id="osaka-jade-is-bundled-again-1698"></a>
 
 ## Osaka Jade is bundled again (#1698)

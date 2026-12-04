@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2109
 spec: spec/2026-12-04-2109-hangul-commit-order.md
 tiers:

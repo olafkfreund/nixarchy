@@ -21,7 +21,7 @@ for src in "${srcs[@]}"; do
   [[ -e $dst || -L $dst ]] && continue
   if [[ $src == "$OMARCHY_PATH"/applications/* ]] &&
     canonical=$(canonical_desktop_name "${src##*/}") &&
-    canonical_matches_stock "$src" "$canonical" "$data_home"; then
+    { canonical_matches_stock "$src" "$canonical" "$data_home" || is_webapp_marker "$apps/$canonical"; }; then
     continue
   fi
   cp --no-preserve=mode "$src" "$dst" && echo "Added ${src##*/}"

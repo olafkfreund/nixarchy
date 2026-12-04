@@ -118,7 +118,10 @@ Record red and green output with the PR.
 
 ## Deviations
 
-None yet.
+The upstream installer also used a fixed default data location. Its launcher,
+icon and icon-cache paths now use the same XDG data home as removal and the
+launcher index. This keeps new user-installed launchers removable when the
+user has redirected that directory.
 
 ## Review triage
 

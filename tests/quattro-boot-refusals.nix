@@ -8,6 +8,7 @@ pkgs.runCommand "quattro-boot-refusals"
     nativeBuildInputs = [ pkgs.jq ];
     upstream = "${omarchySrc}/bin";
     shipped = "${omarchy}/share/omarchy/bin";
+    upstreamTimestamp = omarchySrc.lastModified or 0;
     edgeTimestamp =
       if pkgs.lib.hasPrefix "edge-" omarchy.version then omarchySrc.lastModified or 0 else 0;
     # Quattro 35a994f3 ships both commands. Use the pin date so a rename cannot skip the check.
@@ -44,9 +45,11 @@ pkgs.runCommand "quattro-boot-refusals"
     stub lsblk '[[ "$*" == "-dno PARTTYPE $PWD/boot/esp" ]] && echo c12a7328-f81f-11d2-ba4b-00a0c93ec93b'
 
     if [[ $requireBootCommands == 1 ]]; then
-      for name in omarchy-boot-partitions omarchy-update-secure-bootloader; do
-        [[ -f "$upstream/$name" ]] || die "missing upstream $name"
-      done
+      [[ -f "$upstream/omarchy-boot-partitions" ]] || die 'missing upstream omarchy-boot-partitions'
+      # Quattro df5acf71 moved the old helper into the Secure Boot wizard.
+      if (( upstreamTimestamp < 1796396769 )); then
+        [[ -f "$upstream/omarchy-update-secure-bootloader" ]] || die 'missing upstream omarchy-update-secure-bootloader'
+      fi
     fi
 
     present() {

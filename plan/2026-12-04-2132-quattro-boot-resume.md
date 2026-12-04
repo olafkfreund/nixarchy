@@ -36,12 +36,14 @@ Retain the verified Edge revision and previous immutable upstream pin.
 ## Deviations
 
 - Reuse the existing `delegate` in the script ports for both refusals because it already removes the sudo metadata. The separate boot refusal script needs no edit.
+- The upstream update after aad0bdf3 retired the old bootloader helper and folded its action into the refused wizard. Preserve the old assertion before retirement and the wizard assertion on the newer pins.
 
 ## Evidence
 
 - 1 red: `nix build --no-link .#checks.x86_64-linux.quattro-boot-refusals` → restoring the Arch menu row on aad0bdf3 fails with “Arch Secure Boot is reachable from the packaged menu”.
 - 1: `nix build --no-link .#checks.x86_64-linux.quattro-boot-refusals` → tested both shipped helpers on aad0bdf3, including exit status, the diagnostic, retained metadata and the untouched EFI fixture and call ledger. The same check passed on retained c7e5070.
 - 2: `nix build --no-link .#checks.x86_64-linux.bin-ledger .#checks.x86_64-linux.menu-guidance` → passed on c7e5070 and aad0bdf3. Menu actions, the user-migration ledger, sleep locking and launcher provisioning also passed together on aad0bdf3 with the Game Vibes and sleep-lock carries.
+- 2: `nix build --no-link .#checks.x86_64-linux.quattro-boot-refusals` → failed on 554da1c9 before the retirement adjustment, then passed on 554da1c9, aad0bdf3 and c7e5070. The newest pin also passed the command, package and migration ledgers, menu checks, sleep locking, launcher provisioning and RetroArch.
 
 ## Review triage
 

@@ -882,6 +882,11 @@
     class = "patch";
     reason = "Refuses the Arch edition switch before it writes mirror and provisioning state, edits user seeds, or invokes the upstream update (#1985).";
   };
+  "omarchy-cmd-browser-prewarm-stop" = {
+    class = "patch";
+    edge = "only";
+    reason = "Reports that browser prewarming is disabled without stopping any browser processes (#2132).";
+  };
   "omarchy-system" = {
     class = "patch";
     reason = "Schedules the power action before closing windows, so a polkit refusal leaves the session intact and a timed-out dialog is reported (#1659). Current quattro also skips stopping the inactive browser prewarm service (#1985).";
@@ -1124,7 +1129,8 @@
   };
   "omarchy-system-sleep-lock" = {
     class = "patch";
-    reason = "Use the packaged IPC helper so a long-lived monitor can lock a shell from either generation without following stale PATH entries.";
+    pending_allow = "systemctl-user";
+    reason = "Use the packaged IPC helper so a long-lived monitor can lock a shell from either generation. The disabled Tiny function body contains a read-only systemctl --user list-units query that older pins lack (#2132).";
   };
   "omarchy-dictation-superwhisper" = {
     class = "vendor";

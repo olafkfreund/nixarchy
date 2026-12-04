@@ -744,4 +744,9 @@
     decision = "not-needed";
     reason = "replaces legacy Apple Silicon builds of voxtype and the screen-share picker through pacman. NixOS supplies these packages (#1985)";
   };
+  "1796371830" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "Tiny is disabled and NixOS owns the sleep-lock user unit, which retains its graphical-session.target lifetime for the full desktop (#2132)";
+  };
 }

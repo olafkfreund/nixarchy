@@ -3981,8 +3981,8 @@ pkgs.testers.runNixOSTest {
       machine.wait_until_succeeds(desktop_user(unitctl + "is-active omarchy-fcitx5"), timeout=60)
       for engine, keys, expected in (
           ("mozc", "nihon ", "日本"),
-          # The space commits the syllable, and Hangul then types the space itself.
-          ("hangul", "dkssud ", "안녕 "),
+          # Return commits the syllable; a typed space could land before it (#2109).
+          ("hangul", "dkssud", "안녕"),
           ("pinyin", "nihao ", "你好"),
           ("chewing", "su3cl3", "你好"),
           ("cangjie5", "a ", "日"),
@@ -4023,7 +4023,7 @@ pkgs.testers.runNixOSTest {
       assert group()[1] == "de", "ExecStartPre did not align the stock profile to de: " + repr(group())
       input_driver("input", "hangul")
       machine.succeed(desktop_user("grep -qx Layout=us ~/.config/fcitx5/profile"))
-      type_keys("dkssud ", "안녕 ", "Hangul with profile alignment", "hangul")
+      type_keys("dkssud", "안녕", "Hangul with profile alignment", "hangul")
       type_keys("dy", "요", "Hangul layout override on German keys", "hangul")
       print("#1614: a stock profile aligns to de and keeps Hangul on us")
 

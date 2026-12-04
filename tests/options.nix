@@ -2601,6 +2601,16 @@ let
     # modules/services/microvm.nix (leaving the import) makes every case in
     # this group fail at once, because every one of them is a consequence of
     # that single gate rather than of anything they individually configure.
+    microvmProfiles =
+      let
+        file = "nixarchy/microvm-profiles.json";
+      in
+      {
+        on =
+          mvPolicyOnly.environment.etc.${file}.text == builtins.toJSON { dev.tcg = pkgs.hello; }
+          && !mvPolicyOnly.microvm.host.enable;
+        off = mvOff.environment.etc ? ${file} || mvPolicyDisabled.environment.etc ? ${file};
+      };
     microvmSecretProviders = {
       on =
         let
@@ -3614,10 +3624,12 @@ let
   };
   mvPolicyOnly = configWith {
     services.microvm.secretProviders = mvProviderPolicy;
+    services.microvm.profiles.dev.tcg = pkgs.hello;
   };
   mvPolicyDisabled = configWith {
     enable = false;
     services.microvm.secretProviders = mvProviderPolicy;
+    services.microvm.profiles.dev.tcg = pkgs.hello;
   };
   mvOn = configWith {
     user = "someone";

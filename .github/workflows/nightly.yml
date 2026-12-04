@@ -145,7 +145,9 @@ jobs:
     # runner is. Here it is fast AND honest: L2 is still the pinned
     # accel=tcg artifact (#304), only L1 stops being emulated.
     runs-on: [self-hosted, nixos, kvm, big]
-    timeout-minutes: 30
+    needs: install-iso-net
+    if: ${{ !cancelled() }}
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v5
       - name: Root this flake's source and inputs for the job (#1909)
@@ -154,14 +156,17 @@ jobs:
         run: .github/scripts/vm-host-sample.sh 30 -- .github/scripts/vm-host-sample.sh --quiet 1200 --label microvm-boot -- nix build .#checks.x86_64-linux.microvm-boot --print-build-logs --log-format raw-with-logs
       - name: Check disposable MicroVM work shares
         run: .github/scripts/vm-host-sample.sh 30 -- .github/scripts/vm-host-sample.sh --quiet 1200 --label microvm-work-slots -- nix build .#checks.x86_64-linux.microvm-work-slots --print-build-logs --log-format raw-with-logs
+      - name: Boot a declared and disposable Home Manager dev twin
+        timeout-minutes: 50
+        run: .github/scripts/vm-host-sample.sh 30 -- .github/scripts/vm-host-sample.sh --quiet 1200 --label microvm-dev-twin-boot -- nix build .#checks.x86_64-linux.microvm-dev-twin-boot --print-build-logs --log-format raw-with-logs
 
   install-iso-net:
     name: install from the network ISO
     runs-on: [self-hosted, nixos, kvm, big]
     # The cap is TWO install-class jobs on p620 at a time (#935), held by two
     # `needs` chains: `install` -> this job, and `install-encrypted` ->
-    # `keyboard-boot` (#1858). `microvm` stays unchained: no disk install, and
-    # its guest boots in about two minutes. With all four VM jobs overlapping,
+    # `keyboard-boot` (#1858). `microvm` follows this job because the dev-twin
+    # check boots four nested TCG guests. With all four VM jobs overlapping,
     # run 44449120419 (2026-11-19) peaked at a 1-minute load of 54.8. The
     # workflow-level `concurrency: nightly` stops two nightly
     # RUNS overlapping and does nothing about jobs inside one -- all five

@@ -1,6 +1,6 @@
 --- a/bin/omarchy-webapp-remove
 +++ b/bin/omarchy-webapp-remove
-@@ -5,37 +5,59 @@
+@@ -5,37 +5,74 @@
 
  set -e
 
@@ -17,6 +17,11 @@
 +  data_roots+=("$legacy_home")
 +fi
 +stock_dir='@stock-applications@'
++profile_only=false
++if [[ $# == 2 && $1 == --profile-id ]]; then
++  profile_only=true
++  shift
++fi
 
  # Always index the launchers, so removal deletes the file that was found rather
  # than a path rebuilt from the displayed name. Installs predating the name
@@ -27,6 +32,17 @@
 -  if grep -q '^Exec=.*\(omarchy-launch-webapp\|omarchy-webapp-handler\).*' "$file"; then
 -    WEB_APPS+=("$(basename "${file%.desktop}")")
 -    WEB_APP_PATHS+=("$file")
+-  fi
+-done < <(find "$DESKTOP_DIR" -name '*.desktop' -print0 2>/dev/null)
+-
+-# The launcher matching a chosen name, or empty when nothing was indexed under
+-# it (an app removed between the scan and the pick, say).
+-path_for_web_app() {
+-  local wanted="$1" i
+-  for i in "${!WEB_APPS[@]}"; do
+-    if [[ ${WEB_APPS[$i]} == "$wanted" ]]; then
+-      printf '%s\n' "${WEB_APP_PATHS[$i]}"
+-      return 0
 +WEB_APPS=()
 +declare -A local_paths=() local_roots=()
 +for root in "${data_roots[@]}"; do
@@ -35,7 +51,9 @@
 +    raw=${file##*/}
 +    if [[ $file == "$root/applications/$raw" && $raw != omarchy-* ]] && is_stock_copy "$stock_dir/$raw" "$file"; then
 +      continue
-+    fi
+     fi
+-  done
+-}
 +    name=${raw%.desktop}
 +    [[ -n $name && -z ${local_paths[$name]-} ]] || continue
 +    WEB_APPS+=("$name")
@@ -52,23 +70,21 @@
 +  target=$DESKTOP_DIR/$canonical
 +  if [[ ! -e $target && ! -L $target ]]; then
 +    WEB_APPS+=("${canonical%.desktop}")
-   fi
--done < <(find "$DESKTOP_DIR" -name '*.desktop' -print0 2>/dev/null)
++  fi
 +  bundled_by_name[${raw%.desktop}]=$stock
 +  bundled_by_name[${canonical%.desktop}]=$stock
 +done
-
--# The launcher matching a chosen name, or empty when nothing was indexed under
--# it (an app removed between the scan and the pick, say).
--path_for_web_app() {
--  local wanted="$1" i
--  for i in "${!WEB_APPS[@]}"; do
--    if [[ ${WEB_APPS[$i]} == "$wanted" ]]; then
--      printf '%s\n' "${WEB_APP_PATHS[$i]}"
--      return 0
--    fi
--  done
--}
++
++declare -A profile_paths=()
++# The common menu path already has an answer without scanning desktop profiles.
++if [[ $# == 1 && $1 == --has-removable ]] && (( ${#WEB_APPS[@]} > 0 )); then
++  exit 0
++fi
++while IFS= read -r -d '' id && IFS= read -r -d '' file; do
++  profile_paths[$id]=$file
++  WEB_APPS+=("$id")
++done < <(profile_webapp_sources "${stock_dir%/applications}")
++
 +if [[ $# == 1 && $1 == --has-removable ]]; then
 +  (( ${#WEB_APPS[@]} > 0 ))
 +  exit
@@ -81,13 +97,13 @@
      APP_NAME=$(omarchy-menu-select "$(omarchy-i18n webapp.selectRemove)" "${SORTED_WEB_APPS[@]}" -- --width 520 --maxheight 520)
    else
      echo "No web apps to remove."
-@@ -50,17 +72,32 @@
+@@ -50,17 +87,42 @@
    exit 1
  fi
 
 -desktop_file=$(path_for_web_app "$APP_NAME")
 +desktop_file=${local_paths[$APP_NAME]-}
-+if [[ -z $desktop_file && $APP_NAME == ?*.desktop ]]; then
++if { "$profile_only" || [[ -z $desktop_file ]]; } && [[ $APP_NAME == ?*.desktop ]]; then
 +  APP_NAME=${APP_NAME%.desktop}
 +  desktop_file=${local_paths[$APP_NAME]-}
 +fi
@@ -101,7 +117,7 @@
 -[[ -n $icon_name ]] && rm -f "$ICON_DIR/$icon_name.png"
 -if [[ $APP_NAME != */* && $APP_NAME != "." && $APP_NAME != ".." ]]; then
 -  rm -f "$ICON_DIR/$APP_NAME.png" "$OLD_ICON_DIR/$APP_NAME.png"
-+if [[ -n $desktop_file ]] && is_webapp "$desktop_file"; then
++if ! "$profile_only" && [[ -n $desktop_file ]] && is_webapp "$desktop_file"; then
 +  root=${local_roots[$APP_NAME]}
 +  DESKTOP_DIR="$root/applications"
 +  ICON_DIR="$root/icons/hicolor/256x256/apps"
@@ -112,9 +128,19 @@
 +  if [[ $APP_NAME != */* && $APP_NAME != "." && $APP_NAME != ".." ]]; then
 +    rm -f "$ICON_DIR/$APP_NAME.png" "$OLD_ICON_DIR/$APP_NAME.png"
 +  fi
-+elif [[ -n ${bundled_by_name[$APP_NAME]-} ]]; then
++elif [[ -n ${profile_paths[$APP_NAME]-} ]]; then
++  if stock=$(profile_stock_source "$stock_dir" "$APP_NAME" "${profile_paths[$APP_NAME]}"); then
++    remove_bundled_webapp "$stock" "$DESKTOP_DIR"
++  else
++    write_webapp_marker "$DESKTOP_DIR/$APP_NAME.desktop"
++  fi
++elif ! "$profile_only" && [[ -n ${bundled_by_name[$APP_NAME]-} ]]; then
 +  remove_bundled_webapp "${bundled_by_name[$APP_NAME]}" "$DESKTOP_DIR"
 +else
++  if "$profile_only"; then
++    echo "Could not find profile web app: $APP_NAME" >&2
++    exit 1
++  fi
 +  echo "Web app not found: $APP_NAME"
 +  exit 0
  fi
@@ -122,13 +148,15 @@
  if [[ ${OMARCHY_REMOVE_NOTIFY:-true} != "false" ]]; then
 --- a/bin/omarchy-webapp-remove-all
 +++ b/bin/omarchy-webapp-remove-all
-@@ -4,25 +4,61 @@
+@@ -4,25 +4,56 @@
 
  set -e
 
 -APP_DIR="${1:-$HOME/.local/share/applications}"
 -ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
 -OLD_ICON_DIR="$HOME/.local/share/applications/icons"
+-
+-echo "Scanning for web apps in $APP_DIR..."
 +# shellcheck source=/dev/null
 +source '@launcher-aliases@'
 +data_home=$(desktop_data_home)
@@ -136,8 +164,7 @@
 +APP_DIR="${1:-$data_home/applications}"
 +legacy_dir="$HOME/.local/share/applications"
 +app_dirs=("$APP_DIR")
-
--echo "Scanning for web apps in $APP_DIR..."
++
 +declare -A protected=()
 +removed_stock=false
 +if (( $# == 0 )); then
@@ -172,13 +199,12 @@
      webapp_desktop_files+=("$file")
    fi
 -done < <(find "$APP_DIR" -maxdepth 1 -name "*.desktop" -print0 2>/dev/null)
-+done < <(find "${app_dirs[@]}" -maxdepth 1 -type f -name "*.desktop" -print0 2>/dev/null)
-
+-
 -if (( ${#webapp_desktop_files[@]} == 0 )); then
-+if (( ${#webapp_desktop_files[@]} == 0 )) && [[ $removed_stock == false ]]; then
-   echo "No web apps found."
-   exit 0
- fi
+-  echo "No web apps found."
+-  exit 0
+-fi
++done < <(find "${app_dirs[@]}" -maxdepth 1 -type f -name "*.desktop" -print0 2>/dev/null)
 
  for file in "${webapp_desktop_files[@]}"; do
 +  is_webapp "$file" || continue
@@ -191,9 +217,26 @@
    app_name=$(basename "$file" .desktop)
    icon_name=$(printf '%s\n' "$app_name" | tr '[:upper:]' '[:lower:]' | sed 's/[^[:alnum:]]\+/-/g; s/^-//; s/-$//')
    echo "Removing web app: $app_name"
-@@ -31,7 +67,9 @@
+@@ -30,8 +61,26 @@
+   rm -f "$ICON_DIR/$icon_name.png" "$ICON_DIR/$app_name.png" "$OLD_ICON_DIR/$app_name.png"
  done
 
++removed_profile=false
++if (( $# == 0 )); then
++  while IFS= read -r -d '' id && IFS= read -r -d '' file; do
++    # The bundled pass already handled the package's own entries.
++    if ! profile_stock_source "$stock_dir" "$id" "$file" >/dev/null; then
++      write_webapp_marker "$APP_DIR/$id.desktop"
++      removed_profile=true
++    fi
++  done < <(profile_webapp_sources "${stock_dir%/applications}")
++fi
++
++if (( ${#webapp_desktop_files[@]} == 0 )) && [[ $removed_stock == false && $removed_profile == false ]]; then
++  echo "No web apps found."
++  exit 0
++fi
++
  if omarchy-cmd-present update-desktop-database; then
 -  update-desktop-database "$APP_DIR" &>/dev/null || true
 +  for dir in "${app_dirs[@]}"; do
@@ -204,7 +247,7 @@
  echo "Web apps removed successfully."
 --- a/bin/omarchy-remove-launcher-entry
 +++ b/bin/omarchy-remove-launcher-entry
-@@ -25,23 +25,22 @@
+@@ -25,24 +25,24 @@
    desktop_file_name="$desktop_file_name.desktop"
  fi
 
@@ -218,6 +261,7 @@
 -desktop_dirs+=("${user_desktop_dirs[@]}")
 +# shellcheck source=/dev/null
 +source '@launcher-aliases@'
++bin_dir=$(dirname -- "$(readlink -f -- "$0")")
 +user_desktop_dirs=("$(desktop_data_home)/applications")
 +desktop_dirs=("${user_desktop_dirs[@]}")
 
@@ -230,12 +274,26 @@
  else
    desktop_dirs+=("/usr/local/share/applications" "/usr/share/applications")
  fi
-+
-+desktop_dirs+=("$HOME/.nix-profile/share/applications")
 
++desktop_dirs+=("$HOME/.nix-profile/share/applications")
++
  # Uninstalling a package asks for a password in a terminal. Say so on stdout
  # first, so the launcher knows to get out of the way, and leave the terminal
-@@ -78,9 +77,14 @@
+ # running on its own rather than as a child the shell would take down with it.
+@@ -61,6 +61,12 @@
+ done
+
+ if [[ -z $desktop_file ]]; then
++  # Quick Launcher sends the flattened ID for a nested desktop path.
++  while IFS= read -r -d '' id && IFS= read -r -d '' file; do
++    if [[ $id.desktop == "$desktop_file_name" ]]; then
++      OMARCHY_REMOVE_NOTIFY=false exec "$bin_dir/omarchy-webapp-remove" --profile-id "$desktop_file_name"
++    fi
++  done < <(profile_webapp_sources "${bin_dir%/bin}")
+   echo "Could not find launcher entry: $desktop_file_name" >&2
+   exit 1
+ fi
+@@ -78,11 +84,18 @@
 
  desktop_name="${desktop_file##*/}"
  desktop_name="${desktop_name%.desktop}"
@@ -243,20 +301,30 @@
  exec_line="$(sed -n 's/^Exec=//p' -- "$desktop_file" | head -1)"
 
  if [[ $exec_line =~ omarchy-launch-webapp|omarchy-webapp-handler ]]; then
+-  OMARCHY_REMOVE_NOTIFY=false omarchy-webapp-remove "$desktop_name"
+-  exit 0
 +  if is_user_desktop_file && [[ -L $desktop_file ]]; then
 +    echo "Kept managed link $desktop_file. Remove it from the configuration that provides it." >&2
 +    exit 1
 +  fi
-   OMARCHY_REMOVE_NOTIFY=false omarchy-webapp-remove "$desktop_name"
-   exit 0
++  if is_user_desktop_file; then
++    OMARCHY_REMOVE_NOTIFY=false exec "$bin_dir/omarchy-webapp-remove" "$desktop_name"
++  fi
++  OMARCHY_REMOVE_NOTIFY=false exec "$bin_dir/omarchy-webapp-remove" --profile-id "$desktop_file_name"
  fi
+
+ if [[ $exec_line =~ (^|[[:space:]])(\$TERMINAL|xdg-terminal-exec)[[:space:]].*-e([[:space:]]|$) ]]; then
 --- a/default/omarchy/omarchy-menu.jsonc
 +++ b/default/omarchy/omarchy-menu.jsonc
-@@ -407,3 +407,3 @@
+@@ -405,7 +405,7 @@
+   "remove.icons": {"icon":"󰠱","label":"Icons","action":"omarchy-icons-remove"},
+   "remove.gaming": {"icon":"","label":"Gaming","title":"Remove"},
    "remove.browser": {"icon":"","label":"Browser","title":"Remove"},
 -  "remove.webapp": {"icon":"","label":"Web App","when":"grep -qE '^Exec=.*(omarchy-launch-webapp|omarchy-webapp-handler)' $HOME/.local/share/applications/*.desktop","action":"omarchy-webapp-remove"},
 +  "remove.webapp": {"icon":"","label":"Web App","when":"omarchy-webapp-remove --has-removable","action":"omarchy-webapp-remove"},
    "remove.tui": {"icon":"","label":"TUI","when":"grep -qE '^Exec=.*(\\$TERMINAL|xdg-terminal-exec).*-e' $HOME/.local/share/applications/*.desktop","action":"omarchy-tui-remove"},
+   "remove.windows": {"icon":"󰍲","label":"Windows","when":"[[ -f $HOME/.local/share/applications/windows-vm.desktop ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-windows-vm remove'"},
+   "remove.preinstalls": {"icon":"󰏓","label":"Preinstalls","when":"[[ ! -f $HOME/.local/state/omarchy/preinstalls-removed ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-preinstalls"},
 --- a/bin/omarchy-webapp-install
 +++ b/bin/omarchy-webapp-install
 @@ -5,7 +5,10 @@
@@ -307,13 +375,15 @@
  elif [[ -f $ICON_REF ]]; then
    ICON_VALUE=$(install_user_icon "$ICON_REF" "$(safe_icon_name "$APP_NAME")")
  else
-@@ -210,5 +213,5 @@
+@@ -209,7 +212,7 @@
+ fi
 
  # Create application .desktop file
 -DESKTOP_DIR="$HOME/.local/share/applications"
 +DESKTOP_DIR="$data_home/applications"
  DESKTOP_FILE="$DESKTOP_DIR/$APP_NAME.desktop"
  mkdir -p "$DESKTOP_DIR"
+
 --- a/bin/omarchy-remove-service-microsoft
 +++ b/bin/omarchy-remove-service-microsoft
 @@ -4,8 +4,12 @@
@@ -330,3 +400,103 @@
      omarchy-webapp-remove "$app"
    fi
  done
+--- a/shell/services/desktop-entries.sh
++++ b/shell/services/desktop-entries.sh
+@@ -11,6 +11,9 @@
+ #     with a new window (new) or one on this workspace if any (workspace)
+
+ desktop_names=${1:-}
++profile_mode=${2:-}
++find_options=()
++[[ $profile_mode != --profile-webapps ]] || find_options=(-L)
+
+ declare -A seen_ids=()
+ files=()
+@@ -18,6 +21,7 @@
+
+ collect_dir() {
+   local dir=$1
++  local profile=${2:-1}
+   local file id
+
+   [[ -d $dir ]] || return 0
+@@ -26,16 +30,20 @@
+     id=${file#"$dir"/}
+     id=${id%.desktop}
+     id=${id//\//-}
++    if [[ $profile_mode == --profile-webapps ]]; then
++      [[ -n $id && $id != -* && $id != "." && $id != ".." &&
++         $id != *[[:cntrl:]]* && -f $file ]] || continue
++    fi
+     [[ -n ${seen_ids[$id]+set} ]] && continue
+     seen_ids[$id]=1
+     files+=("$file")
+-    ids+=("$id")
+-  done < <(find "$dir" -type f -name '*.desktop' -print0 2>/dev/null | sort -z)
++    ids+=("$profile$id")
++  done < <(find "${find_options[@]}" "$dir" -type f -name '*.desktop' -print0 2>/dev/null | sort -z)
+ }
+
+ # shellcheck source=/dev/null
+ source '@launcher-aliases@'
+-collect_dir "$(desktop_data_home)/applications"
++collect_dir "$(desktop_data_home)/applications" 0
+
+ IFS=":" read -ra data_dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+ for data_dir in "${data_dirs[@]}"; do
+@@ -45,7 +53,7 @@
+ collect_dir "$HOME/.nix-profile/share/applications"
+
+ if (( ${#files[@]} > 0 )); then
+-  awk -v desktop_names="$desktop_names" '
++  awk -v desktop_names="$desktop_names" -v profile_mode="$profile_mode" '
+   BEGIN {
+     n = split(desktop_names, parts, ":")
+     for (i = 1; i <= n; i++) {
+@@ -62,12 +70,15 @@
+   }
+
+   BEGINFILE {
+-    if ((getline id < "/dev/fd/3") <= 0) id = ""
++    if ((getline entry < "/dev/fd/3") <= 0) entry = ""
++    profile = substr(entry, 1, 1)
++    id = substr(entry, 2)
+     in_desktop_entry = 0
+     hidden = 0
+     only_show_in = ""
+     not_show_in = ""
+     dock_click = ""
++    webapp = 0
+     if (ERRNO != "") nextfile
+   }
+
+@@ -92,6 +103,8 @@
+       not_show_in = value
+     } else if (key == "X-Omarchy-Dock-Click") {
+       dock_click = value
++    } else if (key == "Exec") {
++      webapp = value ~ /^[[:space:]]*"?([^[:space:]"]*\/)?omarchy-(launch-webapp|webapp-handler)([[:space:]"]|$)/
+     }
+   }
+
+@@ -99,11 +112,17 @@
+     if (id != "") {
+       if (only_show_in != "" && !desktop_matches(only_show_in)) hidden = 1
+       if (not_show_in != "" && desktop_matches(not_show_in)) hidden = 1
+-      if (hidden) printf "hidden\t%s\n", id
+-      if (dock_click != "") printf "dock-click\t%s\t%s\n", dock_click, id
++      if (profile_mode == "--profile-webapps") {
++        if (profile == "1" && webapp && !hidden) printf "%s%c%s%c", id, 0, FILENAME, 0
++      } else {
++        if (hidden) printf "hidden\t%s\n", id
++        if (dock_click != "") printf "dock-click\t%s\t%s\n", dock_click, id
++      }
+     }
+   }
+ ' "${files[@]}" 3< <(printf '%s\n' "${ids[@]}") || exit $?
+ fi
+
+-emit_stock_aliases '@stock-applications@'
++if [[ $profile_mode != --profile-webapps ]]; then
++  emit_stock_aliases '@stock-applications@'
++fi

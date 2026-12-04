@@ -65,23 +65,49 @@ report_webapp_conflict() {
   printf 'Kept %s. Move this launcher or update its managing configuration before removing the bundled web app.\n' "$1" >&2
 }
 
-remove_bundled_webapp() (
-  local stock=$1 apps=$2 raw=${1##*/} canonical target tmp
-  canonical=$(canonical_desktop_name "$raw") || return 1
-  target=$apps/$canonical
+profile_webapp_sources() {
+  "$1/shell/services/desktop-entries.sh" "${XDG_CURRENT_DESKTOP:-}" --profile-webapps
+}
+
+profile_stock_source() {
+  local stock_dir=$1 id=$2 source=$3 stock canonical
+  for stock in "$stock_dir/$id.desktop" "$stock_dir/${id#omarchy-}.desktop"; do
+    [[ -f $stock ]] || continue
+    canonical=$(canonical_desktop_name "${stock##*/}") || continue
+    if [[ $canonical == "$id.desktop" ]] && '@cmp@' -s -- "$stock" "$source"; then
+      printf '%s\n' "$stock"
+      return 0
+    fi
+  done
+  return 1
+}
+
+write_webapp_marker() (
+  local target=$1 apps=${1%/*} tmp
   if [[ -e $target || -L $target ]]; then
     if ! is_webapp_marker "$target"; then
       report_webapp_conflict "$target"
       return 1
     fi
   else
-    mkdir -p -- "$apps" || return 1
-    tmp=$(mktemp -- "$apps/.removed-webapp.XXXXXXXX") || return 1
+    if ! mkdir -p -- "$apps" || ! tmp=$(mktemp -- "$apps/.removed-webapp.XXXXXXXX"); then
+      printf 'Could not write the web app visibility marker %s.\n' "$target" >&2
+      return 1
+    fi
     trap 'rm -f -- "$tmp"' EXIT
     webapp_marker > "$tmp" || return 1
     # Publish a complete override only if the ID is free, including dangling links.
-    ln -T -- "$tmp" "$target" || is_webapp_marker "$target" || return 1
+    ln -T -- "$tmp" "$target" || is_webapp_marker "$target" || {
+      report_webapp_conflict "$target"
+      return 1
+    }
   fi
+)
+
+remove_bundled_webapp() (
+  local stock=$1 apps=$2 raw=${1##*/} canonical
+  canonical=$(canonical_desktop_name "$raw") || return 1
+  write_webapp_marker "$apps/$canonical" || return 1
   if [[ $raw != "$canonical" ]]; then
     local dir
     for dir in "$apps" "$HOME/.local/share/applications"; do

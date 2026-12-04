@@ -190,7 +190,7 @@ GUEST
         private_delivery "$mode"
     else
         # shellcheck disable=SC2016 # Runtime directory inside the guest.
-        guest 'sudo test ! -e /run/nixarchy-private/launch; test ! -S "$XDG_RUNTIME_DIR/nixarchy-ssh-agent.sock"'
+        guest 'sudo test ! -e /run/nixarchy-private/launch/forwarding.json; test ! -S "$XDG_RUNTIME_DIR/nixarchy-ssh-agent.sock"'
     fi
 }
 guest() {

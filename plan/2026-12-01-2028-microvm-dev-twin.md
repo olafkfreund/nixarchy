@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2028
 spec: spec/2026-12-01-2028-microvm-dev-twin.md
 coders:
@@ -76,7 +76,7 @@ The isolated module-selection constructor in Step 1 and the host registry and di
 
 4. **Boot the permanent and disposable fixtures and prove the isolation boundary.** Move the dev-twin probes into `tests/microvm-dev-twin-boot.nix`, using the existing TCG host and test SSH transport. Keep the existing ordinary boot, share restart and agent egress tests in `tests/microvm-boot.nix`. Import the Step 1 fixture through `machines.<name>.modules` for the permanent guest. Register the same selection as a disposable TCG profile built with `lib.mkMicrovm` and launch it through the packaged CLI. Run one permanent boot and three disposable boots in sequence, including the one unexcluded control and the project-share case. Keep the real daemon-root check.
 
-   The combined rehearsal took more than 20 minutes before the first disposable guest reached SSH. Register the dedicated NixOS test as a third step in the existing self-hosted nightly MicroVM job. Add it beside the other MicroVM VM checks in both the claimed and nightly_only lists of generated-checks.sh and update tests/AGENTS.md. Give the new step a 35-minute wall limit and the job a 65-minute cap, subject to a measured passing run before promotion. Keep the two existing 1200-second quiet limits. Schedule the MicroVM job after install-iso-net so that it occupies that chain’s slot. Do not suppress the MicroVM job after an install failure. Keep the existing MicroVM failure report.
+   The combined rehearsal took more than 20 minutes before the first disposable guest reached SSH. Register the dedicated NixOS test as a third step in the existing self-hosted nightly MicroVM job. Add it beside the other MicroVM VM checks in both the claimed and nightly_only lists of generated-checks.sh and update tests/AGENTS.md. Give the new step a 50-minute wall limit and the job an 80-minute cap, subject to a measured passing run before promotion. On razer, the declared boot and the first two disposable cases took 31 minutes through teardown. The last disposable launch had only four minutes left under the original limit. Keep the two existing 1200-second quiet limits. Schedule the MicroVM job after install-iso-net so that it occupies that chain’s slot. Do not suppress the MicroVM job after an install failure. Keep the existing MicroVM failure report.
 
    **Acceptance.** Run the same assertions against both guests.
 

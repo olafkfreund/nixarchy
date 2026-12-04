@@ -104,3 +104,7 @@ through the existing publication workflow.
 - Its missing-command finding is covered by the two exact introduction cutoffs.
 - The Surface exclusion has a check against both NixOS installer entry files.
 - Only the mutating graphics script carried the sudo metadata. The upstream advisory is read-only.
+
+- Claude router review confirmed profile and override semantics. The fixture
+  requires the router at the known e52 pin date, exercises multiple independent
+  helpers and checks that an empty override disables discovery.

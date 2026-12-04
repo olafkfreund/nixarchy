@@ -9,8 +9,15 @@ import sys
 MOUNT = "/run/nixarchy-secrets"
 
 
-def main():
+def read_secrets():
     fd = os.open(MOUNT, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        return _read_export(fd)
+    finally:
+        os.close(fd)
+
+
+def _read_export(fd):
     with open(f"/proc/self/fdinfo/{fd}") as info:
         mount_id = next(line.split()[1] for line in info if line.startswith("mnt_id:"))
     with open("/proc/self/mountinfo") as mounts:
@@ -23,7 +30,7 @@ def main():
         else:
             sys.exit("nixarchy-secrets-shell: read-only secrets export is missing")
 
-    env = os.environb.copy()
+    env = {}
     for entry in os.listdir(fd):
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", entry):
             raise ValueError
@@ -33,6 +40,12 @@ def main():
                     or stat.S_IMODE(info.st_mode) != 0o600):
                 raise ValueError
             env[entry.encode("ascii")] = value.read()
+    return env
+
+
+def main():
+    env = os.environb.copy()
+    env.update(read_secrets())
     shell = os.fsencode(pwd.getpwnam("dev").pw_shell)
     os.execve(shell, [shell, *map(os.fsencode, sys.argv[1:])], env)
 

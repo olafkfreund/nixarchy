@@ -112,6 +112,11 @@ let
               User = "dev";
               ExecStartPre = "+${pkgs.writeShellScript "root-probe" ''
                 set -eu
+                if [ "$(cat /mnt/host/hostname)" = labeled ]; then
+                  test ! -e /mnt/host/outside
+                  if touch /mnt/host/injected; then exit 1; fi
+                  exit 0
+                fi
                 ${python} ${rootWrite}
                 ${pkgs.lib.optionalString agent ''
                   ${pkgs.nftables}/bin/nft list chain inet nixarchy-agent output | grep 'policy drop' >/dev/null
@@ -122,6 +127,12 @@ let
             };
             script = ''
               set -eu
+              if [ "$(cat /mnt/host/hostname)" = labeled ]; then
+                test "$(cat /srv/writable/marker)" = inside
+                test ! -e /srv/writable/outside
+                echo guest-write > /srv/writable/outside
+                exit 0
+              fi
               test "$(findmnt -n -M /run/nixarchy-secrets -o SOURCE)" = secrets
               test "$(findmnt -n -M /run/nixarchy-secrets -o FSTYPE)" = virtiofs
               findmnt -n -M /run/nixarchy-secrets -O ro >/dev/null
@@ -313,5 +324,36 @@ pkgs.runCommand "nixarchy-microvm-work-slots" { } ''
   test "$(sha256sum "$HOME/ro/f")" = "$before"
   test ! -e "$HOME/ro/g"
   test "$(cat "$HOME/rw/from-guest")" = guest-write
+  # Swap the original pathname after the verified FD has been bind-mounted,
+  # immediately before the actual packaged virtiofsd opens its serving root.
+  export fixtureRepo="$HOME/selected"
+  ${pkgs.git}/bin/git init -q "$fixtureRepo"
+  mkdir "$fixtureRepo/source" "$HOME/replacement"
+  echo inside > "$fixtureRepo/source/marker"
+  echo outside > "$HOME/replacement/outside"
+  "$vm" create labeled --owner agent --worktree "$fixtureRepo" \
+    --share "$HOME/ro:/unused" --share "$fixtureRepo/source:/srv/writable:rw"
+  dir="$state/labeled"
+  ln -s ${runner "shell"} "$dir/current"
+  echo implicit > "$dir/share/outside"
+  # Instrument a private copy at the acquisition boundary. Everything after
+  # the barrier, including virtiofsd and QEMU, is the packaged implementation.
+  ${python} - "$vm" <<'PYTHON'
+  import sys
+  from pathlib import Path
+  cli = Path(sys.argv[1]).read_text()
+  barrier = 'exec 6<&- 7<&-'
+  assert cli.count(barrier) == 1
+  Path("barrier-vm").write_text(cli.replace(barrier, barrier + """
+                  mv "$fixtureRepo/source" "$fixtureRepo/original"
+                  mv "$HOME/replacement" "$fixtureRepo/source"
+  """))
+  PYTHON
+  chmod +x barrier-vm
+  timeout -k 10 600 ./barrier-vm run --prebuilt labeled </dev/null > labeled.log 2>&1
+  test "$(cat "$fixtureRepo/original/outside")" = guest-write
+  test "$(cat "$fixtureRepo/source/outside")" = outside
+  test ! -e "$dir/share/injected"
+  test "$(cat "$dir/share/outside")" = implicit
   touch "$out"
 ''

@@ -377,7 +377,7 @@ def receive_pins(sock, lanes):
         for fd in fds:
             stack.callback(os.close, fd)
         require(len(ancillary) == 1 and not flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC)
-                and label == ",".join(lanes).encode() and len(fds) == 1 + len(lanes),
+                and label == (",".join(lanes).encode() or b"lock") and len(fds) == 1 + len(lanes),
                 "invalid descriptor handoff")
         verify_lock(fds[0])
         pins = dict(zip(lanes, fds[1:]))
@@ -398,6 +398,17 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
     committed = False
     clients = set()
 
+    launch_lock = Path("../.locks", Path.cwd().name + ".launch")
+    generation = Path(".generation")
+
+    def update_route(expected, replacement):
+        with launch_lock.open("rb") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            if generation.read_bytes() != expected:
+                return False
+            generation.write_bytes(replacement)
+            return True
+
     async def request(reader, writer):
         nonlocal requested_stop
         try:
@@ -408,6 +419,11 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                 active = (committed and runner.poll() is None and not stopping.is_set()
                           and not revoked.is_set())
                 writer.write(json.dumps(lanes if active else []).encode() + b"\n")
+            elif command == b"command " + launch.encode() + b"\n":
+                if runner is None or runner.poll() is not None or stopping.is_set() or revoked.is_set():
+                    writer.write(b"ended\n")
+                else:
+                    writer.write(b"ready\n" if committed else b"wait!\n")
             elif command == b"stop\n":
                 requested_stop = True
                 stopping.set()
@@ -429,13 +445,31 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
     async with await asyncio.start_unix_server(accept, owner_address(), limit=64):
         with tempfile.TemporaryDirectory(prefix=".launch-", dir=".") as directory:
             launch = Path(directory).name
+            route = None
+
+            async def revoke_commands():
+                nonlocal route
+                if route is not None:
+                    await asyncio.to_thread(update_route, route, b"stopped\n")
+                    Path(directory, "commands.json").unlink(missing_ok=True)
+                    route = None
+
             try:
                 cid = probe_runner(launch)
                 async with host_bridge(cid, pins, ready.add,
                                        lambda: committed and not stopping.is_set()
                                        and runner.poll() is None) as record:
-                    with open(Path(directory, "forwarding.json"), "x") as out:
-                        json.dump(record, out)
+                    if lanes:
+                        with open(Path(directory, "forwarding.json"), "x") as out:
+                            json.dump(record, out)
+                    capable = Path("current/share/microvm/system/etc/systemd/system/nixarchy-commands.service").is_file()
+                    if capable:
+                        with open(Path(directory, "commands.json"), "x", opener=lambda path, flags:
+                                  os.open(path, flags, 0o600)) as out:
+                            json.dump({"key": secrets.token_hex(32)}, out)
+                        instance = Path("instance")
+                        route = json.dumps([launch, cid, instance.read_text() if instance.exists() else None]).encode()
+                        require(update_route(b"", route), "command launch revoked before startup")
                     runner = subprocess.Popen([cli, "_forward-runner", Path.cwd().name, launch,
                                                str(snapshot.fileno())], pass_fds=(9, snapshot.fileno()))
                     offered = False
@@ -463,6 +497,7 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                                 else:
                                     committed = True
                         await asyncio.sleep(.03)
+                await revoke_commands()
                 revoked.set()
                 if requested_stop and committed and runner.poll() is None:
                     await asyncio.sleep(0)  # Reply to stop after all streams have closed.
@@ -472,12 +507,15 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                 require(committed, "runner stopped before guest agent readiness")
                 return runner.returncode if runner.returncode is not None else 1
             finally:
-                revoked.set()
-                if runner and runner.poll() is None:
-                    runner.terminate()
-                    await asyncio.to_thread(runner.wait)
-                if clients:
-                    await asyncio.gather(*clients)
+                try:
+                    await revoke_commands()
+                finally:
+                    revoked.set()
+                    if runner and runner.poll() is None:
+                        runner.terminate()
+                        await asyncio.to_thread(runner.wait)
+                    if clients:
+                        await asyncio.gather(*clients)
 
 
 def remaining(deadline):
@@ -534,7 +572,7 @@ def detach(cli, lanes, pins, deadline):
                                             "-p", "ControlGroup", "--value"], timeout=remaining(deadline))
             require(unit.strip().startswith(b"/") and b"0::" + unit.strip() in
                     Path(f"/proc/{pid}/cgroup").read_bytes().splitlines(), "unexpected handoff unit")
-            socket.send_fds(conn, [",".join(lanes).encode()], [9, *pins.values()])
+            socket.send_fds(conn, [",".join(lanes).encode() or b"lock"], [9, *pins.values()])
             conn.settimeout(remaining(deadline))
             response = conn.recv(128)
             if response.startswith(b"error "):
@@ -559,8 +597,9 @@ def host_main(args, snapshot):
         deadline = float(timestamp)
     else:
         lanes = args
-        deadline = time.monotonic() + int(os.environ.get("NIXARCHY_VM_DETACH_TIMEOUT", "120"))
-    require(lanes in (["ssh"], ["gpg"], ["ssh", "gpg"]), "invalid forwarding selection")
+        default_timeout = "120" if lanes else "30"
+        deadline = time.monotonic() + int(os.environ.get("NIXARCHY_VM_DETACH_TIMEOUT", default_timeout))
+    require(lanes in ([], ["ssh"], ["gpg"], ["ssh", "gpg"]), "invalid forwarding selection")
     if mode == "receive":
         # Reserve 9 before recvmsg so dup2 cannot overwrite a received pin.
         reserve = os.open("/dev/null", os.O_RDONLY)

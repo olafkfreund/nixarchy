@@ -127,7 +127,10 @@ Removal also looks in the distinct legacy data root when the user redirects
 `XDG_DATA_HOME`. Direct, picker and default bulk paths can still remove old
 local launchers and their icons. Bundled markers remain in the effective root.
 
-The bin ledger records the four packaged command changes.
+The bin ledger records the packaged command changes in `data/bin-ledger.nix`.
+The Microsoft service remover now checks both data roots, which preserves its
+cleanup behavior after the installer started using the effective XDG root.
+An exact legacy stock copy resolves to bundled removal in either root.
 
 ## Review triage
 
@@ -141,3 +144,9 @@ The bin ledger records the four packaged command changes.
   The plan preserves successful absence for a direct cleanup name.
 - The manual will explain the dock and URL association effects. Quickshell
   visibility remains covered through the shipped scanner contract.
+
+- Claude diff review found missing bin ledger rows and two redirected XDG
+  regressions. The ledger now classifies the patched commands and the fixture
+  checks the legacy stock lookup and Microsoft cleanup. Removing an explicitly
+  selected custom launcher can reveal the bundled entry. The manual now
+  explains how to remove the revealed entry.

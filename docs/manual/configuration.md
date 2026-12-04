@@ -520,7 +520,9 @@ Use **Remove > Web App**, **Remove App** in Quick Launcher, or
 `omarchy webapp remove "YouTube"` to remove a web launcher. Removing a
 bundled web app takes effect immediately for your account and persists across
 rebuilds. Its launcher, dock entry and associated URL handling disappear for
-your account. The browser profile and data stay in place.
+your account. The browser profile and data stay in place. If removing a
+user-created launcher reveals a bundled entry with the same ID, remove that
+entry as well.
 
 ## The selection has to be imported
 

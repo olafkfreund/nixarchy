@@ -848,6 +848,10 @@
     class = "patch";
     reason = "Three edits: `cp -r` from $OMARCHY_THEMES_PATH preserves the store's read-only directory modes, so the next switch cannot clean up; omarchy-theme-set-zed is appended, which upstream has no equivalent of; and the #1153 video-backgrounds backport (omacom/omarchy #6792, #12429) adds is_video_path and the staged-background lookups it needs, carried as a patch and deleted by the quattro bump with the rest of it.";
   };
+  "omarchy-remove-service-microsoft" = {
+    class = "patch";
+    reason = "Looks for Microsoft web apps in the effective and legacy data homes before delegating removal (#2113).";
+  };
   "omarchy-webapp-install" = {
     class = "patch";
     reason = "Writes launchers and icons to the same XDG data home used by the launcher index and removal (#2113).";

@@ -2385,6 +2385,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "''${removalCommands[@]}" \
       --replace-fail '@stock-applications@' "$launcherTree/applications"
     substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "$launcherTree/bin/omarchy-refresh-applications" \
+      "$launcherTree/bin/omarchy-remove-service-microsoft" \
       "$launcherTree/bin/omarchy-webapp-install" "$launcherTree/bin/omarchy-remove-launcher-entry" "''${removalCommands[@]}" \
       --replace-fail '@launcher-aliases@' '${launcherAliases}'
 

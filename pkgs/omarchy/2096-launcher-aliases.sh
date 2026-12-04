@@ -82,7 +82,12 @@ remove_bundled_webapp() (
     # Publish a complete override only if the ID is free, including dangling links.
     ln -T -- "$tmp" "$target" || is_webapp_marker "$target" || return 1
   fi
-  if [[ $raw != "$canonical" ]] && is_stock_copy "$stock" "$apps/$raw"; then
-    rm -f -- "$apps/$raw"
+  if [[ $raw != "$canonical" ]]; then
+    local dir
+    for dir in "$apps" "$HOME/.local/share/applications"; do
+      if is_stock_copy "$stock" "$dir/$raw"; then
+        rm -f -- "$dir/$raw" || return 1
+      fi
+    done
   fi
 )

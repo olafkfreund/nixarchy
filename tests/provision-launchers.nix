@@ -399,9 +399,9 @@ pkgs.runCommand "nixarchy-provision-launchers"
     expect_absent "$icons/custom-web.png"
     run_command raw-local "$cli" webapp remove Zoom
     expect_absent "$A/Zoom.desktop"
-    cp --no-preserve=mode "$tree/applications/WhatsApp.desktop" "$A/WhatsApp.desktop"
+    cp --no-preserve=mode "$tree/applications/WhatsApp.desktop" "$default_apps/WhatsApp.desktop"
     run_command raw-stock "$cli" webapp remove WhatsApp
-    expect_absent "$A/WhatsApp.desktop"
+    expect_absent "$default_apps/WhatsApp.desktop"
     scan_entries raw-stock-after
     expect_hidden raw-stock-after omarchy-WhatsApp
 
@@ -411,6 +411,12 @@ pkgs.runCommand "nixarchy-provision-launchers"
     cmp -s "$source_icon" "$icons/new-web.png" || fail "installer did not copy the icon to the redirected data home"
     expect_absent "$default_apps/New Web.desktop"
     expect_absent "$(dirname "$stock_icon")/new-web.png"
+
+    cp custom-webapp "$A/Microsoft Word.desktop"
+    cp custom-webapp "$default_apps/Microsoft Teams.desktop"
+    run_command microsoft-local "$tree/bin/omarchy-remove-service-microsoft"
+    expect_absent "$A/Microsoft Word.desktop"
+    expect_absent "$default_apps/Microsoft Teams.desktop"
 
     explicit_dir=$TMPDIR/explicit-apps
     mkdir -p "$explicit_dir"

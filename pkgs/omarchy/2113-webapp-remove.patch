@@ -33,7 +33,7 @@
 +  while IFS= read -r -d '' file; do
 +    is_webapp "$file" || continue
 +    raw=${file##*/}
-+    if [[ $file == "$DESKTOP_DIR/$raw" && $raw != omarchy-* ]] && is_stock_copy "$stock_dir/$raw" "$file"; then
++    if [[ $file == "$root/applications/$raw" && $raw != omarchy-* ]] && is_stock_copy "$stock_dir/$raw" "$file"; then
 +      continue
 +    fi
 +    name=${raw%.desktop}
@@ -166,7 +166,7 @@
 +  if is_webapp "$file"; then
 +    # An occupied canonical ID can prevent removal of its bundled alias.
 +    raw=${file##*/}
-+    if (( $# == 0 )) && [[ $file == "$APP_DIR/$raw" && $raw != omarchy-* ]] && is_stock_copy "$stock_dir/$raw" "$file"; then
++    if (( $# == 0 )) && [[ $raw != omarchy-* ]] && is_stock_copy "$stock_dir/$raw" "$file"; then
 +      continue
 +    fi
      webapp_desktop_files+=("$file")
@@ -314,3 +314,19 @@
 +DESKTOP_DIR="$data_home/applications"
  DESKTOP_FILE="$DESKTOP_DIR/$APP_NAME.desktop"
  mkdir -p "$DESKTOP_DIR"
+--- a/bin/omarchy-remove-service-microsoft
++++ b/bin/omarchy-remove-service-microsoft
+@@ -4,8 +4,12 @@
+
+ set -e
+
++# shellcheck source=/dev/null
++source '@launcher-aliases@'
++apps="$(desktop_data_home)/applications"
++
+ for app in "Microsoft Outlook" "Microsoft Word" "Microsoft Excel" "Microsoft PowerPoint" "Microsoft Teams" "Microsoft OneDrive"; do
+-  if [[ -f "$HOME/.local/share/applications/$app.desktop" ]]; then
++  if [[ -f "$apps/$app.desktop" || -f "$HOME/.local/share/applications/$app.desktop" ]]; then
+     omarchy-webapp-remove "$app"
+   fi
+ done

@@ -159,9 +159,16 @@ let
   isQuattro = import ./is-quattro.nix lib;
   isEdge = isQuattro version;
   launcherAliases = writeText "omarchy-launcher-aliases.sh" (
-    builtins.replaceStrings [ "@cmp@" ] [ "${diffutils}/bin/cmp" ] (
-      builtins.readFile ./2096-launcher-aliases.sh
-    )
+    builtins.replaceStrings
+      [
+        "@cmp@"
+        "@sha256sum@"
+      ]
+      [
+        "${diffutils}/bin/cmp"
+        "${coreutils}/bin/sha256sum"
+      ]
+      (builtins.readFile ./2096-launcher-aliases.sh)
   );
   hasExitCover = lib.hasInfix "cover_shown" (builtins.readFile "${src}/bin/omarchy-system");
   # Derived from the pinned source, so one line holds under both Omarchy pins

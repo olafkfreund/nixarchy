@@ -26,3 +26,12 @@ dependencies: []
 ## Rollback
 
 Revert the scanner change. Legacy user files remain present under both revisions.
+
+## Review triage
+
+- Claude confirmed the stock digest on both pins and the location of the local fallback. The canonical and regular-file checks remain unchanged. The fixture includes the canonical entry being absent, a one-byte edit, and a symlink to exact historical bytes.
+
+## Evidence
+
+- 1 red: Run the installed scanner with upstream 64c0b627's old desktop file and a current packaged launcher → both IDs exist without a stock-alias record.
+- 1: Run the scanner's alias function against the same private XDG files → the expected alias record appears and the old file's SHA-256 is unchanged.

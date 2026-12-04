@@ -22,3 +22,14 @@ dependencies: []
 ## Rollback
 
 Retain the previously published pin.
+
+## Evidence
+
+- 1: Edge preparation run 47367291251 failed `etc-overlay` with both new paths unclassified and `mise-free` with the stale router description.
+- 1: `nix build --no-link .#checks.x86_64-linux.etc-overlay .#checks.x86_64-linux.mise-free` → both passed on stable, retained c7e5070, and the new Quattro tip 8b52200e. The latest pin also passed boot refusals, bin ledger, menu actions, migrations, sleep locking and launcher provisioning.
+- 1: A direct scanner control with a synthetic new Mise invocation still failed for the unrecorded line.
+
+## Review triage
+
+- claude-plan r1: 0 findings
+- agy-diff r1: 0 findings

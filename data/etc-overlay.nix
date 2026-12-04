@@ -577,6 +577,12 @@
     reason = "Mounts binfmt_misc eagerly before systemd-binfmt runs. Not ported: no boot-time binfmt deferral has been seen here, and the pair needs overrideStrategy = \"asDropin\" units, so it is not a line or two. Tracked in #1386.";
   };
 
+  "systemd/system/snapper-cleanup.service.d/10-omarchy.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Allows Arch's Limine post-cleanup sync one minute to finish. The NixOS Snapper service does not use that hook, so it keeps its existing stop timeout.";
+  };
+
   "systemd/system/systemd-hibernate.service.d/10-omarchy-sddm-recover.conf" = {
     edge = "only";
     class = "native";
@@ -695,6 +701,12 @@
     edge = "only";
     class = "divergent";
     reason = "Lowers default NVMe APST exit latency from 100 ms to 15 ms, trading idle power for response time. Nixarchy leaves the kernel default and host NVMe power policy in control.";
+  };
+
+  "udev/rules.d/71-omarchy-accel-uaccess.rules" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Grants local-seat access to matching DRM accelerator devices. NixOS and the host's declared udev policy continue to govern accelerator access.";
   };
 
   "xdg/kitty/kitty.conf" = {

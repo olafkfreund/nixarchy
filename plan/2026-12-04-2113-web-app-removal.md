@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2113
 spec: spec/2026-12-04-2113-web-app-removal.md
 coders:

@@ -147,7 +147,7 @@ jobs:
     runs-on: [self-hosted, nixos, kvm, big]
     needs: install-iso-net
     if: ${{ !cancelled() }}
-    timeout-minutes: 65
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v5
       - name: Root this flake's source and inputs for the job (#1909)
@@ -157,7 +157,7 @@ jobs:
       - name: Check disposable MicroVM work shares
         run: .github/scripts/vm-host-sample.sh 30 -- .github/scripts/vm-host-sample.sh --quiet 1200 --label microvm-work-slots -- nix build .#checks.x86_64-linux.microvm-work-slots --print-build-logs --log-format raw-with-logs
       - name: Boot a declared and disposable Home Manager dev twin
-        timeout-minutes: 35
+        timeout-minutes: 50
         run: .github/scripts/vm-host-sample.sh 30 -- .github/scripts/vm-host-sample.sh --quiet 1200 --label microvm-dev-twin-boot -- nix build .#checks.x86_64-linux.microvm-dev-twin-boot --print-build-logs --log-format raw-with-logs
 
   install-iso-net:

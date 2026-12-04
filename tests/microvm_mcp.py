@@ -419,6 +419,15 @@ class Binding(ToolFixture):
         self.assertEqual([r["error"]["code"] for r in replies], [-32602] * len(cases))
         self.assertEqual(self.calls(), [])
 
+    def test_operator_batch_is_unavailable(self):
+        replies = self.exchange(
+            self.call("stop-agents", {}),
+            self.call("stop", {"name": "stop-agents", "owner": "alice"}),
+            self.call("stop", {"name": "--stop-selected"}),
+        )
+        self.assertEqual([r["error"]["code"] for r in replies], [-32602] * 3)
+        self.assertEqual(self.calls(), [])
+
     def test_exec(self):
         argv = ["weird program", "", "-n", "--", "'quoted'", "$(false); *", "a\nb"]
         records = [{"kind": "exit", "code": 125}, {"kind": "transport", "outcome": "unknown"},

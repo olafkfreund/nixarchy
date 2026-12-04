@@ -206,7 +206,10 @@ let
                 require(instance is None or re.fullmatch("[0-9a-f]{32}", instance), "invalid VM instance")
                 require(owner is None or (instance and owner and not any(c in owner for c in "\0\r\n")),
                         "invalid VM owner")
-                if operation in ("snapshot", "authorize"):
+                if operation == "operator-snapshot":
+                    if owner:
+                        print(instance, owner, sep="\n")
+                elif operation in ("snapshot", "authorize"):
                     require(owner and owner == os.environ.get("NIXARCHY_VM_MCP_OWNER"), "VM owner mismatch")
                     if operation == "authorize":
                         require(args == [instance], "VM instance changed")
@@ -408,9 +411,10 @@ writeShellApplication {
         lifecycle_lock() {
           # The helper checks ancestors and opens the persistent lock without following links.
           # Only the owner can replace the checked entry before this shell opens it.
-          ${python3}/bin/python3 -I ${metadata} lock "$stateDir" "$1"
-          exec 5<"$stateDir/.locks/$1.lifecycle"
-          flock 5
+          ${python3}/bin/python3 -I ${metadata} lock "$stateDir" "$1" || return 1
+          exec 5<"$stateDir/.locks/$1.lifecycle" || return 1
+          shift
+          flock "$@" 5
         }
 
         vm_owner() {
@@ -1045,10 +1049,10 @@ writeShellApplication {
           else
             exec 5<&-
           fi
-          if command_capable; then
-            launch_gate
-            forward_launch attached
-          fi
+          # A legacy prebuilt runner also needs a fresh identity, even on a direct relaunch.
+          launch_gate
+          if supervised_launch; then forward_launch attached; fi
+          exec 6<&-
           exec_vm
         }
 
@@ -1153,7 +1157,64 @@ writeShellApplication {
           echo "'$name' now uses the '$template' template; the next 'nixarchy vm run $name' rebuilds it."
         }
 
-        # Set only by --owned-action. Direct verbs keep their legacy behavior.
+        # The caller holds lifecycle and closes both locks before selecting the next name.
+        select_agent() {
+          local record fd
+          [[ -d $dir && ! -L $dir ]] || return 0
+          record=$(${python3}/bin/python3 -I ${metadata} operator-snapshot "$stateDir" "$name") || return 1
+          [[ -n $record ]] || return 0
+          exec 7<"$stateDir/.locks/$name.launch" || return 1
+          flock -w 30 7 || return 1
+          [[ $(vm_status "$dir") = running ]] || return 0
+          [[ ! -L $dir/.generation && -f $dir/.generation && -s $dir/.generation ]] || return 1
+          if [[ $(cat "$dir/.generation") = stopped ]]; then
+            echo "'$name' is still running after an earlier stop request. Check its status or use nixarchy vm stop '$name' to retry."
+            return 1
+          fi
+          exec {fd}<"$dir/.generation" || return 1
+          names+=("$name")
+          instances+=("''${record%%$'\n'*}")
+          owners+=("''${record#*$'\n'}")
+          pins+=("$fd")
+        }
+
+        stop_agents() {
+          [[ $# = 0 ]] || share_error "usage: nixarchy vm stop-agents"
+          exec </dev/null
+          local dir name fd i LC_ALL=C
+          local -a names=() owners=() instances=() pins=() failed=()
+          for dir in "$stateDir"/*; do
+            [[ -d $dir && ! -L $dir ]] || continue
+            name=''${dir##*/}
+            [[ $name =~ ^[a-zA-Z][a-zA-Z0-9_-]*$ ]] || continue
+            if ! { lifecycle_lock "$name" -w 30 && select_agent; } 2>/dev/null; then
+              failed+=("$name")
+              echo "'$name' stop selection refused."
+            fi
+            exec 7<&- 5<&-
+          done
+          for i in "''${!names[@]}"; do
+            name=''${names[i]}
+            fd=''${pins[i]}
+            if NIXARCHY_VM_MCP_OWNER="''${owners[i]}" timeout -k 2 200 "$0" \
+                --stop-selected "$name" "''${instances[i]}" "$fd" >/dev/null 2>&1; then
+              echo "'$name' stop requested."
+            else
+              case $? in
+                124|137) echo "'$name' stop timed out." ;;
+                *) echo "'$name' stop failed (status $?)." ;;
+              esac
+              failed+=("$name")
+            fi
+            exec {fd}<&-
+          done
+          if (( ''${#failed[@]} )); then
+            echo "nixarchy-vm: failed to stop: ''${failed[*]}" >&2
+            return 1
+          fi
+        }
+
+        selected_fd=
         owned_action=false
         authorize_action() {
           if "$owned_action"; then
@@ -1177,6 +1238,13 @@ writeShellApplication {
           exec 7<"$stateDir/.locks/$name.launch"
           flock 7
           generation=
+          if [[ -n $selected_fd ]]; then
+            [[ ! -L .generation && /proc/self/fd/$selected_fd -ef .generation ]] ||
+              share_error "VM launch changed during stop"
+            if [[ ! -s .generation || $(cat .generation) = stopped ]] || ! lock_held "$dir"; then
+              share_error "VM launch ended or is changing"
+            fi
+          fi
           if [ -e .generation ]; then
             local revoked
             revoked=$(mktemp .generation.XXXXXXXXXX)
@@ -1201,6 +1269,8 @@ writeShellApplication {
             flock 6
           fi
           [ "$generation" = "$(stat -c '%d:%i' .generation 2>/dev/null || true)" ] || share_error "VM launch changed during stop"
+          # A busy unit alone can be a detach handoff. Preserve the revocation pin on fd 8.
+          if [[ -n $selected_fd ]] && ! (lock_held "$dir"); then share_error "VM launch ended"; fi
           [ -e current ] || share_error "no VM named '$name'."
           if "''${forward[@]}" stop; then exit 0; else rc=$?; fi
           [ "$rc" = 2 ] || exit "$rc"
@@ -1260,6 +1330,7 @@ writeShellApplication {
               console) operands='<name>' ;;
               set-template) operands='<name> <template> [--keep-volumes]' ;;
               stop|rm) operands='[--] <name>' ;;
+              stop-agents) echo 'usage: nixarchy vm stop-agents'; exit 0 ;;
               secret) operands='import VM NAME (--stdin | --op FIELD | --agenix PATH) | list VM | clear VM' ;;
               *) operands= ;;
             esac
@@ -1282,6 +1353,12 @@ writeShellApplication {
             validate_name "$2"
             lifecycle_lock "$2"
             exec ${python3}/bin/python3 -I ${metadata} snapshot "$stateDir" "$2" ;;
+          --stop-selected)
+            [[ $# == 4 && $3 =~ ^[0-9a-f]{32}$ && $4 =~ ^[1-9][0-9]+$ ]] || exit 1
+            owned_action=true
+            expected_instance=$3
+            selected_fd=$4
+            stop_vm false "$2" ;;
           --owned-action)
             [[ $# == 4 && $4 =~ ^[0-9a-f]{32}$ ]] || exit 1
             owned_action=true
@@ -1337,6 +1414,7 @@ writeShellApplication {
           console) shift; dispatch_name console_vm 1 "$@" ;;
           set-template) shift; dispatch_name set_template 2 "$@" ;;
           stop) shift; dispatch_name stop_vm 1 "$@" ;;
+          stop-agents) shift; stop_agents "$@" ;;
           rm) shift; dispatch_name rm_vm 1 "$@" ;;
           -h|--help|help)
             cat <<'USAGE'
@@ -1361,6 +1439,7 @@ writeShellApplication {
                                       Switch a stopped VM's template; the next run rebuilds.
                                        Refuses over existing volumes unless told
       nixarchy vm stop <name>         Ask a running VM to shut down
+      nixarchy vm stop-agents         Ask all running agent-owned VMs to shut down
       nixarchy vm rm <name>           Delete a VM and its state
       nixarchy vm secret import VM NAME (--stdin | --op FIELD | --agenix PATH)
                                       Set a credential for the next launch

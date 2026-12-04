@@ -44,3 +44,50 @@ emit_stock_aliases() {
     printf 'stock-alias\t%s\t%s\n' "${canonical%.desktop}" "${raw%.desktop}"
   done
 }
+
+is_webapp() {
+  [[ -f $1 && ! -L $1 ]] && grep -qE '^Exec=.*(omarchy-launch-webapp|omarchy-webapp-handler)' -- "$1"
+}
+
+webapp_marker() {
+  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Removed web app' 'Exec=false' 'Hidden=true' 'X-Nixarchy-Removed-WebApp=true'
+}
+
+is_webapp_marker() {
+  [[ -f $1 && ! -L $1 ]] && webapp_marker | '@cmp@' -s -- - "$1"
+}
+
+is_stock_copy() {
+  [[ -f $2 && ! -L $2 ]] && '@cmp@' -s -- "$1" "$2"
+}
+
+report_webapp_conflict() {
+  printf 'Kept %s. Move this launcher or update its managing configuration before removing the bundled web app.\n' "$1" >&2
+}
+
+remove_bundled_webapp() (
+  local stock=$1 apps=$2 raw=${1##*/} canonical target tmp
+  canonical=$(canonical_desktop_name "$raw") || return 1
+  target=$apps/$canonical
+  if [[ -e $target || -L $target ]]; then
+    if ! is_webapp_marker "$target"; then
+      report_webapp_conflict "$target"
+      return 1
+    fi
+  else
+    mkdir -p -- "$apps" || return 1
+    tmp=$(mktemp -- "$apps/.removed-webapp.XXXXXXXX") || return 1
+    trap 'rm -f -- "$tmp"' EXIT
+    webapp_marker > "$tmp" || return 1
+    # Publish a complete override only if the ID is free, including dangling links.
+    ln -T -- "$tmp" "$target" || is_webapp_marker "$target" || return 1
+  fi
+  if [[ $raw != "$canonical" ]]; then
+    local dir
+    for dir in "$apps" "$HOME/.local/share/applications"; do
+      if is_stock_copy "$stock" "$dir/$raw"; then
+        rm -f -- "$dir/$raw" || return 1
+      fi
+    done
+  fi
+)

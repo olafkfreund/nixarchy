@@ -676,7 +676,7 @@
   };
   "omarchy-remove-launcher-entry" = {
     class = "patch";
-    reason = "Its last branch uninstalls a package-owned .desktop with `pacman -Qqo` and `pacman -Rns`, so the App Library said it did not know how. Only that dead end is replaced, with the apps.nix route.";
+    reason = "Uses the effective XDG data home and delegates bundled web app removal by desktop ID. The package-owned fallback points to apps.nix (#2113).";
     pacman = "A menu row modules/apps.nix overrides away, so nothing on this system reaches the pacman path inside it.";
   };
   "omarchy-remove-preinstalls" = {
@@ -847,6 +847,18 @@
   "omarchy-theme-set" = {
     class = "patch";
     reason = "Three edits: `cp -r` from $OMARCHY_THEMES_PATH preserves the store's read-only directory modes, so the next switch cannot clean up; omarchy-theme-set-zed is appended, which upstream has no equivalent of; and the #1153 video-backgrounds backport (omacom/omarchy #6792, #12429) adds is_video_path and the staged-background lookups it needs, carried as a patch and deleted by the quattro bump with the rest of it.";
+  };
+  "omarchy-webapp-install" = {
+    class = "patch";
+    reason = "Writes launchers and icons to the same XDG data home used by the launcher index and removal (#2113).";
+  };
+  "omarchy-webapp-remove" = {
+    class = "patch";
+    reason = "Removes user-created launchers or hides a bundled desktop ID in this user's XDG data home (#2113).";
+  };
+  "omarchy-webapp-remove-all" = {
+    class = "patch";
+    reason = "Hides bundled launchers per user and preserves local-only behavior for an explicit directory (#2113).";
   };
   "omarchy-theme-set-gnome" = {
     class = "patch";

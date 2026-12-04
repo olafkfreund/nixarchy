@@ -109,7 +109,7 @@
 
     # Why: docs/internals/flake.md#zen-is-not-in-nixpkgs-and-upstream-maintains-its-o
     zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake/97727b732476f0eb8a4b92a40f95beea8089ccfc";
+      url = "github:0xc000022070/zen-browser-flake/14997099cea2696c3b2e7a986e48f562739cf07a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -286,7 +286,7 @@
     # Why: docs/internals/flake.md#the-microvms-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-microvm = {
-      url = "github:olafkfreund/nixarchy-microvm/8d2aaa1cb41494f8b99f404fe10cc5a09bf4a578";
+      url = "github:olafkfreund/nixarchy-microvm/562b61f6017e7990cbd918ed51e97c96293af180";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -3065,6 +3065,28 @@
                 tcg = inputs.self.packages.${system}."microvm-${name}-tcg";
               }) (import ./data/microvm-templates.nix);
               nixarchyVm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit (inputs) self; };
+              # stop --force talks QMP to nixos.sock (#2121): each disposable
+              # variant's evaluated hypervisor and control socket.
+              controlSockets = lib.concatMapAttrs (
+                name: template:
+                lib.mapAttrs'
+                  (
+                    variant: extra:
+                    let
+                      c =
+                        (mkMicrovmSystem inputs {
+                          inherit system;
+                          template = template.module;
+                          modules = [ ./modules/microvm/work-slots.nix ] ++ extra;
+                        }).config.microvm;
+                    in
+                    lib.nameValuePair "${name}-${variant}" { inherit (c) hypervisor socket; }
+                  )
+                  {
+                    kvm = [ ];
+                    tcg = [ ./modules/microvm/disposable-tcg.nix ];
+                  }
+              ) (import ./data/microvm-templates.nix);
             };
 
           # Reads the box catalogue structurally -- see

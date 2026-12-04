@@ -477,6 +477,120 @@ pkgs.runCommand "nixarchy-provision-launchers"
     cmp -s native-youtube relative-remove-data/applications/omarchy-YouTube.desktop ||
       fail "Quick Launcher touched the relative data directory"
 
+    # Profile entries survive hiding and remain available to other users.
+    export HOME=$TMPDIR/profile-home XDG_DATA_HOME=$TMPDIR/profile-data
+    export XDG_CONFIG_HOME=$HOME/.config XDG_STATE_HOME=$HOME/.local/state XDG_CACHE_HOME=$HOME/.cache
+    export XDG_DATA_DIRS=$TMPDIR/profile-first:$TMPDIR/profile-provider:$packagedShare
+    A=$XDG_DATA_HOME/applications
+    profile_first=$TMPDIR/profile-first/applications
+    profile_provider=$TMPDIR/profile-provider/applications
+    profile_menu=$TMPDIR/profile-menu
+    profile_icons=$TMPDIR/profile-provider/icons/hicolor/256x256/apps
+    user_icons=$XDG_DATA_HOME/icons/hicolor/256x256/apps
+    mkdir -p "$HOME" "$A" "$profile_first" "$profile_provider" "$profile_icons" "$user_icons" \
+      "$profile_menu/launcher-files" "$profile_menu/nested-files"
+    sed 's/^Name=.*/Name=Profile Display Name/' custom-webapp > "$profile_provider/Profile Web.desktop"
+    printf 'Icon=profile-web\n' >> "$profile_provider/Profile Web.desktop"
+    printf 'provider icon\n' > "$profile_icons/profile-web.png"
+    printf 'user icon\n' > "$user_icons/profile-web.png"
+    for id in YouTube ProfileBulk ProfileShadow ProfileDangling; do
+      cp custom-webapp "$profile_provider/$id.desktop"
+    done
+    sed 's/^Exec=/Exec=env WEBAPP_FIXTURE=1 /' custom-webapp > "$profile_provider/ProfileEnv.desktop"
+    ln -s "$TMPDIR/missing-profile-target" "$A/ProfileDangling.desktop"
+    for key in Hidden NoDisplay; do
+      cp custom-webapp "$profile_provider/Profile$key.desktop"
+      printf '%s=true\n' "$key" >> "$profile_provider/Profile$key.desktop"
+    done
+    cp native-youtube "$profile_first/ProfileShadow.desktop"
+    ln -s launcher-files "$profile_menu/applications"
+    ln -s ../nested-files "$profile_menu/launcher-files/sub"
+    ln -s "$profile_provider/Profile Web.desktop" "$profile_menu/nested-files/Linked Web.desktop"
+    cp custom-webapp "$profile_menu/launcher-files/ProfilePicker.desktop"
+    state profile-first profile-provider profile-menu > profiles-before
+
+    expect_profile_hidden() {
+      local marker=$A/$2.desktop
+      [[ -f $marker && ! -L $marker ]] && grep -Fxq 'Hidden=true' "$marker" ||
+        fail "missing regular profile marker for $2 ($1)"
+      expect_hidden "$1" "$2"
+    }
+
+    cp "$profile_provider/Profile Web.desktop" "$A/Profile Web.desktop"
+    rm "$A/Profile Web.desktop"
+    scan_entries profile-quick-before
+    expect_unhidden profile-quick-before 'Profile Web'
+    run_command profile-quick "$tree/bin/omarchy-remove-launcher-entry" 'Profile Web.desktop' 'Profile Display Name'
+    scan_entries profile-quick-after
+    expect_profile_hidden profile-quick-after 'Profile Web'
+    expect_absent "$A/Profile Display Name.desktop"
+    report
+
+    if "$tree/bin/omarchy-remove-launcher-entry" ProfileMissing.desktop 'Missing Profile App' > profile-quick-missing.log 2>&1; then
+      fail "Quick Launcher accepted an unknown desktop ID"
+    fi
+    expect_absent "$A/ProfileMissing.desktop"
+
+    run_command profile-env "$tree/bin/omarchy-remove-launcher-entry" ProfileEnv.desktop 'Wrapped Profile Web'
+    scan_entries profile-env-after
+    expect_profile_hidden profile-env-after ProfileEnv
+
+    run_command profile-raw "$cli" webapp remove YouTube
+    scan_entries profile-raw-after
+    expect_profile_hidden profile-raw-after YouTube
+    expect_unhidden profile-raw-after omarchy-YouTube
+    expect_absent "$A/omarchy-YouTube.desktop"
+
+    cp custom-webapp "$explicit_dir/Explicit.desktop"
+    state profile-home profile-data > profile-explicit-before
+    run_command profile-explicit-bulk "$cli" webapp remove all "$explicit_dir"
+    expect_absent "$explicit_dir/Explicit.desktop"
+    state profile-home profile-data > profile-explicit-after
+    cmp -s profile-explicit-before profile-explicit-after || fail "explicit bulk changed profile user files"
+    scan_entries profile-explicit-after
+    expect_unhidden profile-explicit-after ProfileBulk
+    expect_unhidden profile-explicit-after omarchy-YouTube
+
+    run_command profile-default-bulk "$cli" webapp remove all
+    scan_entries profile-bulk-after
+    expect_profile_hidden profile-bulk-after ProfileBulk
+    expect_hidden profile-bulk-after omarchy-YouTube
+    expect_unhidden profile-bulk-after ProfileShadow
+    expect_hidden profile-bulk-after ProfileHidden
+    expect_hidden profile-bulk-after ProfileNoDisplay
+    for id in ProfileShadow ProfileHidden ProfileNoDisplay; do
+      expect_absent "$A/$id.desktop"
+    done
+    [[ -L $A/ProfileDangling.desktop && $(readlink "$A/ProfileDangling.desktop") == "$TMPDIR/missing-profile-target" ]] ||
+      fail "bulk removal changed a dangling user launcher link"
+    if bash -c "$menu_when"; then
+      fail "Web App removal menu offered hidden or shadowed profile web apps"
+    fi
+
+    export XDG_DATA_DIRS=$XDG_DATA_DIRS:$TMPDIR/profile-menu
+    bash -c "$menu_when" || fail "Web App removal menu omitted the remaining profile web apps"
+    run_command profile-quick-nested "$tree/bin/omarchy-remove-launcher-entry" 'sub-Linked Web.desktop' 'Profile Display Name'
+    scan_entries profile-nested-after
+    expect_profile_hidden profile-nested-after 'sub-Linked Web'
+    expect_absent "$A/Linked Web.desktop"
+    PICK_WEBAPP=ProfilePicker run_command profile-picker bash -c "$menu_action"
+    scan_entries profile-picker-after
+    expect_profile_hidden profile-picker-after ProfilePicker
+    if grep -Fxq -e ProfileShadow -e ProfileHidden -e ProfileNoDisplay -e 'sub-Linked Web' "$TMPDIR/webapp-choices"; then
+      fail "picker offered a hidden or shadowed profile web app"
+    fi
+    if bash -c "$menu_when"; then
+      fail "Web App removal menu stayed visible after hiding the last profile web app"
+    fi
+
+    HOME=$TMPDIR/other-user-home XDG_DATA_HOME=$TMPDIR/other-user-data scan_entries profile-other-user
+    for id in 'Profile Web' YouTube ProfileBulk 'sub-Linked Web' ProfilePicker; do
+      expect_unhidden profile-other-user "$id"
+    done
+    state profile-first profile-provider profile-menu > profiles-after
+    cmp -s profiles-before profiles-after || fail "removal changed profile desktop files, links or icons"
+    [[ $(cat "$user_icons/profile-web.png") == 'user icon' ]] || fail "profile removal changed the user icon"
+
     [ ! -e "$real_home" ] || fail "wrote outside the fixture: $real_home"
     for l in first-refresh.log second-refresh.log clean-{absent,relative}-refresh.log installed{,-again}-refresh.log after-removal-refresh.log; do
       if [ "''${#fails[@]}" -gt 0 ]; then echo "--- $l" >&2; cat "$l" >&2; fi

@@ -777,9 +777,13 @@ with a changelog: what was added, what changed, and what is coming. This
 section says what is PLANNED; a merged pull request announces nothing to
 somebody who only uses nixarchy, and that is the gap those posts fill.
 
-| epic | what it is for | |
-| --- | --- | --- |
-| [#2031](https://github.com/olafkfreund/nixarchy/issues/2031) | **Agent sandboxes** — test in isolated MicroVMs with read-only project shares, scoped credentials, agent tools, and an optional copy of the owner's development environment | 8 filed + plugin |
+### Recently finished
+
+[Agent sandboxes (#2031)](https://github.com/olafkfreund/nixarchy/issues/2031)
+lets agents work in isolated MicroVMs with read-only project shares, scoped
+credentials and agent tools. An optional dev twin brings the owner's selected
+Home Manager configuration into the guest. The MicroVM panel shows owners
+and offers a confirmed stop action for running agent-owned guests.
 
 ### What is deliberately not planned
 
@@ -800,9 +804,7 @@ and the backup and reset work in
 there rather than warning about it.
 
 [Every open issue](https://github.com/olafkfreund/nixarchy/issues) is the
-authoritative list; this table is the summary and CI keeps it honest — an epic
-opened or closed without touching this section fails the build, so the table
-above is the open set rather than a description of it.
+authoritative list. CI verifies that the roadmap lists every open epic.
 
 ## Under the hood
 

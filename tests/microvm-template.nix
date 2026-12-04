@@ -22,6 +22,7 @@
   nixarchyVm,
   serialDisabledHasUnit,
   nonX86HasUnit,
+  controlSockets,
 }:
 let
   # One template is enough to prove the runner's shape -- data/microvm-templates.nix
@@ -169,6 +170,17 @@ assert lib.assertMsg
     "reserved: invalid or reserved share tag work0"
   ])
   "permanent share assertions did not report all refusals: ${lib.concatStringsSep "; " refusedAssertions}";
+# stop --force sends QMP `quit` to nixos.sock (#2121), so every disposable
+# variant must be QEMU with that control socket.
+assert lib.assertMsg
+  (lib.all (c: c.hypervisor == "qemu" && c.socket == "nixos.sock") (lib.attrValues controlSockets))
+  "stop --force needs QEMU with nixos.sock; these differ: ${
+    lib.concatStringsSep ", " (
+      lib.attrNames (
+        lib.filterAttrs (_: c: c.hypervisor != "qemu" || c.socket != "nixos.sock") controlSockets
+      )
+    )
+  }";
 pkgs.runCommand "nixarchy-microvm-template"
   {
     nativeBuildInputs = with pkgs; [
@@ -180,6 +192,7 @@ pkgs.runCommand "nixarchy-microvm-template"
       jq # reads the guest's users-groups.json, for the uid cross-check below
       python3Minimal # console fixture and skill documentation coverage
       procps # pkill, to end a detached stub runner and its children
+      socat # a fake QMP control socket for stop --force (#2121)
     ];
     sandboxSkill = ../pkgs/omarchy/skills/microvm-sandbox/SKILL.md;
   }
@@ -1075,13 +1088,13 @@ pkgs.runCommand "nixarchy-microvm-template"
       cat cli.log >&2
       fail=1
     fi
-    if ! "$vm" stop -- -legacy 7>&- > cli.log 2>&1 ||
+    exec 7>&-
+    if ! "$vm" stop -- -legacy > cli.log 2>&1 ||
       ! grep -qxF "shutdown $legacy_dir" "$cli_calls"; then
       echo "CLI legacy cleanup: explicit stop did not reach the guest's current shutdown command" >&2
       cat cli.log "$cli_calls" >&2
       fail=1
     fi
-    exec 7>&-
     if ! "$vm" rm -- -legacy > cli.log 2>&1 || [ -e "$legacy_dir" ] ||
       [ ! -d "$legacy_root/--help" ] || [ ! -d "$legacy_root/neighbor" ]; then
       echo "CLI legacy cleanup: explicit removal did not delete only the selected guest" >&2
@@ -1222,6 +1235,146 @@ pkgs.runCommand "nixarchy-microvm-template"
       esac
     }
     export -f systemd-run dtach
+    echo "== nixarchy vm: bounded stop (#2121) =="
+    (
+      export XDG_STATE_HOME="$PWD/stop-state"
+      root=$XDG_STATE_HOME/nixarchy/microvm
+      # A guest whose first $ignore power-offs are lost: each lost call hangs.
+      seed_stop() {
+        mkdir -p "$root/$1/current/bin"
+        printf 'shell\n' > "$root/$1/template"
+        printf '%s\n' "$2" > "$root/$1/ignore"
+        cat > "$root/$1/current/bin/microvm-shutdown" <<'SHUTDOWN'
+    #!${pkgs.bash}/bin/bash
+    echo call >> calls
+    [ "$(wc -l < calls)" -gt "$(cat ignore)" ] || exec sleep 600
+    SHUTDOWN
+        chmod +x "$root/$1/current/bin/microvm-shutdown"
+      }
+      calls() { wc -l < "$root/$1/calls"; }
+      # The watchdog is the check's, not the CLI's: 124 means stop hung.
+      timed() { local t0=$SECONDS; timeout 30 "$@" > stop.log 2>&1; rc=$?; took=$((SECONDS - t0)); }
+
+      seed_stop lost 1
+      NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop lost
+      if [ "$rc" != 0 ] || [ "$(calls lost)" != 2 ]; then
+        echo "bounded stop: a lost first power-off was not resent (rc=$rc, calls=$(calls lost))" >&2
+        cat stop.log >&2; fail=1
+      fi
+
+      # A helper may exit 0 before the runner creates its control socket.
+      seed_stop early 0
+      cat > "$root/early/current/bin/microvm-shutdown" <<'EARLY'
+    #!${pkgs.bash}/bin/bash
+    echo call >> calls
+    [ "$(wc -l < calls)" -lt 2 ] || touch runner-exit
+    EARLY
+      flock "$root/early/.lock" bash -c '
+        touch "$1/runner-ready"
+        for _ in {1..600}; do
+          [[ ! -e "$1/runner-exit" ]] || exit 0
+          sleep 0.05
+        done
+      ' bash "$root/early" &
+      runner=$!
+      for _ in {1..100}; do [ -e "$root/early/runner-ready" ] && break; sleep 0.02; done
+      [ -e "$root/early/runner-ready" ] || exit 1
+      NIXARCHY_VM_STOP_TIMEOUT=4 NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop early
+      if [ "$rc" != 0 ] || [ "$(calls early)" != 2 ] || [ ! -e "$root/early/runner-exit" ]; then
+        echo "bounded stop: helper success before the runner exited was accepted (rc=$rc)" >&2
+        cat stop.log >&2; fail=1
+      fi
+      touch "$root/early/runner-exit"
+      wait "$runner"
+
+      seed_stop stuck 99
+      exec 7>"$root/stuck/.lock"
+      flock -n 7 || exit 1
+      NIXARCHY_VM_STOP_TIMEOUT=3 NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop stuck
+      exec 7>&-
+      if [ "$rc" != 1 ] || [ "$took" -lt 2 ] || [ "$took" -gt 10 ] ||
+        ! grep -qF "'stuck' did not stop within 3s; 'nixarchy vm stop --force stuck'" stop.log; then
+        echo "bounded stop: a guest that never stops did not fail at the limit (rc=$rc, took=''${took}s)" >&2
+        cat stop.log >&2; fail=1
+      fi
+
+      # A helper that fails outright is reported at once, not resent.
+      seed_stop broken 0
+      printf '%s\n' '#!${pkgs.bash}/bin/bash' 'echo call >> calls' 'exit 3' > "$root/broken/current/bin/microvm-shutdown"
+      NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop broken
+      if [ "$rc" != 3 ] || [ "$(calls broken)" != 1 ] || [ "$took" -gt 2 ]; then
+        echo "bounded stop: a failing helper was resent or masked (rc=$rc, calls=$(calls broken))" >&2
+        fail=1
+      fi
+
+      # Invalid settings fall back to the defaults, each shown by a minimum.
+      seed_stop badlimit 99
+      NIXARCHY_VM_STOP_TIMEOUT=abc NIXARCHY_VM_STOP_RESEND=1 timeout 5 "$vm" stop badlimit > /dev/null 2>&1
+      if [ "$?" != 124 ]; then
+        echo "bounded stop: an invalid timeout did not fall back to the 60s default" >&2; fail=1
+      fi
+      seed_stop badresend 1
+      exec 7>"$root/badresend/.lock"
+      flock -n 7 || exit 1
+      NIXARCHY_VM_STOP_TIMEOUT=3 NIXARCHY_VM_STOP_RESEND=abc timed "$vm" stop badresend
+      exec 7>&-
+      if [ "$rc" != 1 ] || [ "$(calls badresend)" != 1 ]; then
+        echo "bounded stop: an invalid resend interval did not fall back to the 10s default (rc=$rc)" >&2; fail=1
+      fi
+
+      # --force: QMP quit on nixos.sock, then wait for the socket to close.
+      seed_stop force 0
+      ( cd "$root/force" && exec socat UNIX-LISTEN:nixos.sock OPEN:qmp.log,creat,append ) &
+      listener=$!
+      for _ in $(seq 50); do [ -S "$root/force/nixos.sock" ] && break; sleep 0.1; done
+      timed "$vm" stop --force force
+      # Never block on a listener a regression left waiting in accept().
+      kill "$listener" 2> /dev/null; wait "$listener" 2> /dev/null || true
+      if [ "$rc" != 0 ] || [ "$(calls force 2> /dev/null || echo 0)" != 0 ] ||
+        ! grep -q '"qmp_capabilities"' "$root/force/qmp.log" ||
+        [ "$(grep -o '"execute":"[a-z_]*"' "$root/force/qmp.log" | tail -1)" != '"execute":"quit"' ]; then
+        echo "bounded stop: --force did not send QMP quit, or ran the graceful path (rc=$rc)" >&2
+        cat stop.log "$root/force/qmp.log" >&2; fail=1
+      fi
+
+      # A QEMU that never closes its socket: --force gives up at its own limit.
+      seed_stop forcestuck 0
+      ( cd "$root/forcestuck" && exec socat UNIX-LISTEN:nixos.sock,fork OPEN:/dev/null ) &
+      listener=$!
+      for _ in $(seq 50); do [ -S "$root/forcestuck/nixos.sock" ] && break; sleep 0.1; done
+      NIXARCHY_VM_STOP_TIMEOUT=2 timed "$vm" stop --force forcestuck
+      kill "$listener" 2> /dev/null; wait "$listener" 2> /dev/null || true
+      if [ "$rc" != 1 ] || ! grep -qF "'forcestuck' did not quit within 2s" stop.log; then
+        echo "bounded stop: --force on a socket that stays up did not fail (rc=$rc)" >&2
+        cat stop.log >&2; fail=1
+      fi
+
+      # Not running and no socket: nothing to do. Running and no socket: refused.
+      seed_stop forcegone 0
+      timed "$vm" stop --force forcegone
+      if [ "$rc" != 0 ]; then
+        echo "bounded stop: --force on a stopped VM failed (rc=$rc)" >&2; cat stop.log >&2; fail=1
+      fi
+      seed_stop forceunknown 0
+      exec 7> "$root/forceunknown/.lock"
+      flock -n 7
+      timed "$vm" stop --force forceunknown 7>&-
+      exec 7>&-
+      if [ "$rc" != 1 ] || ! grep -qF "'forceunknown' has no QEMU control socket" stop.log; then
+        echo "bounded stop: --force reported a running VM without a socket as stopped (rc=$rc)" >&2
+        cat stop.log >&2; fail=1
+      fi
+
+      # `stop -- --force` still names a legacy VM, gracefully.
+      seed_stop --force 0
+      timed "$vm" stop -- --force
+      if [ "$rc" != 0 ] || [ "$(calls --force)" != 1 ]; then
+        echo "bounded stop: 'stop -- --force' did not stop the VM named --force (rc=$rc)" >&2
+        cat stop.log >&2; fail=1
+      fi
+      exit "$fail"
+    ) || fail=1
+
     echo "== nixarchy vm: prebuilt runner and timings (#2088) =="
     kvm_vm=${prebuiltVm "kvm"}/bin/nixarchy-vm
     tcg_vm=${prebuiltVm "tcg"}/bin/nixarchy-vm

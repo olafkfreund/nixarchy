@@ -2491,6 +2491,11 @@
             omarchy = self.packages.${system}.omarchy;
           };
 
+          cjk-fontconfig = import ./tests/cjk-fontconfig.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
+
           home-manager-writers = import ./tests/home-manager-writers.nix {
             inherit inputs;
             pkgs = pkgsFor.${system};

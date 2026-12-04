@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2117
 intent: intent/2026-12-04-2117-dev-twin-tcg-boot.md
 ---
@@ -17,16 +17,21 @@ a failure.
 
 The first scheduled run of the check reached multi-user and started sshd in
 the included disposable guest. No SSH banner came back over QEMU's forwarded
-port. An earlier complete pass spent more than five minutes in that same
-post-multi-user interval. The current evidence cannot identify whether the
-guest went quiet, DHCP failed, or QEMU's forwarding failed. Use the measured
-boundary to scope the corrective change.
+port. In a live replay, sshd listened on IPv4 while the included guest had
+only a loopback address, and the test was still timing out on the banner.
+
+Make address assignment deterministic in the disposable fixture. Give its
+existing QEMU user-mode NIC the address that the pinned runners already
+forward to, `10.0.2.15/24`. Keep the declared guest's existing DHCP path as
+a control. Leave guest production network configuration and real SSH
+authentication unchanged. Verify the fixed-address comparison before
+publishing the change.
 
 ## Alternatives rejected
 
-Raising the SSH deadline leaves the same failure ambiguous. Replacing SSH
-before measuring the fault risks removing evidence from a working path and
-changing how the test starts the guest's user service manager.
+Raising the SSH deadline leaves address assignment on the critical path.
+Using a different guest command transport changes how the test starts the
+guest's user service manager.
 
 ## Risks
 
@@ -37,6 +42,7 @@ private launch data.
 
 ## Verification
 
-Replay the exact original nightly derivation. Verify guest and outer-VM
-observations for a failed forwarded connection, and verify all four guests
-and existing isolation assertions on the corrected test.
+Replay the exact original nightly derivation. Verify the guest and outer-VM
+observations for a failed forwarded connection. Compare the time to IPv4
+and SSH in the included case and verify all four guests and isolation
+assertions. Confirm the corrected test on p620 after Edge verification.

@@ -39,7 +39,11 @@ emit_stock_aliases() {
     [[ -f $legacy && ! -L $legacy ]] || continue
     canonical=$(canonical_desktop_name "$raw") || continue
     [[ $canonical != "$raw" ]] || continue
-    '@cmp@' -s -- "$stock" "$legacy" || continue
+    if ! '@cmp@' -s -- "$stock" "$legacy"; then
+      # Upstream migration 1795080474 copied Game Vibes before it had a StartupWMClass.
+      [[ $raw == 'Game Vibes.desktop' &&
+        $('@sha256sum@' 2>/dev/null < "$legacy") == '7c3ef58ae5818abc4a725680c16bc7e5397235f4ee9dab63227437c266d3c740  -' ]] || continue
+    fi
     canonical_matches_stock "$stock" "$canonical" "$data_home" || continue
     printf 'stock-alias\t%s\t%s\n' "${canonical%.desktop}" "${raw%.desktop}"
   done

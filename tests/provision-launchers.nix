@@ -241,6 +241,38 @@ pkgs.runCommand "nixarchy-provision-launchers"
       fail "scanner suppressed edited Herdr.desktop"
     fi
 
+    game="$A/Game Vibes.desktop"
+    game_alias=$'stock-alias\tomarchy-Game Vibes\tGame Vibes'
+    # Match the exact upstream file copied by migration 1795080474, before the class was added.
+    sed '/^StartupWMClass=/d' "$tree/applications/Game Vibes.desktop" > historical-game-vibes
+    printf '%s\n' '7c3ef58ae5818abc4a725680c16bc7e5397235f4ee9dab63227437c266d3c740  historical-game-vibes' |
+      sha256sum --status -c - || fail "historical Game Vibes fixture differs from upstream"
+    cp historical-game-vibes "$game"
+    bash "$scan" Hyprland > game-aliases
+    grep -Fxq "$game_alias" game-aliases || fail "scanner missed the historical Game Vibes alias"
+    cmp -s historical-game-vibes "$game" || fail "scanner changed the historical launcher"
+
+    XDG_DATA_DIRS="$TMPDIR/empty" bash "$scan" Hyprland > game-no-canonical
+    if grep -Fxq "$game_alias" game-no-canonical; then
+      fail "scanner suppressed the only Game Vibes launcher"
+    fi
+    sed '/^\[Desktop Entry\]$/a Hidden=true' "$tree/applications/Game Vibes.desktop" \
+      > "$TMPDIR/precedence/applications/omarchy-Game Vibes.desktop"
+    XDG_DATA_DIRS="$TMPDIR/precedence:$packagedShare" bash "$scan" Hyprland > game-overridden
+    if grep -Fxq "$game_alias" game-overridden; then
+      fail "scanner suppressed Game Vibes despite a hidden canonical override"
+    fi
+    sed 's/^Name=Game Vibes$/Name=game Vibes/' historical-game-vibes > "$game"
+    bash "$scan" Hyprland > game-edited
+    if grep -Fxq "$game_alias" game-edited; then
+      fail "scanner suppressed an edited Game Vibes launcher"
+    fi
+    ln -sfnT "$PWD/historical-game-vibes" "$game"
+    bash "$scan" Hyprland > game-linked
+    if grep -Fxq "$game_alias" game-linked || [ ! -L "$game" ]; then
+      fail "scanner suppressed or changed a managed Game Vibes link"
+    fi
+
     node "$visibilityTest" "$tree/shell/services"
 
     # Quick Launcher's Remove App dispatch, with an installed canonical row

@@ -2,6 +2,7 @@
 let
   lib = inputs.nixpkgs.lib;
   system = pkgs.stdenv.hostPlatform.system;
+  omarchy = inputs.self.packages.${system}.omarchy;
   configWith =
     enabled:
     (lib.nixosSystem {
@@ -72,9 +73,7 @@ pkgs.runCommand "nixarchy-retroarch-paths"
     test -f "$profile/share/libretro/shaders/shaders_slang/crt/crt-royale.slangp" || fail "profile has no CRT Royale preset"
     test -f "$profile/share/libretro/autoconfig/udev/8BitDo_M30.cfg" || fail "profile has no joypad profile"
 
-    installer=${
-      inputs.self.packages.${system}.omarchy
-    }/share/omarchy/bin/omarchy-install-gaming-retroarch
+    installer=${omarchy}/share/omarchy/bin/omarchy-install-gaming-retroarch
     test -f "$installer" || fail "patched RetroArch installer is missing"
     mkdir -p home/.config/retroarch/config stubs
     export HOME=$PWD/home
@@ -87,8 +86,11 @@ pkgs.runCommand "nixarchy-retroarch-paths"
     printf '%s\n' '#reference "/nix/store/stale/shader.slangp"' > "$HOME/.config/retroarch/config/global.slangp"
     printf '%s\n' '#!${pkgs.bash}/bin/bash' 'exit 0' > stubs/omarchy-pkg-add
     cp stubs/omarchy-pkg-add stubs/setsid
+    cp stubs/omarchy-pkg-add stubs/hyprctl
+    # Give the packaged theme helper a fixed palette without reading session state.
+    printf '%s\n' '#!${pkgs.bash}/bin/bash' 'printf "background\t#101010\nforeground\t#eeeeee\n"' > stubs/omarchy-theme-color
     chmod +x stubs/*
-    export PATH=$PWD/stubs:$PATH
+    export PATH="$PWD/stubs:${omarchy}/bin:$PATH"
     cp "$CFG" before.cfg
     cp "$HOME/.config/retroarch/config/global.slangp" before.slangp
     if refusal=$("$installer" 2>&1); then
@@ -101,7 +103,7 @@ pkgs.runCommand "nixarchy-retroarch-paths"
 
     sed "s|test -d /run/current-system/sw/lib/retroarch/cores|test -d $profile/lib/retroarch/cores|" "$installer" > installer-with-profile
     chmod +x installer-with-profile
-    ./installer-with-profile >/dev/null
+    ./installer-with-profile >/dev/null || fail "installer failed with fixture profile"
 
     expect_key() {
       key=$1 value=$2

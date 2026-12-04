@@ -2238,9 +2238,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       "sleep_lock=\"$out/bin/omarchy-system-sleep-lock\"" \
                       --replace-fail 'sleep_monitor="$OMARCHY_PATH/bin/omarchy-system-sleep-monitor"' \
                       'sleep_monitor="$(readlink -f "$0")"'
-                    substituteInPlace "$out/share/omarchy/bin/omarchy-system-sleep-lock" \
-                      --replace-fail '"$seconds" omarchy-shell "$@"' \
-                      "\"\$seconds\" $out/bin/omarchy-shell \"\$@\""
+                    sleepLock=$out/share/omarchy/bin/omarchy-system-sleep-lock
+                    substituteInPlace "$sleepLock" \
+                      --replace-fail ' omarchy-shell "$@"' " $out/bin/omarchy-shell \"\$@\""
+                    if grep -qF OMARCHY_TINY "$sleepLock"; then
+                      substituteInPlace "$sleepLock" \
+                        --replace-fail 'if [[ ''${OMARCHY_TINY:-} == "1" ]]; then' \
+                        'if false; then # Tiny is unavailable on NixOS.'
+                    fi
 
                     # No #901 keyed-layout patch: quattro's ModuleList Repeater already uses a
                     # keyed ScriptModel (objectProp "key"), the fix that patch carried.
@@ -2433,6 +2438,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         '# omarchy:hidden=true' \
         'echo "Browser prewarming is disabled on NixOS." >&2' \
         > "$tree/bin/omarchy-launch-browser-prewarm"
+      if [ -f "$tree/bin/omarchy-cmd-browser-prewarm-stop" ]; then
+        printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why browser prewarming is disabled' \
+          '# omarchy:hidden=true' \
+          'echo "Browser prewarming is disabled on NixOS." >&2' \
+          > "$tree/bin/omarchy-cmd-browser-prewarm-stop"
+      fi
     ''}
 
     # Package the quattro greetd greeter assets and entry point (#1991).

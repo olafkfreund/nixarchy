@@ -204,16 +204,22 @@ pkgs.testers.runNixOSTest {
 
     def login_and_logout(node, cursor):
         node.send_chars("omarchy\n")
+        journal = f"journalctl -u display-manager --after-cursor='{cursor}' --no-pager "
         node.wait_until_succeeds(
-            f"journalctl -u display-manager --after-cursor='{cursor}' --no-pager "
-            "| grep 'Authentication for user .*omarchy.* successful'"
+            journal + "| grep 'Authentication for user .*omarchy.* successful'", timeout=60
         )
+        # Logind registers the session before SDDM finishes starting the desktop.
+        node.wait_until_succeeds(journal + "| grep -F 'Session started true'", timeout=60)
         node.wait_until_succeeds(
-            "loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" { found = 1 } END { exit !found }'"
+            "su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 "
+            "HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1) "
+            "hyprctl monitors >/dev/null'",
+            timeout=60,
         )
         node.succeed("loginctl terminate-user omarchy")
         node.wait_until_succeeds(
-            "! loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" { found = 1 } END { exit !found }'"
+            "! loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" { found = 1 } END { exit !found }'",
+            timeout=60,
         )
 
     def current_gen(node):

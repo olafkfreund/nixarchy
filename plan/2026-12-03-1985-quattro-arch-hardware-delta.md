@@ -93,6 +93,11 @@ Retain the verified public Edge ref if any gate fails. On a deployment
 failure, use the previous verified host generation and correct the candidate
 through the existing publication workflow.
 
+## Evidence
+
+- 5 red: `omarchy commands --all --json` → the unpatched Quattro package exposed both the independent fixture helper and the retired packaged boot helper.
+- 5: `nix build .#omarchy .#checks.x86_64-linux.quattro-boot-refusals .#checks.x86_64-linux.bin-ledger` → the Quattro package, command fixture and ledger passed. The session path scan found 59 existing allowed paths and no unexpected command.
+
 ## Review triage
 
 - Claude's review route returned `denied_actions` and supplied actionable read-only findings.

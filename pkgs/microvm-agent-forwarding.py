@@ -391,6 +391,7 @@ def receive_pins(sock, lanes):
 async def supervise(cli, lanes, pins, channel, deadline, snapshot):
     loop = asyncio.get_running_loop()
     stopping = asyncio.Event()
+    terminate_requested = asyncio.Event()
     revoked = asyncio.Event()
     ready = set()
     runner = None
@@ -440,8 +441,12 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
         clients.add(task)
         task.add_done_callback(clients.discard)
 
+    def signal_stop():
+        terminate_requested.set()
+        stopping.set()
+
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        loop.add_signal_handler(sig, stopping.set)
+        loop.add_signal_handler(sig, signal_stop)
     async with await asyncio.start_unix_server(accept, owner_address(), limit=64):
         with tempfile.TemporaryDirectory(prefix=".launch-", dir=".") as directory:
             launch = Path(directory).name
@@ -499,11 +504,11 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                         await asyncio.sleep(.03)
                 await revoke_commands()
                 revoked.set()
-                if requested_stop and committed and runner.poll() is None:
-                    await asyncio.sleep(0)  # Reply to stop after all streams have closed.
-                    cmd = await asyncio.create_subprocess_exec("./current/bin/microvm-shutdown")
-                    require(await cmd.wait() == 0, "runner shutdown failed")
-                    await asyncio.to_thread(runner.wait)
+                if requested_stop and committed:
+                    # The CLI owns the power-off deadline after revocation. Keep
+                    # reaping the runner and answering retries if it stays alive.
+                    while runner.poll() is None and not terminate_requested.is_set():
+                        await asyncio.sleep(.1)
                 require(committed, "runner stopped before guest agent readiness")
                 return runner.returncode if runner.returncode is not None else 1
             finally:
@@ -511,7 +516,8 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                     await revoke_commands()
                 finally:
                     revoked.set()
-                    if runner and runner.poll() is None:
+                    if (runner and runner.poll() is None
+                            and (terminate_requested.is_set() or not requested_stop or not committed)):
                         runner.terminate()
                         await asyncio.to_thread(runner.wait)
                     if clients:

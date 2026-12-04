@@ -3054,6 +3054,28 @@
                 tcg = inputs.self.packages.${system}."microvm-${name}-tcg";
               }) (import ./data/microvm-templates.nix);
               nixarchyVm = pkgsFor.${system}.callPackage ./pkgs/microvm.nix { inherit (inputs) self; };
+              # stop --force talks QMP to nixos.sock (#2121): each disposable
+              # variant's evaluated hypervisor and control socket.
+              controlSockets = lib.concatMapAttrs (
+                name: template:
+                lib.mapAttrs'
+                  (
+                    variant: extra:
+                    let
+                      c =
+                        (mkMicrovmSystem inputs {
+                          inherit system;
+                          template = template.module;
+                          modules = [ ./modules/microvm/work-slots.nix ] ++ extra;
+                        }).config.microvm;
+                    in
+                    lib.nameValuePair "${name}-${variant}" { inherit (c) hypervisor socket; }
+                  )
+                  {
+                    kvm = [ ];
+                    tcg = [ ./modules/microvm/disposable-tcg.nix ];
+                  }
+              ) (import ./data/microvm-templates.nix);
             };
 
           # Reads the box catalogue structurally -- see

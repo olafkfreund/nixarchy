@@ -116,9 +116,15 @@ literally. The result descriptor distinguishes a guest exit of 125 from
 a transport failure. If the record is incomplete or says the outcome is
 `unknown`, inspect guest state before repeating the command.
 
-`nixarchy vm stop "$vm"` requests shutdown. Wait until `nixarchy vm list`
-shows the VM as `stopped` before calling `nixarchy vm rm "$vm"`. Bound the
-wait and report the retained VM by name if shutdown or removal fails.
+`nixarchy vm stop "$vm"` requests shutdown and waits for the runner to exit.
+It repeats the request for up to 60 seconds by default and fails if the guest
+is still up. `NIXARCHY_VM_STOP_TIMEOUT` changes the limit up to 180 seconds.
+Wait until `nixarchy vm list` shows the VM as `stopped` before calling
+`nixarchy vm rm "$vm"`. Bound the wait and report the retained VM by name if
+shutdown or removal fails. `nixarchy vm stop --force "$vm"` makes QEMU quit
+at once, without a guest shutdown, so unsynced writes on the VM's volumes
+are lost. Use it only after a graceful stop has failed, and say so in your
+report.
 Removal deletes the VM's staging files and volumes. Copy out what you need
 before leaving the task script.
 

@@ -18,11 +18,15 @@ let
   # The nested QEMU test needs a reference timer for the guest kernel.
   # The shipped microvm machine remains covered by the separate work-slot test.
   testTcg =
-    { lib, pkgs, ... }:
+    { lib, ... }:
     {
       imports = [ ../modules/microvm/disposable-tcg.nix ];
       microvm.qemu.machine = "q35";
       microvm.qemu.machineOpts = lib.mkForce { accel = "tcg"; };
+    };
+  declaredSshProbe =
+    { pkgs, ... }:
+    {
       # Reuse a public test key so every cold TCG boot skips RSA key generation.
       services.openssh = {
         generateHostKeys = false;
@@ -75,17 +79,7 @@ let
         ../modules/microvm/work-slots.nix
         testTcg
         selection
-        devKey
-        {
-          services.openssh.enable = true;
-          microvm.forwardPorts = [
-            {
-              from = "host";
-              host.port = sshPort;
-              guest.port = 22;
-            }
-          ];
-        }
+        { users.users.dev.linger = true; }
       ];
     };
   # -n matters: without it ssh reads the test driver's own stdin, and the
@@ -114,6 +108,7 @@ pkgs.testers.runNixOSTest {
           inherit sshPort;
           modules = [
             testTcg
+            declaredSshProbe
             selected
             devKey
           ];
@@ -164,6 +159,8 @@ pkgs.testers.runNixOSTest {
   };
 
   testScript = ''
+    from contextlib import contextmanager
+    from datetime import timedelta
     import json
     import os
     import re
@@ -180,12 +177,18 @@ pkgs.testers.runNixOSTest {
     # things multi-user brings up, so this wait covers the whole guest boot.
     machine.succeed("install -m 600 ${keys.snakeOilEd25519PrivateKey} /root/snakeoil")
 
-    def report_ssh_timeout(unit):
+    def report_boot_failure(unit, transport):
         # The driver's command timeout runs inside the outer VM.
         shell = machine.shell
         assert shell is not None, "outer VM backdoor is unavailable"
         previous_timeout = shell.gettimeout()
         unit_arg = shlex.quote(unit)
+        ssh_checks = f"""
+            echo 'Outer port ${toString sshPort} listener'
+            timeout -k 1s 4s ss -ltnp 'sport = :${toString sshPort}'
+            echo 'Recent guest reports'
+            timeout -k 1s 4s journalctl --no-pager -o cat -n 24 -g 'twin boot: ' -u {unit_arg}
+        """ if transport == "SSH" else ""
         shell.settimeout(25)
         try:
             status, output = machine.execute(f"""
@@ -193,33 +196,39 @@ pkgs.testers.runNixOSTest {
                 set +e
                 echo 'Outer launch unit'
                 timeout -k 1s 4s systemctl show -p ActiveState -p SubState -p Result -p MainPID -p CPUUsageNSec {unit_arg}
-                echo 'Outer port ${toString sshPort} listener'
-                timeout -k 1s 4s ss -ltnp 'sport = :${toString sshPort}'
                 echo 'Outer CPU pressure and cumulative steal ticks'
                 cat /proc/pressure/cpu
                 awk '$1 == "cpu" {{ print "steal_ticks=" $9; exit }}' /proc/stat
-                echo 'Recent guest reports'
-                timeout -k 1s 4s journalctl --no-pager -o cat -n 24 -g 'twin boot: ' -u {unit_arg}
-            """, timeout=20)
+            """ + ssh_checks, timeout=timedelta(seconds=20))
         finally:
             shell.settimeout(previous_timeout)
-        print(f"{unit} SSH diagnostics, exit {status}:\n{output}", flush=True)
+        print(f"{unit} {transport} diagnostics, exit {status}:\n{output}", flush=True)
 
-    def wait_for_ssh(name, started, unit):
+    @contextmanager
+    def boot_diagnostics(unit, transport):
         try:
-            machine.wait_until_succeeds("${ssh} true", timeout=1200)
+            yield
         except Exception:
             try:
-                report_ssh_timeout(unit)
+                report_boot_failure(unit, transport)
             except Exception as error:
-                print(f"{unit} SSH diagnostics failed: {error}", flush=True)
+                print(f"{unit} {transport} diagnostics failed: {error}", flush=True)
             raise
-        print(f"{name} reached SSH in {time.monotonic() - started:.1f}s", flush=True)
 
-    wait_for_ssh("sandbox (including host boot)", started, sandbox_unit)
+    with boot_diagnostics(sandbox_unit, "SSH"):
+        machine.wait_until_succeeds("${ssh} true", timeout=timedelta(seconds=1200))
+    print(f"sandbox (including host boot) reached SSH in {time.monotonic() - started:.1f}s", flush=True)
+
+    active_disposable = None
+
+    def guest_command(command):
+        argument = shlex.quote(command)
+        if active_disposable is None:
+            return "${ssh} " + argument
+        return f"{cli} exec {active_disposable} -- bash -lc {argument} </dev/null"
 
     def guest(command):
-        return machine.succeed("${ssh} " + shlex.quote(command)).strip()
+        return machine.succeed(guest_command(command)).strip()
 
     marker = "${twinFixture.marker}"
     def assert_excluded(observed):
@@ -227,7 +236,7 @@ pkgs.testers.runNixOSTest {
 
     def check_twin(included=False):
         machine.wait_until_succeeds(
-            "${ssh} 'systemctl is-active --quiet home-manager-dev.service || systemctl is-failed --quiet home-manager-dev.service'",
+            guest_command("systemctl is-active --quiet home-manager-dev.service || systemctl is-failed --quiet home-manager-dev.service"),
             timeout=180,
         )
         guest("systemctl show -p ActiveState -p Result -p ExecMainStatus home-manager-dev.service")
@@ -235,7 +244,7 @@ pkgs.testers.runNixOSTest {
         guest('test "$USER:$HOME" = dev:/home/dev && test "$(stat -c %U "$HOME")" = dev && touch ~/twin-write')
         guest('test "$(twin-tool)" = portable && test "$(cat ~/.config/twin/setting)" = portable')
         guest("""test "$(basename "$(getent passwd dev | cut -d: -f7)")" = bash && test "$(bash -ic twin)" = portable""")
-        machine.wait_until_succeeds("${ssh} systemctl --user is-active default.target", timeout=60)
+        machine.wait_until_succeeds(guest_command("systemctl --user is-active default.target"), timeout=60)
         unit = "twin-host-only.service"
         load = guest(f"systemctl --user show {unit} -p LoadState --value")
         active = guest(f"systemctl --user show {unit} -p ActiveState --value")
@@ -323,13 +332,13 @@ pkgs.testers.runNixOSTest {
             targets.update({f"work{i}": f"/mnt/.work/{i}" for i in range(4)})
             targets["secrets"] = "/run/nixarchy-secrets"
             targets["nixarchy-launch"] = "/run/nixarchy-private/launch"
-            launch_opts = guest("sudo findmnt -rn -M /run/nixarchy-private/launch -o OPTIONS")
+            launch_opts = guest("${pkgs.util-linux}/bin/findmnt --nocanonicalize -rn -M /run/nixarchy-private/launch -o OPTIONS")
             assert "ro" in launch_opts.split(","), launch_opts
         assert all(mounted.get(target) == tag for tag, target in targets.items()), mounts
         store = guest("${pkgs.util-linux}/bin/findmnt -rn -M /nix/.ro-store -o SOURCE,FSTYPE,OPTIONS").split()
         assert store[:2] == ["ro-store", "9p"] and "ro" in store[2].split(","), store
         guest('test ! -e /home/owner && test ! -e /run/nixarchy-secrets/PROJECT_TOKEN')
-        guest('test -n "$XDG_RUNTIME_DIR" && test -z "$SSH_AUTH_SOCK" && test ! -S "$XDG_RUNTIME_DIR/nixarchy-ssh-agent.sock"')
+        guest('test -d "$XDG_RUNTIME_DIR" && test -z "$SSH_AUTH_SOCK" && test ! -S "$XDG_RUNTIME_DIR/nixarchy-ssh-agent.sock"')
         guest('socket=$(gpgconf --list-dirs agent-socket) && test -n "$socket" && test ! -S "$socket"')
 
     def check_host_home():
@@ -383,10 +392,16 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"{cli} create {name} --template {profile}{share_arg}")
         assert not machine.succeed(f"{cli} secret list {name}").strip()
         started = time.monotonic()
+        vm_dir = f"{state}/{name}"
         unit = f"{name}.service"
         machine.succeed(f"systemd-run --unit={unit} -p User=owner {env} nixarchy vm run {name}")
-        wait_for_ssh(name, started, unit)
-        vm_dir = f"{state}/{name}"
+        with boot_diagnostics(unit, "command channel"):
+            machine.wait_until_succeeds(f"test -s {shlex.quote(vm_dir + '/.generation')}", timeout=timedelta(seconds=120))
+            remaining = int(1200 - (time.monotonic() - started))
+            assert remaining > 0, f"{name} exhausted its launch readiness budget"
+            machine.succeed(f"{cli} wait-ready {name} --timeout {remaining} </dev/null", timeout=timedelta(seconds=remaining + 30))
+        print(f"{name} reached the packaged command channel in {time.monotonic() - started:.1f}s", flush=True)
+        active_disposable = name
         runner = machine.succeed(f"${pkgs.jq}/bin/jq -er .{profile}.tcg /etc/nixarchy/microvm-profiles.json").strip()
         assert machine.succeed(f"readlink {vm_dir}/current").strip() == runner
         assert owns_current(vm_dir + "/current", runner)

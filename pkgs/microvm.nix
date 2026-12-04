@@ -1288,7 +1288,6 @@ writeShellApplication {
             if [ "$rc" != 0 ] && [ "$(vm_status "$PWD")" = stopped ]; then return 0; fi
             sleep 0.2
           done
-          if [ "$(vm_status "$PWD")" = stopped ]; then return 0; fi
           echo "nixarchy-vm: '$name' did not quit within ''${limit}s." >&2
           return 1
         }

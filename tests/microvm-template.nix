@@ -1278,6 +1278,7 @@ pkgs.runCommand "nixarchy-microvm-template"
       ' bash "$root/early" &
       runner=$!
       for _ in {1..100}; do [ -e "$root/early/runner-ready" ] && break; sleep 0.02; done
+      [ -e "$root/early/runner-ready" ] || exit 1
       NIXARCHY_VM_STOP_TIMEOUT=4 NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop early
       if [ "$rc" != 0 ] || [ "$(calls early)" != 2 ] || [ ! -e "$root/early/runner-exit" ]; then
         echo "bounded stop: helper success before the runner exited was accepted (rc=$rc)" >&2
@@ -1287,7 +1288,10 @@ pkgs.runCommand "nixarchy-microvm-template"
       wait "$runner"
 
       seed_stop stuck 99
+      exec 7>"$root/stuck/.lock"
+      flock -n 7 || exit 1
       NIXARCHY_VM_STOP_TIMEOUT=3 NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop stuck
+      exec 7>&-
       if [ "$rc" != 1 ] || [ "$took" -lt 2 ] || [ "$took" -gt 10 ] ||
         ! grep -qF "'stuck' did not stop within 3s; 'nixarchy vm stop --force stuck'" stop.log; then
         echo "bounded stop: a guest that never stops did not fail at the limit (rc=$rc, took=''${took}s)" >&2
@@ -1310,7 +1314,10 @@ pkgs.runCommand "nixarchy-microvm-template"
         echo "bounded stop: an invalid timeout did not fall back to the 60s default" >&2; fail=1
       fi
       seed_stop badresend 1
+      exec 7>"$root/badresend/.lock"
+      flock -n 7 || exit 1
       NIXARCHY_VM_STOP_TIMEOUT=3 NIXARCHY_VM_STOP_RESEND=abc timed "$vm" stop badresend
+      exec 7>&-
       if [ "$rc" != 1 ] || [ "$(calls badresend)" != 1 ]; then
         echo "bounded stop: an invalid resend interval did not fall back to the 10s default (rc=$rc)" >&2; fail=1
       fi

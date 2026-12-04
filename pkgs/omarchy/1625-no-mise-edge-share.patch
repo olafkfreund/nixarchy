@@ -56,15 +56,6 @@
  fi
  
  _omarchy_init_paths=()
-@@ -168,7 +134,7 @@
-   fi
- fi
- unset _omarchy_init_paths _omarchy_init_stamps _omarchy_stamp_idx _omarchy_starship _omarchy_starship_cfg _omarchy_starship_stamp _omarchy_zoxide
--unset -f _omarchy_source_cached_init _omarchy_transform_mise_init _omarchy_transform_starship_init _omarchy_starship_ps2_is_static
-+unset -f _omarchy_source_cached_init _omarchy_transform_starship_init _omarchy_starship_ps2_is_static
- 
- if command -v try &> /dev/null; then
-   try() {
 --- a/default/bash/aliases
 +++ b/default/bash/aliases
 @@ -56,7 +56,6 @@

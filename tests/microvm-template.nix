@@ -1088,13 +1088,13 @@ pkgs.runCommand "nixarchy-microvm-template"
       cat cli.log >&2
       fail=1
     fi
-    if ! "$vm" stop -- -legacy 7>&- > cli.log 2>&1 ||
+    exec 7>&-
+    if ! "$vm" stop -- -legacy > cli.log 2>&1 ||
       ! grep -qxF "shutdown $legacy_dir" "$cli_calls"; then
       echo "CLI legacy cleanup: explicit stop did not reach the guest's current shutdown command" >&2
       cat cli.log "$cli_calls" >&2
       fail=1
     fi
-    exec 7>&-
     if ! "$vm" rm -- -legacy > cli.log 2>&1 || [ -e "$legacy_dir" ] ||
       [ ! -d "$legacy_root/--help" ] || [ ! -d "$legacy_root/neighbor" ]; then
       echo "CLI legacy cleanup: explicit removal did not delete only the selected guest" >&2

@@ -48,6 +48,9 @@ None yet.
 ## Evidence
 
 - 1: `gh run view 47256764793 --job 144803261830 --log` → multi-user reached in both guests, only the declared guest returned an SSH banner.
+- 1: `nix eval --raw .#checks.x86_64-linux.microvm-dev-twin-boot.drvPath` on baseline `d3d571f9` → the same `4wiknh37bannnjfrj92r9yc8cjfp3pxz` derivation as the nightly.
+- 2: `nix fmt -- --ci` and pinned statix and deadnix on the fixture → passed.
+- 2: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot.driver --no-link --print-build-logs` → the pinned Python driver lint and type check passed.
 
 ## Review triage
 
@@ -59,3 +62,5 @@ None yet.
 - claude r1 F5 Include firewall state and avoid requiring successful sshd startup => fixed (step 2)
 - claude r1 F6 Require lint and capture the deliberate failure in the PR => fixed (step 3 and Tests)
 - agy r1: not obtained (timed_out)
+- claude-diff r1: 1 finding
+- claude-diff r1 F1 [blocker] A journal prefix can mask the guest report from an anchored filter => fixed (tests/microvm-dev-twin-boot.nix)

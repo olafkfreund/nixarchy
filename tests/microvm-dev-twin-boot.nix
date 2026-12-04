@@ -18,7 +18,7 @@ let
   # The nested QEMU test needs a reference timer for the guest kernel.
   # The shipped microvm machine remains covered by the separate work-slot test.
   testTcg =
-    { lib, ... }:
+    { lib, pkgs, ... }:
     {
       imports = [ ../modules/microvm/disposable-tcg.nix ];
       microvm.qemu.machine = "q35";
@@ -36,6 +36,34 @@ let
       environment.etc."ssh/ssh_host_ed25519_key" = {
         source = keys.snakeOilEd25519PrivateKey;
         mode = "0600";
+      };
+      systemd.services.twin-boot-report = {
+        wantedBy = [ "multi-user.target" ];
+        after = [ "sshd.service" ];
+        path = [ pkgs.iproute2 ];
+        serviceConfig = {
+          DynamicUser = true;
+          NoNewPrivileges = true;
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          StandardOutput = "journal+console";
+        };
+        script = ''
+          while true; do
+            {
+              set +e
+              echo 'guest uptime (/proc/uptime)'
+              cat /proc/uptime
+              echo 'guest IPv4 addresses'
+              ip -brief -4 address show
+              echo 'guest firewall units'
+              timeout -k 1s 5s systemctl show -p Id -p LoadState -p ActiveState -p SubState firewall.service nftables.service
+              echo 'guest port 22 listener'
+              ss -ltn 'sport = :22'
+            } 2>&1 | sed -u 's/^/twin boot: /'
+            sleep 60
+          done
+        '';
       };
     };
   mkRunner =
@@ -145,17 +173,50 @@ pkgs.testers.runNixOSTest {
     started = time.monotonic()
     machine.wait_for_unit("multi-user.target")
 
-    machine.wait_for_unit("microvm@sandbox.service", timeout=300)
+    sandbox_unit = "microvm@sandbox.service"
+    machine.wait_for_unit(sandbox_unit, timeout=300)
 
     # A TCG guest boots in minutes, not seconds. sshd is one of the last
     # things multi-user brings up, so this wait covers the whole guest boot.
     machine.succeed("install -m 600 ${keys.snakeOilEd25519PrivateKey} /root/snakeoil")
 
-    def wait_for_ssh(name, started):
-        machine.wait_until_succeeds("${ssh} true", timeout=1200)
+    def report_ssh_timeout(unit):
+        # The driver's command timeout runs inside the outer VM.
+        shell = machine.shell
+        assert shell is not None, "outer VM backdoor is unavailable"
+        previous_timeout = shell.gettimeout()
+        unit_arg = shlex.quote(unit)
+        shell.settimeout(25)
+        try:
+            status, output = machine.execute(f"""
+                exec 2>&1
+                set +e
+                echo 'Outer launch unit'
+                timeout -k 1s 4s systemctl show -p ActiveState -p SubState -p Result -p MainPID -p CPUUsageNSec {unit_arg}
+                echo 'Outer port ${toString sshPort} listener'
+                timeout -k 1s 4s ss -ltnp 'sport = :${toString sshPort}'
+                echo 'Outer CPU pressure and cumulative steal ticks'
+                cat /proc/pressure/cpu
+                awk '$1 == "cpu" {{ print "steal_ticks=" $9; exit }}' /proc/stat
+                echo 'Recent guest reports'
+                timeout -k 1s 4s journalctl --no-pager -o cat -n 24 -g 'twin boot: ' -u {unit_arg}
+            """, timeout=20)
+        finally:
+            shell.settimeout(previous_timeout)
+        print(f"{unit} SSH diagnostics, exit {status}:\n{output}", flush=True)
+
+    def wait_for_ssh(name, started, unit):
+        try:
+            machine.wait_until_succeeds("${ssh} true", timeout=1200)
+        except Exception:
+            try:
+                report_ssh_timeout(unit)
+            except Exception as error:
+                print(f"{unit} SSH diagnostics failed: {error}", flush=True)
+            raise
         print(f"{name} reached SSH in {time.monotonic() - started:.1f}s", flush=True)
 
-    wait_for_ssh("sandbox (including host boot)", started)
+    wait_for_ssh("sandbox (including host boot)", started, sandbox_unit)
 
     def guest(command):
         return machine.succeed("${ssh} " + shlex.quote(command)).strip()
@@ -322,8 +383,9 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"{cli} create {name} --template {profile}{share_arg}")
         assert not machine.succeed(f"{cli} secret list {name}").strip()
         started = time.monotonic()
-        machine.succeed(f"systemd-run --unit={name} -p User=owner {env} nixarchy vm run {name}")
-        wait_for_ssh(name, started)
+        unit = f"{name}.service"
+        machine.succeed(f"systemd-run --unit={unit} -p User=owner {env} nixarchy vm run {name}")
+        wait_for_ssh(name, started, unit)
         vm_dir = f"{state}/{name}"
         runner = machine.succeed(f"${pkgs.jq}/bin/jq -er .{profile}.tcg /etc/nixarchy/microvm-profiles.json").strip()
         assert machine.succeed(f"readlink {vm_dir}/current").strip() == runner

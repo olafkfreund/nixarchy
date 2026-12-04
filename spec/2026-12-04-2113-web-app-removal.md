@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2113
 intent: intent/2026-12-04-2113-web-app-removal.md
 ---
@@ -18,12 +18,14 @@ The packaged desktop entry remains available to other users. This uses
 the Desktop Entry Specification's recognized Hidden key.
 
 The quick-launcher's Remove App action, Remove > Web App picker and
-`omarchy webapp remove` all use the same removal path. The picker includes
-visible bundled launchers and existing user-installed web apps.
+`omarchy webapp remove` all use the same removal path. The menu makes the picker available when either kind of web app can be
+removed. The picker lists eligible bundled and user-installed launchers.
 Resolve local web apps by their existing launcher filenames, preserving
 support for older nested launchers. Resolve bundled web apps only from
 the shipped web-app entries, using the existing canonical ID mapping.
-A missing or unrelated desktop entry produces a refusal. Managed links
+A direct name that is already absent reports that outcome without an
+error, preserving existing cleanup callers. An unrelated desktop file
+is left alone. Managed links
 and edited local entries that conflict with a bundled removal remain
 owned by the user. A user-installed app selected explicitly continues to
 use its ordinary removal behavior.
@@ -31,7 +33,8 @@ use its ordinary removal behavior.
 The no-argument remove-all command handles both sets. An explicit
 application directory keeps its local-only behavior. Use the same
 absolute `XDG_DATA_HOME` rule as launcher refresh and the launcher
-index. Preserve browser data and package selections. For built-in
+index. Preserve browser data and package selections. A hidden entry also stops
+serving as a dock item or a desktop URL handler for that account. For built-in
 removal, suppress the byte-identical regular legacy alias and keep
 refresh from reseeding it. Refresh still preserves edited launchers and
 Home Manager links. Clear or replace only files that the command owns.

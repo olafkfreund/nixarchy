@@ -31,9 +31,9 @@ dependencies: []
 3. Use an isolated test copy to restrict the guest sshd to loopback, leaving QEMU's host forwarding active. In that copy only, wait for the first guest network report and shorten the remaining SSH wait. Require a guest port 22 listener bound to loopback, a host port 2222 listener, a forwarded banner timeout and the original assertion. Capture the failing output in the PR. Run the full boot check without the deliberate fault. If the replay localizes a reproducible fault in DHCP, forwarding or guest execution, record that evidence and the corrective choice in a plan amendment before modifying the relevant behavior.
    Deps: 1, 2
    Traps: A diagnostics-only result cannot close the failure report. Keep the real SSH checks and the included control in the checked-in test.
-4. In `tests/microvm-dev-twin-boot.nix`, configure `systemd.network.networks."10-dev-twin-slirp"` only in `mkRunner`'s disposable profile module. Match the existing `02:00:00:00:00:01` MAC, disable DHCP for that interface and give it `10.0.2.15/24`, the pinned QEMU default forwarding destination. Keep the declared DHCP case, guest port 22, host port 2222, test key, and all original assertions and deadlines. Compare the first disposable guest's IPv4 and SSH readiness with the instrumented DHCP run. Require the four-guest suite and existing static checks to pass, and run the final candidate on p620 when the production Edge verifier has released the runner host.
+4. In `tests/microvm-dev-twin-boot.nix`, report the guest link state beside its addresses. Configure `systemd.network.networks."10-dev-twin-slirp"` only in `mkRunner`'s disposable profile module. Match the existing `02:00:00:00:00:01` MAC, disable DHCP for that interface and give it `10.0.2.15/24`, the pinned QEMU default forwarding destination. Preserve the SLiRP gateway `10.0.2.2` and DNS `10.0.2.3`. Keep the declared DHCP case, guest port 22, host port 2222, test key, and all original assertions and deadlines. Record when the included guest first reports a usable IPv4 address and reaches SSH. In scratch only, disable DHCP in the default networkd file for the disposable guest and run the included case twice. Without the new profile it should show a live non-loopback link but no usable IPv4 and fail SSH. With the profile it must report the fixed address in its first complete network report and reach actual SSH while DHCP is still disabled. Require the four-guest suite and existing static checks to pass, and run the final candidate on p620 when the production Edge verifier has released the runner host.
    Deps: 2, 3
-   Traps: QEMU's forwarding still needs a live TCP server and authenticated session. The networkd file must match before the default `99-ethernet-default-dhcp.network`. This is a test runner address, not a change to the production MicroVM NIC or sandbox network.
+   Traps: QEMU's forwarding still needs a live TCP server and authenticated session. The networkd file must match before the default `99-ethernet-default-dhcp.network`. Missing IPv4 was observed in a live guest, but the first nightly did not record the state needed to identify why it was missing. The comparison proves that forwarded SSH works without DHCP in this fixture.
 
 ## Tests
 
@@ -57,7 +57,7 @@ None yet.
 - 2: `nix fmt -- --ci` and pinned statix and deadnix on the fixture → passed.
 - 2: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot.driver --no-link --print-build-logs` → the pinned Python driver lint and type check passed.
 - 3: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot --no-link` with forced loopback-only sshd in an isolated copy → QEMU listened on 2222, the guest reported `127.0.0.1:22`, and the original SSH banner timeout remained the failing assertion.
-- 4: Instrumented unmodified network fixture on razer → the included guest reported only `127.0.0.1/8` at guest uptime 253 seconds while sshd was listening on all addresses and forwarded banner attempts were timing out.
+- 4: Partial instrumented unmodified network fixture on razer → the included guest reported only `127.0.0.1/8` at guest uptime 253 seconds while sshd was listening on all addresses and forwarded banner attempts were timing out.
 
 ## Review triage
 
@@ -71,3 +71,8 @@ None yet.
 - agy r1: not obtained (timed_out)
 - claude-diff r1: 1 finding
 - claude-diff r1 F1 [blocker] A journal prefix can mask the guest report from an anchored filter => fixed (tests/microvm-dev-twin-boot.nix)
+- claude r2: 4 findings
+- claude r2 F1 [blocker] An IPv4-only listing cannot establish which network startup condition is delayed => fixed (step 4 now measures link state and limits the causal claim)
+- claude r2 F2 [blocker] A successful static run alone cannot prove it removes the DHCP dependency => fixed (step 4 compares both variants with DHCP disabled)
+- claude r2 F3 Mark the incomplete replay as partial => fixed (Evidence 4)
+- claude r2 F4 Preserve the routes delivered by the test's DHCP server => fixed (step 4 keeps the SLiRP gateway and DNS)

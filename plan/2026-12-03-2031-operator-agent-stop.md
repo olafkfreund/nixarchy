@@ -55,6 +55,11 @@ The internal legacy prebuilt entry also rotates its launch record on each
 invocation. This keeps the same generation check valid when an operator
 batch meets a legacy runner.
 
+The combined dev-twin rehearsal exposed that the fake detached launcher
+retained Bash's saved directory-lock descriptor while waiting for the child.
+The two background `dtach -N` fixtures now exec the child, matching the
+descriptor boundary of the real service manager.
+
 ## Evidence
 
 - 1 red: Bypass the launch check in the recording fixture → the relaunched VM was stopped. Bypassing the instance check separately stopped the recreated VM.

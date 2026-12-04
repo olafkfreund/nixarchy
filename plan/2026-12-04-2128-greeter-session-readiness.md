@@ -25,6 +25,10 @@ dependencies: []
 
 - Claude found that ending only the graphical session could leave its UWSM services alive, and that a greeter presence check can match a stale session. The revision keeps the existing full logout and proves the desktop can answer IPC first.
 
+## Deviations
+
+- Once the real desktop starts, its automatic theme sync can publish over the fixture palette. After a successful login on razer the oversized-file case failed its colour check, and a second run captured the same palette replacement in the FIFO case. Give the VM login environment a separate unused sync directory. The system publisher, greeter, and test still use the real fixture inbox. The existing sync and overlay checks retain direct coverage of the automatic producer.
+
 ## Rollback
 
 Revert the test change. Runtime configuration and user data are unaffected.

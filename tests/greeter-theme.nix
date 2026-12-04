@@ -39,7 +39,11 @@ let
       );
 
       boot.plymouth.enable = lib.mkForce false;
-      environment.sessionVariables.WLR_RENDERER_ALLOW_SOFTWARE = "1";
+      environment.sessionVariables = {
+        WLR_RENDERER_ALLOW_SOFTWARE = "1";
+        # Keep the desktop's theme-sync hooks out of the inbox this test drives.
+        NIXARCHY_GREETER_DIR = "/run/nixarchy-greeter-test-unused";
+      };
 
       home-manager = {
         useGlobalPkgs = true;

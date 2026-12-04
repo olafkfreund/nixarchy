@@ -123,6 +123,10 @@ icon and icon-cache paths now use the same XDG data home as removal and the
 launcher index. This keeps new user-installed launchers removable when the
 user has redirected that directory.
 
+Removal also looks in the distinct legacy data root when the user redirects
+`XDG_DATA_HOME`. Direct, picker and default bulk paths can still remove old
+local launchers and their icons. Bundled markers remain in the effective root.
+
 ## Review triage
 
 - agy plan: `timed_out`.

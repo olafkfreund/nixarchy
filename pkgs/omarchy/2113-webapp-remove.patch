@@ -1,6 +1,6 @@
 --- a/bin/omarchy-webapp-remove
 +++ b/bin/omarchy-webapp-remove
-@@ -5,27 +5,36 @@
+@@ -5,37 +5,59 @@
 
  set -e
 
@@ -10,43 +10,40 @@
 +# shellcheck source=/dev/null
 +source '@launcher-aliases@'
 +data_home=$(desktop_data_home)
-+ICON_DIR="$data_home/icons/hicolor/256x256/apps"
-+OLD_ICON_DIR="$data_home/applications/icons"
 +DESKTOP_DIR="$data_home/applications"
++legacy_home="$HOME/.local/share"
++data_roots=("$data_home")
++if [[ $legacy_home != "$data_home" && ! $legacy_home/applications -ef $DESKTOP_DIR ]]; then
++  data_roots+=("$legacy_home")
++fi
 +stock_dir='@stock-applications@'
 
  # Always index the launchers, so removal deletes the file that was found rather
  # than a path rebuilt from the displayed name. Installs predating the name
  # validation could nest the launcher inside directories, and those are exactly
  # the ones a reconstructed path cannot reach.
-+WEB_APPS=()
- WEB_APP_PATHS=()
- while IFS= read -r -d '' file; do
+-WEB_APP_PATHS=()
+-while IFS= read -r -d '' file; do
 -  if grep -q '^Exec=.*\(omarchy-launch-webapp\|omarchy-webapp-handler\).*' "$file"; then
-+  if is_webapp "$file"; then
+-    WEB_APPS+=("$(basename "${file%.desktop}")")
+-    WEB_APP_PATHS+=("$file")
++WEB_APPS=()
++declare -A local_paths=() local_roots=()
++for root in "${data_roots[@]}"; do
++  while IFS= read -r -d '' file; do
++    is_webapp "$file" || continue
 +    raw=${file##*/}
 +    if [[ $file == "$DESKTOP_DIR/$raw" && $raw != omarchy-* ]] && is_stock_copy "$stock_dir/$raw" "$file"; then
 +      continue
 +    fi
-     WEB_APPS+=("$(basename "${file%.desktop}")")
-     WEB_APP_PATHS+=("$file")
-   fi
--done < <(find "$DESKTOP_DIR" -name '*.desktop' -print0 2>/dev/null)
-+done < <(find "$DESKTOP_DIR" -type f -name '*.desktop' -print0 2>/dev/null)
-
- # The launcher matching a chosen name, or empty when nothing was indexed under
- # it (an app removed between the scan and the pick, say).
- path_for_web_app() {
-   local wanted="$1" i
--  for i in "${!WEB_APPS[@]}"; do
-+  for i in "${!WEB_APP_PATHS[@]}"; do
-     if [[ ${WEB_APPS[$i]} == "$wanted" ]]; then
-       printf '%s\n' "${WEB_APP_PATHS[$i]}"
-       return 0
-@@ -33,9 +42,27 @@
-   done
- }
-
++    name=${raw%.desktop}
++    [[ -n $name && -z ${local_paths[$name]-} ]] || continue
++    WEB_APPS+=("$name")
++    local_paths[$name]=$file
++    local_roots[$name]=$root
++  done < <(find "$root/applications" -type f -name '*.desktop' -print0 2>/dev/null)
++done
++
 +declare -A bundled_by_name=()
 +for stock in "$stock_dir"/*.desktop; do
 +  is_webapp "$stock" || continue
@@ -55,16 +52,28 @@
 +  target=$DESKTOP_DIR/$canonical
 +  if [[ ! -e $target && ! -L $target ]]; then
 +    WEB_APPS+=("${canonical%.desktop}")
-+  fi
+   fi
+-done < <(find "$DESKTOP_DIR" -name '*.desktop' -print0 2>/dev/null)
 +  bundled_by_name[${raw%.desktop}]=$stock
 +  bundled_by_name[${canonical%.desktop}]=$stock
 +done
-+
+
+-# The launcher matching a chosen name, or empty when nothing was indexed under
+-# it (an app removed between the scan and the pick, say).
+-path_for_web_app() {
+-  local wanted="$1" i
+-  for i in "${!WEB_APPS[@]}"; do
+-    if [[ ${WEB_APPS[$i]} == "$wanted" ]]; then
+-      printf '%s\n' "${WEB_APP_PATHS[$i]}"
+-      return 0
+-    fi
+-  done
+-}
 +if [[ $# == 1 && $1 == --has-removable ]]; then
 +  (( ${#WEB_APPS[@]} > 0 ))
 +  exit
 +fi
-+
+
  if (( $# == 0 )); then
    if ((${#WEB_APPS[@]})); then
 -    mapfile -t SORTED_WEB_APPS < <(printf '%s\n' "${WEB_APPS[@]}" | sort)
@@ -72,13 +81,15 @@
      APP_NAME=$(omarchy-menu-select "$(omarchy-i18n webapp.selectRemove)" "${SORTED_WEB_APPS[@]}" -- --width 520 --maxheight 520)
    else
      echo "No web apps to remove."
-@@ -51,16 +78,27 @@
+@@ -50,17 +72,32 @@
+   exit 1
  fi
 
- desktop_file=$(path_for_web_app "$APP_NAME")
+-desktop_file=$(path_for_web_app "$APP_NAME")
++desktop_file=${local_paths[$APP_NAME]-}
 +if [[ -z $desktop_file && $APP_NAME == ?*.desktop ]]; then
 +  APP_NAME=${APP_NAME%.desktop}
-+  desktop_file=$(path_for_web_app "$APP_NAME")
++  desktop_file=${local_paths[$APP_NAME]-}
 +fi
  if [[ -z $desktop_file && ( $APP_NAME == */* || $APP_NAME == "." || $APP_NAME == ".." ) ]]; then
    echo "Invalid web app name: $APP_NAME" >&2
@@ -91,6 +102,10 @@
 -if [[ $APP_NAME != */* && $APP_NAME != "." && $APP_NAME != ".." ]]; then
 -  rm -f "$ICON_DIR/$APP_NAME.png" "$OLD_ICON_DIR/$APP_NAME.png"
 +if [[ -n $desktop_file ]] && is_webapp "$desktop_file"; then
++  root=${local_roots[$APP_NAME]}
++  DESKTOP_DIR="$root/applications"
++  ICON_DIR="$root/icons/hicolor/256x256/apps"
++  OLD_ICON_DIR="$DESKTOP_DIR/icons"
 +  icon_name=$(printf '%s\n' "$APP_NAME" | tr '[:upper:]' '[:lower:]' | sed 's/[^[:alnum:]]\+/-/g; s/^-//; s/-$//')
 +  rm -f "$desktop_file"
 +  [[ -n $icon_name ]] && rm -f "$ICON_DIR/$icon_name.png"
@@ -107,7 +122,7 @@
  if [[ ${OMARCHY_REMOVE_NOTIFY:-true} != "false" ]]; then
 --- a/bin/omarchy-webapp-remove-all
 +++ b/bin/omarchy-webapp-remove-all
-@@ -4,25 +4,53 @@
+@@ -4,25 +4,61 @@
 
  set -e
 
@@ -119,14 +134,16 @@
 +data_home=$(desktop_data_home)
 +stock_dir='@stock-applications@'
 +APP_DIR="${1:-$data_home/applications}"
-+ICON_DIR="$data_home/icons/hicolor/256x256/apps"
-+OLD_ICON_DIR="$data_home/applications/icons"
++legacy_dir="$HOME/.local/share/applications"
++app_dirs=("$APP_DIR")
 
- echo "Scanning for web apps in $APP_DIR..."
-
+-echo "Scanning for web apps in $APP_DIR..."
 +declare -A protected=()
 +removed_stock=false
 +if (( $# == 0 )); then
++  if [[ $legacy_dir != "$APP_DIR" && ! $legacy_dir -ef $APP_DIR ]]; then
++    app_dirs+=("$legacy_dir")
++  fi
 +  for stock in "$stock_dir"/*.desktop; do
 +    is_webapp "$stock" || continue
 +    canonical=$(canonical_desktop_name "${stock##*/}") || continue
@@ -140,7 +157,8 @@
 +    fi
 +  done
 +fi
-+
+
++printf 'Scanning for web apps in %s...\n' "${app_dirs[@]}"
  webapp_desktop_files=()
  while IFS= read -r -d '' file; do
 -  if grep -q "Exec=omarchy-launch-webapp\|Exec=omarchy-webapp-handler" "$file" 2>/dev/null; then
@@ -148,13 +166,13 @@
 +  if is_webapp "$file"; then
 +    # An occupied canonical ID can prevent removal of its bundled alias.
 +    raw=${file##*/}
-+    if (( $# == 0 )) && [[ $raw != omarchy-* ]] && is_stock_copy "$stock_dir/$raw" "$file"; then
++    if (( $# == 0 )) && [[ $file == "$APP_DIR/$raw" && $raw != omarchy-* ]] && is_stock_copy "$stock_dir/$raw" "$file"; then
 +      continue
 +    fi
      webapp_desktop_files+=("$file")
    fi
 -done < <(find "$APP_DIR" -maxdepth 1 -name "*.desktop" -print0 2>/dev/null)
-+done < <(find "$APP_DIR" -maxdepth 1 -type f -name "*.desktop" -print0 2>/dev/null)
++done < <(find "${app_dirs[@]}" -maxdepth 1 -type f -name "*.desktop" -print0 2>/dev/null)
 
 -if (( ${#webapp_desktop_files[@]} == 0 )); then
 +if (( ${#webapp_desktop_files[@]} == 0 )) && [[ $removed_stock == false ]]; then
@@ -164,9 +182,26 @@
 
  for file in "${webapp_desktop_files[@]}"; do
 +  is_webapp "$file" || continue
++  root=$data_home
++  if [[ ${file%/*} -ef $legacy_dir && ! ${file%/*} -ef $data_home/applications ]]; then
++    root=$HOME/.local/share
++  fi
++  ICON_DIR="$root/icons/hicolor/256x256/apps"
++  OLD_ICON_DIR="$root/applications/icons"
    app_name=$(basename "$file" .desktop)
    icon_name=$(printf '%s\n' "$app_name" | tr '[:upper:]' '[:lower:]' | sed 's/[^[:alnum:]]\+/-/g; s/^-//; s/-$//')
    echo "Removing web app: $app_name"
+@@ -31,7 +67,9 @@
+ done
+
+ if omarchy-cmd-present update-desktop-database; then
+-  update-desktop-database "$APP_DIR" &>/dev/null || true
++  for dir in "${app_dirs[@]}"; do
++    update-desktop-database "$dir" &>/dev/null || true
++  done
+ fi
+
+ echo "Web apps removed successfully."
 --- a/bin/omarchy-remove-launcher-entry
 +++ b/bin/omarchy-remove-launcher-entry
 @@ -25,23 +25,22 @@
@@ -272,8 +307,7 @@
  elif [[ -f $ICON_REF ]]; then
    ICON_VALUE=$(install_user_icon "$ICON_REF" "$(safe_icon_name "$APP_NAME")")
  else
-@@ -209,6 +212,6 @@
- fi
+@@ -210,5 +213,5 @@
 
  # Create application .desktop file
 -DESKTOP_DIR="$HOME/.local/share/applications"

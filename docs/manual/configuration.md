@@ -512,10 +512,15 @@ from nixpkgs' own `meta.mainProgram`, read at evaluation time without building
 anything, because the attribute name is wrong often enough to matter: `vscode`
 puts `code` on PATH and `obs-studio` puts `obs`.
 
-**Remove rows deliberately do not work this way.** They stay bound to the
-selection, because deselecting is the only removal nixarchy is allowed to
-perform. An app that arrived from your own configuration is not this menu's to
-take away.
+**Curated Remove rows stay bound to the selection.** Deselecting affects software
+chosen through the curated menu. Your own NixOS and Home Manager declarations
+continue to control the apps they install.
+
+Use **Remove > Web App**, **Remove App** in Quick Launcher, or
+`omarchy webapp remove "YouTube"` to remove a web launcher. Removing a
+bundled web app takes effect immediately for your account and persists across
+rebuilds. Its launcher, dock entry and associated URL handling disappear for
+your account. The browser profile and data stay in place.
 
 ## The selection has to be imported
 

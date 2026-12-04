@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2128
 spec: spec/2026-12-04-2128-greeter-session-readiness.md
 tiers:

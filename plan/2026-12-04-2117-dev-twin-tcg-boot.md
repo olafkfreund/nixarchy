@@ -2,6 +2,8 @@
 status: draft
 issue: 2117
 spec: spec/2026-12-04-2117-dev-twin-tcg-boot.md
+coders:
+  2: "codex — independent fixture edits and static verification while the manager monitors the exact baseline"
 tiers:
   1: "standard — reproduce and localize a nested boot failure"
   2: "standard — test-only observations across both guest layers"
@@ -19,21 +21,21 @@ dependencies: []
 
 ## Steps
 
-1. Compare nightly job `144803261830` with the previous four-guest pass. Rebuild `checks.x86_64-linux.microvm-dev-twin-boot` from `d3d571f9` on razer. Record the exact derivation, guest boot boundaries, and result.
+1. Compare nightly job `144803261830` with the previous four-guest pass. Rebuild `checks.x86_64-linux.microvm-dev-twin-boot` from `d3d571f9` on razer. Record the exact derivation, guest boot boundaries, and result. A pass on razer leaves the failure on p620 unexplained.
    Deps: none
    Traps: Preserve the distinction between QEMU accepting TCP and sshd returning an SSH banner.
-2. In `tests/microvm-dev-twin-boot.nix`, add a test-only service to `testTcg` ordered after sshd. Print a timestamp, IPv4 interface addresses and the port 22 listener to journal and console at one-minute intervals. When the existing SSH wait fails, report the named outer launch unit, host port 2222 listener, QEMU CPU time and host CPU pressure, then re-raise the original exception. Keep the time limit, four launches and every assertion. Run the pinned formatter, Nix evaluation and test-script type check.
+2. In `tests/microvm-dev-twin-boot.nix`, add an unprivileged `testTcg` service ordered after sshd without requiring sshd success. Print uptime, IPv4 interface addresses, firewall state and the port 22 listener to journal and console at one-minute intervals. Pass `microvm@sandbox.service` or the disposable launch's `{name}.service` explicitly to the existing SSH wait. On failure use `machine.execute` with bounded commands to report the unit's state, PID and aggregate CPU usage, port 2222's listening process and the outer VM's CPU pressure and steal counters. Guard the diagnostic call separately and re-raise the original exception. Keep the time limit, four launches and every assertion. Run the pinned formatter, Nix evaluation and test driver build.
    Deps: none
    Traps: Avoid environment, credentials, paths read from launch records and unrestricted unit logs. Keep the diagnostic service unprivileged and out of the production templates.
-3. Use an isolated test copy with an intentionally unreachable host SSH port to check the failure retains the original exception and prints the outer evidence. Run the full boot check without the deliberate fault. If the replay localizes a reproducible fault in DHCP, forwarding or guest execution, record that evidence and the corrective choice in a plan amendment before modifying the relevant behavior.
+3. Use an isolated test copy to restrict the guest sshd to loopback, leaving QEMU's host forwarding active. In that copy only, wait for the first guest network report and shorten the remaining SSH wait. Require a guest port 22 listener bound to loopback, a host port 2222 listener, a forwarded banner timeout and the original assertion. Capture the failing output in the PR. Run the full boot check without the deliberate fault. If the replay localizes a reproducible fault in DHCP, forwarding or guest execution, record that evidence and the corrective choice in a plan amendment before modifying the relevant behavior.
    Deps: 1, 2
    Traps: A diagnostics-only result cannot close the failure report. Keep the real SSH checks and the included control in the checked-in test.
 
 ## Tests
 
-- `nix fmt -- --ci`
+- `nix fmt -- --ci`, pinned statix and deadnix
 - `nix build .#checks.x86_64-linux.microvm-dev-twin-boot --no-link --print-build-logs`
-- Confirm the expected failure on the intentionally unreachable port using a disposable scratch tree.
+- Confirm the expected failure with a loopback-only guest sshd using a disposable scratch tree.
 
 ## Rollback
 
@@ -46,3 +48,14 @@ None yet.
 ## Evidence
 
 - 1: `gh run view 47256764793 --job 144803261830 --log` → multi-user reached in both guests, only the declared guest returned an SSH banner.
+
+## Review triage
+
+- claude r1: 6 findings
+- claude r1 F1 [blocker] A closed host port does not exercise accepted TCP without a banner => fixed (step 3)
+- claude r1 F2 [blocker] Timeout reporting can obscure the original failure => fixed (step 2)
+- claude r1 F3 Name both launch-unit forms and avoid process arguments and journal tails => fixed (step 2)
+- claude r1 F4 A pass on razer is inconclusive for p620 and outer-VM counters need context => fixed (steps 1 and 2)
+- claude r1 F5 Include firewall state and avoid requiring successful sshd startup => fixed (step 2)
+- claude r1 F6 Require lint and capture the deliberate failure in the PR => fixed (step 3 and Tests)
+- agy r1: not obtained (timed_out)

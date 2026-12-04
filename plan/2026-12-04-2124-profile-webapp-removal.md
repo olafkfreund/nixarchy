@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2124
 spec: spec/2026-12-04-2124-profile-webapp-removal.md
 coders:

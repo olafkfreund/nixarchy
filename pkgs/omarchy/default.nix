@@ -2380,7 +2380,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     launcherTree=$out/share/omarchy
     patch -d "$launcherTree" -p1 --forward --fuzz=0 < ${./2096-app-library-aliases.patch}
-    patch -d "$launcherTree" -p1 --forward --fuzz=0 < ${./2113-webapp-remove.patch}
+    patch -d "$launcherTree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./2113-webapp-remove.patch}
     removalCommands=("$launcherTree/bin/omarchy-webapp-remove"{,-all})
     substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "''${removalCommands[@]}" \
       --replace-fail '@stock-applications@' "$launcherTree/applications"

@@ -17,7 +17,7 @@ import threading
 import time
 import tempfile
 import unittest
-from contextlib import asynccontextmanager, chdir
+from contextlib import asynccontextmanager, chdir, contextmanager
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -528,9 +528,6 @@ class LifecycleTests(unittest.TestCase):
         self.device = root / "vhost-vsock"
         self.device.touch()
         source = path.read_text().replace('"/dev/vhost-vsock"', repr(str(self.device)))
-        # Resend a lost power-off quickly enough for the fixture's 5 s waits.
-        self.assertIn("\nSTOP_RESEND = 10\n", source)
-        source = source.replace("\nSTOP_RESEND = 10\n", "\nSTOP_RESEND = 0.5\n")
         self.assertIn(hook, source)
         helper_copy.write_text(source.replace(hook, setup + hook))
         script = cli.read_text()
@@ -548,16 +545,16 @@ class LifecycleTests(unittest.TestCase):
                                + inspect.getsource(fixture_guest) + "\nfixture_guest()\n")
         self.runner.chmod(0o700)
         shell = shutil.which("bash")
-        power = binaries / "microvm-shutdown"
-        power.write_text(f"#!{shell}\ntouch stopping\n")
-        power.chmod(0o700)
+        self.power = binaries / "microvm-shutdown"
+        self.set_shutdown("touch exit\n")
         nix = root / "nix"
         nix.write_text(f'#!{shell}\nln -sfn "$HOME/runner" "${{@: -1}}"\n')
         nix.chmod(0o700)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("BASH_FUNC_")}
         self.env.update(HOME=str(root), XDG_STATE_HOME=str(root / "state"), XDG_RUNTIME_DIR=str(root),
                         SSH_AUTH_SOCK=str(root / "ssh.sock"), PATH=str(root) + ":" + os.environ["PATH"],
-                        NIXARCHY_VM_DETACH_TIMEOUT="4")
+                        NIXARCHY_VM_DETACH_TIMEOUT="4", NIXARCHY_VM_STOP_TIMEOUT="4",
+                        NIXARCHY_VM_STOP_RESEND="1")
         # Use synthetic endpoints without operator credentials.
         for lane in ("ssh", "gpg"):
             sock = self.enterContext(socket.socket(socket.AF_UNIX))
@@ -571,6 +568,28 @@ class LifecycleTests(unittest.TestCase):
     def call(self, *args, check=True):
         return subprocess.run([self.vm, *args], env=self.env, capture_output=True, text=True,
                               timeout=10, check=check)
+
+    def set_shutdown(self, body):
+        self.power.write_text(f"#!{shutil.which('bash')}\n" + body)
+        self.power.chmod(0o700)
+
+    @contextmanager
+    def pending_stop(self):
+        self.set_shutdown("touch stopping\n")
+        with subprocess.Popen([self.vm, "stop", "sample"], env=self.env) as stop:
+            try:
+                self.await_state(lambda: (self.dir / "stopping").exists())
+                self.assertIsNone(stop.poll())
+                yield stop
+            finally:
+                (self.dir / "exit").touch()
+                try:
+                    code = stop.wait(6)
+                except subprocess.TimeoutExpired:
+                    stop.kill()
+                    raise
+        self.assertEqual(code, 0)
+        self.assertFalse(self.listing()["running"])
 
     def listing(self):
         return json.loads(self.call("list", "--json").stdout)[0]
@@ -652,7 +671,6 @@ class LifecycleTests(unittest.TestCase):
                 self.assertEqual(json.load(result), {"kind": "exit", "code": 125})
             self.call("stop", "sample")
             self.assertFalse((directory / "commands.json").exists())
-            (self.dir / "exit").touch()
             self.assert_clean()
             (self.dir / "exit").unlink()
             (self.dir / "booted").unlink()
@@ -729,14 +747,14 @@ class LifecycleTests(unittest.TestCase):
                                    "--", "touch", "dispatched"], env=self.env, pass_fds=(fd,)) as proc:
                 try:
                     self.await_state(lambda: (self.dir / "authenticated").exists())
-                    self.call("stop", "sample")
+                    with self.pending_stop():
+                        (self.dir / "pause").unlink()
+                        self.assertEqual(proc.wait(3), 125)
                 finally:
-                    (self.dir / "pause").unlink()
-                self.assertEqual(proc.wait(3), 125)
+                    (self.dir / "pause").unlink(missing_ok=True)
             result.seek(0)
             self.assertEqual(json.load(result), {"kind": "transport", "outcome": "not-started"})
         self.assertFalse((self.dir / "dispatched").exists())
-        (self.dir / "exit").touch()
         self.assert_clean()
 
     def test_command_unknown_and_invalid_operands(self):
@@ -825,7 +843,6 @@ class LifecycleTests(unittest.TestCase):
             try:
                 self.await_state(lambda: (self.dir / "authenticated").exists())
                 self.call("stop", "sample")
-                (self.dir / "exit").touch()
                 self.assert_clean()
                 (self.dir / "exit").unlink()
                 instance.write_text("b" * 32)
@@ -856,9 +873,8 @@ class LifecycleTests(unittest.TestCase):
         with subprocess.Popen([self.vm, "wait-ready", "sample", "--timeout", "30"], env=self.env,
                               stderr=subprocess.PIPE) as waiting:
             self.await_state(lambda: (self.dir / "connected").exists())
-            self.call("stop", "sample")
-            self.assertNotEqual(waiting.wait(2), 0)
-        (self.dir / "exit").touch()
+            with self.pending_stop():
+                self.assertNotEqual(waiting.wait(2), 0)
         self.assert_clean()
 
     def test_detach_and_revoke(self):
@@ -866,68 +882,150 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(self.listing()["forwarding"], ["ssh", "gpg"])
         self.assertIn("forwarding=ssh,gpg", self.call("list").stdout)
         record = json.loads(next(self.dir.glob(".launch-*/forwarding.json")).read_bytes())
+        self.env["BASH_FUNC_systemctl%%"] = (
+            '() { if [[ $* == "--user is-active nixarchy-vm-sample" && -e "$HOME/unit-active" ]]; '
+            'then touch "$HOME/unit-queried"; echo active; fi; }')
         # Prove this is still the invoker's descriptor in the detached unit.
         with socket.create_connection(("127.0.0.1", record["ports"]["ssh"]), timeout=2) as client:
             client.sendall(helper.auth_frame("ssh", record["secret"]))
-            self.call("stop", "sample")
-            self.assertEqual(client.recv(1), b"")
-        self.await_state(lambda: (self.dir / "stopping").exists())
-        row = self.listing()
-        self.assertTrue(row["running"])
-        self.assertEqual(row["forwarding"], [])
-        (self.dir / "exit").touch()
+            with self.pending_stop() as stop:
+                self.assertEqual(client.recv(1), b"")
+                row = self.listing()
+                self.assertTrue(row["running"])
+                self.assertEqual(row["forwarding"], [])
+                # The user unit can outlive the runner's lock.
+                unit = self.root / "unit-active"
+                unit.touch()
+                try:
+                    (self.dir / "exit").touch()
+                    self.await_state(lambda: (self.root / "unit-queried").exists())
+                    self.assertIsNone(stop.poll())
+                finally:
+                    unit.unlink()
         self.assert_clean()
         (self.dir / ".launch-stale").mkdir()
         self.assertEqual(self.listing()["forwarding"], [])
 
     def test_stop_resends_a_lost_power_off(self):
-        # #2121: the first power-off is lost (it hangs); the owner must send another.
-        power = self.root / "runner/bin/microvm-shutdown"
-        power.write_text(f"#!{shutil.which('bash')}\necho call >> power-calls\n"
-                         '[ "$(wc -l < power-calls)" -gt 1 ] || exec sleep 600\ntouch stopping\n')
+        self.set_shutdown('echo call >> power-calls\n'
+                          '[ "$(wc -l < power-calls)" -gt 1 ] || exec sleep 8\ntouch exit\n')
         self.call("run", "--gpg-agent", "--detach", "--ssh-agent", "--", "sample")
         self.call("stop", "sample")
-        self.await_state(lambda: (self.dir / "stopping").exists())
         self.assertGreaterEqual(len((self.dir / "power-calls").read_text().splitlines()), 2)
-        self.assertTrue(self.listing()["running"])
-        (self.dir / "exit").touch()
+        self.assertFalse(self.listing()["running"])
         self.assert_clean()
 
     def test_stop_before_qemu_listens(self):
         # #2121 review: right after start, microvm-shutdown finds no QEMU socket
-        # and exits 0 at once. The owner must not then wait on the runner forever.
-        power = self.root / "runner/bin/microvm-shutdown"
-        power.write_text(f"#!{shutil.which('bash')}\necho call >> power-calls\n"
-                         '[ "$(wc -l < power-calls)" -gt 1 ] || exit 0\ntouch stopping\n')
+        # and exits 0 at once. The CLI must resend while the runner is alive.
+        self.set_shutdown('echo call >> power-calls\n'
+                          '[ "$(wc -l < power-calls)" -gt 1 ] || exit 0\ntouch exit\n')
         self.call("run", "--gpg-agent", "--detach", "--ssh-agent", "--", "sample")
         self.call("stop", "sample")
-        self.await_state(lambda: (self.dir / "stopping").exists())
-        (self.dir / "exit").touch()
+        self.assertGreaterEqual(len((self.dir / "power-calls").read_text().splitlines()), 2)
+        self.assertFalse(self.listing()["running"])
         self.assert_clean()
 
-    def test_forced_stop_after_owner(self):
-        # stop --force on an owned VM: the owner acknowledges, then QMP quit.
-        sock = self.enterContext(socket.socket(socket.AF_UNIX))
-        sock.bind(str(self.dir / "nixos.sock"))
-        sock.listen()
+    def test_stop_returns_helper_error(self):
+        self.set_shutdown("echo call >> power-calls\nexit 3\n")
+        self.call("run", "--detach", "--ssh-agent", "sample")
+        stop = self.call("stop", "sample", check=False)
+        self.assertEqual(stop.returncode, 3, stop.stderr)
+        self.assertEqual((self.dir / "power-calls").read_text(), "call\n")
+        row = self.listing()
+        self.assertTrue(row["running"])
+        self.assertEqual(row["forwarding"], [])
+
+    def test_stop_timeout_reaps_helper_group_and_allows_retry(self):
+        self.env["NIXARCHY_VM_STOP_TIMEOUT"] = "2"
+        group_lock = self.dir / "power-group"
+        group_lock.touch()
+        # The child inherits both the TERM disposition and the lock.
+        self.set_shutdown("trap '' TERM\nexec 3<power-group\nflock -s 3\n"
+                          "sleep 8 &\necho started >> power-calls\nwait\n")
+        self.call("run", "--detach", "--ssh-agent", "sample")
+        start = time.monotonic()
+        stop = self.call("stop", "sample", check=False)
+        self.assertEqual(stop.returncode, 1, stop.stderr)
+        self.assertIn("did not stop within 2s", stop.stderr)
+        self.assertTrue(1 <= time.monotonic() - start < 6)
+        self.assertIn("started", (self.dir / "power-calls").read_text())
+        with group_lock.open() as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.assertTrue(self.listing()["running"])
+        with chdir(self.dir), socket.socket(socket.AF_UNIX) as owner:
+            owner.settimeout(2)
+            owner.connect(helper.owner_address())
+            owner.sendall(b"list\n")
+            with owner.makefile("rb") as stream:
+                self.assertEqual(stream.readline(64), b"[]\n")
+
+        self.set_shutdown("touch exit\n")
+        self.call("stop", "sample")
+        self.assertFalse(self.listing()["running"])
+        self.assert_clean()
+
+    @contextmanager
+    def qmp_peer(self, stalled=False):
+        path = self.dir / "nixos.sock"
         received = []
+        release = threading.Event()
 
         def qmp():
-            conn, _ = sock.accept()
-            with conn:
-                while chunk := conn.recv(4096):
-                    received.append(chunk)
-            sock.close()
-            (self.dir / "nixos.sock").unlink()
+            with sock:
+                try:
+                    conn, _ = sock.accept()
+                    with conn, conn.makefile("rb") as stream:
+                        conn.settimeout(5)
+                        for line in stream:
+                            command = json.loads(line)["execute"]
+                            received.append(command)
+                            if command == "quit":
+                                if stalled:
+                                    release.wait()
+                                else:
+                                    (self.dir / "exit").touch()
+                                break
+                except TimeoutError:
+                    pass
+                finally:
+                    path.unlink()
 
-        thread = threading.Thread(target=qmp, daemon=True)
-        thread.start()
+        with socket.socket(socket.AF_UNIX) as sock:
+            sock.bind(str(path))
+            sock.listen()
+            sock.settimeout(5)
+            thread = threading.Thread(target=qmp, daemon=True)
+            thread.start()
+            try:
+                yield received
+            finally:
+                release.set()
+                thread.join(6)
+                self.assertFalse(thread.is_alive())
+
+    def test_forced_stop_after_owner(self):
+        self.set_shutdown("exit 3\n")
         self.call("run", "--gpg-agent", "--detach", "--ssh-agent", "--", "sample")
-        self.call("stop", "--force", "sample")
-        thread.join(5)
-        self.assertIn(b'"execute":"quit"', b"".join(received))
-        (self.dir / "exit").touch()
+        with self.qmp_peer() as received:
+            self.call("stop", "--force", "sample")
+        self.assertEqual(received, ["qmp_capabilities", "quit"])
+        self.assertFalse(self.listing()["running"])
         self.assert_clean()
+
+    def test_forced_stop_with_stalled_qmp(self):
+        self.env["NIXARCHY_VM_STOP_TIMEOUT"] = "2"
+        self.call("run", "--detach", "--ssh-agent", "sample")
+        with self.qmp_peer(stalled=True) as received:
+            start = time.monotonic()
+            stop = self.call("stop", "--force", "sample", check=False)
+            self.assertEqual(stop.returncode, 1, stop.stderr)
+            self.assertIn("did not quit within 2s", stop.stderr)
+            self.assertTrue(1 <= time.monotonic() - start < 6)
+        self.assertEqual(received, ["qmp_capabilities", "quit"])
+        row = self.listing()
+        self.assertTrue(row["running"])
+        self.assertEqual(row["forwarding"], [])
 
     def test_handoff_failures_and_exec_failure(self):
         for marker in ("sender-failure", "receiver-failure"):

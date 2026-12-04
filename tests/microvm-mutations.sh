@@ -827,7 +827,7 @@ unset -f flock
   export -f systemctl
   test "$("$vm" stop-agents --help)" = 'usage: nixarchy vm stop-agents'
   if "$vm" stop-agents injected-name; then exit 1; fi
-  runner_fds=()
+  runner_pids=()
   for name in first absent ended failed handoff human idle recreated relabeled relaunched slow stopping survivor unit-only; do
     args=(--owner ' agent one ')
     case "$name" in human) args=() ;; survivor) args=(--owner 'agent two') ;; esac
@@ -836,9 +836,15 @@ unset -f flock
     mkdir -p "$dir/current/bin"
     [[ $name = idle ]] || touch "$dir/live"
     if [[ $name != idle && $name != unit-only ]]; then
-      exec {runner_fd}>"$dir/.lock"
-      command flock "$runner_fd"
-      runner_fds+=("$runner_fd")
+      command flock "$dir/.lock" bash -c '
+        touch "$1/runner-ready"
+        while [[ -d $2 && ! -e $2/release-runners && ! -e $1/runner-exit ]]; do
+          sleep 0.05
+        done
+      ' bash "$dir" "$work" &
+      runner_pids+=("$!")
+      for _ in {1..100}; do [[ -e $dir/runner-ready ]] && break; sleep 0.02; done
+      test -e "$dir/runner-ready"
     fi
     [[ $name = absent ]] || echo unsupported > "$dir/.generation"
     if [[ $name = stopping ]]; then echo stopped > "$dir/.generation"; fi
@@ -847,7 +853,11 @@ unset -f flock
       cat <<'RECORD'
 set -eu
 if read -r; then exit 90; fi
-if [[ ${PWD##*/} = slow ]]; then exec sleep 60; fi
+if [[ ${PWD##*/} = slow ]]; then
+  sleep 4 &
+  wait "$!"
+  exit 0
+fi
 echo "$NIXARCHY_VM_MCP_OWNER" >&2
 echo "${PWD##*/}" >> "$BATCH_LOG"
 if [[ ${PWD##*/} = first ]]; then
@@ -859,7 +869,9 @@ if [[ ${PWD##*/} = first ]]; then
   ln -f ../.old/.lock ../recreated/.lock
   printf '%032d' 1 > ../recreated/instance
 fi
-[[ ${PWD##*/} != failed ]]
+[[ ${PWD##*/} != failed ]] || exit 1
+rm -f live
+touch runner-exit
 RECORD
     } > "$dir/current/bin/microvm-shutdown"
     chmod +x "$dir/current/bin/microvm-shutdown"
@@ -896,6 +908,8 @@ RECORD
   test "$(head -n 1 "$work/batch-errors")" = 'nixarchy-vm: failed to stop: absent stopping ended failed handoff recreated relabeled relaunched slow unit-only'
   if grep -Eq 'agent (one|two)|[a-f0-9]{32}' "$work/batch-result" "$work/batch-errors"; then exit 1; fi
   grep -Fq "'slow' stop timed out" "$work/batch-result"
+  command flock -xn "$state/.locks/slow.lifecycle" true
+  command flock -xn "$state/slow" true
   grep -Fq "'stopping' is still running after an earlier stop request" "$work/batch-result"
   for name in absent ended failed handoff recreated relaunched; do
     grep -Fq "'$name'" "$work/batch-result"
@@ -905,7 +919,8 @@ RECORD
   test "$(cat "$state/relaunched/.generation")" = replacement
   test "$(cat "$state/handoff/.generation")" = handoff
   rm -f "$state"/*/live
-  for runner_fd in "${runner_fds[@]}"; do exec {runner_fd}>&-; done
+  touch "$work/release-runners"
+  wait "${runner_pids[@]}"
   "$vm" stop-agents
 )
 

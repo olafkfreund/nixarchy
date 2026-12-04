@@ -337,10 +337,11 @@ nixarchy vm rm shell-1            # delete it and its state
 `nixarchy vm stop` sends the guest an ACPI power-off. A power-off that
 arrives while the guest is still booting is lost, so `stop` sends it again
 every 10 seconds. If the guest is still up after 60 seconds, `stop` gives up
-with an error that names the VM. It never forces it down on its own.
+with an error that names the VM. A guest that is still running can be
+stopped again. The command reports success once the runner has exited.
 
-- `NIXARCHY_VM_STOP_TIMEOUT=<seconds>` changes the 60-second limit, for a
-  guest that needs longer to shut down cleanly.
+- `NIXARCHY_VM_STOP_TIMEOUT=<seconds>` changes the 60-second limit, up to
+  180 seconds for a guest that needs longer to shut down cleanly.
 - The limit starts once `stop` has the VM. A `stop` issued while
   `run --detach` is still building that VM waits for the build first.
 - `nixarchy vm stop --force shell-1` makes QEMU quit at once, with no guest

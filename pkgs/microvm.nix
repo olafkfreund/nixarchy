@@ -1233,19 +1233,34 @@ writeShellApplication {
         # NIXARCHY_VM_STOP_TIMEOUT; QEMU is never ended here.
         positive_or() { [[ ''${1:-} =~ ^[1-9][0-9]{0,5}$ ]] && echo "$1" || echo "$2"; }
         shutdown_bounded() {
-          local every end left
+          local every end left round round_end rc
           stop_limit=$(positive_or "''${NIXARCHY_VM_STOP_TIMEOUT:-}" 60)
+          # Leave room for owner acknowledgement and cleanup under stop-agents' watchdog.
+          if ((stop_limit > 180)); then stop_limit=180; fi
           every=$(positive_or "''${NIXARCHY_VM_STOP_RESEND:-}" 10)
           end=$((SECONDS + stop_limit))
           while left=$((end - SECONDS)); [ "$left" -gt 0 ]; do
-            # Only a round that timed out is resent; a real failure is reported as before.
-            # --foreground keeps the helper in our process group, so a caller's own
-            # timeout (stop-agents) still reaches it.
+            round=$((left < every ? left : every))
+            round_end=$((SECONDS + round))
             rc=0
-            timeout --foreground "$((left < every ? left : every))" ./current/bin/microvm-shutdown || rc=$?
-            [ "$rc" = 124 ] || return "$rc"
+            # Bound the entire helper process group without granting its children
+            # the caller's lifecycle lock, directory gate or revocation pin.
+            timeout -k 1 "$round" ./current/bin/microvm-shutdown 5<&- 6<&- 7<&- 8<&- || rc=$?
+            case "$rc" in
+              0)
+                # The helper also succeeds before QEMU creates its socket. Wait
+                # for an actual exit, then resend if this round expires.
+                while :; do
+                  if [ "$(vm_status "$PWD")" = stopped ]; then return 0; fi
+                  ((SECONDS < round_end)) || break
+                  sleep 0.2
+                done
+                ;;
+              124|137) ;;
+              *) return "$rc" ;;
+            esac
           done
-          return 124
+          [ "$(vm_status "$PWD")" = stopped ] || return 124
         }
 
         # stop --force: QEMU quits at once, without a guest shutdown. Every
@@ -1265,14 +1280,15 @@ writeShellApplication {
           [ "$limit" -le 10 ] || limit=10
           end=$((SECONDS + limit))
           printf '%s\n' '{"execute":"qmp_capabilities"}' '{"execute":"quit"}' |
-            timeout --foreground -k 1 "$limit" socat STDIO UNIX:nixos.sock,shut-none > /dev/null 2>&1 || true
+            timeout --foreground -k 1 "$limit" socat STDIO UNIX:nixos.sock,shut-none 5<&- 6<&- 7<&- 8<&- > /dev/null 2>&1 || true
           while left=$((end - SECONDS)); [ "$left" -gt 0 ]; do
             rc=0
-            timeout --foreground -k 1 "$left" socat -u /dev/null UNIX:nixos.sock 2> /dev/null || rc=$?
+            timeout --foreground -k 1 "$left" socat -u /dev/null UNIX:nixos.sock 5<&- 6<&- 7<&- 8<&- 2> /dev/null || rc=$?
             [ "$rc" != 124 ] && [ "$rc" != 137 ] || break
             if [ "$rc" != 0 ] && [ "$(vm_status "$PWD")" = stopped ]; then return 0; fi
             sleep 0.2
           done
+          if [ "$(vm_status "$PWD")" = stopped ]; then return 0; fi
           echo "nixarchy-vm: '$name' did not quit within ''${limit}s." >&2
           return 1
         }
@@ -1329,8 +1345,7 @@ writeShellApplication {
           [ -e current ] || share_error "no VM named '$name'."
           rc=0
           "''${forward[@]}" stop || rc=$?
-          # The owner acknowledged a graceful stop; --force still ends QEMU.
-          if [ "$rc" = 0 ] && ! "$stop_force"; then exit 0; fi
+          # An owner acknowledges revocation. This caller still checks VM exit.
           [ "$rc" = 0 ] || [ "$rc" = 2 ] || exit "$rc"
           if "$stop_force"; then
             force_quit
@@ -1405,6 +1420,10 @@ writeShellApplication {
             esac
             if [ -n "$operands" ]; then
               printf 'usage: nixarchy vm %s %s\n' "$1" "$operands"
+              if [ "$1" = stop ]; then
+                printf '%s\n' 'Wait for guest shutdown up to NIXARCHY_VM_STOP_TIMEOUT seconds (default 60, maximum 180).' \
+                  'Use --force to quit QEMU without a guest shutdown.'
+              fi
               exit 0
             fi
             ;;

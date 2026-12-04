@@ -315,29 +315,6 @@ def owner_address():
     return f"\0nixarchy-vm-{os.getuid()}-{vm.st_dev}-{vm.st_ino}"
 
 
-# A power-off sent while the guest boots is lost (#2121), and microvm-shutdown
-# then waits forever. Run it again every STOP_RESEND seconds until the runner
-# exits. The owner never ends QEMU itself: a forced end is `stop --force`.
-STOP_RESEND = 10
-
-
-async def shutdown_until_gone(runner):
-    while runner.poll() is None:
-        cmd = await asyncio.create_subprocess_exec("./current/bin/microvm-shutdown")
-        try:
-            code = await asyncio.wait_for(cmd.wait(), STOP_RESEND)
-        except TimeoutError:
-            cmd.kill()
-            await cmd.wait()
-            continue
-        require(code == 0, "runner shutdown failed")
-        # microvm-shutdown also exits 0 when QEMU has not made its socket yet,
-        # right after start: if the runner outlives a round, send it again.
-        end = time.monotonic() + STOP_RESEND
-        while runner.poll() is None and time.monotonic() < end:
-            await asyncio.sleep(.1)
-
-
 def query_owner(command):
     with socket.socket(socket.AF_UNIX) as sock:
         sock.settimeout(5)
@@ -414,6 +391,7 @@ def receive_pins(sock, lanes):
 async def supervise(cli, lanes, pins, channel, deadline, snapshot):
     loop = asyncio.get_running_loop()
     stopping = asyncio.Event()
+    terminate_requested = asyncio.Event()
     revoked = asyncio.Event()
     ready = set()
     runner = None
@@ -463,8 +441,12 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
         clients.add(task)
         task.add_done_callback(clients.discard)
 
+    def signal_stop():
+        terminate_requested.set()
+        stopping.set()
+
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        loop.add_signal_handler(sig, stopping.set)
+        loop.add_signal_handler(sig, signal_stop)
     async with await asyncio.start_unix_server(accept, owner_address(), limit=64):
         with tempfile.TemporaryDirectory(prefix=".launch-", dir=".") as directory:
             launch = Path(directory).name
@@ -522,9 +504,11 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                         await asyncio.sleep(.03)
                 await revoke_commands()
                 revoked.set()
-                if requested_stop and committed and runner.poll() is None:
-                    await asyncio.sleep(0)  # Reply to stop after all streams have closed.
-                    await shutdown_until_gone(runner)
+                if requested_stop and committed:
+                    # The CLI owns the power-off deadline after revocation. Keep
+                    # reaping the runner and answering retries if it stays alive.
+                    while runner.poll() is None and not terminate_requested.is_set():
+                        await asyncio.sleep(.1)
                 require(committed, "runner stopped before guest agent readiness")
                 return runner.returncode if runner.returncode is not None else 1
             finally:
@@ -532,7 +516,8 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                     await revoke_commands()
                 finally:
                     revoked.set()
-                    if runner and runner.poll() is None:
+                    if (runner and runner.poll() is None
+                            and (terminate_requested.is_set() or not requested_stop or not committed)):
                         runner.terminate()
                         await asyncio.to_thread(runner.wait)
                     if clients:

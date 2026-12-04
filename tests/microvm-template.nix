@@ -1262,6 +1262,30 @@ pkgs.runCommand "nixarchy-microvm-template"
         cat stop.log >&2; fail=1
       fi
 
+      # A helper may exit 0 before the runner creates its control socket.
+      seed_stop early 0
+      cat > "$root/early/current/bin/microvm-shutdown" <<'EARLY'
+    #!${pkgs.bash}/bin/bash
+    echo call >> calls
+    [ "$(wc -l < calls)" -lt 2 ] || touch runner-exit
+    EARLY
+      flock "$root/early/.lock" bash -c '
+        touch "$1/runner-ready"
+        for _ in {1..600}; do
+          [[ ! -e "$1/runner-exit" ]] || exit 0
+          sleep 0.05
+        done
+      ' bash "$root/early" &
+      runner=$!
+      for _ in {1..100}; do [ -e "$root/early/runner-ready" ] && break; sleep 0.02; done
+      NIXARCHY_VM_STOP_TIMEOUT=4 NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop early
+      if [ "$rc" != 0 ] || [ "$(calls early)" != 2 ] || [ ! -e "$root/early/runner-exit" ]; then
+        echo "bounded stop: helper success before the runner exited was accepted (rc=$rc)" >&2
+        cat stop.log >&2; fail=1
+      fi
+      touch "$root/early/runner-exit"
+      wait "$runner"
+
       seed_stop stuck 99
       NIXARCHY_VM_STOP_TIMEOUT=3 NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop stuck
       if [ "$rc" != 1 ] || [ "$took" -lt 2 ] || [ "$took" -gt 10 ] ||

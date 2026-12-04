@@ -22,6 +22,7 @@
   nixarchyVm,
   serialDisabledHasUnit,
   nonX86HasUnit,
+  controlSockets,
 }:
 let
   # One template is enough to prove the runner's shape -- data/microvm-templates.nix
@@ -169,6 +170,17 @@ assert lib.assertMsg
     "reserved: invalid or reserved share tag work0"
   ])
   "permanent share assertions did not report all refusals: ${lib.concatStringsSep "; " refusedAssertions}";
+# stop --force sends QMP `quit` to nixos.sock (#2121), so every disposable
+# variant must be QEMU with that control socket.
+assert lib.assertMsg
+  (lib.all (c: c.hypervisor == "qemu" && c.socket == "nixos.sock") (lib.attrValues controlSockets))
+  "stop --force needs QEMU with nixos.sock; these differ: ${
+    lib.concatStringsSep ", " (
+      lib.attrNames (
+        lib.filterAttrs (_: c: c.hypervisor != "qemu" || c.socket != "nixos.sock") controlSockets
+      )
+    )
+  }";
 pkgs.runCommand "nixarchy-microvm-template"
   {
     nativeBuildInputs = with pkgs; [
@@ -180,6 +192,7 @@ pkgs.runCommand "nixarchy-microvm-template"
       jq # reads the guest's users-groups.json, for the uid cross-check below
       python3Minimal # console fixture and skill documentation coverage
       procps # pkill, to end a detached stub runner and its children
+      socat # a fake QMP control socket for stop --force (#2121)
     ];
     sandboxSkill = ../pkgs/omarchy/skills/microvm-sandbox/SKILL.md;
   }
@@ -1267,6 +1280,56 @@ pkgs.runCommand "nixarchy-microvm-template"
       NIXARCHY_VM_STOP_TIMEOUT=3 NIXARCHY_VM_STOP_RESEND=abc timed "$vm" stop badresend
       if [ "$rc" != 1 ] || [ "$(calls badresend)" != 1 ]; then
         echo "bounded stop: an invalid resend interval did not fall back to the 10s default (rc=$rc)" >&2; fail=1
+      fi
+
+      # --force: QMP quit on nixos.sock, then wait for the socket to close.
+      seed_stop force 0
+      ( cd "$root/force" && exec socat UNIX-LISTEN:nixos.sock OPEN:qmp.log,creat,append ) &
+      listener=$!
+      for _ in $(seq 50); do [ -S "$root/force/nixos.sock" ] && break; sleep 0.1; done
+      timed "$vm" stop --force force
+      wait "$listener" 2> /dev/null || true
+      if [ "$rc" != 0 ] || [ "$(calls force 2> /dev/null || echo 0)" != 0 ] ||
+        ! grep -q '"qmp_capabilities"' "$root/force/qmp.log" ||
+        [ "$(grep -o '"execute":"[a-z_]*"' "$root/force/qmp.log" | tail -1)" != '"execute":"quit"' ]; then
+        echo "bounded stop: --force did not send QMP quit, or ran the graceful path (rc=$rc)" >&2
+        cat stop.log "$root/force/qmp.log" >&2; fail=1
+      fi
+
+      # A QEMU that never closes its socket: --force gives up at its own limit.
+      seed_stop forcestuck 0
+      ( cd "$root/forcestuck" && exec socat UNIX-LISTEN:nixos.sock,fork OPEN:/dev/null ) &
+      listener=$!
+      for _ in $(seq 50); do [ -S "$root/forcestuck/nixos.sock" ] && break; sleep 0.1; done
+      NIXARCHY_VM_STOP_TIMEOUT=2 timed "$vm" stop --force forcestuck
+      kill "$listener" 2> /dev/null; wait "$listener" 2> /dev/null || true
+      if [ "$rc" != 1 ] || ! grep -qF "'forcestuck' did not quit within 2s" stop.log; then
+        echo "bounded stop: --force on a socket that stays up did not fail (rc=$rc)" >&2
+        cat stop.log >&2; fail=1
+      fi
+
+      # Not running and no socket: nothing to do. Running and no socket: refused.
+      seed_stop forcegone 0
+      timed "$vm" stop --force forcegone
+      if [ "$rc" != 0 ]; then
+        echo "bounded stop: --force on a stopped VM failed (rc=$rc)" >&2; cat stop.log >&2; fail=1
+      fi
+      seed_stop forceunknown 0
+      exec 7> "$root/forceunknown/.lock"
+      flock -n 7
+      timed "$vm" stop --force forceunknown 7>&-
+      exec 7>&-
+      if [ "$rc" != 1 ] || ! grep -qF "'forceunknown' has no QEMU control socket" stop.log; then
+        echo "bounded stop: --force reported a running VM without a socket as stopped (rc=$rc)" >&2
+        cat stop.log >&2; fail=1
+      fi
+
+      # `stop -- --force` still names a legacy VM, gracefully.
+      seed_stop --force 0
+      timed "$vm" stop -- --force
+      if [ "$rc" != 0 ] || [ "$(calls --force)" != 1 ]; then
+        echo "bounded stop: 'stop -- --force' did not stop the VM named --force (rc=$rc)" >&2
+        cat stop.log >&2; fail=1
       fi
       exit "$fail"
     ) || fail=1

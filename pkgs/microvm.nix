@@ -42,6 +42,7 @@
   jq,
   python3,
   dtach,
+  socat,
   systemd,
   virtiofsd,
   self,
@@ -270,6 +271,7 @@ writeShellApplication {
     dtach # the detached console behind `run --detach` and `console`
     systemd # systemd-run --user, which owns a detached VM's runner
     virtiofsd
+    socat # stop --force: QMP quit on the guest's control socket (#2121)
   ];
   # `nix` itself is deliberately not in runtimeInputs: it is the system's
   # own nix, already first on PATH, and pinning a second copy here would be
@@ -1216,6 +1218,9 @@ writeShellApplication {
 
         selected_fd=
         owned_action=false
+        # Set only by the public `stop --force`; --stop-selected and
+        # --owned-action reach stop_vm directly and stay graceful.
+        stop_force=false
         authorize_action() {
           if "$owned_action"; then
             ${python3}/bin/python3 -I ${metadata} authorize "$stateDir" "$name" "$expected_instance"
@@ -1241,6 +1246,33 @@ writeShellApplication {
             [ "$rc" = 124 ] || return "$rc"
           done
           return 124
+        }
+
+        # stop --force: QEMU quits at once, without a guest shutdown. Every
+        # template's control socket is nixos.sock (asserted by
+        # checks.microvm-template); a running VM without one is refused.
+        force_quit() {
+          local limit end
+          if [ ! -S nixos.sock ]; then
+            # A subshell: lock_held reuses fd 8, which holds stop's revocation pin.
+            if (lock_held "$PWD"); then
+              echo "nixarchy-vm: '$name' has no QEMU control socket; stop it from its own runner." >&2
+              return 1
+            fi
+            return 0
+          fi
+          printf '%s\n' '{"execute":"qmp_capabilities"}' '{"execute":"quit"}' |
+            socat STDIO UNIX:nixos.sock,shut-none > /dev/null 2>&1 || true
+          limit=$(positive_or "''${NIXARCHY_VM_STOP_TIMEOUT:-}" 60)
+          [ "$limit" -le 10 ] || limit=10
+          end=$((SECONDS + limit))
+          while socat -u /dev/null UNIX:nixos.sock 2> /dev/null; do
+            if [ "$SECONDS" -ge "$end" ]; then
+              echo "nixarchy-vm: '$name' did not quit within ''${limit}s." >&2
+              return 1
+            fi
+            sleep 0.2
+          done
         }
 
         stop_vm() {
@@ -1293,8 +1325,15 @@ writeShellApplication {
           # A busy unit alone can be a detach handoff. Preserve the revocation pin on fd 8.
           if [[ -n $selected_fd ]] && ! (lock_held "$dir"); then share_error "VM launch ended"; fi
           [ -e current ] || share_error "no VM named '$name'."
-          if "''${forward[@]}" stop; then exit 0; else rc=$?; fi
-          [ "$rc" = 2 ] || exit "$rc"
+          rc=0
+          "''${forward[@]}" stop || rc=$?
+          # The owner acknowledged a graceful stop; --force still ends QEMU.
+          if [ "$rc" = 0 ] && ! "$stop_force"; then exit 0; fi
+          [ "$rc" = 0 ] || [ "$rc" = 2 ] || exit "$rc"
+          if "$stop_force"; then
+            force_quit
+            return
+          fi
           rc=0
           shutdown_bounded || rc=$?
           if [ "$rc" = 124 ]; then
@@ -1356,7 +1395,8 @@ writeShellApplication {
               mcp) operands='[--owner-file PATH]' ;;
               console) operands='<name>' ;;
               set-template) operands='<name> <template> [--keep-volumes]' ;;
-              stop|rm) operands='[--] <name>' ;;
+              stop) operands='[--force] [--] <name>' ;;
+              rm) operands='[--] <name>' ;;
               stop-agents) echo 'usage: nixarchy vm stop-agents'; exit 0 ;;
               secret) operands='import VM NAME (--stdin | --op FIELD | --agenix PATH) | list VM | clear VM' ;;
               *) operands= ;;
@@ -1440,7 +1480,14 @@ writeShellApplication {
             exit 1 ;;
           console) shift; dispatch_name console_vm 1 "$@" ;;
           set-template) shift; dispatch_name set_template 2 "$@" ;;
-          stop) shift; dispatch_name stop_vm 1 "$@" ;;
+          stop)
+            shift
+            # Only a leading flag: `stop -- --force` still names a legacy VM.
+            if [ "''${1:-}" = --force ]; then
+              stop_force=true
+              shift
+            fi
+            dispatch_name stop_vm 1 "$@" ;;
           stop-agents) shift; stop_agents "$@" ;;
           rm) shift; dispatch_name rm_vm 1 "$@" ;;
           -h|--help|help)
@@ -1465,7 +1512,9 @@ writeShellApplication {
       nixarchy vm set-template <name> <template> [--keep-volumes]
                                       Switch a stopped VM's template; the next run rebuilds.
                                        Refuses over existing volumes unless told
-      nixarchy vm stop <name>         Ask a running VM to shut down
+      nixarchy vm stop [--force] <name>
+                                      Ask a running VM to shut down (resent for
+                                      up to 60 s); --force makes QEMU quit at once
       nixarchy vm stop-agents         Ask all running agent-owned VMs to shut down
       nixarchy vm rm <name>           Delete a VM and its state
       nixarchy vm secret import VM NAME (--stdin | --op FIELD | --agenix PATH)

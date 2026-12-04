@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2130
 spec: spec/2026-12-04-2130-game-vibes-alias.md
 tiers:

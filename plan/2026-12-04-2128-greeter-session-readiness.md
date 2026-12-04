@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2128
 spec: spec/2026-12-04-2128-greeter-session-readiness.md
 tiers:
@@ -17,9 +17,13 @@ dependencies: []
 
 ## Steps
 
-1. In `tests/greeter-theme.nix`, make `login_and_logout` wait for the post-cursor SDDM session-start event and the active seat0 session with Name=omarchy, Class=user, and Type=wayland. Request logout only after those signals, and wait for that identity to disappear and the greeter to return. Keep the existing authentication and theme assertions. Verify the old failure with the hosted log and a fake node that logs startup after session registration and leaves a manager session after logout. Verify the fixed helper in the fake and the packaged check on razer.
+1. In `tests/greeter-theme.nix`, make `login_and_logout` wait for the post-cursor SDDM session-start event and successful Hyprland IPC under the test user. Only then run the existing `terminate-user` command and ensure all user sessions disappear. Keep the authentication and theme assertions and give each wait a 60-second limit. Use the hosted log and a fake node that starts the compositor after logind registers the session to show the old ordering failed. Verify the fixed helper in the fake and the packaged check on razer.
    Deps: none.
    Traps: Authentication and registration can precede SDDM starting the desktop. `loginctl list-sessions` includes user manager entries. Keep the host's greeter unchanged.
+
+## Review triage
+
+- Claude found that ending only the graphical session could leave its UWSM services alive, and that a greeter presence check can match a stale session. The revision keeps the existing full logout and proves the desktop can answer IPC first.
 
 ## Rollback
 

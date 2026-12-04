@@ -331,7 +331,11 @@ async def shutdown_until_gone(runner):
             await cmd.wait()
             continue
         require(code == 0, "runner shutdown failed")
-        await asyncio.to_thread(runner.wait)
+        # microvm-shutdown also exits 0 when QEMU has not made its socket yet,
+        # right after start: if the runner outlives a round, send it again.
+        end = time.monotonic() + STOP_RESEND
+        while runner.poll() is None and time.monotonic() < end:
+            await asyncio.sleep(.1)
 
 
 def query_owner(command):

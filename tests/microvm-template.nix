@@ -1270,6 +1270,15 @@ pkgs.runCommand "nixarchy-microvm-template"
         cat stop.log >&2; fail=1
       fi
 
+      # A helper that fails outright is reported at once, not resent.
+      seed_stop broken 0
+      printf '%s\n' '#!${pkgs.bash}/bin/bash' 'echo call >> calls' 'exit 3' > "$root/broken/current/bin/microvm-shutdown"
+      NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop broken
+      if [ "$rc" != 3 ] || [ "$(calls broken)" != 1 ] || [ "$took" -gt 2 ]; then
+        echo "bounded stop: a failing helper was resent or masked (rc=$rc, calls=$(calls broken))" >&2
+        fail=1
+      fi
+
       # Invalid settings fall back to the defaults, each shown by a minimum.
       seed_stop badlimit 99
       NIXARCHY_VM_STOP_TIMEOUT=abc NIXARCHY_VM_STOP_RESEND=1 timeout 5 "$vm" stop badlimit > /dev/null 2>&1
@@ -1288,7 +1297,8 @@ pkgs.runCommand "nixarchy-microvm-template"
       listener=$!
       for _ in $(seq 50); do [ -S "$root/force/nixos.sock" ] && break; sleep 0.1; done
       timed "$vm" stop --force force
-      wait "$listener" 2> /dev/null || true
+      # Never block on a listener a regression left waiting in accept().
+      kill "$listener" 2> /dev/null; wait "$listener" 2> /dev/null || true
       if [ "$rc" != 0 ] || [ "$(calls force 2> /dev/null || echo 0)" != 0 ] ||
         ! grep -q '"qmp_capabilities"' "$root/force/qmp.log" ||
         [ "$(grep -o '"execute":"[a-z_]*"' "$root/force/qmp.log" | tail -1)" != '"execute":"quit"' ]; then

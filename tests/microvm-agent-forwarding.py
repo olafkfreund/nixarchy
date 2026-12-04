@@ -13,6 +13,7 @@ import socket
 import signal
 import subprocess
 import shutil
+import threading
 import time
 import tempfile
 import unittest
@@ -887,8 +888,44 @@ class LifecycleTests(unittest.TestCase):
         self.call("run", "--gpg-agent", "--detach", "--ssh-agent", "--", "sample")
         self.call("stop", "sample")
         self.await_state(lambda: (self.dir / "stopping").exists())
-        self.assertEqual((self.dir / "power-calls").read_text().splitlines(), ["call", "call"])
+        self.assertGreaterEqual(len((self.dir / "power-calls").read_text().splitlines()), 2)
         self.assertTrue(self.listing()["running"])
+        (self.dir / "exit").touch()
+        self.assert_clean()
+
+    def test_stop_before_qemu_listens(self):
+        # #2121 review: right after start, microvm-shutdown finds no QEMU socket
+        # and exits 0 at once. The owner must not then wait on the runner forever.
+        power = self.root / "runner/bin/microvm-shutdown"
+        power.write_text(f"#!{shutil.which('bash')}\necho call >> power-calls\n"
+                         '[ "$(wc -l < power-calls)" -gt 1 ] || exit 0\ntouch stopping\n')
+        self.call("run", "--gpg-agent", "--detach", "--ssh-agent", "--", "sample")
+        self.call("stop", "sample")
+        self.await_state(lambda: (self.dir / "stopping").exists())
+        (self.dir / "exit").touch()
+        self.assert_clean()
+
+    def test_forced_stop_after_owner(self):
+        # stop --force on an owned VM: the owner acknowledges, then QMP quit.
+        sock = self.enterContext(socket.socket(socket.AF_UNIX))
+        sock.bind(str(self.dir / "nixos.sock"))
+        sock.listen()
+        received = []
+
+        def qmp():
+            conn, _ = sock.accept()
+            with conn:
+                while chunk := conn.recv(4096):
+                    received.append(chunk)
+            sock.close()
+            (self.dir / "nixos.sock").unlink()
+
+        thread = threading.Thread(target=qmp, daemon=True)
+        thread.start()
+        self.call("run", "--gpg-agent", "--detach", "--ssh-agent", "--", "sample")
+        self.call("stop", "--force", "sample")
+        thread.join(5)
+        self.assertIn(b'"execute":"quit"', b"".join(received))
         (self.dir / "exit").touch()
         self.assert_clean()
 

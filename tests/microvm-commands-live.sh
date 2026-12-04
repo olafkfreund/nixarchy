@@ -126,7 +126,14 @@ for name in "$a" "$b"; do
 done
 guest() { local name=$1; shift; timeout 180 "$cli" exec "$name" -- "$@" </dev/null; }
 ready() { "$cli" wait-ready "$1" --timeout 1200; }
-stop() { timeout 180 "$cli" stop "$1" && wait_for 180 idle "$1"; }
+power_button_ready() {
+    guest "$1" sh -c 'journalctl -b -u systemd-logind --no-pager -q -o cat |
+        grep -F "Watching system buttons" | grep -F "(Power Button)" >/dev/null'
+}
+stop() {
+    wait_for 180 power_button_ready "$1" || die "logind did not start watching the power button"
+    timeout 200 "$cli" stop "$1" && wait_for 180 idle "$1"
+}
 phase="combined and command-only launches"
 "$cli" run --detach "$b"
 "$cli" run --detach --ssh-agent "$a"

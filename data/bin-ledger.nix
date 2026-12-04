@@ -502,6 +502,11 @@
     reason = "omarchy-agent-local, renamed in quattro ebd2974. Upstream's `use` installs Podman with pacman or omarchy-pkg-add, which do not exist here. Replaced by the same preflight, naming programs.nixarchy.services.agent-local when Podman, the unlimited memlock limit, or an NVIDIA CDI spec is missing (#1577, #1896).";
     allow = "systemctl-user";
   };
+  "omarchy-models-launchers" = {
+    edge = "only";
+    class = "patch";
+    reason = "Preserve user and theme icons when generating or pruning local model launchers (#2085).";
+  };
   "omarchy-network-speedtest" = {
     class = "patch";
     reason = "Its default client path, /usr/lib/omarchy/speedtest from Arch's omarchy-speedtest package, is the store path of pkgs/apps/omarchy-speedtest.nix. OMARCHY_SPEEDTEST_BINARY still overrides it (#1485).";
@@ -631,10 +636,38 @@
     class = "replace";
     reason = "Upstream uninstalls language toolchains through mise and pacman. nixarchy ships no mise, so this refuses and names Remove > Development (#1625).";
   };
+  "omarchy-remove-gaming-battlenet" = {
+    class = "patch";
+    reason = "Refuses with NixOS guidance to preserve running Wine processes and the Battle.net prefix.";
+  };
   "omarchy-remove-gaming-epic" = {
     edge = "only";
     class = "patch";
     reason = "Refuses removal before stopping the launcher, dropping its package or deleting Wine prefixes and saves (#2083).";
+  };
+  "omarchy-remove-gaming-heroic" = {
+    class = "patch";
+    reason = "Queues the Heroic selection change and preserves the game library and launcher settings.";
+  };
+  "omarchy-remove-gaming-lutris" = {
+    class = "patch";
+    reason = "Queues the Lutris selection change and preserves Wine prefixes and umu state.";
+  };
+  "omarchy-remove-gaming-minecraft" = {
+    class = "patch";
+    reason = "Queues the Minecraft selection change and preserves worlds and mods.";
+  };
+  "omarchy-remove-gaming-moonlight" = {
+    class = "patch";
+    reason = "Queues the Moonlight selection change and preserves paired hosts and settings.";
+  };
+  "omarchy-remove-gaming-retroarch" = {
+    class = "patch";
+    reason = "Queues the RetroArch selection change and preserves saves and configuration.";
+  };
+  "omarchy-remove-gaming-steam" = {
+    class = "patch";
+    reason = "Queues the Steam selection change and preserves running sessions and game libraries.";
   };
   "omarchy-remove-gaming-xbox-controllers" = {
     class = "vendor";

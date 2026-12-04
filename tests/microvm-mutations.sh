@@ -116,6 +116,21 @@ done
 (
   export RUNNER_STUB="$work/lifetime"
   mkdir -p "$RUNNER_STUB/bin"
+  lifetime_vm="$work/lifetime-vm"
+  # This is a lock-order test. The work-slots VM test runs the real mount
+  # namespace, which is unavailable in a hosted Nix build sandbox.
+  sed -E "s|runner=\(/nix/store/[^/]+/bin/unshare --user --map-current-user|runner=($RUNNER_STUB/bin/namespace --user --map-current-user|" "$vm" > "$lifetime_vm"
+  grep -Fq "runner=($RUNNER_STUB/bin/namespace --user --map-current-user" "$lifetime_vm"
+  chmod 0755 "$lifetime_vm"
+  {
+    printf '#!%s\n' "$(command -v bash)"
+    cat <<'NAMESPACE'
+set -eu
+[[ $# == 11 && $1 == --user && $2 == --map-current-user && $4 == --mount &&
+   $8 == -euc && ${10} == _ && -f ${11}/hostname ]]
+exec ./current/bin/microvm-run
+NAMESPACE
+  } > "$RUNNER_STUB/bin/namespace"
   nix() { ln -sfnT "$RUNNER_STUB" "${!#}"; }
   systemd-run() {
     while [ "$1" != -- ]; do shift; done
@@ -147,7 +162,7 @@ RUNNER
     "$vm" create "$mode" --owner "$owner" >/dev/null
     args=(run)
     [ "$mode" != detached ] || args+=(--detach)
-    NIXARCHY_VM_DETACH_TIMEOUT=5 "$vm" "${args[@]}" "$mode" > "$work/start.log" 2>&1 &
+    NIXARCHY_VM_DETACH_TIMEOUT=5 "$lifetime_vm" "${args[@]}" "$mode" > "$work/start.log" 2>&1 &
     starter=$!
     for _ in {1..150}; do [ ! -e "$state/$mode/started" ] || break; sleep 0.05; done
     test -e "$state/$mode/started" || { cat "$work/start.log" >&2; exit 1; }

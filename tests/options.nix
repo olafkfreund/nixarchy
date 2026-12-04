@@ -2908,12 +2908,42 @@ let
     themeEngineUser =
       let
         tried = builtins.tryEval defaultMachine.programs.nixarchyThemeEngine.user;
+        targets = omathemeMachine.programs.nixarchyThemeEngine.targets;
+        editor = omathemeMachine.home-manager.users.someone.xdg.dataFile;
+        explicit = configBeside {
+          programs.nixarchy.user = "someone";
+          programs.nixarchyThemeEngine.targets = {
+            thunderbird = true;
+            vesktop = true;
+            bash = false;
+            zsh = false;
+            fish = false;
+            starship = false;
+          };
+          home-manager.users.someone.home.sessionVariables.STARSHIP_CONFIG =
+            "/home/someone/custom-starship.toml";
+        };
+        chosen = explicit.programs.nixarchyThemeEngine.targets;
+        user = explicit.home-manager.users.someone;
+        hasThemeHook = pkgs.lib.hasInfix "_hyprchroma_shell_refresh";
       in
       {
         on =
           tried.success
           && tried.value == "omarchy"
-          && omathemeMachine.programs.nixarchyThemeEngine.user == "someone";
+          && omathemeMachine.programs.nixarchyThemeEngine.user == "someone"
+          && !targets.thunderbird
+          && !targets.vesktop
+          && !targets.qtKde
+          && !editor."nvim/site/plugin/nixarchy-theme.lua".force
+          && !editor."nvim/site/colors/omarchy.lua".force
+          && chosen.thunderbird
+          && chosen.vesktop
+          && !chosen.starship
+          && !(hasThemeHook user.programs.bash.bashrcExtra)
+          && !(hasThemeHook user.programs.zsh.initContent)
+          && !(hasThemeHook user.programs.fish.interactiveShellInit)
+          && !(user.home.activation ? nixarchyThemeEngineShell);
         off = defaultMachine.programs.nixarchyThemeEngine.enable;
       };
 

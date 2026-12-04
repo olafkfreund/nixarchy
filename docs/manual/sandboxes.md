@@ -67,8 +67,8 @@ the root of the menu.
 
 ## The templates
 
-`nixarchy vm templates` lists these from the running system; the table below
-is the same catalogue, `data/microvm-templates.nix`.
+`nixarchy vm templates` lists the built-in catalogue below and any registered
+host profiles. To add your own, see [Reuse a development environment](#reuse-a-development-environment).
 
 | template | what it adds | note |
 |---|---|---|
@@ -404,13 +404,14 @@ run's `{build_ms, start_ms, source, at}`, or `null` before the first run:
 (`null` for an attached run), `source` is `prebuilt` or `flake`, and `at` is
 the Unix time.
 
-`nixarchy vm templates --json` prints `[{"name", "label", "note"}]`. The
-text output is unchanged. Fields are only ever added, never renamed or
-removed: the nixarchy.microvm panel reads these.
+`nixarchy vm templates --json` prints `[{"name", "label", "note"}]`. Host
+profiles use their name as the label and `Host profile` as the note. Both
+formats include built-ins and profiles. The nixarchy.microvm panel relies
+on the field names.
 
 ## Faster starts
 
-Every `nixarchy vm run` builds the template's runner with
+By default, `nixarchy vm run` builds a built-in template's runner with
 `nix build github:olafkfreund/nixarchy/<rev>#microvm-<template>`. When the
 runner is already built, that step is still a flake evaluation: about 8 s on
 a workstation, and it needs the network. To skip it for the templates you use
@@ -451,10 +452,9 @@ Everything a VM has lives at
 `policy/` (read-only to agent guests at `/mnt/agent-policy`, holding
 `allow-hosts`), and — after the first `run` —
 `current`, a symlink into the store that is also this VM's
-garbage-collection root. `nix build --out-link` is what writes it,
-deliberately never `nix run`, which registers no root at all: a
-`nix-collect-garbage` while a guest is running would take the store it is
-9p-mounted on out from under it.
+garbage-collection root. Both the built-in template build and the host profile
+launch register it with Nix to keep the runner and its dependencies available
+while the guest uses them over 9p.
 
 ### Upgrading from before #1076
 
@@ -558,6 +558,83 @@ names) and switches on `microvm.host.enable` upstream — both stay off, and
 nothing about a machine you have not declared runs, until `machines`, or a
 `microvm.vms` of your own, is non-empty. If you run only imperative
 `microvm -c` machines, set `microvm.host.enable = true` yourself.
+
+### Reuse a development environment
+
+A dev twin activates your selected Home Manager modules in the guest-owned
+`/home/dev`. Pin a Home Manager revision compatible with the guest's pinned
+nixpkgs. If your flake supplies that nixpkgs, have both `nixarchy` and
+`home-manager` follow it. Pass `inputs` to this host module through
+`specialArgs`. Set `home.stateVersion` for the guest and keep it stable across
+upgrades.
+
+Write a portable module for the guest and name any exclusions explicitly.
+`mkDevTwin` removes excluded names before Home Manager imports the selection
+and rejects unknown names. Review selected modules and their changes,
+including transitive imports, file sources, packages, services and activation
+actions. Keep private content out of store inputs. The guest can read the
+shared host store through its read-only backing mount.
+
+Add this module to a host with `programs.nixarchy.enable = true`. It uses
+one selection for a permanent `dev-twin` machine with KVM and a disposable
+`portable` profile with TCG. `./host-home.nix` represents an existing
+host-only module.
+
+```nix
+{ inputs, pkgs, ... }:
+let
+  nixarchy = inputs.nixarchy;
+  twin = nixarchy.lib.mkDevTwin {
+    homeManagerModule = inputs.home-manager.nixosModules.home-manager;
+    portableModules = {
+      cli = { pkgs, ... }: {
+        home.stateVersion = "26.05";
+        home.packages = [ pkgs.git pkgs.ripgrep ];
+        programs.bash.enable = true;
+        programs.bash.shellAliases.gs = "git status --short";
+        xdg.configFile."git/ignore".text = "*.local\n";
+      };
+      hostOnly = ./host-home.nix;
+    };
+    exclude = [ "hostOnly" ];
+  };
+in
+{
+  programs.nixarchy.services.microvm = {
+    enable = true;
+    machines.dev-twin = {
+      template = "shell";
+      modules = [ twin ];
+    };
+    profiles.portable.tcg = nixarchy.lib.mkMicrovm {
+      system = pkgs.stdenv.hostPlatform.system;
+      template = "${nixarchy}/modules/microvm/templates/shell.nix";
+      modules = [
+        "${nixarchy}/modules/microvm/work-slots.nix"
+        "${nixarchy}/modules/microvm/disposable-tcg.nix"
+        twin
+      ];
+    };
+  };
+}
+```
+
+For a caller with writable `/dev/kvm`, register `profiles.portable.kvm` with
+the same runner declaration and omit the `disposable-tcg.nix` module from
+that variant. You can register both. Hosts using only disposable profiles
+can omit `enable = true` and `machines.dev-twin`. Apply the host configuration,
+then select the registered profile and run it.
+
+```sh
+nixarchy vm create twin --template portable
+nixarchy vm run twin
+```
+
+The twin uses its own home and activation state. Project directories, scoped
+credentials and per-run SSH or GPG forwarding each require an explicit grant.
+Use the separate controls in [Sharing a folder](#sharing-a-folder),
+[Giving one disposable VM a credential](#giving-one-disposable-vm-a-credential)
+and [Getting back in, stopping, destroying](#getting-back-in-stopping-destroying).
 
 See also: [Per-project environments](per-project-environments) for the
 other "an environment vs. a machine" tool on this desktop — devenv answers

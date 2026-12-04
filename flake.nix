@@ -926,7 +926,7 @@
           system,
           modules ? [ ],
         }:
-        nixpkgs.lib.nixosSystem {
+        inputs.nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = { inherit inputs; };
           modules = [
@@ -1820,6 +1820,7 @@
 
         mkUserIso = mkUserIsoWith inputs;
         mkMicrovm = mkMicrovmWith inputs;
+        mkDevTwin = import ./modules/microvm/dev-twin.nix;
         refusedShare = import ./lib/microvm-refused-shares.nix;
       };
 
@@ -1830,6 +1831,10 @@
         let
           inputs = checkInputs;
           images = boxImages.${system};
+          twinFixture = import ./tests/microvm-dev-twin.nix {
+            inherit inputs stableInputs mkMicrovmSystem;
+            pkgs = pkgsFor.${system};
+          };
           # Checks whose file takes { inputs, pkgs } and whose name is the
           # file's. test-registration is handed this list (#1048), so a name
           # here counts as registered; one that needs other arguments stays
@@ -2980,6 +2985,13 @@
           input-methods = import ./tests/input-methods.nix {
             pkgs = pkgsFor.${system};
             reference = inputs.self.nixosConfigurations.reference;
+          };
+
+          microvm-dev-twin = twinFixture.check;
+          # Exercise both Home Manager launch modes in the nightly TCG test.
+          microvm-dev-twin-boot = import ./tests/microvm-dev-twin-boot.nix {
+            inherit inputs twinFixture;
+            pkgs = pkgsFor.${system};
           };
 
           microvm-work-slots = import ./tests/microvm-work-slots.nix {

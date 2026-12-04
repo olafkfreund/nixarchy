@@ -1311,6 +1311,35 @@ their software, boot artifacts and systemd units around that drop-in.
 use their own configuration outside the disposable module, so serial
 login on the packaged runner requires a separate live check.
 
+### Registered disposable profiles
+
+With `programs.nixarchy.enable` on and a nonempty
+`programs.nixarchy.services.microvm.profiles`, the host generation writes
+root-owned `/etc/nixarchy/microvm-profiles.json` (mode `0444`). Each name
+maps to an object with one or both of `kvm` and `tcg`, each an absolute
+runner store path. Names begin with an ASCII letter and can contain ASCII
+letters, digits, `-` and `_`. Built-in names are reserved. The JSON retains
+Nix references to each runner and its closure. The registry works independently
+of the permanent MicroVM service and its group policy.
+
+VM state records the selected name. Each public `run` checks the current
+catalogue and selects `kvm` when `/dev/kvm` is writable by the caller, or
+`tcg` otherwise. For a host profile, the common launch path checks for an
+executable `bin/microvm-run` under the registered store path, realizes it
+with `nix-store --realise <runner> --add-root <vm-dir>/current` under the
+runner lock and verifies the absolute link. A removed profile, missing
+variant or unusable runner fails by name before launch. Only recognized
+built-ins use the pinned flake build and its existing fallbacks.
+
+For `run --detach`, the parent resolves and roots the runner before starting
+the user unit. The private `run --prebuilt` handoff takes the runner lock
+and launches the `current` prepared by the parent. Profile registration and
+runner choice grant no project shares, scoped credentials or agent access.
+A legacy runner without the secrets export refuses to start with imported
+credentials. Agent forwarding requires the private launch export and vsock
+hook, and guest commands require the runner's command support. Missing
+capabilities keep those access paths closed.
+
 <a id="the-same-vm-with-room-to-run-a-model"></a>
 ### The same VM with room to run a model
 
@@ -1417,6 +1446,14 @@ Returns `declaredRunner`, upstream's own name for
 `config.microvm.runner.${config.microvm.hypervisor}` -- a package,
 which is what `packages.<system>.microvm-<template>` has to be.
 
+`lib.mkDevTwin { homeManagerModule, portableModules, exclude }` supplies
+an extra guest module for either `lib.mkMicrovm` or a permanent machine's
+`modules`. It validates exclusion names and removes them before importing the
+remaining values into `home-manager.users.dev`. The caller supplies the
+compatible Home Manager module and decides what belongs in `/home/dev`.
+Activation can write to the guest-local store overlay. The exporter and
+mount for the shared backing store stay read-only.
+
 <a id="both-images-against-the-budgets-recorded-in-instal"></a>
 ### The network image, against the budget recorded in installer/cd.nix
 
@@ -1447,6 +1484,9 @@ repositories have the same maintainer: nixi has its own release cadence,
 its own two checks and its own Home Manager module, and copying the tree
 in would mean maintaining that module twice and re-deriving the package
 on every bump. zen-browser is already here on that argument.
+
+For nixarchy's owner-declared VM profiles, see the
+[Sandboxes manual](../manual/sandboxes.md#reuse-a-development-environment).
 
 `follows` is right here and wrong for the hyprland input in flake.nix. Nixi is QML, a
 small node bridge whose npm dependencies are a fixed-output fetch, and

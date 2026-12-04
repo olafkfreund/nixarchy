@@ -50,6 +50,7 @@
   # The same templates built the way NIXPKGS_ALLOW_UNFREE=1 builds them (#2088).
   prebuiltUnfree ? { },
   variantForTest ? null,
+  profileRegistry ? "/etc/nixarchy/microvm-profiles.json",
 }:
 let
   mcpPython = python3.withPackages (ps: [ ps.pyyaml ]);
@@ -274,6 +275,7 @@ writeShellApplication {
   text = ''
         stateDir="''${XDG_STATE_HOME:-$HOME/.local/state}/nixarchy/microvm"
         templates=${templateDir}
+        profileRegistry=${lib.escapeShellArg profileRegistry}
         prebuilt=${prebuiltDir}
         prebuiltUsable=${if self ? rev then "true" else "false"}
         flakeUrl=${lib.escapeShellArg flakeUrl}
@@ -283,25 +285,39 @@ writeShellApplication {
         lanes=()
         credential_refs=()
 
+        template_rows() {
+          cat "$templates/index.tsv"
+          if [ -f "$profileRegistry" ]; then
+            jq -r 'keys[] | [., ., "Host profile"] | @tsv' "$profileRegistry"
+          fi
+        }
+
         list_templates() {
           if [ "''${1:-}" = --json ]; then
-            jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {name: .[0], label: .[1], note: .[2]})' \
-              < "$templates/index.tsv"
+            template_rows | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {name: .[0], label: .[1], note: .[2]})'
             return
           fi
           echo "Templates:"
-          while IFS=$'\t' read -r name label note; do
+          template_rows | while IFS=$'\t' read -r name label note; do
             printf '  %-10s %s\n' "$name" "$label"
             printf '  %-10s   %s\n' "" "$note"
-          done < "$templates/index.tsv"
+          done
         }
 
-        template_exists() {
+        builtin_template() {
           local candidate rest
           while IFS=$'\t' read -r candidate rest; do
             [ "$candidate" != "$1" ] || return 0
           done < "$templates/index.tsv"
           return 1
+        }
+
+        profile_exists() {
+          [ -f "$profileRegistry" ] && jq -e --arg name "$1" 'has($name)' "$profileRegistry" >/dev/null
+        }
+
+        template_exists() {
+          builtin_template "$1" || profile_exists "$1"
         }
 
         # KVM present and writable -> the real thing. Absent or not (yet) writable
@@ -655,8 +671,21 @@ writeShellApplication {
         build_vm() {
           local vmVariant runner runnerFile
           template=$(cat "$dir/template")
-          attr="microvm-$template"
           vmVariant=$(variant)
+          if ! builtin_template "$template"; then
+            profile_exists "$template" || share_error "no template '$template'."
+            runner=$(jq -er --arg name "$template" --arg variant "$vmVariant" '.[$name][$variant] | strings' "$profileRegistry") ||
+              share_error "profile '$template' has no $vmVariant runner."
+            [[ $runner == /nix/store/* && -f $runner/bin/microvm-run && -x $runner/bin/microvm-run ]] ||
+              share_error "profile '$template' has an unusable $vmVariant runner."
+            if ! nix-store --realise "$runner" --add-root "$dir/current" >/dev/null ||
+              [[ $(readlink -- "$dir/current") != "$runner" ]]; then
+              share_error "could not root the $vmVariant runner for profile '$template'."
+            fi
+            buildSource=prebuilt
+            return
+          fi
+          attr="microvm-$template"
           [ "$vmVariant" = tcg ] && attr="$attr-tcg"
 
           buildSource=flake

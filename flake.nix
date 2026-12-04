@@ -286,7 +286,7 @@
     # Why: docs/internals/flake.md#the-microvms-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-microvm = {
-      url = "github:olafkfreund/nixarchy-microvm/61610c6597e2157fe4d22469e29f068534d091da";
+      url = "github:olafkfreund/nixarchy-microvm/8d2aaa1cb41494f8b99f404fe10cc5a09bf4a578";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

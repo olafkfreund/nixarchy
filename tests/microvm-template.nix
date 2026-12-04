@@ -1222,6 +1222,55 @@ pkgs.runCommand "nixarchy-microvm-template"
       esac
     }
     export -f systemd-run dtach
+    echo "== nixarchy vm: bounded stop (#2121) =="
+    (
+      export XDG_STATE_HOME="$PWD/stop-state"
+      root=$XDG_STATE_HOME/nixarchy/microvm
+      # A guest whose first $ignore power-offs are lost: each lost call hangs.
+      seed_stop() {
+        mkdir -p "$root/$1/current/bin"
+        printf 'shell\n' > "$root/$1/template"
+        printf '%s\n' "$2" > "$root/$1/ignore"
+        cat > "$root/$1/current/bin/microvm-shutdown" <<'SHUTDOWN'
+    #!${pkgs.bash}/bin/bash
+    echo call >> calls
+    [ "$(wc -l < calls)" -gt "$(cat ignore)" ] || exec sleep 600
+    SHUTDOWN
+        chmod +x "$root/$1/current/bin/microvm-shutdown"
+      }
+      calls() { wc -l < "$root/$1/calls"; }
+      # The watchdog is the check's, not the CLI's: 124 means stop hung.
+      timed() { local t0=$SECONDS; timeout 30 "$@" > stop.log 2>&1; rc=$?; took=$((SECONDS - t0)); }
+
+      seed_stop lost 1
+      NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop lost
+      if [ "$rc" != 0 ] || [ "$(calls lost)" != 2 ]; then
+        echo "bounded stop: a lost first power-off was not resent (rc=$rc, calls=$(calls lost))" >&2
+        cat stop.log >&2; fail=1
+      fi
+
+      seed_stop stuck 99
+      NIXARCHY_VM_STOP_TIMEOUT=3 NIXARCHY_VM_STOP_RESEND=1 timed "$vm" stop stuck
+      if [ "$rc" != 1 ] || [ "$took" -lt 2 ] || [ "$took" -gt 10 ] ||
+        ! grep -qF "'stuck' did not stop within 3s; 'nixarchy vm stop --force stuck'" stop.log; then
+        echo "bounded stop: a guest that never stops did not fail at the limit (rc=$rc, took=''${took}s)" >&2
+        cat stop.log >&2; fail=1
+      fi
+
+      # Invalid settings fall back to the defaults, each shown by a minimum.
+      seed_stop badlimit 99
+      NIXARCHY_VM_STOP_TIMEOUT=abc NIXARCHY_VM_STOP_RESEND=1 timeout 5 "$vm" stop badlimit > /dev/null 2>&1
+      if [ "$?" != 124 ]; then
+        echo "bounded stop: an invalid timeout did not fall back to the 60s default" >&2; fail=1
+      fi
+      seed_stop badresend 1
+      NIXARCHY_VM_STOP_TIMEOUT=3 NIXARCHY_VM_STOP_RESEND=abc timed "$vm" stop badresend
+      if [ "$rc" != 1 ] || [ "$(calls badresend)" != 1 ]; then
+        echo "bounded stop: an invalid resend interval did not fall back to the 10s default (rc=$rc)" >&2; fail=1
+      fi
+      exit "$fail"
+    ) || fail=1
+
     echo "== nixarchy vm: prebuilt runner and timings (#2088) =="
     kvm_vm=${prebuiltVm "kvm"}/bin/nixarchy-vm
     tcg_vm=${prebuiltVm "tcg"}/bin/nixarchy-vm

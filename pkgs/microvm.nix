@@ -1222,6 +1222,27 @@ writeShellApplication {
           fi
         }
 
+        # One power-off is lost if it lands before the guest handles ACPI
+        # (during boot), and microvm-shutdown then waits forever (#2121). Run
+        # it again every NIXARCHY_VM_STOP_RESEND seconds, up to
+        # NIXARCHY_VM_STOP_TIMEOUT; QEMU is never ended here.
+        positive_or() { [[ ''${1:-} =~ ^[1-9][0-9]{0,5}$ ]] && echo "$1" || echo "$2"; }
+        shutdown_bounded() {
+          local every end left
+          stop_limit=$(positive_or "''${NIXARCHY_VM_STOP_TIMEOUT:-}" 60)
+          every=$(positive_or "''${NIXARCHY_VM_STOP_RESEND:-}" 10)
+          end=$((SECONDS + stop_limit))
+          while left=$((end - SECONDS)); [ "$left" -gt 0 ]; do
+            # Only a round that timed out is resent; a real failure is reported as before.
+            # --foreground keeps the helper in our process group, so a caller's own
+            # timeout (stop-agents) still reaches it.
+            rc=0
+            timeout --foreground "$((left < every ? left : every))" ./current/bin/microvm-shutdown || rc=$?
+            [ "$rc" = 124 ] || return "$rc"
+          done
+          return 124
+        }
+
         stop_vm() {
           name="''${2?usage: nixarchy vm stop <name>}"
           validate_name "$name" "$1"
@@ -1274,7 +1295,13 @@ writeShellApplication {
           [ -e current ] || share_error "no VM named '$name'."
           if "''${forward[@]}" stop; then exit 0; else rc=$?; fi
           [ "$rc" = 2 ] || exit "$rc"
-          ./current/bin/microvm-shutdown
+          rc=0
+          shutdown_bounded || rc=$?
+          if [ "$rc" = 124 ]; then
+            echo "nixarchy-vm: '$name' did not stop within ''${stop_limit}s; 'nixarchy vm stop --force $name' ends it." >&2
+            return 1
+          fi
+          return "$rc"
         }
 
         remove_if_stopped() {

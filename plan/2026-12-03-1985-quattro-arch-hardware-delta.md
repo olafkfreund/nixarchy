@@ -107,6 +107,11 @@ tag with the router.
 - 5 red: `omarchy commands --all --json` → the unpatched Quattro package exposed both the independent fixture helper and the retired packaged boot helper.
 - 5: `nix build .#omarchy .#checks.x86_64-linux.quattro-boot-refusals .#checks.x86_64-linux.bin-ledger` → the Quattro package, command fixture and ledger passed. The session path scan found 59 existing allowed paths and no unexpected command.
 
+- 5: The source-guarded ledger passed for the published Quattro fallback
+  (700 commands), RC3 (706), and the current Quattro integration (718).
+  Applying the old unconditional Edge row to the published fallback failed.
+  On current Quattro, restoring only the unpatched router still failed.
+
 ## Review triage
 
 - Claude's review route returned `denied_actions` and supplied actionable read-only findings.

@@ -96,7 +96,11 @@ through the existing publication workflow.
 ## Deviations
 
 `pkgs/AGENTS.md` records the package-level session path scan after the Edge
-VM exposed both router defaults.
+VM exposed both router defaults. The command ledger now conditions this row
+on the upstream router declaration. The published fallback already shipped
+the command before it gained that declaration. Checking the upstream script
+keeps the patch mandatory wherever its defaults exist, including a future
+tag with the router.
 
 ## Evidence
 

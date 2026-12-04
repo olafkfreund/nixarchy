@@ -57,6 +57,8 @@
 # is filtered; unknown fields and non-string values are errors. `adopted` names
 # the quattro commit that ships the file unchanged: on an edge pin where it
 # derives `vendor` the row is dropped, and older pins still check it.
+# `upstreamContains` enables a row only where the vendored command has that
+# source marker. The shipped file is still compared with the vendored file.
 # `upstreamFile` limits a row to pins that carry the specified source file.
 #
 # The patterns over-match on purpose -- `cp /etc/skel/. ~/` reads /etc and
@@ -128,7 +130,7 @@
     reason = "Not in upstream, whose `omarchy --version` answers only which Omarchy. Prints the nixarchy revision and date, spliced in by pkgs/omarchy/default.nix from what the flake actually built.";
   };
   "omarchy" = {
-    edge = "only";
+    upstreamContains = "OMARCHY_SYSTEM_BIN_DIR=";
     class = "patch";
     reason = "Quattro discovers independent helpers in the NixOS system profile and recognizes symlinks to the packaged command tree.";
   };

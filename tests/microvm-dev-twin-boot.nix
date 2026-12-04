@@ -440,13 +440,8 @@ pkgs.testers.runNixOSTest {
         check_isolation(vm_dir, {**slots, "secrets": secrets, "nixarchy-launch": launch_dir})
         guest('entries=$(ls -A /run/nixarchy-secrets) && test -z "$entries"')
         check_host_home()
-        # The command channel can open before logind watches QEMU's power button.
-        machine.wait_until_succeeds(
-            guest_command('journalctl -b -u systemd-logind --no-pager -q -o cat | '
-                          'grep -F "Watching system buttons" | grep -F "(Power Button)" >/dev/null'),
-            timeout=timedelta(seconds=180),
-        )
-        machine.succeed(f"timeout 205 {cli} stop {name}")
+        # The nested fixture owns this unit. The live command check covers ACPI shutdown.
+        machine.succeed(f"systemctl stop {unit}", timeout=timedelta(seconds=205))
         machine.wait_until_succeeds(f"test $(systemctl show -p ActiveState --value {name}.service) = inactive", timeout=180)
   '';
 }

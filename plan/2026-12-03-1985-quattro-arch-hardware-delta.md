@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 1985
 spec: spec/2026-12-03-1985-quattro-arch-hardware-delta.md
 coders:
@@ -9,6 +9,7 @@ tiers:
   1: "light — one verified Omarchy input and lock node"
   2: "heavy — reject direct Arch update entry points before hardware or package operations"
   3: "heavy — keep Arch boot and package changes out of the migration runner"
+  5: "standard — port command discovery defaults and check packaged dispatch"
   4: "heavy — verify both channel pins and publish a fleet rollout"
 reviewers:
   - "claude — check source inventory and the plan's refusal and publication scope"
@@ -18,6 +19,7 @@ files:
   - data/bin-ledger.nix
   - data/user-migrations.nix
   - data/omarchy-packages.nix
+  - pkgs/omarchy/default.nix
   - pkgs/omarchy/quattro-script-ports.sh
   - tests/quattro-boot-refusals.nix
   - tests/user-migrations/run
@@ -71,8 +73,19 @@ dependencies:
    exact candidate. Read back the published revision and deploy through
    the verified fleet path. Confirm greetd and active revisions on razer
    and p620.
-   Deps: 1–3.
+   Deps: 1–3, 5.
    Traps: no change to the default greetd selection. P620 switch waits for self-hosted jobs.
+
+5. Where the upstream router has a system-discovery directory, substitute
+   its NixOS system profile and packaged-bin defaults in
+   `pkgs/omarchy/default.nix`. Preserve argument and environment override
+   behavior. Classify the two defaults as an edge-only patch in
+   `data/bin-ledger.nix`. In `tests/quattro-boot-refusals.nix`, exercise the
+   packaged router against a synthetic system directory. It must run a
+   distinct helper and filter a symlink to the packaged boot helper.
+   Demonstrate the failure with the old packaged-bin default.
+   Deps: 1.
+   Traps: RC3 has no secondary router. Keep the session gate intact.
 
 ## Rollback
 

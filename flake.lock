@@ -970,17 +970,17 @@
         "omarchroma": "omarchroma"
       },
       "locked": {
-        "lastModified": 1796280545,
-        "narHash": "sha256-/IVC0jCOmBNOewrbqz6khh47wPcsgxykMPI7No8wXdc=",
+        "lastModified": 1796485021,
+        "narHash": "sha256-efAbyXdlYcGPTcIqv+/9sGIqOKcI+s4uO8uiUX+HNnE=",
         "owner": "olafkfreund",
         "repo": "nixarchy-omatheme",
-        "rev": "84afb3af39486ca372cc816814ef3b1eb0e27e41",
+        "rev": "b584e2856ad3666fadb6ee8d6224e28e88704f5a",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-omatheme",
-        "rev": "84afb3af39486ca372cc816814ef3b1eb0e27e41",
+        "rev": "b584e2856ad3666fadb6ee8d6224e28e88704f5a",
         "type": "github"
       }
     },

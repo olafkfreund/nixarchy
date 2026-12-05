@@ -382,9 +382,23 @@ programs.nixarchy.fonts.cjkDefault = "zh-cn";
 
 Choose `"zh-cn"` for Simplified Chinese, `"zh-tw"` for Traditional Chinese
 (Taiwan), `"zh-hk"` for Traditional Chinese (Hong Kong), or `"ko"` for Korean.
-The default `"ja"` keeps the Japanese fallback. The setting applies to
-Nixarchy's default Fontconfig configuration. A custom
-`fonts.fontconfig.localConf` takes precedence.
+The default `"ja"` keeps the Japanese fallback.
+
+This is the machine default: the login screen and any user who has not chosen
+use it. Each user can choose their own forms, and that choice wins for them
+alone:
+
+```sh
+omarchy font cjk tc        # jp, kr, sc, tc or hk
+omarchy font cjk default   # back to the machine default
+```
+
+The first CJK input method or language you pick under **Setup** makes the
+same choice, if you have not made one yet.
+Rules of your own in `~/.config/fontconfig/conf.d` also load after the machine
+default. Omarchy's rules live in `/etc/fonts/conf.d/50-omarchy.conf`, where
+upstream puts them. A `fonts.fontconfig.localConf` of your own loads after
+them, rather than replacing them.
 
 On your own flake, set the option directly, as above. It accepts the codes
 in Omarchy's own language list. On v4.0.4, which has no list, only `null` is

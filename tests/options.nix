@@ -5287,7 +5287,7 @@ pkgs.runCommand "nixarchy-options-files"
         echo "logind defers the power key and allows an inhibit delay"
 
         # ---- fonts resolve to Omarchy's, not nixpkgs' ---------------------
-        grep -q 'JetBrainsMono Nerd Font' "$vm/etc/fonts/local.conf" 2>/dev/null || {
+        grep -q 'JetBrainsMono Nerd Font' "$vm/etc/fonts/conf.d/50-omarchy.conf" 2>/dev/null || {
           echo "fontconfig does not pin Omarchy's monospace; fc-match answers Adwaita Mono" >&2
           exit 1
         }

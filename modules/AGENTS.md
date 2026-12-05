@@ -801,7 +801,7 @@ two exceptions `modules/services/default.nix` names.
 ### default/fontconfig/conf.avail/50-omarchy.conf, which upstream symlinks
 
 ```nix
-fonts.fontconfig.localConf = lib.mkDefault (
+omarchyFontconfig = pkgs.writeTextDir "etc/fonts/conf.d/50-omarchy.conf" (
 ```
 
 default/fontconfig/conf.avail/50-omarchy.conf, which upstream symlinks
@@ -817,17 +817,27 @@ system-ui / -apple-system / BlinkMacSystemFont aliases that Electron and
 web apps ask for by name, the emoji and Nerd Font fallback chains, and
 the Arabic script rules.
 
-localConf, not a package in fontconfig's conf.d, for two reasons:
-fonts.conf includes local.conf last, so these rules win the ties they
-are meant to win, and it is one mkDefault a user can take back whole.
+A package in fontconfig's conf.d, at upstream's own name, not
+localConf. It once lived in localConf (51-local.conf), and that loads after
+50-user.conf, so every per-user rule ran first and lost: `omarchy font cjk`,
+which writes `~/.config/fontconfig/conf.d/50-omarchy-input-method.conf`,
+never took effect, and a user could override the Han fallback only with a
+`prepend` that also drew Latin text in the CJK face (#2144). Re-including the
+user's file from localConf does not work either, because fontconfig skips a
+file it has already loaded. At 50-omarchy.conf, the only file that moves
+relative to these rules is 50-user.conf. A user's own localConf now layers on
+top rather than replacing them. nixpkgs' AppArmor fonts abstraction lists
+only its own files, so the module grants this one as well.
+
 Read from the flake input rather than from cfg.package, because
 readFile on a derivation output is import-from-derivation and would
 make this module unevaluatable without building Omarchy first.
 
 `programs.nixarchy.fonts.cjkDefault` selects the fallback for Han glyphs
-when the application supplies no usable CJK language. Its default keeps
-upstream's Japanese forms. Other settings change the fallback family tags
-and include Noto CJK Serif so the selected serif face is available. The
+when the application supplies no usable CJK language, for the whole machine;
+each user's `omarchy font cjk` overrides it. Its default keeps upstream's
+Japanese forms. Other settings change the fallback family tags. Noto CJK
+Serif is always installed, because any user may choose a serif face. The
 language-specific rules use separate Fontconfig string tags.
 
 <a id="default-environment-d-10-omarchy-fcitx-conf-plus-t"></a>

@@ -212,6 +212,18 @@ pkgs.runCommand "nixarchy-menu-verbs"
     # generated menu, not the source, so a generator that blanks a key is seen.
     # The file opens with // comment lines, which is not JSON.
     row() { sed '/^\/\//d' ${menu} | jq -r --arg id "$1" --arg k "$2" '.[$id][$k] // ""'; }
+    upstream_menu=${omarchyPkg}/share/omarchy/default/omarchy/omarchy-menu.jsonc
+    for id in setup.region.edition.global setup.region.edition.cn install.style.font.maple update.process.browser; do
+      if grep -Fq "\"$id\":" "$upstream_menu"; then
+        if [ "$(row "$id" disabled)" != true ] || [ "$(row "$id" action)" != true ]; then
+          echo "ERROR: $id must be disabled and inert when summoned directly" >&2
+          fail=1
+        fi
+      elif [ -n "$(row "$id" disabled)$(row "$id" action)" ]; then
+        echo "ERROR: $id appeared on a pin without the upstream row" >&2
+        fail=1
+      fi
+    done
     for c in stable edge dev; do
       a=$(row "update.channel.$c" action)
       case "$a" in
@@ -377,6 +389,10 @@ pkgs.runCommand "nixarchy-menu-verbs"
         exit 1
       }
     }
+    tree_selftest '.["update.bootloader"] = {when:"false",action:"omarchy-update-secure-bootloader"}' "the hidden migration" \
+      "Arch bootloader migration reachable: update.bootloader"
+    tree_selftest '.["update.bootShortcut"] = {action:"omarchy update secure bootloader"}' "a shortcut to the migration" \
+      "Arch bootloader migration reachable: update.bootShortcut"
     tree_selftest 'del(.["install.flatpak"])' "an orphan" \
       "orphan: install.flatpak.geforce-now"
     tree_selftest 'del(.["system.recovery.home-backup.restore"].parent)' "a row under an action" \

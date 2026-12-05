@@ -61,8 +61,8 @@
     note = "A NixOS module, so policies and extensions are declarative too.";
   };
   ladybird = {
-    edge = "only";
     menuId = "install.browser.ladybird";
+    edge = "only";
     label = "Ladybird";
     category = "Browser";
     attr = "ladybird";

@@ -122,6 +122,7 @@ pkgs.testers.runNixOSTest {
 
     rollback = {
       imports = [ common ];
+      programs.nixarchy.displayManagerBackend = pkgs.lib.mkDefault "sddm";
       boot.loader.systemd-boot.enable = true;
       virtualisation = {
         useBootLoader = true;

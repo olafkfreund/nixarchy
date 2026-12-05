@@ -30,6 +30,12 @@ if grep -qF 'o.launch("omarchy-drive-automount")' "$autostart"; then
   # A failed password prompt tells udiskie the shell handles the unlock.
   printf '\nexit 1\n' >> "$out/share/omarchy/bin/omarchy-drive-unlock"
 fi
+for name in omarchy-drive-mount omarchy-drive-unmount; do
+  if [ -f "$out/share/omarchy/bin/$name" ]; then
+    delegate "$name" 'echo "Use udiskie-mount or udiskie-umount for removable drives. Configure system mounts with fileSystems in your NixOS configuration." >&2
+exit 1'
+  fi
+done
 if [ -f "$out/share/omarchy/bin/omarchy-agent-resume" ]; then
   substituteInPlace "$out/share/omarchy/bin/omarchy-agent-resume" \
     --replace-fail 'ExecStart=/bin/bash' 'ExecStart=/run/current-system/sw/bin/bash'

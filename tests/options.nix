@@ -1375,6 +1375,30 @@ let
     etcNativePasswdTries = etcNative (
       c: pkgs.lib.hasInfix "Defaults passwd_tries=10" c.security.sudo.extraConfig
     ) true;
+    upstreamSystemBoundaries =
+      let
+        active =
+          c:
+          let
+            names = [
+              "sudoers.d/omarchy-chromium-claude"
+              "initcpio/install/omarchy-kms"
+              "systemd/user/omarchy-browser-prewarm.service"
+            ];
+          in
+          builtins.any (entry: entry.enable && builtins.elem entry.target names) (
+            builtins.attrValues c.environment.etc
+          )
+          || c.systemd.user.services ? omarchy-browser-prewarm
+          || c.systemd.services ? omarchy-browser-prewarm
+          || pkgs.lib.hasInfix "omarchy-install-chromium-claude" (
+            c.security.sudo.extraConfig + builtins.toJSON c.security.sudo.extraRules
+          );
+      in
+      {
+        on = !active adopter.config;
+        off = active loaderOff;
+      };
     etcNativeRtkit = etcNative (c: c.security.rtkit.enable) true;
     etcNativeRtportal = etcNative (
       c:
@@ -2219,14 +2243,32 @@ let
     };
 
     displayManager = {
-      on = (configWith { displayManager = true; }).services.displayManager.sddm.enable;
-      off = (configWith { displayManager = false; }).services.displayManager.sddm.enable;
+      on =
+        let
+          c = configWith {
+            displayManager = true;
+            user = "someone";
+          };
+          hasSddm = builtins.pathExists "${inputs.omarchy}/default/sddm";
+          isEdge = pkgs.lib.hasPrefix "edge-" c.programs.nixarchy.package.version;
+          greetdDefault = isEdge && !hasSddm;
+        in
+        c.programs.nixarchy.displayManagerBackend == (if greetdDefault then "greetd" else "sddm")
+        && c.services.greetd.enable == greetdDefault
+        && c.services.displayManager.sddm.enable == !greetdDefault
+        && (c.services.displayManager.sddm.theme == "omarchy") == !greetdDefault
+        && !(mentions "Nixarchy greetd requires" (failedAssertions c));
+      off =
+        let
+          c = configWith { displayManager = false; };
+        in
+        c.services.greetd.enable || c.services.displayManager.sddm.enable;
     };
 
     displayManagerBackend =
       let
         greetdConfig = settings: configWith ({ displayManagerBackend = "greetd"; } // settings);
-        sddm = configWith { };
+        sddm = configWith { displayManagerBackend = "sddm"; };
         greetd = greetdConfig { user = "someone"; };
         off = greetdConfig { displayManager = false; };
         invalid = configBeside {
@@ -2276,6 +2318,7 @@ let
         on =
           sddm.programs.nixarchy.displayManagerBackend == "sddm"
           && sddm.services.displayManager.sddm.enable
+          && sddm.services.displayManager.sddm.theme == "omarchy"
           && !sddm.services.greetd.enable
           && greetd.services.greetd.enable
           && !greetd.services.displayManager.sddm.enable
@@ -2345,7 +2388,7 @@ let
       {
         on =
           hooked (configWith {
-            displayManager = true;
+            displayManagerBackend = "sddm";
           }) == (if hasRecovery then units else [ ])
           &&
             hooked (configBeside {
@@ -2354,6 +2397,7 @@ let
             }) == [ ]
           &&
             hooked (configBeside {
+              programs.nixarchy.displayManagerBackend = "sddm";
               services.displayManager.sddm.enable = pkgs.lib.mkForce false;
             }) == [ ]
           &&
@@ -2772,6 +2816,19 @@ let
   };
 
   casesG = {
+    chromiumRuntimeCleanup =
+      let
+        rules = [
+          "x /tmp/org.chromium.Chromium.*"
+          "x /tmp/.com.google.Chrome.*"
+          "x /tmp/com.google.Chrome.*"
+        ];
+      in
+      {
+        on = builtins.all (rule: builtins.elem rule defaultMachine.systemd.tmpfiles.rules) rules;
+        off = builtins.any (rule: builtins.elem rule modeAOff.config.systemd.tmpfiles.rules) rules;
+      };
+
     # ---- #1577: Omarchy's local model runner, both ways ----
     agentLocalGroups = {
       on = agentLocalGroups agentLocalAmd;

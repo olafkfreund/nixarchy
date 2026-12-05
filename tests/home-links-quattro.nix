@@ -53,6 +53,11 @@ let
   # #1985: launchers a migration edits, as links into the store.
   heyLauncher = pkgs.writeText "HEY.desktop" "[Desktop Entry]\nName=HEY\nExec=omarchy-webapp-handler-hey %u\n";
   agentLauncher = pkgs.writeText "omarchy-agent.desktop" "[Desktop Entry]\nName=Agent\nIcon=agent\n";
+  titlebarApps = pkgs.runCommand "nixarchy-titlebar-launchers" { } ''
+    mkdir -p "$out"
+    cp ${agentLauncher} "$out/foot.desktop"
+    cp ${agentLauncher} "$out/Activity Monitor.desktop"
+  '';
   dockConfig = ''{"bar":{"position":"bottom"},"dock":{"pinned":["folio"]}}'';
   shellConfigDir = pkgs.writeTextDir "shell.json" "${dockConfig}\n";
 in
@@ -63,6 +68,8 @@ pkgs.runCommand "nixarchy-home-links-quattro"
       pkgs.bash
       pkgs.coreutils
       pkgs.diffutils
+      pkgs.fakeroot
+      pkgs.util-linux
       pkgs.findutils
       pkgs.gawk
       pkgs.gnugrep
@@ -100,7 +107,7 @@ pkgs.runCommand "nixarchy-home-links-quattro"
         printf '%s\n' '[MIME Cache]' 'x-scheme-handler/http=firefox.desktop;chromium-browser.desktop;' > "$XDG_DATA_DIRS/applications/mimeinfo.cache"
         cp --no-preserve=mode "${shipped}/share/applications/omarchy-HEY.desktop" "$XDG_DATA_DIRS/applications/omarchy-HEY.desktop"
 
-        for command in omarchy-notification-send omarchy-launch-editor chromium firefox; do
+        for command in omarchy-notification-send omarchy-launch-editor omarchy-theme-set-icons chromium firefox; do
           printf '%s\n' '#!${pkgs.bash}/bin/bash' 'exit 0' > "$TMPDIR/bin/$command"
         done
         printf '%s\n' '#!${pkgs.bash}/bin/bash' 'echo backed-up' > "$TMPDIR/bin/omarchy-i18n"
@@ -241,6 +248,69 @@ pkgs.runCommand "nixarchy-home-links-quattro"
           run_unchanged "launcher-link-1796064502" env PATH="${shipped}/bin:$PATH" MISE_SHIMS_DIR="$HOME/no-mise-shims" \
             bash -euo pipefail ${migrations}/scripts/1796064502.sh
         fi
+
+        for id in 1796121281 1796123140; do
+          [[ -f $OMARCHY_PATH/migrations/$id.sh ]] || continue
+          script=${migrations}/scripts/$id.sh
+          [[ -f $script ]] || { fail "$id" "packaged migration missing"; continue; }
+          case $id in
+            1796121281) name=foot.desktop; icon=omarchy-terminal-logo ;;
+            1796123140) name="Activity Monitor.desktop"; icon=btop-logo ;;
+          esac
+          echo "Testing packaged migration $id ($name)"
+          reset_home
+          apps="$HOME/.local/share/applications"
+          launcher="$apps/$name"
+          mkdir -p "$apps"
+          printf '%s\n' '[Desktop Entry]' 'Name=Custom' 'Icon=custom' 'Exec=custom' > "$HOME/stock"
+          sed "/^Icon=/a X-Omarchy-Titlebar-Icon=$icon" "$HOME/stock" > "$HOME/expected"
+          cp "$HOME/stock" "$launcher"
+          chmod 640 "$launcher"
+          bash -euo pipefail "$script"
+          cmp "$HOME/expected" "$launcher" || fail "$id" "eligible file content"
+          [[ $(stat -c %a "$launcher") == 640 ]] || fail "$id" "eligible file mode"
+          run_unchanged "repeat-$id" bash -euo pipefail "$script"
+
+          cp "$HOME/stock" "$launcher"
+          echo 'X-Omarchy-Titlebar-Icon=chosen' >> "$launcher"
+          run_unchanged "custom-key-$id" bash -euo pipefail "$script"
+          sed '/^Icon=/d' "$HOME/stock" > "$launcher"
+          run_unchanged "no-icon-$id" bash -euo pipefail "$script"
+          cp "$HOME/stock" "$HOME/link-target"
+          ln -sf "$HOME/link-target" "$launcher"
+          run_unchanged "writable-link-$id" bash -euo pipefail "$script"
+          ln -sf "$HOME/missing" "$launcher"
+          run_unchanged "dangling-link-$id" bash -euo pipefail "$script"
+          rm "$launcher"
+          rmdir "$apps"
+          mkdir "$HOME/dotfiles"
+          cp "$HOME/stock" "$HOME/dotfiles/$name"
+          for target in "${titlebarApps}" "$HOME/dotfiles"; do
+            ln -s "$target" "$apps"
+            run_unchanged "linked-dir-$id" bash -euo pipefail "$script"
+            rm "$apps"
+          done
+
+          mv "$XDG_DATA_HOME" "$HOME/dotfiles-share"
+          ln -s "$HOME/dotfiles-share" "$XDG_DATA_HOME"
+          mkdir "$apps"
+          cp "$HOME/stock" "$launcher"
+          run_unchanged "launcher-share-link-$id" bash -euo pipefail "$script"
+          rm "$XDG_DATA_HOME"
+          mv "$HOME/dotfiles-share" "$XDG_DATA_HOME"
+
+          cp "$HOME/stock" "$launcher"
+          cp "$HOME/stock" "$HOME/race-target"
+          printf '%s\n' '#!${pkgs.bash}/bin/bash' 'set -eu' '${pkgs.coreutils}/bin/chmod "$@"' \
+            'ln -sf "$HOME/race-target" "$LAUNCHER"' 'touch "$HOME/swapped"' > "$TMPDIR/bin/chmod"
+          ${pkgs.coreutils}/bin/chmod +x "$TMPDIR/bin/chmod"
+          LAUNCHER="$launcher" bash -euo pipefail "$script"
+          rm "$TMPDIR/bin/chmod"
+          [[ -f $HOME/swapped ]] || fail "$id" "chmod did not inject swap"
+          [[ -L $launcher && $(readlink "$launcher") == "$HOME/race-target" ]] || fail "$id" "swapped link replaced"
+          cmp "$HOME/stock" "$HOME/race-target" || fail "$id" "race target changed"
+          [[ $(find "$apps" -mindepth 1 ! -name "$name" -print) == "" ]] || fail "$id" "temporary file left behind"
+        done
 
         # A writable dotfiles link also stays untouched. A store-linked directory
         # makes its shell.json a regular file even though it belongs to Home Manager.

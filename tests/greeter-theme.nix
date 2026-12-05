@@ -29,6 +29,7 @@ let
 
       programs.nixarchy = {
         enable = true;
+        displayManagerBackend = "sddm";
         greeterThemeUser = "omarchy";
         flake = "/etc/nixos";
       };

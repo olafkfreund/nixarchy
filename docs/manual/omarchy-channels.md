@@ -43,6 +43,11 @@ nh os switch
 Nothing changes until that rebuild. If the re-lock fails (offline, say), the
 flake is put back as it was.
 
+If nixarchy manages your login screen, switching channels can change its
+default backend. Stable uses SDDM. Edge uses greetd when its upstream pin lacks
+the SDDM theme. To keep your chosen backend across switches, set it explicitly.
+See [display manager defaults](configuration#display-manager-defaults).
+
 ## Edge: the next release, tested first
 
 Edge is not the raw tip of `quattro`. It is a nixarchy branch, `edge`, that a

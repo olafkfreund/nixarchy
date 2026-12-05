@@ -1354,6 +1354,25 @@ So the fallback becomes that path. Nothing else changes -- an
 OMARCHY_PATH that is already set still wins, which is what makes
 `omarchy dev link` work.
 
+## The boot splash wears the nixarchy wordmark
+
+Plymouth draws the screen you type a LUKS passphrase into, so leaving it upstream's means the first
+thing a person sees on their own machine, before they have logged in once, is another project's name.
+The build renders the nixarchy wordmark over the theme's `logo.png`.
+
+It is overwritten in place rather than shipped as a second theme, as the greeter is:
+`boot.plymouth.theme` and `themePackages` have to move together or NixOS asserts on a theme that is not
+in the package list, and one asset swap avoids that. `logos/oma.png` is left alone on purpose:
+`omarchy.script` does not draw it, and replacing files nothing reads is how a build starts carrying
+artwork no one can account for.
+
+The theme's `Name=` and `Description=` are renamed too. They are not drawn at boot (the script renders
+`logo.png` and whatever message plymouth passes it), but `plymouth-set-default-theme --list` and
+`omarchy-plymouth-current` report them, and a machine describing its own splash as another project's
+is wrong in the one place someone would go to check. The directory stays `omarchy`: renaming it means
+moving `boot.plymouth.theme` and `themePackages` together, the trap the bootSplash option's own comment
+documents. (Moved here from the install phase, which has a byte budget, #1985.)
+
 <a id="boot-splash-animation-is-played-at-build-time"></a>
 ## The boot splash animation is played at build time (#1398)
 
@@ -1419,6 +1438,18 @@ Upstream's reasoning is sound and worth keeping: an install or upgrade may start
 The patch uses /run/wrappers/bin first, then the system profile: the same two directories a root login gets here, both root-owned, which is exactly the property upstream is reaching for.
 
 New in 4.0.3, and `checks.session` caught it. That check scans every shipped command for /usr and is the reason this is a patch rather than a surprise on somebody's laptop.
+
+## Check command paths before queueing Edge
+
+Quattro added a secondary command-discovery directory and a packaged directory
+for identifying retired helpers. Both had Arch defaults. Use the NixOS system
+profile for discovery and the packaged command tree for the inode comparison.
+Keep the explicit overrides so checkout testing can control both directories.
+
+Before dispatching a changed Omarchy pin, apply the scan in `tests/session.nix`
+to the packaged `share/omarchy/bin` files. Compare its results with that test's
+named exceptions. This catches a new runtime path before the session VM runs
+and distinguishes an active lookup from an inert path that warrants an exception.
 
 <a id="osaka-jade-is-bundled-again-1698"></a>
 

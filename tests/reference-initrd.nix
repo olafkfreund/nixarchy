@@ -30,6 +30,13 @@ let
   iso = inputs.self.nixosConfigurations.iso-net.config.boot.initrd.availableKernelModules;
   reference = inputs.self.nixosConfigurations.reference.config.boot.initrd.availableKernelModules;
 
+  # Both supported login backends use the NixOS disk-unlock client.
+  referenceWithBackend =
+    backend:
+    (inputs.self.nixosConfigurations.reference.extendModules {
+      modules = [ { programs.nixarchy.displayManagerBackend = lib.mkForce backend; } ];
+    }).config.system.build.initialRamdisk;
+
   # Modules the ISO carries that an installed machine provably does not need.
   # Each is excluded for a stated reason, and the reasons are checkable rather
   # than assertions of taste -- an exclusion list without them is where a real
@@ -66,6 +73,7 @@ let
 in
 pkgs.runCommand "nixarchy-reference-initrd"
   {
+    nativeBuildInputs = [ pkgs.zstd ];
     isoCount = toString (builtins.length iso);
     refCount = toString (builtins.length reference);
     unexplained = builtins.concatStringsSep " " unexplained;
@@ -87,6 +95,15 @@ pkgs.runCommand "nixarchy-reference-initrd"
     # now fails HERE, naming the initrd, instead of in whichever job happened
     # to build a toplevel first.
     initrd = inputs.self.nixosConfigurations.reference.config.system.build.initialRamdisk;
+    plymouthClient = lib.getExe' inputs.self.nixosConfigurations.reference.config.boot.plymouth.package "plymouth";
+    unlockImages = lib.optionals (builtins.pathExists "${inputs.omarchy}/default/splash/plymouth") (
+      lib.unique (
+        map referenceWithBackend [
+          "greetd"
+          "sddm"
+        ]
+      )
+    );
     reasons = lib.concatStringsSep "\n" (lib.mapAttrsToList (m: why: "  ${m}: ${why}") excluded);
   }
   ''
@@ -123,6 +140,18 @@ pkgs.runCommand "nixarchy-reference-initrd"
 
     # Named so a reader sees WHY the check depends on a 60 MB build.
     echo "the reference initrd builds: $initrd"
+
+    for image in $unlockImages; do
+      ${lib.getExe pkgs._3cpio} --list --verbose "$image/initrd" > inventory || exit 1
+      grep -Fq "/bin/plymouth -> $plymouthClient" inventory || {
+        echo "$image: missing NixOS Plymouth client" >&2
+        exit 1
+      }
+      if grep -E '/(omarchy-splash|default/splash)/plymouth([[:space:]]|$)' inventory; then
+        echo "$image: Arch splash unlock hook reached the initrd" >&2
+        exit 1
+      fi
+    done
 
     echo "every ISO module is in the reference, or excluded with a reason:"
     printf '%s\n' "$reasons"

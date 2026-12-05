@@ -555,6 +555,11 @@
     decision = "not-needed";
     reason = "moves Arch's bundled mise tools to packages and removes retired agent defaults and launchers; Nixarchy has its own package and agent routes, so existing user selections stay";
   };
+  "1795602376" = {
+    edge = "only";
+    decision = "declined";
+    reason = "queues an offer to switch from Chromium to Google Chrome at next login; keep the user's default browser and NixOS Chromium policy (#1985)";
+  };
   "1795613633" = {
     edge = "only";
     decision = "declined";
@@ -583,7 +588,7 @@
   "1795709363" = {
     edge = "only";
     decision = "declined";
-    reason = "installs Shure's hidraw udev rule with sudo into /etc/udev/rules.d, which NixOS generates, then puts omarchy.mv7plus on the bar. Nixarchy ships no such rule, so an existing bar is left as it is; an owner of the mic adds default/udev/shure-mv7plus.rules through services.udev.packages (before 73-seat-late) and runs `omarchy bar put omarchy.mv7plus`";
+    reason = "installs Shure's hidraw udev rule with sudo into /etc/udev/rules.d, which NixOS generates, then puts omarchy.mv7plus on the bar. The NixOS module ships the rule through services.udev.packages when the pin has it; the existing bar is left as it is, and an owner of the mic can run `omarchy bar put omarchy.mv7plus`";
   };
   "1795743653" = {
     edge = "only";
@@ -609,11 +614,6 @@
     edge = "only";
     decision = "declined";
     reason = "translates udiskie keyfile rules into persistent automatic-unlock links. It assumes Arch's /usr/bin/python3 and package installation, and the new automounter cannot preserve all udiskie device rules. Leave existing configuration and keyfiles in place (#1985)";
-  };
-  "1795602376" = {
-    edge = "only";
-    decision = "declined";
-    reason = "queues an offer to switch from Chromium to Google Chrome at next login; keep the user's default browser and NixOS Chromium policy (#1985)";
   };
   "1795860829" = {
     edge = "only";
@@ -650,6 +650,11 @@
     run = "upstream";
     reason = "gives Chromium browsers with no profile yet a first profile on the system title bar, queued for the next login while a browser runs (#1985)";
   };
+  "1795986613" = {
+    edge = "only";
+    decision = "declined";
+    reason = "rewrites MacBookPro16,1 GPU and boot configuration and rebuilds the boot image, which NixOS owns (#1985)";
+  };
   "1796064502" = {
     edge = "only";
     decision = "ported";
@@ -668,17 +673,22 @@
     run = "edited";
     reason = "sets unset dock visibility from the upstream workspace layout, preserving explicit visibility and either value of legacy autohide (#1985)";
   };
+  "1796165559" = {
+    edge = "only";
+    decision = "declined";
+    reason = "replaces NVIDIA 580xx DKMS modules and rebuilds the Arch boot image. NixOS owns the driver, kernel modules and boot image (#1985)";
+  };
   "1796121281" = {
     edge = "only";
     decision = "ported";
     run = "edited";
-    reason = "adds the titlebar icon line to Foot's installed launcher, then redraws the icon set; edited to leave a launcher that is a link alone (#2070)";
+    reason = "adds the shipped Foot titlebar icon to eligible user-owned launchers, preserving explicit choices and managed files (#1985)";
   };
   "1796123140" = {
     edge = "only";
     decision = "ported";
     run = "edited";
-    reason = "adds the titlebar icon line to Activity Monitor's installed launcher, then redraws the icon set; edited to leave a launcher that is a link alone (#2070)";
+    reason = "adds the shipped Activity Monitor titlebar icon to eligible user-owned launchers, preserving explicit choices and managed files (#1985)";
   };
   "1796124612" = {
     edge = "only";
@@ -710,14 +720,29 @@
   "1796126326" = {
     edge = "only";
     decision = "ported";
-    run = "upstream";
-    reason = "redraws the icon set so newly added default and optional app icons appear (#2070)";
+    run = "edited";
+    reason = "refreshes the selected icon set only when its output paths are unmanaged (#1985)";
   };
   "1796213685" = {
     edge = "only";
     decision = "ported";
-    run = "upstream";
-    reason = "redraws the icon set so Cursor's launcher shows Grok Build's mark (#2070)";
+    run = "edited";
+    reason = "redraws Cursor's icon as Grok Build's mark when the icon outputs are unmanaged (#1985)";
+  };
+  "1796229600" = {
+    edge = "only";
+    decision = "declined";
+    reason = "runs the Snapdragon video-decode installer, which writes Arch-specific decoder flags to the user's Chromium and Chrome configuration (#1985)";
+  };
+  "1796291500" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "swaps Mesa and Vulkan packages for the Arch linux-aurora kernel on Apple Silicon. NixOS selects graphics drivers in the system configuration (#1985)";
+  };
+  "1796291601" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "replaces legacy Apple Silicon builds of voxtype and the screen-share picker through pacman. NixOS supplies these packages (#1985)";
   };
   "1796371830" = {
     edge = "only";

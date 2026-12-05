@@ -1,5 +1,5 @@
 # Sourced from omarchy's installPhase: $1 fingerprint guidance, $2 upstream
-# agent-local `use` block, $3 our preflight, $4 hostname guidance. Each patch knows every text a pin
+# agent-local `use` block, $3 our preflight, $4 hostname guidance, $5 Bluetooth patch, $6 coreutils true. Each patch knows every text a pin
 # can carry (the tag, older edge pins, the current one) and fails loudly on any
 # other, because a skipped patch reads as a working script.
 # Why: pkgs/AGENTS.md#quattro-script-ports
@@ -10,9 +10,80 @@ for game in heroic lutris minecraft moonlight retroarch steam; do
 done
 delegate omarchy-remove-gaming-battlenet 'echo "Manage Battle.net in your NixOS configuration." >&2
 exit 1'
-if [ -e "${src:?}/bin/omarchy-remove-gaming-epic" ]; then
-  delegate omarchy-remove-gaming-epic 'echo "Manage game software declaratively in your NixOS configuration." >&2
+for action in install remove; do
+  name=omarchy-$action-gaming-epic
+  if [ -e "${src:?}/bin/$name" ]; then
+    delegate "$name" 'echo "Manage game software declaratively in your NixOS configuration." >&2
 exit 1'
+  fi
+done
+
+tree=$out/share/omarchy
+if [ -f "${src:?}/etc/sudoers.d/omarchy-bluetooth" ]; then
+  patch -d "$tree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < "$5"
+fi
+
+for name in omarchy-install-gaming-xbox-controllers omarchy-remove-gaming-xbox-controllers; do
+  if [ -e "$tree/bin/$name" ]; then
+    delegate "$name" 'echo "Manage Xbox controller drivers with hardware.xpadneo.enable and hardware.bluetooth.enable in your NixOS configuration." >&2
+exit 1'
+  fi
+done
+
+for name in omarchy-apply-bluetooth-privacy omarchy-network-wifi-powersave; do
+  if [ -e "$tree/bin/$name" ]; then
+    delegate "$name" 'echo "Manage Bluetooth privacy (hardware.bluetooth.settings.General.Privacy) or Wi-Fi power saving through your NixOS configuration." >&2
+exit 1'
+  fi
+done
+
+for name in omarchy-update-apple-graphics omarchy-update-legacy-mac-check; do
+  if [ -e "$tree/bin/$name" ]; then
+    delegate "$name" 'echo "Manage Apple graphics drivers and package sources through your NixOS configuration." >&2
+exit 1'
+  fi
+done
+
+if [ -e "$tree/bin/omarchy-install-flatpak" ]; then
+  delegate omarchy-install-flatpak 'echo "Enable services.flatpak.enable in your NixOS configuration." >&2
+exit 1'
+fi
+
+menu=$tree/default/omarchy/omarchy-menu.jsonc
+for name in omarchy-setup-security-secure-boot omarchy-setup-security-secure-boot-resume; do
+  [ -e "$tree/bin/$name" ] || continue
+  delegate "$name" 'echo "Configure Secure Boot through the NixOS bootloader in your flake." >&2
+exit 1'
+done
+if [ -e "$src/bin/omarchy-setup-security-secure-boot" ]; then
+  row=$(grep -F '"setup.security.secure-boot":' "$menu")
+  substituteInPlace "$menu" --replace-fail "$row" ""
+fi
+login=$tree/default/uwsm/default
+for name in omarchy-system-reboot-tiny omarchy-system-tiny; do
+  [ -e "$src/bin/$name" ] || continue
+  delegate "$name" 'echo "Tiny is unavailable on NixOS. Use your normal login or select another NixOS generation." >&2
+exit 1'
+  action=$name
+  [ "$name" != omarchy-system-tiny ] || action="$name on"
+  row=$(grep -F '"system.tiny":' "$menu" | grep -F "\"action\":\"$action\"")
+  substituteInPlace "$menu" --replace-fail "$row" "" --replace-fail '"ctrl":"system.tiny",' ''
+  substituteInPlace "$login" --replace-fail "if $name take; then
+  export OMARCHY_TINY=1
+fi" ""
+done
+for file in "$menu" "$login"; do
+  [ -f "$file" ] || continue
+  if grep -E 'system[.-]tiny|system-reboot-tiny|OMARCHY_TINY|omarchy-tiny' "$file" |
+    grep -Ev '^[[:space:]]*(#|//)'; then
+    echo "$file: unrecognized Tiny startup or menu reference" >&2
+    exit 1
+  fi
+done
+
+usage=$tree/bin/omarchy-agent-usage-agy
+if [ -e "$usage" ] && grep -qF 'symlink_to("/usr/bin/true")' "$usage"; then
+  substituteInPlace "$usage" --replace-fail '"/usr/bin/true"' "\"$6\""
 fi
 
 fp=$out/share/omarchy/bin/omarchy-setup-security-fingerprint

@@ -334,6 +334,14 @@ pkgs.testers.runNixOSTest rec {
         machine.succeed("chmod 0755 /tmp/ping.sh")
         machine.wait_until_succeeds("su omarchy -c 'bash /tmp/ping.sh'", timeout=240)
 
+    # A later Home Manager activation can recreate the old launcher before
+    # the dock repair finishes. Observe the login against the seeded state first.
+    print("waiting for the plugin guest's post-boot hook sequence")
+    wait_for_post_boot()
+    pins_after = user("omarchy-dock pinned").splitlines()
+    assert pins_after.count("omarchy-Game Vibes") == 1 and "Game Vibes" not in pins_after, (
+        f"post-boot dock repair failed: before={pins_before!r}, after={pins_after!r}")
+    print(f"plugin dock pins after post-boot: {pins_after!r}")
     wait_for_shell()
     print("the shell answers IPC; plugin commands have something to talk to")
 
@@ -400,13 +408,6 @@ pkgs.testers.runNixOSTest rec {
         "an activation that changed no plugin still wrote to the watched "
         f"plugins directory, which reloads every plugin (#710):\n{events}")
     print("an activation that changes no plugin leaves its link alone")
-
-    print("waiting for the plugin guest's post-boot hook sequence")
-    wait_for_post_boot()
-    pins_after = user("omarchy-dock pinned").splitlines()
-    assert pins_after.count("omarchy-Game Vibes") == 1 and "Game Vibes" not in pins_after, (
-        f"post-boot dock repair failed: before={pins_before!r}, after={pins_after!r}")
-    print(f"plugin dock pins after post-boot: {pins_after!r}")
 
     # A reply from an outgoing shell can still contain the disabled row.
     seen = json.loads(user(rf"""

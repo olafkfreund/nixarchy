@@ -9,6 +9,9 @@ let
   inherit (pkgs) lib;
   pkg = inputs.self.nixosConfigurations.reference.config.programs.nixarchy.package;
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib pkg.version;
+  hasBrowserPrewarm = builtins.pathExists "${inputs.omarchy}/default/systemd/user/omarchy-browser-prewarm.service";
+  hasClaudeExtensionGrant = builtins.pathExists "${inputs.omarchy}/etc/sudoers.d/omarchy-chromium-claude";
+  hasRegionSwitch = builtins.pathExists "${inputs.omarchy}/bin/omarchy-region-set";
   tree = "${pkg}/share/omarchy";
 in
 pkgs.runCommand "nixarchy-omarchy-system"
@@ -19,6 +22,8 @@ pkgs.runCommand "nixarchy-omarchy-system"
       gnugrep
       gnused
       jq
+      python3
+      util-linux
     ];
   }
   ''
@@ -44,6 +49,8 @@ pkgs.runCommand "nixarchy-omarchy-system"
     printf '#!%s\necho "$1"\n' "${pkgs.bash}/bin/bash" > "$stubs/omarchy-i18n"
     chmod +x "$stubs"/*
     export PATH=$stubs:$PATH OMARCHY_PATH=${tree} HOME=$TMPDIR/home
+    export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share
+    export XDG_STATE_HOME=$HOME/.local/state XDG_CACHE_HOME=$HOME/.cache XDG_RUNTIME_DIR=$TMPDIR
     mkdir -p "$HOME"
 
     # --inhibited runs exit_session directly, for every action.
@@ -68,6 +75,109 @@ pkgs.runCommand "nixarchy-omarchy-system"
     run logout
     if before omarchy-hyprland-window-close-all "uwsm stop"; then pass "logout closes windows, then stops the session"
     else fail "logout closes windows, then stops the session" "$(paste -sd'|' "$calls")"; fi
+
+    systemStubs=$stubs
+    systemPath=$PATH
+    stubs=$TMPDIR/browser-stubs
+    mkdir -p "$stubs"
+    export PATH=$stubs:$PATH
+    for n in sudo pkexec script omarchy-refresh-applications omarchy-refresh-pacman \
+      omarchy-pkg-add omarchy-runs-browser gum pkill; do
+      printf '#!%s\necho "%s $*" >> "%s"\nexit %s\n' \
+        "${pkgs.bash}/bin/bash" "$n" "$calls" "$([ "$n" = omarchy-pkg-add ] && echo 0 || echo 1)" > "$stubs/$n"
+      chmod +x "$stubs/$n"
+    done
+
+    ${lib.optionalString hasRegionSwitch ''
+      for edition in global cn; do
+        : > "$calls"
+        output=$(OMARCHY_UPDATE_LOGGED=1 ${tree}/bin/omarchy-region-set "$edition" 2>&1); rc=$?
+        if [ "$rc" -eq 1 ] && [[ $output == *"Arch mirror and provisioning switch"* ]] && [ ! -s "$calls" ]; then
+          pass "the $edition edition switch refuses before side effects"
+        else
+          fail "the $edition edition switch refuses before side effects" "rc=$rc $output $(paste -sd'|' "$calls")"
+        fi
+      done
+    ''}
+
+    ${lib.optionalString hasBrowserPrewarm ''
+      if [ ! -e ${tree}/default/systemd/user/omarchy-browser-prewarm.service ] \
+        && grep -qF omarchy-provision-next-boot ${tree}/default/hypr/autostart.lua \
+        && ! grep -qF omarchy-browser-prewarm ${tree}/default/hypr/autostart.lua ${tree}/bin/omarchy-system \
+        && ! grep -qF omarchy-restart-browser ${tree}/bin/omarchy-update ${tree}/bin/omarchy-install-browser-extensions; then
+        pass "the browser prewarm service has no unit or automatic call"
+      else
+        fail "the browser prewarm service has no unit or automatic call" "unexpected browser launch or restart path"
+      fi
+
+      : > "$calls"
+      output=$(${pkg}/bin/omarchy-launch-browser-prewarm 2>&1); rc=$?
+      if [ "$rc" -eq 0 ] && [[ $output == *"Browser prewarming is disabled"* ]] && [ ! -s "$calls" ]; then
+        pass "direct browser prewarm leaves browser processes and services alone"
+      else
+        fail "direct browser prewarm leaves browser processes and services alone" "rc=$rc $output $(paste -sd'|' "$calls")"
+      fi
+
+      output=$(${tree}/bin/omarchy-restart-browser --force 2>&1); rc=$?
+      if [ "$rc" -eq 0 ] && [[ $output == *"Browser prewarming is disabled"* ]] && [ ! -s "$calls" ]; then
+        pass "direct browser restart leaves browser processes and services alone"
+      else
+        fail "direct browser restart leaves browser processes and services alone" "rc=$rc $output $(paste -sd'|' "$calls")"
+      fi
+
+      for n in omarchy-restart-browser uwsm-app; do
+        printf '#!%s\necho "%s $*" >> "%s"\n' "${pkgs.bash}/bin/bash" "$n" "$calls" > "$stubs/$n"
+        chmod +x "$stubs/$n"
+      done
+      : > "$calls"
+      output=$(${tree}/bin/omarchy-install-service-1password 2>&1); rc=$?
+      if [ "$rc" -eq 0 ] && [[ $output == *programs.chromium.extensions*aeblfdkhhhdcdjpifhhbdiojplfjncoa* ]] \
+        && grep -qx 'omarchy-pkg-add 1password 1password-cli' "$calls" \
+        && ! grep -qE '^(sudo|pkexec|omarchy-runs-browser|omarchy-restart-browser|gum|systemctl) ' "$calls"; then
+        pass "1Password hands off extension setup without a browser restart"
+      else
+        fail "1Password hands off extension setup without a browser restart" "rc=$rc $output $(paste -sd'|' "$calls")"
+      fi
+    ''}
+
+    ${lib.optionalString hasClaudeExtensionGrant ''
+      : > "$calls"
+      output=$(${tree}/bin/omarchy-install-chromium-claude 2>&1); rc=$?
+      if [ "$rc" -eq 0 ] && [[ $output == *programs.chromium.extensions*fcoeoabgfenejglbffodgkkbkcdhcgfn* ]] && [ ! -s "$calls" ]; then
+        pass "Claude's extension installer prints declarative guidance without escalation"
+      else
+        fail "Claude's extension installer prints declarative guidance without escalation" "rc=$rc $output $(paste -sd'|' "$calls")"
+      fi
+
+      # Stub the external login and desktop UI. Use the shipped account store and launcher.
+      printf '%s\n' '#!${pkgs.bash}/bin/bash' \
+        '[[ "$*" == "auth login" && -n $CLAUDE_CONFIG_DIR ]] || exit 1' \
+        'printf "%s\n" "{\"oauthAccount\":{\"accountUuid\":\"secondary\",\"emailAddress\":\"work@example.org\"}}" > "$CLAUDE_CONFIG_DIR/.claude.json"' \
+        'printf "%s\n" "{\"claudeAiOauth\":{\"subscriptionType\":\"fake-work\"}}" > "$CLAUDE_CONFIG_DIR/.credentials.json"' \
+        > "$stubs/claude"
+      for n in omarchy-agent-usage-update omarchy-install-chromium-claude update-desktop-database; do
+        printf '#!%s\necho "%s $*" >> "%s"\n' "${pkgs.bash}/bin/bash" "$n" "$calls" > "$stubs/$n"
+      done
+      chmod +x "$stubs"/*
+      export PATH=$stubs:${tree}/bin:$PATH
+      mkdir -p "$HOME/.claude"
+      printf '%s\n' '{"oauthAccount":{"accountUuid":"primary","emailAddress":"primary@example.org"}}' > "$HOME/.claude.json"
+      printf '%s\n' '{"claudeAiOauth":{"subscriptionType":"fake-primary"}}' > "$HOME/.claude/.credentials.json"
+      : > "$calls"
+      output=$(${tree}/bin/omarchy-agent-account-add claude Work </dev/null 2>&1); rc=$?
+      if [ "$rc" -eq 0 ] \
+        && omarchy-agent-account-state list claude | jq -e '.[0].accounts | any(.label == "Work" and .active and .signedIn)' >/dev/null \
+        && grep -qF fake-work "$HOME/.claude/.credentials.json" \
+        && cmp -s ${tree}/default/applications/omarchy-agent-claude.desktop "$XDG_DATA_HOME/applications/omarchy-agent-claude.desktop" \
+        && ! grep -qE '^(omarchy-install-chromium-claude|omarchy-restart-browser|sudo|pkexec) |^systemctl --user (start|stop|restart|try-restart|reload|enable|disable) ' "$calls"; then
+        pass "Claude sign-in selects the account and installs its launcher without extension setup"
+      else
+        fail "Claude sign-in selects the account and installs its launcher without extension setup" "rc=$rc $output $(paste -sd'|' "$calls")"
+      fi
+    ''}
+
+    stubs=$systemStubs
+    export PATH=$systemPath
 
     ${lib.optionalString isEdge ''
       STUB_FW_NO=1 run firmware; rc=$?

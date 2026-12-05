@@ -133,7 +133,7 @@ def ours(directory):
     return "\n".join(text)
 
 
-def problems(manifest, upstream, mine, edge=True):
+def problems(manifest, upstream, mine, edge=True, revision=""):
     found = []
 
     for key in sorted(set(upstream) - set(manifest)):
@@ -171,7 +171,11 @@ def problems(manifest, upstream, mine, edge=True):
         reason = row.get("reason")
 
         # Off edge, a section whose text differs between the pins is read from tag_upstream (#1752).
-        pinned = row.get("upstream") if edge else row.get("tag_upstream", row.get("upstream"))
+        field = "upstream" if edge else "tag_upstream"
+        # Old text is accepted only for the exact reviewed fallback revision.
+        if edge and f"upstream_{revision}" in row:
+            field = f"upstream_{revision}"
+        pinned = row.get(field, row.get("upstream"))
         current = digest(upstream[key])
         if not edge and "tag_upstream" in row and current == row.get("upstream"):
             found.append(
@@ -179,7 +183,6 @@ def problems(manifest, upstream, mine, edge=True):
                 f"tag_upstream, which no longer says anything."
             )
         elif pinned != current:
-            field = "upstream" if edge else "tag_upstream"
             found.append(
                 f"moved: upstream rewrote {key!r}.\n"
                 f"    Pinned {pinned}, upstream is now {current}. Read the new "
@@ -232,6 +235,7 @@ def main():
     parser.add_argument("--manifest", required=True, help="data/skill-parity.nix")
     parser.add_argument("--report", action="store_true", help="digests, for a bump")
     parser.add_argument("--edge", action="store_true", help="the pin is an edge commit")
+    parser.add_argument("--revision", default="", help="exact upstream commit")
     args = parser.parse_args()
 
     # Nix, read by regex, and not JSON -- the same call check-bin-ledger.py
@@ -267,7 +271,7 @@ def main():
             print(f'"{key}" -- upstream = "{digest(upstream[key])}"')
         return
 
-    found = problems(manifest, upstream, mine, args.edge)
+    found = problems(manifest, upstream, mine, args.edge, args.revision)
     if found:
         print(
             f"data/skill-parity.nix and upstream's SKILL.md disagree, "

@@ -122,6 +122,12 @@ def resolve(word):  # MenuModel.js resolveRoute
     return word
 
 
+boot_migration = re.compile(r"\bomarchy[-\s]+update[-\s]+secure[-\s]+bootloader\b")
+for row_id, row in rows.items():
+    routes = [row_id, row.get("target"), *map(norm, aliases_of(row))]
+    if "update.bootloader" in routes or boot_migration.search(row.get("action", "")):
+        errors.append(f"Arch bootloader migration reachable: {row_id}")
+
 declared = {}
 for row_id, row in rows.items():
     for alias in aliases_of(row):

@@ -87,6 +87,44 @@ oracle_run() {
   # $oracle, not $ORACLE_SOURCE: a case may point it at a retargeted copy.
   OMARCHY_PATH=$ORACLE_SOURCE bash -euo pipefail "$oracle/migrations/$id.sh"
 }
+case_btop() {
+  local variant dir conf gpu id entry pass failed=0
+  for variant in custom empty file-link directory-link; do
+    setup "btop-$variant" "$FIXTURE_C"
+    dir=$XDG_CONFIG_HOME/btop
+    conf=$dir/btop.conf
+    mkdir -p "$HOME/dotfiles" "$OMARCHY_MIGRATION_STATE"
+    if [[ $variant == directory-link ]]; then
+      ln -s "$HOME/dotfiles" "$dir"
+    else
+      mkdir "$dir"
+    fi
+    if [[ $variant == file-link ]]; then ln -s "$HOME/dotfiles/btop.conf" "$conf"; fi
+    gpu=nvidia
+    if [[ $variant == empty ]]; then gpu=""; fi
+    printf 'shown_gpus = "%s"\ncolor_theme = "custom"\n' "$gpu" > "$conf"
+    cp "$conf" "$HOME/before"
+    # Model an upgrade with every other listed migration already applied.
+    while IFS=$'\t' read -r id entry; do
+      [[ $id == 1796159873 ]] || touch "$OMARCHY_MIGRATION_STATE/$id.sh"
+    done < "$NIXARCHY_USER_MIGRATIONS/list"
+    for pass in 1 2; do
+      run_port
+      if ! cmp -s "$HOME/before" "$conf"; then
+        echo "btop-$variant: config changed on pass $pass" >&2
+        failed=1
+        break
+      fi
+      if [[ $variant == file-link ]]; then
+        [[ $(readlink "$conf") == "$HOME/dotfiles/btop.conf" ]] || fail 'btop file link replaced'
+      elif [[ $variant == directory-link ]]; then
+        [[ $(readlink "$dir") == "$HOME/dotfiles" ]] || fail 'btop directory link replaced'
+      fi
+    done
+  done
+  ((failed == 0)) || fail 'btop migration overwrote existing settings'
+  echo 'btop: custom, empty, file link and directory link preserved twice'
+}
 case_fresh45() {
   # Not `script`: that is the global path to the runner, and read clears it at EOF.
   local before id entry
@@ -105,17 +143,31 @@ case_fresh45() {
   mkdir -p "$XDG_CONFIG_HOME/imv"
   printf '%s\n' 'user-owned imv config' > "$XDG_CONFIG_HOME/imv/managed-config"
   ln -s managed-config "$XDG_CONFIG_HOME/imv/config"
+  # The Chrome offer only applies to an installed chromium.desktop handler.
+  printf '%s\n' '[Desktop Entry]' 'Exec=true' > "$XDG_DATA_HOME/applications/chromium.desktop"
+  printf '%s\n' '[Default Applications]' 'x-scheme-handler/http=chromium.desktop' > "$XDG_CONFIG_HOME/managed-mimeapps.list"
+  ln -s managed-mimeapps.list "$XDG_CONFIG_HOME/mimeapps.list"
+  mkdir -p "$XDG_CONFIG_HOME/chromium/Default"
+  printf '%s\n' '{"browser":{"custom_chrome_frame":false}}' > "$XDG_CONFIG_HOME/chromium/Default/Preferences"
+  if [[ -f $ORACLE_SOURCE/migrations/1795602376.sh ]]; then
+    [[ $(omarchy-cmd-default-browser) == chromium.desktop ]] || fail 'fresh45: explicit Chromium selection was not recognized'
+    echo 'fresh45: Chromium-to-Chrome migration present in pinned source'
+  else
+    echo 'fresh45: Chromium-to-Chrome migration absent from pinned source'
+  fi
   for id in 1790042972 1791968925 1791969355; do
     touch "$OMARCHY_MIGRATION_STATE/$id.sh"
   done
   while IFS=$'\t' read -r id entry; do
     [[ -n $id && -n $entry ]] || fail 'fresh45: invalid list entry'
-    touch "$OMARCHY_MIGRATION_STATE/$id.sh"
+    [[ $id == 1795602376 ]] || touch "$OMARCHY_MIGRATION_STATE/$id.sh"
   done < "$NIXARCHY_USER_MIGRATIONS/list"
   before=$work/fresh45.before
   mkdir -p "$before"
   cp -a "$HOME"/. "$before"/
   run_port
+  [[ ! -e $XDG_STATE_HOME/omarchy/next-boot/omarchy-default-browser-offer-chrome ]] || fail 'fresh45: Chrome offer queued for next login'
+  ! grep -q $'^1795602376\t' "$NIXARCHY_USER_MIGRATIONS/list" || fail 'fresh45: Chromium-to-Chrome offer is in the runner'
   same_tree "$before" "$HOME" || fail 'fresh45: runner changed a seeded home'
   [[ -L $XDG_CONFIG_HOME/imv/config ]] || fail 'fresh45: managed symlink replaced'
   [[ $(marker_count) -eq $((3 + $(wc -l < "$NIXARCHY_USER_MIGRATIONS/list"))) ]] || fail 'fresh45: markers missing'
@@ -706,7 +758,7 @@ prepare_1672() {
   done < "$NIXARCHY_USER_MIGRATIONS/list"
 }
 case_1672() {
-  local nvim before port_view oracle_fixture oracle_source ids
+  local nvim before port_view oracle_fixture oracle_source oracle ids
   case=1672.seed
   ids=$(applicable 1791723398)
   if skip_empty $ids; then return 0; fi
@@ -972,6 +1024,85 @@ case_quattro_dock() {
   fi
   cmp "$FIXTURE_C" "$HOME/.config/omarchy/shell.json" || fail "$case: config outside XDG_CONFIG_HOME changed"
 }
+case_quattro_cursor_redraw() (
+  local id=1796213685 current variant
+  [[ -f $oracle/migrations/$id.sh ]] || return 0
+  for variant in managed writable; do
+    case=cursor-redraw-$variant
+    setup "$case" "$fixture_c"
+    current=$XDG_STATE_HOME/omarchy/current
+    mkdir -p "$current" "$XDG_DATA_HOME"/{applications,icons/hicolor/scalable/apps} "$HOME/bin" "$HOME/dotfiles"
+    if [[ $variant == managed ]]; then ln -s "$HOME/dotfiles" "$current/icons"; fi
+    printf '%s\n' "#!$BASH" 'echo redraw >> "$HOME/calls"' 'exit 1' > "$HOME/bin/omarchy-theme-set-icons"
+    chmod +x "$HOME/bin/omarchy-theme-set-icons"
+    PATH="$HOME/bin:$PATH" run_ids "$id"
+    [[ -f $OMARCHY_MIGRATION_STATE/$id.sh ]] || fail "$case: completion marker missing"
+    if [[ $variant == managed ]]; then
+      [[ ! -e $HOME/calls ]] || fail "$case: redraw called with managed icons"
+    else
+      [[ $(cat "$HOME/calls") == redraw ]] || fail "$case: expected one redraw"
+    fi
+  done
+)
+case_quattro_dec2_migrations() (
+  local list=$NIXARCHY_USER_MIGRATIONS/list id bin machine
+  for id in 1796127612 1796190364 1796229600 1796291500 1796291601 1796300946 1796318271 1796321125; do
+    if grep -qP "^$id\t" "$list"; then fail "$id: unexpected runner row"; fi
+    [[ ! -e $NIXARCHY_USER_MIGRATIONS/scripts/$id.sh && ! -L $NIXARCHY_USER_MIGRATIONS/scripts/$id.sh ]] || fail "$id: unexpected script"
+  done
+  if grep -qP '^1796163594\t' "$list"; then fail 'Cliamp migration in user runner'; fi
+  if [[ ! -f $oracle/migrations/1796165559.sh ]]; then return; fi
+
+  case=dec2-drivers
+  setup "$case" "$fixture_c"
+  machine=$HOME/machine
+  bin=$HOME/bin
+  mkdir -p "$bin" "$machine"/{dmi,boot,modules/kernel} "$OMARCHY_MIGRATION_STATE"
+  printf '%s\n' MacBookPro16,1 > "$machine/dmi/product_name"
+  touch "$machine/dmi/product_family"
+  printf '%s\n' linux-omarchy > "$machine/modules/kernel/pkgbase"
+  printf '%s\n' nvidia-580xx-dkms linux-omarchy > "$machine/packages"
+  printf '%s\n' initramfs > "$machine/boot/image"
+  # Exercise the upstream read-only queries against the disposable hardware and package data.
+  sed "s|/sys/class/dmi/id/|$machine/dmi/|g" "$oracle/bin/omarchy-hw-match" > "$bin/omarchy-hw-match"
+  local cmd
+  cp "$oracle/bin/omarchy-pkg-present" "$bin/"
+  for cmd in omarchy-hw-match omarchy-pkg-present; do
+    sed -i "1c#!$BASH" "$bin/$cmd"
+  done
+  printf '%s\n' "#!$BASH" 'echo "pacman $*" >> "$CALL_LOG"' \
+    '[[ $# == 3 && $1 == -Q && $2 == -- ]] && grep -Fxq -- "$3" "$HOME/machine/packages"' > "$bin/pacman"
+  for cmd in sudo omarchy-boot-rebuild omarchy-state omarchy-pkg-add omarchy-pkg-drop dkms modprobe mkinitcpio; do
+    printf '%s\n' "#!$BASH" 'echo "${0##*/} $*" >> "$CALL_LOG"; exit 99' > "$bin/$cmd"
+  done
+  # Intercept entry itself, before any instruction in either privileged migration.
+  printf '%s\n' "#!$BASH" 'case "${*: -1}" in */1795986613.sh|*/1796165559.sh|*/fix-mbp16-1-gpu-order.sh) echo "entry $*" >> "$CALL_LOG"; exit 99;; esac' \
+    'exec "$BASH" "$@"' > "$bin/bash"
+  chmod +x "$bin"/*
+  export PATH="$bin:$PATH" CALL_LOG="$HOME/calibration.log"
+  omarchy-hw-match "MacBookPro16,1"
+  omarchy-pkg-present nvidia-580xx-dkms linux-omarchy
+  [[ $(cat "$machine"/modules/*/pkgbase | sort -u) == linux-omarchy ]]
+  snapshot "$machine" > "$HOME/before"
+  touch "$OMARCHY_MIGRATION_STATE"/{1790042972,1791968925,1791969355}.sh
+  while read -r id _; do
+    case $id in 1795986613|1796165559) continue ;; esac
+    touch "$OMARCHY_MIGRATION_STATE/$id.sh"
+  done < "$list"
+  CALL_LOG="$HOME/runner.log"
+  : > "$CALL_LOG"
+  local rc=0
+  run_port || rc=$?
+  [[ ! -s $CALL_LOG ]] || fail "declined migration entered or invoked a system command: $(cat "$CALL_LOG")"
+  [[ $rc == 0 ]] || fail "runner exited $rc"
+  for id in 1795986613 1796165559 1796291500 1796291601; do
+    [[ ! -e $OMARCHY_MIGRATION_STATE/$id.sh ]] || fail "$id: unexpected marker"
+    if grep -qP "^$id\t" "$list"; then fail "$id: declined migration in runner list"; fi
+  done
+  snapshot "$machine" > "$HOME/after"
+  cmp "$HOME/before" "$HOME/after"
+
+)
 case_runner_stop() {
   local list_dir=$work/runner-list
   case=runner-stop
@@ -1275,6 +1406,7 @@ setup drift "$fixture_a"
 STUB_DRIFT=1 run_bar
 [[ ! -e $OMARCHY_MIGRATION_STATE/1791969355.sh ]] || fail 'drift: split marker despite refused move'
 grep 'widget at center\[0\] is not omarchy.indicators' "$HOME/journal.log" >/dev/null || fail 'drift: refusal not observed'
+case_btop
 case_fresh45
 case_1673
 case_1674
@@ -1297,6 +1429,8 @@ case_2085
 if [[ -f $oracle/migrations/1795602376.sh ]]; then
   ! grep -q $'^1795602376\t' "$NIXARCHY_USER_MIGRATIONS/list" || fail 'quattro: Chromium-to-Chrome offer is in the runner'
 fi
+case_quattro_cursor_redraw
+case_quattro_dec2_migrations
 case_quattro_agent_launchers
 case_quattro_dock floating floating '{"bar":{"position":"bottom"},"dock":{"pinned":["folio"]},"version":2,"custom":true}' '.dock.position = "right" | .dock.visibility = "first-app"'
 case_quattro_dock tiled dwindle '{"bar":{"position":"top"},"dock":{"pinned":["folio"]}}' '.dock.visibility = "hidden"'

@@ -18,7 +18,7 @@
     # stays pinned so the network image and installed systems agree on the
     # plugin manifest and module interface.
     nixarchy-omatheme = {
-      url = "github:olafkfreund/nixarchy-omatheme/84afb3af39486ca372cc816814ef3b1eb0e27e41";
+      url = "github:olafkfreund/nixarchy-omatheme/b584e2856ad3666fadb6ee8d6224e28e88704f5a";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };

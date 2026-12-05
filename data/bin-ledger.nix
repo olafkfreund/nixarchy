@@ -156,7 +156,8 @@
   };
   "omarchy-agent-usage-agy" = {
     class = "patch";
-    upstreamFile = "etc/sudoers.d/omarchy-bluetooth";
+    # The marker quattro-script-ports.sh patches; v4.6.0 has it without quattro's other files (#2147).
+    upstreamContains = "/usr/bin/true";
     reason = "Routes the browser-blocking shim to the packaged coreutils true binary.";
   };
   "omarchy-agent-usage-codex" = {

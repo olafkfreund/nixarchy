@@ -170,6 +170,7 @@ let
       ]
       (builtins.readFile ./2096-launcher-aliases.sh)
   );
+  # Quattro 5f40bae rewrote exit_session around a cover; 745271c, the rc1 tag, did not (#1985).
   hasExitCover = lib.hasInfix "cover_shown" (builtins.readFile "${src}/bin/omarchy-system");
   # Derived from the pinned source, so one line holds under both Omarchy pins
   # (v4.5.0 ships Evince and no qtengine). `src` is a flake input path: no IFD.
@@ -213,6 +214,10 @@ let
   );
   hasSplashGreeter = builtins.pathExists "${src}/default/splash/ui/greeter.qml";
   hasBrowserPrewarm = builtins.pathExists "${src}/default/systemd/user/omarchy-browser-prewarm.service";
+  hasClaudeExtensionGrant = builtins.pathExists "${src}/etc/sudoers.d/omarchy-chromium-claude";
+  hasOnePasswordBrowserRestart = lib.hasInfix "omarchy-restart-browser" (
+    builtins.readFile "${src}/bin/omarchy-install-service-1password"
+  );
   hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
   hasSddm = builtins.pathExists "${src}/default/sddm/omarchy";
   hasSddmRecover = builtins.pathExists "${src}/bin/omarchy-system-sddm-recover";
@@ -624,6 +629,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # The script waits for the selection anyway, so a longer timeout costs nothing.
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-select \
                       --replace-fail 'omarchy-shell shell summon omarchy.menu' 'OMARCHY_SHELL_IPC_TIMEOUT="''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" omarchy-shell shell summon omarchy.menu'
+
+                    # Quattro also discovers helpers through the system profile.
+                    if grep -qF 'OMARCHY_SYSTEM_BIN_DIR=' "$out/share/omarchy/bin/omarchy"; then
+                      substituteInPlace "$out/share/omarchy/bin/omarchy" \
+                        --replace-fail 'OMARCHY_SYSTEM_BIN_DIR-/usr/bin' 'OMARCHY_SYSTEM_BIN_DIR-/run/current-system/sw/bin' \
+                        --replace-fail 'OMARCHY_PACKAGED_BIN_DIR:-/usr/share/omarchy/bin' "OMARCHY_PACKAGED_BIN_DIR:-$out/share/omarchy/bin"
+                    fi
 
                     # bin/ is a symlink farm, NOT wrapProgram'd. `bin/omarchy` discovers its
                     # subcommands by grepping the first 80 lines of each sibling for
@@ -1308,6 +1320,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       # A word, not a patch hunk: quattro keeps adding names to this line (#1985).
                       substituteInPlace "$out/share/omarchy/default/bash/init" --replace-fail ' _omarchy_transform_mise_init ' ' '
                       if grep -q '^unset -f.*_omarchy_transform_mise_init' "$out/share/omarchy/default/bash/init"; then echo "bash/init: unset -f still names the mise transform (#1985)" >&2; exit 1; fi
+                      # Menu and uwsm launches do not source the shell rc; the column-0 branch is the final launch.
                       substituteInPlace "$out/share/omarchy/bin/omarchy-agent" \
                         --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
                         --replace-fail $'\nif [[ $inline == "true" ]]; then' $'\ncommand=(env "PATH=@omarchyDispatch@:$PATH" "''${command[@]}")\nif [[ $inline == "true" ]]; then'
@@ -1714,7 +1727,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         "$(cat ${./1304-guidance-remove-fido2.sh})"
 
                     # fingerprint setup, first-run wifi and the local model runner (#1577, #1623, #1896)
-                    source ${./quattro-script-ports.sh} ${./1304-guidance-setup-fingerprint.sh} ${./agent-local-use.upstream.sh} ${./agent-local-preflight.sh} ${./1896-guidance-hostname.sh}
+                    source ${./quattro-script-ports.sh} ${./1304-guidance-setup-fingerprint.sh} ${./agent-local-use.upstream.sh} ${./agent-local-preflight.sh} ${./1896-guidance-hostname.sh} ${./1985-bluetooth-service-guidance.patch} ${coreutils}/bin/true
 
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-timezone \
                       --replace-fail 'sudo timedatectl set-timezone "$timezone"' \
@@ -1790,7 +1803,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
                     # Nothing seeds /var/lib/sddm/state.conf, so lastUser is "" without this.
                     # Why: pkgs/AGENTS.md#sddm-lastuser-is-seeded-in-main-qml
-                    substituteInPlace $out/share/sddm/themes/omarchy/Main.qml       --replace-fail         'property string currentUser: userModel.lastUser'         'property string currentUser: userModel.lastUser || userModel.data(userModel.index(0, 0), Qt.UserRole + 1) || ""'
+                    substituteInPlace $out/share/sddm/themes/omarchy/Main.qml \
+                      --replace-fail 'property string currentUser: userModel.lastUser' \
+                      'property string currentUser: userModel.lastUser || userModel.data(userModel.index(0, 0), Qt.UserRole + 1) || ""'
 
                     # Omarchy's shell for zsh. Upstream has a bash rc chain and nothing else,
                     # so a zsh user got none of the aliases or functions the manual documents.
@@ -1830,32 +1845,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     python3 ${./nixarchy-logo.py} ${src}/logo.svg nixarchy-logo.svg
                     magick -background none nixarchy-logo.svg -resize 800x       -fill '#a8cd76' -colorize 100       $out/share/sddm/themes/omarchy/logo.png
 
-                    # The same wordmark on the boot splash. Plymouth is what draws the
-                    # screen you type a LUKS passphrase into, so leaving it upstream's
-                    # means the first thing a person sees on their own machine, before
-                    # they have logged in once, is another project's name.
-                    #
-                    # Overwritten in place rather than shipped as a second theme, which
-                    # is what the greeter above already does: boot.plymouth.theme and
-                    # themePackages have to move together or NixOS asserts on a theme
-                    # that is not in the package list, and one asset swap avoids the
-                    # whole dance.
-                    #
-                    # logos/oma.png is left alone deliberately -- omarchy.script does not
-                    # draw it, and replacing files nothing reads is how a build starts
-                    # carrying artwork no one can account for.
+                    # The wordmark on the boot splash, and the theme's own name.
+                    # Why: pkgs/AGENTS.md#the-boot-splash-wears-the-nixarchy-wordmark
                     magick -background none nixarchy-logo.svg -resize 800x       -fill '#a8cd76' -colorize 100       $out/share/plymouth/themes/omarchy/logo.png
 
-                    # And the name the theme calls itself. Not drawn at boot -- the script
-                    # renders logo.png and whatever message plymouth passes it -- but it is
-                    # what `plymouth-set-default-theme --list` and omarchy-plymouth-current
-                    # report, and a machine describing its own splash as another project's
-                    # is wrong in the one place someone would go to check.
-                    #
-                    # The DIRECTORY stays `omarchy`. Renaming it means moving
-                    # boot.plymouth.theme and themePackages together or NixOS asserts on a
-                    # theme missing from the package list, which is the trap the bootSplash
-                    # option's own comment already documents.
                     substituteInPlace $out/share/plymouth/themes/omarchy/omarchy.plymouth                   --replace-fail 'Name=Omarchy' 'Name=nixarchy'                   --replace-fail 'Description=Omarchy splash screen.' 'Description=nixarchy splash screen.'
 
                     # Why: pkgs/AGENTS.md#the-rest-of-the-lock-screen-theme-track-bar-passphrase-field-and-dots
@@ -2411,6 +2404,22 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         'echo "The Arch mirror and provisioning switch is unavailable on NixOS." >&2' 'exit 1' \
         > "$out/share/omarchy/bin/omarchy-region-set"
     ''}
+    ${lib.optionalString hasClaudeExtensionGrant ''
+      bin=$out/share/omarchy/bin
+      substituteInPlace "$bin/omarchy-agent-account-add" \
+        --replace-fail "$(printf '%s\n' \
+          '  # A Claude subscription brings the Claude browser extension with it. The' \
+          '  # installer is passwordless through etc/sudoers.d/omarchy-chromium-claude' \
+          '  # and does nothing once the extension is seeded.' \
+          '  if [[ $provider == "claude" ]]; then' \
+          '    interruptible omarchy-install-chromium-claude </dev/null >/dev/null 2>&1 || true' \
+          '  fi')" ""
+      printf '%s\n' '#!/bin/bash' '# omarchy:summary=Show the declarative Chromium extension configuration for Claude' \
+        'echo "Add the Claude extension to your NixOS configuration, then rebuild:" >&2' \
+        'echo "  programs.chromium.enable = true;" >&2' \
+        'echo "  programs.chromium.extensions = [ \"fcoeoabgfenejglbffodgkkbkcdhcgfn\" ];" >&2' \
+        > "$bin/omarchy-install-chromium-claude"
+    ''}
     ${lib.optionalString hasBrowserPrewarm ''
       tree=$out/share/omarchy
       rm "$tree/default/systemd/user/omarchy-browser-prewarm.service"
@@ -2444,6 +2453,17 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           'echo "Browser prewarming is disabled on NixOS." >&2' \
           > "$tree/bin/omarchy-cmd-browser-prewarm-stop"
       fi
+    ''}
+
+    ${lib.optionalString hasOnePasswordBrowserRestart ''
+      substituteInPlace "$out/share/omarchy/bin/omarchy-install-service-1password" \
+        --replace-fail "$(printf '%s\n' \
+          '# The browser only picks up the extension when it starts.' \
+          'if ! omarchy-runs-browser; then' \
+          '  omarchy-restart-browser --quiet && exit 0' \
+          'elif gum confirm "Restart your browser now to load the 1Password extension?"; then' \
+          '  omarchy-restart-browser --force && exit 0' \
+          'fi' "" 'echo "Restart your browser to load the extension."')" ""
     ''}
 
     # Package the quattro greetd greeter assets and entry point (#1991).

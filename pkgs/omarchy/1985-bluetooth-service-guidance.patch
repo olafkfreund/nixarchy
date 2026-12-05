@@ -1,0 +1,60 @@
+--- a/bin/omarchy-bluetooth
++++ b/bin/omarchy-bluetooth
+@@ -44,7 +44,6 @@
+ ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+ MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$")
+ UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+-SYSTEMCTL = "/usr/bin/systemctl"
+ 
+ 
+ class UsageError(Exception):
+@@ -66,12 +65,11 @@
+     *,
+     timeout: float | None = 15,
+     check: bool = False,
+-    allow_stdin: bool = False,
+ ) -> subprocess.CompletedProcess[str]:
+     try:
+         proc = subprocess.run(
+             args,
+-            stdin=None if allow_stdin else subprocess.DEVNULL,
++            stdin=subprocess.DEVNULL,
+             stdout=subprocess.PIPE,
+             stderr=subprocess.PIPE,
+             text=True,
+@@ -96,24 +94,8 @@
+     return proc.stdout.strip() in ("inactive", "deactivating", "failed")
+ 
+ 
+-def systemctl_bluetooth(action: str) -> None:
+-    if action == "stop":
+-        try:
+-            run_cmd(["systemctl", "--user", "stop", "bt-agent.service"], timeout=5)
+-        except (FileNotFoundError, RuntimeError):
+-            pass
+-
+-    if os.geteuid() == 0:
+-        cmd = ["systemctl", action, "bluetooth.service"]
+-    else:
+-        cmd = ["sudo", SYSTEMCTL, action, "bluetooth.service"]
+-    run_cmd(cmd, timeout=15, check=True, allow_stdin=True)
+-
+-    if action == "start":
+-        try:
+-            run_cmd(["systemctl", "--user", "start", "bt-agent.service"], timeout=5)
+-        except (FileNotFoundError, RuntimeError):
+-            pass
++def systemctl_bluetooth(_action: str) -> None:
++    raise RuntimeError("Manage the Bluetooth service with hardware.bluetooth.enable in your NixOS configuration.")
+ 
+ 
+ def bt_cmd(args: list[str], *, timeout: float = 10, check: bool = False) -> subprocess.CompletedProcess[str]:
+@@ -442,7 +424,7 @@
+         print(json.dumps(st))
+         return
+     if st.get("service") == "stopped":
+-        print("Bluetooth:   stopped (run `omarchy bluetooth start` to start it)")
++        print("Bluetooth:   stopped (configure hardware.bluetooth.enable in NixOS)")
+         return
+     if not st["available"]:
+         print("Bluetooth:   unavailable (no Bluetooth adapter found)")

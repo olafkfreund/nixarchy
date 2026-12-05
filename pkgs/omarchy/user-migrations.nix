@@ -210,11 +210,6 @@ runCommand "nixarchy-user-migrations"
                 --replace-fail 'omarchy-pkg-add omaview' "" \
                 --replace-fail 'omarchy-pkg-drop imv mpv-mpris' ""
               ;;
-            1796121281|1796123140)
-              # A launcher that is a link is left alone: rewriting through one into the store fails, and a failed migration stops every later one (#2070).
-              substituteInPlace "$script" --replace-fail \
-                'if [[ -f $installed ]] &&' 'if [[ -f $installed && ! -L $installed ]] &&'
-              ;;
             1796128215)
               # A settings file Home Manager links through the store cannot take agy's temp file; failing here stops every later migration.
               substituteInPlace "$script" --replace-fail \
@@ -232,6 +227,51 @@ runCommand "nixarchy-user-migrations"
                 substituteInPlace "$script" --replace-fail \
                   '[[ -f $installed ]] || continue' '[[ -f $installed && ! -L $installed ]] || continue'
               fi
+              ;;
+            1796121281|1796123140)
+              substituteInPlace "$script" --replace-fail \
+                ${lib.escapeShellArg (
+                  lib.removeSuffix "\n" ''
+                    if [[ -f $installed ]] && key=$(grep -m1 '^X-Omarchy-Titlebar-Icon=' "$shipped") && ! grep -q '^X-Omarchy-Titlebar-Icon=' "$installed"; then
+                      KEY=$key awk '!done && /^Icon=/ { print; print ENVIRON["KEY"]; done = 1; next } { print }' "$installed" >"$installed.omarchy-migrate" &&
+                        cat "$installed.omarchy-migrate" >"$installed"
+                      rm -f "$installed.omarchy-migrate"
+                    fi
+                  ''
+                )} \
+                ${lib.escapeShellArg ''
+                  . ${tree}/lib/nixarchy-store-owned.sh
+                  edit_launcher() (
+                    dir=$(dirname -- "$installed")
+                    cd -P -- "$dir" || exit 0
+                    file=./''${installed##*/}
+                    eligible() {
+                      [[ $(realpath -e -- "$dir") == "$dir" && . -ef $dir && -w . && -f $file && -O $file && ! -L $file ]] && ! store_owned "$file"
+                    }
+                    identity() { stat -c '%d:%i:%s:%y:%z' -- "$file"; }
+                    eligible && original=$(identity) || exit 0
+                    key=$(grep -m1 '^X-Omarchy-Titlebar-Icon=' "$shipped") || exit 0
+                    grep -q '^Icon=' "$file" || exit 0
+                    if grep -q '^X-Omarchy-Titlebar-Icon=' "$file"; then
+                      exit 0
+                    else
+                      [[ $? == 1 ]] || exit 0
+                    fi
+                    tmp=$(mktemp -- "$file.XXXXXXXX") || exit 0
+                    trap 'rm -f -- "$tmp"' EXIT
+                    KEY=$key awk '!done && /^Icon=/ { print; $0 = ENVIRON["KEY"]; done = 1 } { printf "%s%s", $0, RT }' "$file" > "$tmp" &&
+                      chmod --reference="$file" -- "$tmp" &&
+                      eligible && [[ $(identity) == "$original" ]] &&
+                      mv -fT -- "$tmp" "$file" || :
+                  )
+                  edit_launcher
+                ''} \
+                --replace-fail 'omarchy-theme-set-icons || true' ${lib.escapeShellArg ''
+                  (
+                    ${iconGuard}
+                    omarchy-theme-set-icons
+                  ) || true
+                ''}
               ;;
             1796064502)
               substituteInPlace "$script" \
@@ -277,6 +317,16 @@ runCommand "nixarchy-user-migrations"
               printf '%s\n' ${lib.escapeShellArg iconGuard} > "$script"
               cat ${./user-migrations/1796124612.sh} >> "$script"
               substituteInPlace "$script" --replace-fail '@modelLib@' '${tree}/lib'
+              ;;
+            1796126326)
+              substituteInPlace "$script" --replace-fail 'omarchy-theme-set-icons' ${
+                lib.escapeShellArg (iconGuard + "omarchy-theme-set-icons || exit 0")
+              }
+              ;;
+            1796213685)
+              substituteInPlace "$script" --replace-fail 'omarchy-theme-set-icons || true' ${
+                lib.escapeShellArg (iconGuard + "omarchy-theme-set-icons || true")
+              }
               ;;
             *) echo "no edit defined for $id" >&2; exit 1 ;;
           esac

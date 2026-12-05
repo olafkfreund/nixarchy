@@ -9,6 +9,9 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
+  defaultDisplayManager =
+    import ../pkgs/omarchy/default-display-manager.nix lib cfg.package.version
+      inputs.omarchy;
   sddmOn = cfg.displayManager && cfg.displayManagerBackend == "sddm";
   # Why: modules/AGENTS.md#default-fontconfig-conf-avail-50-omarchy-conf-whic
   # conf.d/50-omarchy.conf sorts before 50-user.conf, so `omarchy font cjk` wins per user (#2144).
@@ -552,7 +555,8 @@ in
         "sddm"
         "greetd"
       ];
-      default = "sddm";
+      default = defaultDisplayManager;
+      defaultText = lib.literalMD "`greetd` on Edge when the upstream SDDM theme is absent, otherwise `sddm`.";
       description = "Display manager to configure when programs.nixarchy.displayManager is enabled.";
     };
 
@@ -570,6 +574,10 @@ in
         to infer it -- a NixOS machine has many users and the module cannot
         guess which one logs into Omarchy -- so leaving this unset simply skips
         that step rather than picking someone.
+
+        It is required when `displayManagerBackend` is `"greetd"`, which is the
+        default on an Omarchy pin that no longer ships SDDM: greetd signs this
+        account in. Set `displayManagerBackend = "sddm"` to keep SDDM instead.
 
         `browserThemeUser` is deliberately *not* inherited from this. Naming
         the desktop user should not also hand them the browsers' policy
@@ -1753,6 +1761,18 @@ in
     # mkForce their way out one option at a time. Their setting wins now, and
     # they lose only the feature that depended on it.
     services = {
+      udev.packages =
+        lib.optional
+          (builtins.pathExists "${cfg.package.src or inputs.omarchy}/default/udev/shure-mv7plus.rules")
+          (
+            pkgs.runCommand "shure-mv7plus-udev" { } ''
+              mkdir -p "$out/lib/udev/rules.d"
+              if [ -f ${cfg.package}/share/omarchy/default/udev/shure-mv7plus.rules ]; then
+                cp ${cfg.package}/share/omarchy/default/udev/shure-mv7plus.rules "$out/lib/udev/rules.d/62-shure-mv7plus.rules"
+              fi
+            ''
+          );
+
       # The shebang half of #566: a script starting `#!/bin/bash` or
       # `#!/usr/bin/env python` fails with "no such file or directory" on a
       # bare NixOS, because /bin holds only sh and /usr/bin only env. envfs
@@ -2199,7 +2219,14 @@ in
       # never applied. Creating them is all that is needed; the script is
       # upstream's and works unchanged once it has somewhere to write.
       tmpfiles.rules =
-        (lib.optionals (cfg.browserThemeUser != null) (
+        # Preserve the cookies used by running Chromium and Chrome processes
+        # when systemd-tmpfiles ages other entries out of /tmp.
+        [
+          "x /tmp/org.chromium.Chromium.*"
+          "x /tmp/.com.google.Chrome.*"
+          "x /tmp/com.google.Chrome.*"
+        ]
+        ++ (lib.optionals (cfg.browserThemeUser != null) (
           map (dir: "d ${dir} 0755 ${cfg.browserThemeUser} users - -") [
             "/etc/chromium/policies"
             "/etc/chromium/policies/managed"

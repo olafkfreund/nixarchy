@@ -486,8 +486,14 @@ theme exists in the package list, and on a stylix machine stylix still owns
 that list, so the build fails on a theme it cannot find. `"off"` leaves
 `boot.plymouth` alone entirely.
 
-Nixarchy uses SDDM and its branded login theme by default. Omarchy's
-graphical greetd login is available as an opt-in for an existing local user.
+### Display manager defaults
+
+When nixarchy manages the login screen, stable defaults to SDDM. Edge defaults
+to Omarchy’s graphical greetd login when the upstream source lacks the SDDM
+theme. Edge pins that still ship that theme default to SDDM.
+
+To select greetd explicitly, set `programs.nixarchy.user` to your existing
+normal local desktop account. The installer sets the user for you.
 
 ```nix
 programs.nixarchy.displayManagerBackend = "greetd";
@@ -495,15 +501,18 @@ programs.nixarchy.user = "alice"; # Your existing local desktop user.
 ```
 
 The greetd screen accepts one password prompt for the account named by
-`programs.nixarchy.user`. Keep SDDM if multiple users need graphical login.
-If you set
-`programs.nixarchy.greeterThemeUser`, it also follows that user's theme
-colors. SDDM supports both colors and wallpaper. Plymouth still handles boot
-and encrypted disk unlock. When installer autologin is enabled, greetd tries
+`programs.nixarchy.user`. Select `"sddm"` if multiple users need graphical
+login. When nixarchy manages SDDM, it uses the packaged Omarchy theme, including
+the bundled fallback on pins without the upstream SDDM theme. Set
+`programs.nixarchy.greeterThemeUser` to use that user’s theme colors on the
+managed login screen and their wallpaper on SDDM.
+
+Plymouth still handles boot and encrypted disk unlock. When installer autologin
+is enabled, greetd tries
 the automatic session once after boot and shows the password screen on
 subsequent launches during that boot.
 
-If graphical login fails, boot the previous SDDM generation from the
+If graphical login fails, boot a previous working generation from the
 systemd-boot menu if it is still available. You can also log in on a console with
 **Ctrl+Alt+F2**, restore `displayManagerBackend = "sddm"` in your configuration,
 and rebuild for the next boot.

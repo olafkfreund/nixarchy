@@ -137,6 +137,10 @@
     edge = "only";
     skip = "HP OmniBook Ultra 14 (Snapdragon) speakers; aarch64 hardware, not targeted.";
   };
+  "hp-omnibook-ultra-14-support" = {
+    edge = "only";
+    skip = "Arch laptop support bundle. NixOS hardware support belongs in the host hardware module.";
+  };
   "hype" = {
     nix = "nixarchy-apps.hype";
   };
@@ -199,6 +203,10 @@
     edge = "only";
     skip = "v4l2loopback built for Omarchy's own kernel, for the Cam Link 4K relay and IPU7 camera; NixOS does not run linux-omarchy, and the relay is not ported yet (#1610).";
   };
+  "linux-omarchy-xpadneo" = {
+    edge = "only";
+    skip = "Prebuilt driver for the Arch linux-omarchy kernel. NixOS selects a driver built for its kernel.";
+  };
   "localsend" = {
     nix = "localsend";
   };
@@ -249,6 +257,10 @@
   "omacut" = {
     nix = "nixarchy-apps.omacut";
   };
+  "omarchy-boot-secure" = {
+    edge = "only";
+    skip = "Arch secure boot and key management. NixOS owns the bootloader and its keys.";
+  };
   "omarchy-hyprland-titlebars" = {
     nix = "nixarchy-apps.omarchy-hyprland-titlebars";
   };
@@ -262,6 +274,18 @@
   "omarchy-screensaver" = {
     edge = "only";
     nix = "nixarchy-apps.omarchy-screensaver";
+  };
+  "omarchy-tiny-background" = {
+    edge = "only";
+    skip = "Tiny session startup is disabled in the NixOS port.";
+  };
+  "omarchy-tiny-launcher" = {
+    edge = "only";
+    skip = "Only the disabled Tiny session starts the launcher.";
+  };
+  "omarchy-tiny-status" = {
+    edge = "only";
+    skip = "Tiny session startup is disabled in the NixOS port.";
   };
   "omasnap" = {
     nix = "nixarchy-apps.omasnap";
@@ -380,6 +404,10 @@
   "xdg-user-dirs" = {
     edge = "only";
     nix = "xdg-user-dirs";
+  };
+  "xpadneo" = {
+    edge = "only";
+    skip = "The Arch kernel driver package is not installed imperatively. The NixOS module configures the driver for the running kernel.";
   };
   "yaru-icon-theme" = {
     edge = "absent";
@@ -607,6 +635,10 @@
   "microsoft-surface-pro-11-support" = {
     edge = "only";
     skip = "Surface Pro 11 (Snapdragon) board support; aarch64 hardware, not targeted.";
+  };
+  "microsoft-surface-pro-12th-edition-support" = {
+    edge = "only";
+    skip = "Surface Pro 12th Edition (Snapdragon X2) board support for Arch. A Surface host selects its hardware support in the NixOS configuration (#1985).";
   };
   "apple-bcm-firmware-fetcher" = {
     skip = "Apple Silicon hardware; this port targets x86_64.";

@@ -1,6 +1,7 @@
 {
   inputs,
-  displayManagerBackend ? "sddm",
+  displayManagerBackend ?
+    inputs.self.nixosConfigurations.reference.config.programs.nixarchy.displayManagerBackend,
   autoLoginEnable ? null,
 }:
 # The one place tests/install.nix, tests/free-space.nix,
@@ -13,10 +14,15 @@
 # machine, silently.
 let
   inherit (inputs.nixpkgs) lib;
-  greetdInstrumentation = lib.optionalString (displayManagerBackend == "greetd") ''
-    programs.nixarchy.displayManagerBackend = "greetd";
-    programs.nixarchy.user = "omarchy";
-  '';
+  backendInstrumentation =
+    lib.optionalString
+      (
+        displayManagerBackend
+        != inputs.self.nixosConfigurations.reference.config.programs.nixarchy.displayManagerBackend
+      )
+      ''
+        programs.nixarchy.displayManagerBackend = ${builtins.toJSON displayManagerBackend};
+      '';
   autoLoginInstrumentation = lib.optionalString (autoLoginEnable != null) ''
     services.displayManager.autoLogin.enable = lib.mkForce ${lib.boolToString autoLoginEnable};
   '';
@@ -32,7 +38,7 @@ in
     reference = inputs.self.nixosConfigurations.reference-unencrypted.config;
     encrypt = false;
     recoverySecret = false;
-    extraInstrumentationText = greetdInstrumentation;
+    extraInstrumentationText = backendInstrumentation;
   };
 
   "free-space" = {
@@ -63,7 +69,7 @@ in
       boot.kernelParams = [ "console=ttyS0,115200" ];
       boot.plymouth.enable = lib.mkForce false;
     ''
-    + greetdInstrumentation
+    + backendInstrumentation
     + autoLoginInstrumentation;
   };
 }

@@ -1,7 +1,8 @@
 {
   inputs,
   pkgs,
-  displayManagerBackend ? "sddm",
+  displayManagerBackend ?
+    inputs.self.nixosConfigurations.reference.config.programs.nixarchy.displayManagerBackend,
   autoLoginEnable ? null,
 }:
 # Does an ENCRYPTED install produce a machine that can unlock its root?
@@ -434,10 +435,9 @@ pkgs.testers.runNixOSTest {
     # ---- make the result observable ------------------------------------
     # As in tests/install.nix, plus this file's serial console and plymouth
     # switch-off riding in the same module.
-    # Assert the installer default stays SDDM and the generated autologin policy
-    # is enabled before applying test-instrumentation.nix.
+    # The generated host inherits the pin's backend and enables autologin.
     installer.succeed("test -r /mnt/etc/nixos/hosts/installed/configuration.nix")
-    installer.fail("grep 'displayManagerBackend = \"greetd\"' /mnt/etc/nixos/hosts/installed/configuration.nix >/dev/null")
+    installer.fail("grep -q displayManagerBackend /mnt/etc/nixos/hosts/installed/configuration.nix")
     installer.succeed(
         "grep -A2 'autoLogin' /mnt/etc/nixos/hosts/installed/configuration.nix"
         " | grep 'enable = true' >/dev/null")

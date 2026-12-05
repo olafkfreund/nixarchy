@@ -2,7 +2,7 @@
 # commands operate on Arch's Limine, UKI and mkinitcpio state, so they refuse.
 # Each edit is guarded: edge's fallback pin (3642699) lacks these files or their /usr paths.
 bin=$out/share/omarchy/bin
-for name in omarchy-boot-backend omarchy-boot-rebuild omarchy-boot-switch omarchy-boot-sync omarchy-boot-sync-initcpio; do
+for name in omarchy-boot-backend omarchy-boot-rebuild omarchy-boot-switch omarchy-boot-sync omarchy-boot-sync-initcpio omarchy-update-secure-bootloader omarchy-boot-partitions; do
   [ -e "$bin/$name" ] || continue
   # Keep upstream's `# omarchy:` header: `omarchy commands --check` reads it.
   header=$(grep '^# omarchy:' "$bin/$name" || true)

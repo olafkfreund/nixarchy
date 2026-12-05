@@ -361,10 +361,11 @@ reads as `path '...' does not exist` about a file you can `ls` — that is a
 file you have not `git add`ed, and a flake cannot see it. There is a table of
 what it recognises in [troubleshooting](troubleshooting).
 
-Then log out and choose the **Omarchy** session at the login screen.
-On SDDM the login screen is Omarchy's own branded greeter; on greetd, GDM or
-LightDM you keep your greeter and it offers the Omarchy entry like any other
-session.
+Then log out. If you kept your existing greeter, choose the **Omarchy**
+session from its session menu. With nixarchy-managed SDDM, choose it from
+the packaged Omarchy login screen. Nixarchy-managed greetd opens the
+Omarchy session for the configured account after login.
+See [display manager defaults](configuration#display-manager-defaults).
 
 If you already have a `~/.config/hypr/hyprland.lua`, it is not touched. The
 Omarchy session runs Hyprland against Omarchy's config in the store, so both

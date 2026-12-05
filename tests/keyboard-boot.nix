@@ -1,7 +1,8 @@
 {
   inputs,
   pkgs,
-  displayManagerBackend ? "sddm",
+  displayManagerBackend ?
+    inputs.self.nixosConfigurations.reference.config.programs.nixarchy.displayManagerBackend,
 }:
 pkgs.testers.runNixOSTest {
   name = "nixarchy-keyboard-boot";

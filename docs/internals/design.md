@@ -441,7 +441,7 @@ the last run in CI on each push; the last is two machines that boot it.
 
 | | proven by |
 | --- | --- |
-| The session, bar, themes and wallpaper | `checks.session` logs in through SDDM's greeter and asserts the desktop *renders* -- it compares the screen against the wallpaper, because every other check passed once while it was black |
+| The session, bar, themes and wallpaper | `checks.session` logs in through the configured greeter and checks that the desktop renders by comparing the screen against the wallpaper. The Edge recovery was tested with greetd on Edge and SDDM on the stable pin |
 | Installing on a blank machine | a real install from the ISO onto an empty disk: partitioned, closure copied, bootloader written, and the result booted into the desktop on its own. `checks.install` does the same in CI and boots the result, asserting that a rebuild immediately afterwards builds nothing |
 | Installing from the published image | `checks.install-iso-net` boots the network image in a VM, installs through a substituter, and boots the result |
 | Adding it to a machine you already run | `checks.integration` **builds** the module onto a config that overrides a package Omarchy also uses, pins its own Hyprland and already greets with greetd |

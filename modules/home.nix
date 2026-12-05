@@ -2711,6 +2711,7 @@ in
           export NIXARCHY_NEOVIM=${lib.escapeShellArg cfg.neovim}
           export PATH=${
             lib.makeBinPath [
+              pkgs.gawk
               cfg.package
               pkgs.jq
               pkgs.coreutils

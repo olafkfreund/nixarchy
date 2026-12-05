@@ -223,6 +223,8 @@ found_dm=""
 # "No display manager" on a machine that was greeting through SDDM right then.
 dm_on() { systemctl is-enabled "$1" >/dev/null 2>&1 || systemctl is-active "$1" >/dev/null 2>&1; }
 
+# Set at build time; a variable, so shellcheck does not read a constant comparison.
+default_backend="@displaymanagerbackend@"
 if dm_on greetd.service; then
   found_dm=greetd
 elif dm_on display-manager.service; then
@@ -241,16 +243,24 @@ elif dm_on display-manager.service; then
   done
   [ -n "$found_dm" ] || found_dm="a display manager"
 fi
-if [ -n "$found_dm" ] && [ "$found_dm" != sddm ]; then
+if [ "$found_dm" = greetd ] && [ -e /etc/pam.d/nixarchy-greetd ]; then
+  finding "greetd is greeting" "$ok" "managed by nixarchy"
+elif [ "$found_dm" = sddm ]; then
+  finding "SDDM is greeting" "$ok" "nixarchy can manage it"
+  if [ "$default_backend" = greetd ]; then
+    snippet+=('  programs.nixarchy.displayManagerBackend = "sddm";')
+  fi
+elif [ -n "$found_dm" ]; then
   finding "$found_dm is greeting" "$warn" ""
   say "     Two display managers is not a working configuration."
   snippet+=(
-    "  # $found_dm already greets; nixarchy's SDDM would be a second one."
+    "  # $found_dm already greets. Keep it as your display manager."
     "  # Your greeter picks up the \"Omarchy\" session from wayland-sessions."
     "  programs.nixarchy.displayManager = false;"
   )
-elif [ "$found_dm" = sddm ]; then
-  finding "SDDM is greeting" "$ok" "nixarchy themes it"
+elif [ "$default_backend" = greetd ]; then
+  finding "No display manager" "$ok" "nixarchy enables greetd"
+  say "     Set programs.nixarchy.user to your normal local desktop account."
 else
   finding "No display manager" "$ok" "nixarchy enables SDDM"
 fi

@@ -52,7 +52,7 @@ pkgs.runCommand "nixarchy-menu-guidance"
     }
 
     rec=$TMPDIR/rec
-    for w in sudo pkexec hostnamectl nmcli tee usermod gpasswd systemctl pacman omarchy-pkg-drop rm; do
+    for w in sudo pkexec hostnamectl nmcli tee usermod gpasswd systemctl pacman omarchy-pkg-drop rm reboot modprobe; do
       mk "$rec" "$w" 0 record
     done
     # timedatectl records only a set-*; a list answers from the pick.
@@ -63,6 +63,8 @@ pkgs.runCommand "nixarchy-menu-guidance"
     fails=()
     ok=()
 
+    bash ${./quattro-drive.sh} "$bin" "$rawBin"
+
     # case <label> <stubdir> <marker-file> <marker> <script> [args...]
     run_case() {
       local label=$1 stubs=$2 where=$3 marker=$4 script=$5
@@ -70,7 +72,7 @@ pkgs.runCommand "nixarchy-menu-guidance"
       : > "$writes"; : > "$notify"
       export PATH=$stubs:$rec:$bin:$base
       local rc=0
-      bash "$bin/$script" "$@" > "$TMPDIR/out" 2>&1 </dev/null || rc=$?
+      "$bin/$script" "$@" > "$TMPDIR/out" 2>&1 </dev/null || rc=$?
       local bad=0
       if [ -s "$writes" ]; then
         fails+=("menu-guidance: $label called $(head -n1 "$writes")"); bad=1
@@ -93,6 +95,99 @@ pkgs.runCommand "nixarchy-menu-guidance"
     if [ -e "$bin/omarchy-setup-hostname" ]; then
       run_case "setup hostname" "$TMPDIR/s-gum" out 'networking.hostName' omarchy-setup-hostname workshop
     fi
+
+    if [ -f "$rawBin/../etc/sudoers.d/omarchy-bluetooth" ]; then
+      for action in start stop; do
+        run_case "Bluetooth service $action" "$rec" out 'hardware.bluetooth.enable' omarchy-bluetooth "$action"
+        run_case "Bluetooth service $action JSON" "$rec" out 'hardware.bluetooth.enable' omarchy-bluetooth --json "$action"
+      done
+      bt=$TMPDIR/bt
+      mkdir -p "$bt"
+      printf '#!%s\nif [ "$*" = "is-active bluetooth.service" ]; then\n  echo inactive\n  exit 3\nfi\necho "systemctl $*" >> "%s"\nexit 92\n' "$shell" "$writes" > "$bt/systemctl"
+      chmod +x "$bt/systemctl"
+      : > "$writes"
+      PATH=$bt:$rec:$bin:$base "$bin/omarchy-bluetooth" status > "$TMPDIR/bt-status"
+      grep -qF 'hardware.bluetooth.enable' "$TMPDIR/bt-status"
+      [ ! -s "$writes" ]
+    fi
+
+    for tiny in omarchy-system-reboot-tiny omarchy-system-tiny; do
+      [ -f "$rawBin/$tiny" ] || continue
+      export PATH=$base
+      export XDG_RUNTIME_DIR=$TMPDIR/tiny-runtime
+      export OMARCHY_TINY_CMDLINE=$TMPDIR/cmdline
+      mkdir -p "$XDG_RUNTIME_DIR"
+      printf '%s\n' omarchy.tiny > "$OMARCHY_TINY_CMDLINE"
+      mk "$TMPDIR/tiny-bin" omarchy-system 0 record
+      mk "$TMPDIR/tiny-bin" touch 0 record
+      mk "$TMPDIR/tiny-bin" mkdir 0 record
+      run_case "$tiny (default)" "$TMPDIR/tiny-bin" out 'Tiny is unavailable' "$tiny"
+      actions=(off take status)
+      if [ "$tiny" = omarchy-system-tiny ]; then actions+=(on); fi
+      for action in "''${actions[@]}"; do
+        run_case "$tiny $action" "$TMPDIR/tiny-bin" out 'Tiny is unavailable' "$tiny" "$action"
+      done
+      [ -z "$(ls -A "$XDG_RUNTIME_DIR")" ]
+      [ ! -e "$XDG_STATE_HOME/omarchy/tiny" ]
+      tree=$bin/..
+      menu=$tree/default/omarchy/omarchy-menu.jsonc
+      if grep -Fq 'system.tiny' "$menu"; then
+        echo "Tiny is reachable from the packaged menu" >&2
+        exit 1
+      fi
+      grep -F '"system.reboot":' "$menu" | grep -F '"alt":"system.firmware"' >/dev/null
+      if grep -Ei 'tiny' "$tree/default/uwsm/default" | grep -Ev '^[[:space:]]*#'; then
+        echo "Tiny is reachable from the packaged login hook" >&2
+        exit 1
+      fi
+    done
+
+    export PATH=$base
+    if [ -f "$rawBin/omarchy-system-tiny" ]; then
+      (
+        unset OMARCHY_TINY DBUS_SESSION_BUS_ADDRESS
+        desktop=$TMPDIR/desktop
+        mkdir -p "$desktop"
+        mk "$desktop" hyprctl 0
+        mk "$desktop" omarchy-i18n 0
+        printf '#!%s\nprintf "%%s\\n" "$*" >> "%s"\necho "u 732"\n' "$shell" "$notify" > "$desktop/busctl"
+        chmod +x "$desktop/busctl"
+        export PATH=$desktop:$bin:$base
+        [ "$(omarchy-notification-send -p 'Test hint')" = 732 ]
+        : > "$notify"
+        for attempt in 1 2; do omarchy-hyprland-window-tile; done
+        [ -f "$XDG_STATE_HOME/omarchy/window-tile-hinted" ]
+        [ "$(wc -l < "$notify")" -eq 1 ]
+        grep -qF 'org.freedesktop.Notifications Notify' "$notify"
+      )
+    fi
+
+    if [ -f "$rawBin/../default/splash/plymouth" ]; then
+      tree=$bin/..
+      splash=$tree/default/splash
+      # The boot shell.qml is also vendored. Only greeter.qml starts at login.
+      greeterFiles=("$tree/../../libexec/nixarchy-greetd" "$splash/greeter.lua"
+        "$splash/ui/greeter.qml" "$splash/ui/"[A-Z]*.qml
+        "$tree/default/sddm/hyprland.lua" "$tree/../sddm/themes/omarchy/"*.qml)
+      for file in "''${greeterFiles[@]}"; do
+        [ -s "$file" ]
+        if grep -E '(default/splash|omarchy-splash)/plymouth|/ui/shell\.qml' "$file"; then
+          echo "$file: greeter reaches the Arch splash unlock path" >&2
+          exit 1
+        fi
+      done
+    fi
+
+    if [ -f "$rawBin/omarchy-install-gaming-epic" ]; then
+      run_case 'Epic installer' "$rec" out 'Manage game software declaratively' omarchy-install-gaming-epic
+    fi
+
+    for action in install remove; do
+      name=omarchy-$action-gaming-xbox-controllers
+      if [ -f "$rawBin/$name" ]; then
+        run_case "$name" "$rec" out 'Manage Xbox controller drivers' "$name"
+      fi
+    done
 
     mk "$TMPDIR/s-sd-set" gum 0
     mk "$TMPDIR/s-sd-set" omarchy-sudo-docker 0

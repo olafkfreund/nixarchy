@@ -73,11 +73,11 @@
     "a Windows launcher under umu-launcher; the row ends at omarchy-pkg-add's declarative umu-launcher line.";
   "install.gaming.geforce-now" =
     "rewired (#1304) to nixarchy-service-enable geforce-now, the Flatpak in data/flatpaks.nix.";
+  "install.gaming.retro-launcher" = "needs a hand; documented in the README.";
   "install.gaming.tools" = {
     edge = "only";
-    reason = "a setup bundle for MangoHud, Gamescope, GameMode, 32-bit support and group membership, configured declaratively on NixOS.";
+    reason = "Dimmed because the Arch bundle mixes 32-bit packages and an imperative group edit. On NixOS declare MangoHud and Gamescope as packages and enable programs.gamemode.";
   };
-  "install.gaming.retro-launcher" = "needs a hand; documented in the README.";
   "install.gaming.xbox-cloud" = "a web app: omarchy-webapp-install, nothing to package.";
   "install.development.docker-dbs" = "a compose stack, not a package.";
   "install.development.elixir.phoenix" =

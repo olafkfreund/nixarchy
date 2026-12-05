@@ -7,6 +7,31 @@ let
   ownSddm.services.displayManager.sddm.enable = true;
 in
 {
+  boot-and-btop =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    {
+      # The installer reference explicitly enables systemd-boot.
+      boot = {
+        loader = {
+          systemd-boot.enable = lib.mkForce false;
+          grub = {
+            enable = true;
+            device = "nodev";
+            efiSupport = true;
+          };
+        };
+        kernelPackages = pkgs.linuxPackages_6_12;
+      };
+      hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.legacy_580;
+      home-manager.users.omarchy.xdg.configFile."btop/btop.conf".source =
+        builtins.toFile "own-btop.conf" ''shown_gpus = "nvidia"'';
+    };
+
   greetd-own =
     { lib, ... }:
     {
@@ -381,10 +406,12 @@ in
     };
 
   keyboard-own-xkb = {
+    programs.nixarchy.displayManagerBackend = "sddm";
     services.xserver.xkb.layout = "fr";
   };
 
   keyboard-own-options = {
+    programs.nixarchy.displayManagerBackend = "sddm";
     services.xserver.xkb = {
       layout = "us,ru";
       options = "grp:caps_toggle";
@@ -409,6 +436,7 @@ in
   };
 
   keyboard-kwin-greeter = {
+    programs.nixarchy.displayManagerBackend = "sddm";
     services.displayManager.sddm.wayland.compositor = "kwin";
     services.xserver.xkb.layout = "de";
   };

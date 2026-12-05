@@ -61,8 +61,8 @@
     note = "A NixOS module, so policies and extensions are declarative too.";
   };
   ladybird = {
-    edge = "only";
     menuId = "install.browser.ladybird";
+    edge = "only";
     label = "Ladybird";
     category = "Browser";
     attr = "ladybird";
@@ -295,7 +295,8 @@
       "hardware"
       "xpadneo"
     ];
-    arch = "xpadneo-dkms";
+    # Both pins' menu rows name xpadneo first, before xpadneo-dkms (#2147).
+    arch = "xpadneo";
     note = "A kernel driver, so it is a hardware option rather than a package.";
   };
 

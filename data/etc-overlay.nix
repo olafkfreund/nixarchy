@@ -291,25 +291,25 @@
   "systemd/system/systemd-hibernate.service.d/10-omarchy-login-recover.conf" = {
     edge = "only";
     class = "divergent";
-    reason = "Arch restarts a seatless login process after sleep here. Nixarchy verifies greetd resume separately and keeps the narrower existing SDDM recovery.";
+    reason = "Arch restarts a seatless login process after sleep. Nixarchy refreshes only the recorded local greetd greeter after successful sleep.";
   };
 
   "systemd/system/systemd-hybrid-sleep.service.d/10-omarchy-login-recover.conf" = {
     edge = "only";
     class = "divergent";
-    reason = "Arch restarts a seatless login process after sleep here. Nixarchy verifies greetd resume separately and keeps the narrower existing SDDM recovery.";
+    reason = "Arch restarts a seatless login process after sleep. Nixarchy refreshes only the recorded local greetd greeter after successful sleep.";
   };
 
   "systemd/system/systemd-suspend-then-hibernate.service.d/10-omarchy-login-recover.conf" = {
     edge = "only";
     class = "divergent";
-    reason = "Arch restarts a seatless login process after sleep here. Nixarchy verifies greetd resume separately and keeps the narrower existing SDDM recovery.";
+    reason = "Arch restarts a seatless login process after sleep. Nixarchy refreshes only the recorded local greetd greeter after successful sleep.";
   };
 
   "systemd/system/systemd-suspend.service.d/10-omarchy-login-recover.conf" = {
     edge = "only";
     class = "divergent";
-    reason = "Arch restarts a seatless login process after sleep here. Nixarchy verifies greetd resume separately and keeps the narrower existing SDDM recovery.";
+    reason = "Arch restarts a seatless login process after sleep. Nixarchy refreshes only the recorded local greetd greeter after successful sleep.";
   };
 
   "systemd/system/user@.service.d/30-omarchy-shutdown-splash.conf" = {
@@ -577,6 +577,12 @@
     reason = "Mounts binfmt_misc eagerly before systemd-binfmt runs. Not ported: no boot-time binfmt deferral has been seen here, and the pair needs overrideStrategy = \"asDropin\" units, so it is not a line or two. Tracked in #1386.";
   };
 
+  "systemd/system/snapper-cleanup.service.d/10-omarchy.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Allows Arch's Limine post-cleanup sync one minute to finish. The NixOS Snapper service does not use that hook, so it keeps its existing stop timeout.";
+  };
+
   "systemd/system/systemd-hibernate.service.d/10-omarchy-sddm-recover.conf" = {
     edge = "only";
     class = "native";
@@ -697,6 +703,12 @@
     reason = "Lowers default NVMe APST exit latency from 100 ms to 15 ms, trading idle power for response time. Nixarchy leaves the kernel default and host NVMe power policy in control.";
   };
 
+  "udev/rules.d/71-omarchy-accel-uaccess.rules" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Grants local-seat access to matching DRM accelerator devices. NixOS and the host's declared udev policy continue to govern accelerator access.";
+  };
+
   "xdg/kitty/kitty.conf" = {
     class = "installed";
     reason = "Omarchy's kitty defaults -- font, padding, the CSI-u bindings for shift+enter, the remote-control socket. kitty reads $XDG_CONFIG_DIRS/kitty/kitty.conf and NixOS sets that to /etc/xdg, so the shipped file is the system half; modules/home.nix seeds upstream's config/kitty/kitty.conf, the stub whose comment points at this one. #649.";
@@ -710,5 +722,31 @@
   "xkb/symbols/omarchy" = {
     class = "installed";
     reason = "The omarchy symbols file that xkb/rules/evdev's shift_caps_compose option pulls in. Installed at /etc/xkb/symbols/omarchy through environment.etc, where libxkbcommon finds it.";
+  };
+
+  "NetworkManager/dispatcher.d/90-omarchy-wifi-powersave" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Imperative per-device Wi-Fi powersave. NixOS uses the existing NetworkManager declarative settings.";
+  };
+  "udev/rules.d/99-omarchy-wifi-powersave.rules" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Calls the Arch powersave helper when wireless devices appear. The NixOS profile supplies its existing declarative default.";
+  };
+  "systemd/user/xdg-document-portal.service.d/10-omarchy.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Arch gates the portal on a post-install Flatpak marker. NixOS owns portal availability through the selected system configuration.";
+  };
+  "sudoers.d/omarchy-bluetooth" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Grants passwordless access to Bluetooth systemctl operations through /usr/bin. NixOS keeps service ownership declarative.";
+  };
+  "tmpfiles.d/omarchy-chromium.conf" = {
+    edge = "only";
+    class = "covered";
+    reason = "The three Chromium and Chrome singleton-directory cleanup exclusions are declared in modules/nixos.nix.";
   };
 }

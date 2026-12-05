@@ -10,6 +10,9 @@ let
   isQuattro = import ../pkgs/omarchy/is-quattro.nix lib;
   isEdge = isQuattro pkgs.omarchy.version;
   inherit (pkgs.omarchy) src;
+  hasMiseGroupDescription = lib.hasInfix ''GROUP_DESCRIPTIONS[mise]="Mise tool wrappers"'' (
+    builtins.readFile "${src}/bin/omarchy"
+  );
   hasAccountDispatch = lib.hasInfix "_omarchy_transform_mise_init()" (
     builtins.readFile "${src}/default/bash/init"
   );
@@ -59,11 +62,12 @@ let
       )
       (
         lib.filterAttrs (
-          _: r:
+          name: r:
           !(
             r.edge or "" == "only" && !isEdge
             || r.edge or "" == "absent" && isEdge
             || r.accountDispatch or "" == "absent" && hasAccountDispatch
+            || name == "tree/bin/omarchy" && !hasMiseGroupDescription
           )
         ) allRows
       );

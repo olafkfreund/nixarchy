@@ -69,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/v4.6.0-rc3";
+      url = "github:basecamp/omarchy/v4.6.0";
       flake = false;
     };
 
@@ -423,7 +423,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "4.6.0-rc3";
+      omarchyVersion = "4.6.0";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).
@@ -1047,7 +1047,7 @@
           # evaluation when allowUnfree is off.
           text =
             builtins.replaceStrings
-              [ "@apps@" "@nixpkgstested@" "@hardwaremodules@" ]
+              [ "@apps@" "@nixpkgstested@" "@hardwaremodules@" "@displaymanagerbackend@" ]
               [
                 (
                   let
@@ -1105,6 +1105,7 @@
                 # drifts, and the drift would show up as the doctor telling a
                 # user to add a module they already have.
                 "${./installer/hardware-modules.sh}"
+                (import ./pkgs/omarchy/default-display-manager.nix final.lib omarchyVersion omarchy)
               ]
               (builtins.readFile ./pkgs/doctor.sh);
         };
@@ -2103,12 +2104,12 @@
           # Cheap: nothing compiles, the derivation places files.
           nixi = self.packages.${system}.nixi;
 
-          # The SDDM greeter follows the theme, through the real greeter (#1927).
+          # Test the explicit SDDM backend with either source or fallback theme (#1927).
           greeter-theme = import ./tests/greeter-theme.nix {
             inherit inputs;
             pkgs = pkgsFor.${system};
           };
-          # Boot the opt-in greetd backend and log in through its real graphical greeter (#1991).
+          # Boot the greetd backend and log in through its real graphical greeter (#1991).
           greetd = import ./tests/greetd.nix {
             inherit inputs;
             pkgs = pkgsFor.${system};
@@ -2621,6 +2622,11 @@
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;
           };
+          quattro-boot-refusals = import ./tests/quattro-boot-refusals.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
+            omarchySrc = omarchy;
+          };
           user-migrations = import ./tests/user-migrations.nix {
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;
@@ -2990,6 +2996,11 @@
           input-methods = import ./tests/input-methods.nix {
             pkgs = pkgsFor.${system};
             reference = inputs.self.nixosConfigurations.reference;
+          };
+          mv7plus-udev = import ./tests/mv7plus-udev.nix {
+            pkgs = pkgsFor.${system};
+            reference = inputs.self.nixosConfigurations.reference;
+            omarchySource = inputs.omarchy;
           };
 
           microvm-dev-twin = twinFixture.check;

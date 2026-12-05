@@ -21,6 +21,7 @@ pkgs.runCommand "nixarchy-skill-parity"
   {
     nativeBuildInputs = [ pkgs.python3 ];
     upstream = inputs.omarchy;
+    revision = inputs.omarchy.rev;
     skill = ../pkgs/omarchy/skills/nixarchy;
     manifest = ../data/skill-parity.nix;
     script = ../.github/scripts/check-skill-parity.py;
@@ -29,7 +30,7 @@ pkgs.runCommand "nixarchy-skill-parity"
       if import ../pkgs/omarchy/is-quattro.nix pkgs.lib pkgs.omarchy.version then "--edge" else "";
   }
   ''
-    python3 $script $edgeFlag \
+    python3 $script $edgeFlag --revision "$revision" \
       --upstream "$upstream" \
       --skill "$skill" \
       --manifest "$manifest"

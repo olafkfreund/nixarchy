@@ -1,7 +1,8 @@
 {
   inputs,
   pkgs,
-  displayManagerBackend ? "sddm",
+  displayManagerBackend ?
+    inputs.self.nixosConfigurations.reference.config.programs.nixarchy.displayManagerBackend,
 }:
 # Does the installer's *output* boot?
 #
@@ -579,10 +580,9 @@ pkgs.testers.runNixOSTest {
     # imports it. Relative imports are why: hosts/installed/configuration.nix
     # says ./test-instrumentation.nix, and a copy at the flake root is not
     # that path.
-    # The installer default stays SDDM even when the test exercises the opt-in
-    # greetd backend via test-instrumentation.nix.
+    # The generated host inherits the pin's display-manager default.
     installer.succeed("test -r /mnt/etc/nixos/hosts/installed/configuration.nix")
-    installer.fail("grep 'displayManagerBackend = \"greetd\"' /mnt/etc/nixos/hosts/installed/configuration.nix >/dev/null")
+    installer.fail("grep -q displayManagerBackend /mnt/etc/nixos/hosts/installed/configuration.nix")
 
     ${instrumentScript}
     installer.succeed("git -C /mnt/etc/nixos add -A")

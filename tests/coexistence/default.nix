@@ -27,6 +27,18 @@ let
 
   configOf = fixture: (reference.extendModules { modules = [ fixture ]; }).config;
 
+  ownBoot = configOf fixtures.boot-and-btop;
+  bootChoicesSurvive =
+    !ownBoot.boot.loader.systemd-boot.enable
+    && ownBoot.boot.loader.grub.enable
+    && ownBoot.boot.kernelPackages.kernel.drvPath == pkgs.linuxPackages_6_12.kernel.drvPath
+    &&
+      ownBoot.hardware.nvidia.package.drvPath
+      == ownBoot.boot.kernelPackages.nvidiaPackages.legacy_580.drvPath
+    &&
+      toString ownBoot.home-manager.users.omarchy.xdg.configFile."btop/btop.conf".source
+      == builtins.toFile "own-btop.conf" ''shown_gpus = "nvidia"'';
+
   homeFile = builtins.toFile "coexist-home.nix" ''
     { pkgs, pkgsOther, ... }: {
       home.packages = [ pkgs.hello ];
@@ -244,6 +256,7 @@ let
         p: builtins.elem "omarchy" (p.passthru.providedSessions or [ ])
       ) optedOut.services.displayManager.sessionPackages
     ) "expected stock SDDM settings and the omarchy session";
+  managedSddm = configOf { programs.nixarchy.displayManagerBackend = "sddm"; };
   sddmScripts = [
     (sddmOptOutCheck "sddm-own-plasma" (stock: stock.theme == "breeze"))
     (sddmOptOutCheck "sddm-own-plain" (stock: !stock.wayland))
@@ -256,11 +269,11 @@ let
           }).warnings;
       in
       lib.any (lib.hasInfix ''sddm.theme = "omarchy" needs the login screen nixarchy manages'') warned
-      && !lib.any (lib.hasInfix "needs the login screen nixarchy manages") reference.config.warnings
+      && !lib.any (lib.hasInfix "needs the login screen nixarchy manages") managedSddm.warnings
     ) "expected a warning for the Omarchy theme on an unmanaged SDDM, and none on the managed one")
     (sddmCheck "sddm-managed" (
       let
-        managed = sddmChoices reference.config;
+        managed = sddmChoices managedSddm;
       in
       managed.enable && managed.wayland && managed.theme == "omarchy"
     ) "expected SDDM on Wayland with the Omarchy theme")
@@ -440,6 +453,7 @@ let
     package.loaded["default.hypr.paths"] = { config_home = config }
     package.loaded["default.hypr.keyboard"] = { altgr = function() return false end }
     o = {
+      tiny = function() return false end, -- omarchy.lua loads the Tiny helper before normal dictation bindings.
       cmd_missing = function() return missing end,
       bind = function(key, _, command) binds[key] = command end,
       bind_hold = function(key) binds[key] = "hold" end,
@@ -752,6 +766,8 @@ let
         fail=1
       '';
 in
+assert lib.assertMsg bootChoicesSurvive
+  "boot-and-btop: bootloader, kernel, driver or btop source changed";
 pkgs.runCommand "nixarchy-coexistence"
   {
     nativeBuildInputs = [

@@ -10,6 +10,36 @@ inputs:
 let
   cfg = config.programs.nixarchy;
   sddmOn = cfg.displayManager && cfg.displayManagerBackend == "sddm";
+  # Why: modules/AGENTS.md#default-fontconfig-conf-avail-50-omarchy-conf-whic
+  # conf.d/50-omarchy.conf sorts before 50-user.conf, so `omarchy font cjk` wins per user (#2144).
+  omarchyFontconfig = pkgs.writeTextDir "etc/fonts/conf.d/50-omarchy.conf" (
+    let
+      upstream = builtins.readFile "${inputs.omarchy}/default/fontconfig/conf.avail/50-omarchy.conf";
+      region =
+        {
+          "zh-cn" = "SC";
+          "zh-tw" = "TC";
+          "zh-hk" = "HK";
+          ko = "KR";
+        }
+        .${cfg.fonts.cjkDefault};
+      families = [
+        "Sans"
+        "Serif"
+        "Sans Mono"
+      ];
+      family = style: suffix: "<family>Noto ${style} CJK ${suffix}</family>";
+    in
+    if cfg.fonts.cjkDefault == "ja" then
+      upstream
+    else
+      lib.replaceStrings (
+        map (style: family style "JP") families
+        ++ [
+          "takes Japanese forms in every app, rather than\n       Korean in some and Japanese in others."
+        ]
+      ) (map (style: family style region) families ++ [ "uses the configured regional forms." ]) upstream
+  );
   greeterThemeOn = cfg.displayManager && cfg.greeterThemeUser != null;
 
   filteredBrowserPolicy =
@@ -1986,6 +2016,9 @@ in
       # Upstream's base package list adds rtkit (omacom/omarchy#9390).
       rtkit.enable = lib.mkDefault true;
 
+      # nixpkgs grants confined apps read access to its own fontconfig files only (#2144).
+      apparmor.includes."abstractions/fonts" = "r ${omarchyFontconfig}/etc/fonts/conf.d/50-omarchy.conf,";
+
       # etc/sudoers.d/omarchy-passwd-tries.
       # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       sudo.extraConfig = "Defaults passwd_tries=10";
@@ -2522,36 +2555,7 @@ in
       ];
     };
 
-    # Why: modules/AGENTS.md#default-fontconfig-conf-avail-50-omarchy-conf-whic
-    fonts.fontconfig.localConf =
-      let
-        upstream = builtins.readFile "${inputs.omarchy}/default/fontconfig/conf.avail/50-omarchy.conf";
-        region =
-          {
-            "zh-cn" = "SC";
-            "zh-tw" = "TC";
-            "zh-hk" = "HK";
-            ko = "KR";
-          }
-          .${cfg.fonts.cjkDefault};
-        families = [
-          "Sans"
-          "Serif"
-          "Sans Mono"
-        ];
-        family = style: suffix: "<family>Noto ${style} CJK ${suffix}</family>";
-      in
-      lib.mkDefault (
-        if cfg.fonts.cjkDefault == "ja" then
-          upstream
-        else
-          lib.replaceStrings (
-            map (style: family style "JP") families
-            ++ [
-              "takes Japanese forms in every app, rather than\n       Korean in some and Japanese in others."
-            ]
-          ) (map (style: family style region) families ++ [ "uses the configured regional forms." ]) upstream
-      );
+    fonts.fontconfig.confPackages = [ omarchyFontconfig ];
 
     fonts.packages = [
       # Omarchy's own icon font travels inside the package, at
@@ -2571,8 +2575,10 @@ in
       # absence made those rules name a family fontconfig could not resolve,
       # so they fell through to whatever was installed.
       liberation_ttf
-    ])
-    ++ lib.optional (cfg.fonts.cjkDefault != "ja") pkgs.noto-fonts-cjk-serif;
+
+      # Any user may pick a serif face with `omarchy font cjk` (#2144).
+      noto-fonts-cjk-serif
+    ]);
 
     i18n = {
       # programs.nixarchy.language (#1289): the one locale Setup > Language needs.

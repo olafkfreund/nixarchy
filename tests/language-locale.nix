@@ -6,8 +6,8 @@
 # carries a two-code registry: on the pinned v4.0.4 there is no registry, so
 # the real input can only ever answer "null". The stub is a directory in the
 # repository, not a derivation, so reading it is not import-from-derivation.
-# Only the registry is read from it: the fontconfig default that would read the
-# rest of the tree is overridden below and never forced.
+# Only the registry is read from it: the 50-omarchy.conf package that would read
+# the rest of the tree is never forced, because only i18n is evaluated.
 let
   stubbed = import ../modules/nixos.nix (inputs // { omarchy = ./fixtures/language-omarchy; });
 
@@ -19,7 +19,6 @@ let
         stubbed
         inputs.home-manager.nixosModules.home-manager
         {
-          fonts.fontconfig.localConf = "";
           users.users.someone = {
             isNormalUser = true;
             home = "/home/someone";

@@ -295,7 +295,8 @@
       "hardware"
       "xpadneo"
     ];
-    arch = "xpadneo-dkms";
+    # Both pins' menu rows name xpadneo first, before xpadneo-dkms (#2147).
+    arch = "xpadneo";
     note = "A kernel driver, so it is a hardware option rather than a package.";
   };
 

@@ -724,6 +724,12 @@
     reason = "The omarchy symbols file that xkb/rules/evdev's shift_caps_compose option pulls in. Installed at /etc/xkb/symbols/omarchy through environment.etc, where libxkbcommon finds it.";
   };
 
+  "NetworkManager/dispatcher.d/90-omarchy-resync-time" = {
+    edge = "only";
+    class = "native";
+    reason = "Restarts systemd-timesyncd when a connection with a gateway comes up. Installed as shipped through networking.networkmanager.dispatcherScripts in modules/nixos.nix, only while services.timesyncd.enable holds (#2150).";
+  };
+
   "NetworkManager/dispatcher.d/90-omarchy-wifi-powersave" = {
     edge = "only";
     class = "divergent";

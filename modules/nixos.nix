@@ -13,6 +13,11 @@ let
     import ../pkgs/omarchy/default-display-manager.nix lib cfg.package.version
       inputs.omarchy;
   sddmOn = cfg.displayManager && cfg.displayManagerBackend == "sddm";
+  # Quattro only: timesyncd hears no network events under NetworkManager (#2150).
+  # The selected package's own source, so a swapped package is asked, not the input.
+  shipsResync = builtins.pathExists "${
+    cfg.package.src or inputs.omarchy
+  }/etc/NetworkManager/dispatcher.d/90-omarchy-resync-time";
   # Why: modules/AGENTS.md#default-fontconfig-conf-avail-50-omarchy-conf-whic
   # conf.d/50-omarchy.conf sorts before 50-user.conf, so `omarchy font cjk` wins per user (#2144).
   omarchyFontconfig = pkgs.writeTextDir "etc/fonts/conf.d/50-omarchy.conf" (
@@ -2004,6 +2009,13 @@ in
         # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
         settings.connectivity.uri = lib.mkDefault "http://ping.omacom.io/nm-check.txt";
         settings.connectivity.response = lib.mkDefault "";
+        # etc/NetworkManager/dispatcher.d/90-omarchy-resync-time, as shipped.
+        # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+        dispatcherScripts = lib.optionals (config.services.timesyncd.enable && shipsResync) [
+          {
+            source = "${cfg.package}/share/omarchy/etc/NetworkManager/dispatcher.d/90-omarchy-resync-time";
+          }
+        ];
       };
     };
 

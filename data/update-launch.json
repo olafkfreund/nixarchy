@@ -2,7 +2,7 @@
   "aether": {"kind": "manual", "reason": "Wails startup has no verified window signature"},
   "cards": {"kind": "manual", "reason": "game startup has no verified window signature"},
   "checkmate": {"kind": "manual", "reason": "3D startup has no verified window signature"},
-  "folio": {"kind": "manual", "reason": "edge-only Qt app; window signature not yet verified"},
+  "folio": {"kind": "gui", "class": "folio"},
   "hey-cli": {"kind": "cli", "args": ["--help"]},
   "hype": {"kind": "manual", "reason": "editor startup has no verified window signature"},
   "monologue": {"kind": "gui", "class": "monologue"},

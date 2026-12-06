@@ -507,6 +507,15 @@ sets the same value through the NixOS option that owns it, inside
 `tests/options.nix` names each adopted value in both states (`etcNative*`),
 by value rather than by reading the manifest, for the reason the `installed`
 cases do.
+- **The clock resync dispatcher is gated twice (#2150).** Quattro's
+  `90-omarchy-resync-time` restarts timesyncd when a connection with a gateway
+  comes up, because timesyncd hears network events only from networkd. It goes
+  through `networking.networkmanager.dispatcherScripts`, which installs a root-owned
+  0544 copy. It is installed only when `services.timesyncd.enable` holds (a chrony
+  machine has nothing to restart), and only when the selected package's `src` ships the file.
+  `is-quattro.nix` cannot answer that second question, because it is also true for
+  the 4.6.0 tag, which lacks the file. The shebang is already patched, and the
+  dispatcher unit's PATH carries systemd and coreutils, measured on p620.
 
 <a id="the-ownership-marker-for-the-shell-tools-that-cann"></a>
 

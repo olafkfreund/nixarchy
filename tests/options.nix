@@ -1369,6 +1369,21 @@ let
     ) "bbr";
     etcNativeQdisc = etcNative (c: c.boot.kernel.sysctl."net.core.default_qdisc" or null) "fq";
     etcNativeWifiPowersave = etcNative (c: c.networking.networkmanager.wifi.powersave) false;
+    # #2150: present exactly when upstream ships it, and never without timesyncd.
+    etcNativeResyncTime =
+      let
+        has =
+          c:
+          builtins.any (
+            s: pkgs.lib.hasSuffix "/90-omarchy-resync-time" (toString s.source)
+          ) c.networking.networkmanager.dispatcherScripts;
+        ships = builtins.pathExists "${adopter.config.programs.nixarchy.package.src}/etc/NetworkManager/dispatcher.d/90-omarchy-resync-time";
+        noTimesyncd = adopter.extendModules { modules = [ { services.timesyncd.enable = false; } ]; };
+      in
+      {
+        on = has adopter.config == ships && !has noTimesyncd.config;
+        off = has loaderOff;
+      };
     etcNativeUsbAutosuspend = etcNative (
       c: pkgs.lib.hasInfix "options usbcore autosuspend=-1" c.boot.extraModprobeConfig
     ) true;

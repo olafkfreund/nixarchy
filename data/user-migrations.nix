@@ -752,6 +752,6 @@
   "1796457399" = {
     edge = "only";
     decision = "not-needed";
-    reason = "copies GTK bookmarks into ~/.config/folio/bookmarks.json; Folio 0.8.5 and later read ~/.config/gtk-3.0/bookmarks themselves while bookmarks.json is absent (omacom/folio#371), and the packaged Folio 0.8.3 does not read bookmarks.json at all";
+    reason = "copies GTK bookmarks into ~/.config/folio/bookmarks.json; the packaged Folio 0.8.6 reads ~/.config/gtk-3.0/bookmarks itself while bookmarks.json is absent (omacom/folio#371)";
   };
 }

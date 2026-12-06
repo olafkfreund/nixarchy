@@ -726,8 +726,8 @@
 
   "NetworkManager/dispatcher.d/90-omarchy-resync-time" = {
     edge = "only";
-    class = "divergent";
-    reason = "Restarts systemd-timesyncd when a connection with a gateway comes up. Not adopted yet: the script needs /bin/bash and would have to go through networking.networkmanager.dispatcherScripts, which nixarchy does not set yet (#2150).";
+    class = "native";
+    reason = "Restarts systemd-timesyncd when a connection with a gateway comes up. Installed as shipped through networking.networkmanager.dispatcherScripts in modules/nixos.nix, only while services.timesyncd.enable holds (#2150).";
   };
 
   "NetworkManager/dispatcher.d/90-omarchy-wifi-powersave" = {

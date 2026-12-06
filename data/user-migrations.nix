@@ -749,4 +749,9 @@
     decision = "not-needed";
     reason = "Tiny is disabled and NixOS owns the sleep-lock user unit, which retains its graphical-session.target lifetime for the full desktop (#2132)";
   };
+  "1796457399" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "copies GTK bookmarks into ~/.config/folio/bookmarks.json; Folio 0.8.5 and later read ~/.config/gtk-3.0/bookmarks themselves while bookmarks.json is absent (omacom/folio#371), and the packaged Folio 0.8.3 does not read bookmarks.json at all";
+  };
 }

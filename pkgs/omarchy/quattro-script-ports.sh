@@ -68,9 +68,20 @@ exit 1'
   [ "$name" != omarchy-system-tiny ] || action="$name on"
   row=$(grep -F '"system.tiny":' "$menu" | grep -F "\"action\":\"$action\"")
   substituteInPlace "$menu" --replace-fail "$row" "" --replace-fail '"ctrl":"system.tiny",' ''
-  substituteInPlace "$login" --replace-fail "if $name take; then
+  # Both known blocks, matched whole, so an unfamiliar one stops the build (8351a14 added the battery probe).
+  block="if $name take; then
   export OMARCHY_TINY=1
-fi" ""
+fi"
+  if grep -qF OMARCHY_TINY_BATTERY "$login"; then
+    block="if $name take; then
+  export OMARCHY_TINY=1
+  # Asked here, not from Hyprland's config, which mustn't wait on a command.
+  if omarchy-battery-present; then
+    export OMARCHY_TINY_BATTERY=1
+  fi
+fi"
+  fi
+  substituteInPlace "$login" --replace-fail "$block" ""
 done
 for file in "$menu" "$login"; do
   [ -f "$file" ] || continue

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2150
 spec: spec/2026-12-06-2150-resync-time-dispatcher.md
 tiers:

@@ -823,6 +823,22 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       + "                  --replace-fail 'exec /usr/lib/omarchy-screensaver/omarchy-screensaver \"$@\"' 'exec ${omarchy-screensaver}/lib/omarchy-screensaver/omarchy-screensaver \"$@\"'"
                     )}
 
+                    # NixOS packages the screensaver under /nix/store, so the Arch
+                    # pattern pkill was handed never matched: a stale screensaver
+                    # survived the lock and kept a black overlay over the lock screen,
+                    # which reads as the display waking and going dark again. The
+                    # bracket keeps pkill's own argv out of the match, and the tail is
+                    # path-agnostic so it hits /usr/lib and /nix/store alike.
+                    substituteInPlace $out/share/omarchy/bin/omarchy-system-lock \
+                      --replace-fail "screensaver='[/]usr/lib/omarchy-screensaver/omarchy-screensaver'" \
+                      "screensaver='[l]ib/omarchy-screensaver/omarchy-screensaver'"
+                    substituteInPlace $out/share/omarchy/bin/omarchy-debug-idle \
+                      --replace-fail "pgrep -f '[/]usr/lib/omarchy-screensaver/omarchy-screensaver'" \
+                      "pgrep -f '[l]ib/omarchy-screensaver/omarchy-screensaver'"
+                    substituteInPlace $out/share/omarchy/shell/plugins/services/idle/Service.qml \
+                      --replace-fail '["pkill", "-f", "[/]usr/lib/omarchy-screensaver/omarchy-screensaver"]' \
+                      '["pkill", "-f", "[l]ib/omarchy-screensaver/omarchy-screensaver"]'
+
                     # The channel splice goes in front of the FIRST pacman grep, not before the final comparison.
                     # Why: pkgs/AGENTS.md#version-channel-reads-nixos-version
                     substituteInPlace $out/share/omarchy/bin/omarchy-version-channel \

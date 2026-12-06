@@ -14,7 +14,7 @@ reviewers:
 # Plan: Resync the clock when a network connection comes up
 
 All decisions are the approved spec's.
-- The dispatcher is installed through `networking.networkmanager.dispatcherScripts`, only when `config.services.timesyncd.enable` holds and upstream's source ships the file. The spec said `isEdge`. The plan review showed that `is-quattro.nix` is also true for `main`'s 4.6.0 tag, which lacks the file, so the gate is `builtins.pathExists "${inputs.omarchy}/etc/NetworkManager/dispatcher.d/90-omarchy-resync-time"`. `default-display-manager.nix` already reads `inputs.omarchy` the same way.
+- The dispatcher is installed through `networking.networkmanager.dispatcherScripts`, only when `config.services.timesyncd.enable` holds and upstream's source ships the file. The spec said `isEdge`. The plan review showed that `is-quattro.nix` is also true for `main`'s 4.6.0 tag, which lacks the file, so the gate is `builtins.pathExists "${inputs.omarchy}/etc/NetworkManager/dispatcher.d/90-omarchy-resync-time"`. `default-display-manager.nix` already reads `inputs.omarchy` the same way. Deviation, from the diff review: the path asked is `${cfg.package.src or inputs.omarchy}`, so a swapped `programs.nixarchy.package` is asked about its own source. For the default package, `src` is the input's own store path, so this is no import from derivation, and the test's `ships` reads the adopter's `package.src`.
 - The etc-overlay row becomes `native`, byte-identical on `main` and on edge.
 - Folio goes to 0.8.6 with a GUI launch probe.
 

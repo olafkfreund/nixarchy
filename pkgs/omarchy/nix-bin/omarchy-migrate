@@ -19,7 +19,8 @@
 # --pending answers honestly rather than refusing: nothing IS pending, because
 # nothing here will ever run them. omarchy-bar and omarchy-migrate-notify both
 # ask that way, and an error where they expect a list would be a worse answer
-# than the true one. A bare run is a person, and gets told why.
+# than the true one. A bare run is a person, and gets told why -- and exits 0,
+# because being told why is the answer, not a failure of it.
 set -euo pipefail
 
 case "${1-}" in
@@ -49,4 +50,9 @@ Migrations are not how a NixOS install moves forward.
   changing that pin and rebuilding -- with the packaging updated to match,
   which is work migrations cannot do from inside a running system.
 MSG
-exit 1
+# Zero, not one. This is an explanation, not a failure: the person who ran it
+# got the answer they came for, and a non-zero status turns the same words into
+# "Failed (exit code 1)! Press any key to close" in the terminal Omarchy
+# presents it in. Nothing reads the status of a bare run -- omarchy-migrate-notify
+# and omarchy-bar ask --pending, which exits 0 above.
+exit 0

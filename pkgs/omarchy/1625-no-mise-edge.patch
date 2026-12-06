@@ -99,7 +99,7 @@
  exec "$agent_binary" "$@"
 --- a/bin/omarchy-agent-account-add
 +++ b/bin/omarchy-agent-account-add
-@@ -223,12 +223,9 @@
+@@ -335,12 +335,43 @@
    wait $!
  }
  
@@ -109,8 +109,42 @@
 -fi
 -# A CLI installed outside Omarchy has no account dispatcher yet.
 -omarchy-agent-account-dispatch "$harness"
-+if PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$harness"; then
-+  fail "$name is not installed. Install it with: omarchy default agent $harness"
++if [[ -e /run/current-system || -e /etc/NIXOS || ${OMARCHY_PATH:-} == /nix/store/* ]]; then
++  if PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$harness"; then
++    case "$harness" in
++      claude)       nix_line='programs.nixarchy.defaultAgent = "claude"; (or environment.systemPackages = [ pkgs.claude-code ]; with programs.nixarchy.allowUnfree = true;)' ;;
++      codex)        nix_line='programs.nixarchy.defaultAgent = "codex"; (or environment.systemPackages = [ pkgs.codex ];)' ;;
++      opencode)     nix_line='programs.nixarchy.defaultAgent = "opencode"; (or environment.systemPackages = [ pkgs.opencode ];)' ;;
++      grok)         nix_line='programs.nixarchy.defaultAgent = "grok"; (or environment.systemPackages = [ pkgs.grok-cli ];)' ;;
++      agy)          nix_line='programs.nixarchy.defaultAgent = "agy"; (or environment.systemPackages = [ pkgs.antigravity-cli ];)' ;;
++      copilot)      nix_line='programs.nixarchy.defaultAgent = "copilot"; (or environment.systemPackages = [ pkgs.github-copilot-cli ];)' ;;
++      cursor-agent) nix_line='environment.systemPackages = [ pkgs.cursor-cli ];' ;;
++      muse)         nix_line='environment.systemPackages = [ pkgs.muse-code ];' ;;
++      *)            nix_line="environment.systemPackages = [ pkgs.$harness ];" ;;
++    esac
++    rebuild_cmd="sudo nixos-rebuild switch --flake ${NIXARCHY_FLAKE:-/etc/nixos}"
++    pending_msg="$name CLI ($harness) is not installed on NixOS. Add to your configuration: $nix_line then rebuild: $rebuild_cmd (or run: omarchy default agent $harness)."
++    pending_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
++    mkdir -p "$pending_dir"
++    printf '%s\n' "$harness" >"$pending_dir/agent-onboarding-pending"
++    omarchy-done mark agent-setup-invitation >/dev/null 2>&1 || true
++    if [[ $events == "true" ]]; then
++      printf '@@omarchy error %s\n' "$pending_msg"
++      omarchy-notification-send -g 󰚩 --image "$(omarchy-agent-logo "$provider")" -u normal \
++        "$name CLI pending in NixOS config" "$pending_msg" || true
++    else
++      printf '%s\n' "$pending_msg" >&2
++    fi
++    exit 1
++  fi
++  rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/agent-onboarding-pending"
++else
++  if ! omarchy-install-ai-cli --check "$harness"; then
++    say "$(omarchy-i18n agents.installingCli "$name")"
++    install_cli omarchy-install-ai-cli "$harness" || fail "$(omarchy-i18n agents.installCliFailed "$name")"
++  fi
++  # A CLI installed outside Omarchy has no account dispatcher yet.
++  omarchy-agent-account-dispatch "$harness"
 +fi
  
  # Your main browser is almost certainly signed in to the account you already

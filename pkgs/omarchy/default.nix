@@ -1325,6 +1325,15 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
                         --replace-fail $'\nif [[ $inline == "true" ]]; then' $'\ncommand=(env "PATH=@omarchyDispatch@:$PATH" "''${command[@]}")\nif [[ $inline == "true" ]]; then'
                     ''}
+                    # Rewire NixOS login/onboarding notifiers (flake rebuild status, NixOS generations,
+                    # and declarative agent CLI install guidance) while keeping Arch paths intact behind dispatch.
+                    if [ -e $out/share/omarchy/bin/omarchy-install-ai-cli ]; then
+                      patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./nix-install-ai-cli.patch}
+                    fi
+                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./nix-migrate-notify.patch}
+                    if [ -e $out/share/omarchy/bin/omarchy-boot-notify ]; then
+                      patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./nix-boot-notify.patch}
+                    fi
                     # Why: pkgs/AGENTS.md#power-actions-authorise-before-closing-windows-1659
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
                       if hasExitCover then
@@ -1594,6 +1603,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
                     install -Dm755 ${./superwhisper-first-run.sh} \
                       $out/share/omarchy/install/user/first-run/superwhisper.sh
+                    if [ -e $out/share/omarchy/install/user/first-run/setup-agent.hook ]; then
+                      substituteInPlace $out/share/omarchy/install/user/first-run/setup-agent.hook \
+                        --replace-fail 'if [[ -z $(omarchy-default-agent) ]] && omarchy-done ensure agent-setup-invitation; then' \
+                        'if [[ -z $(omarchy-default-agent) && ! -f "''${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/agent-onboarding-pending" ]] && omarchy-done ensure agent-setup-invitation; then'
+                    fi
 
                     # #1303: tests/AGENTS.md#menu-conditions-and-hibernate-resume
                     substituteInPlace $out/share/omarchy/bin/omarchy-launch-editor \

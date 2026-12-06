@@ -1,0 +1,35 @@
+--- a/bin/omarchy-boot-notify
++++ b/bin/omarchy-boot-notify
+@@ -10,6 +10,32 @@
+ 
+ set -euo pipefail
+ 
++if [[ -e /run/current-system || -e /etc/NIXOS || ${OMARCHY_PATH:-} == /nix/store/* ]]; then
++  booted=$(readlink -f /run/booted-system 2>/dev/null || true)
++  current=$(readlink -f /run/current-system 2>/dev/null || true)
++  if [[ -z $booted || -z $current || $booted == "$current" ]]; then
++    exit 0
++  fi
++  omarchy-notification-wait || true
++  booted_kernel=$(readlink -f /run/booted-system/kernel 2>/dev/null || true)
++  current_kernel=$(readlink -f /run/current-system/kernel 2>/dev/null || true)
++  if [[ -n $booted_kernel && -n $current_kernel && $booted_kernel != "$current_kernel" ]]; then
++    title="Reboot to use new NixOS generation"
++    body="A newer NixOS generation with an updated kernel is active in /run/current-system. Reboot to boot it, or run nixarchy-rollback to switch generations."
++  else
++    title="Booted NixOS generation differs from current"
++    body="Booted generation differs from /run/current-system. Reboot to start the active generation, or run nixarchy-rollback."
++  fi
++  omarchy-notification-send -u normal --transient -g "󰁯" "$title" "$body" \
++    --exec omarchy-launch-floating-terminal-with-presentation nixarchy-rollback && exit 0
++  if [[ -t 1 ]]; then
++    printf '%s: %s\n' "$title" "$body"
++  else
++    printf '%s: %s\n' "$title" "$body" >&2
++  fi
++  exit 0
++fi
++
+ STORE=${OMARCHY_BOOT_STORE:-/var/lib/omarchy/boot}
+ PROC_CMDLINE=${OMARCHY_PROC_CMDLINE:-/proc/cmdline}
+ seen_file=${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/boot-notice-seen

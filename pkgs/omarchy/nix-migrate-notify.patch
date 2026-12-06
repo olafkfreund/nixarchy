@@ -1,0 +1,125 @@
+--- a/bin/omarchy-migrate-notify
++++ b/bin/omarchy-migrate-notify
+@@ -17,6 +17,122 @@
+   exit 0
+ fi
+ 
++nixos_flake_notify() {
++  local flake="${NIXARCHY_FLAKE:-/etc/nixos}"
++  local flake_lock="$flake/flake.lock"
++  local current_lock="/run/current-system/flake.lock"
++  local om_ver running_rev="" locked_rev="" pending_inputs=""
++  local urgency="low" title="" body=""
++  local -a click_args=()
++
++  om_ver=$(omarchy-version 2>/dev/null || echo unknown)
++  for vf in /etc/nixarchy/version "${XDG_CONFIG_HOME:-$HOME/.config}/nixarchy/version"; do
++    if [[ -r $vf ]]; then
++      read -r running_rev _ <"$vf" || true
++      break
++    fi
++  done
++
++  local local_match=0
++  if [[ -r $current_lock && -r $flake_lock ]] && command -v jq >/dev/null 2>&1; then
++    pending_inputs=$(jq -rn --slurpfile cur "$current_lock" --slurpfile repo "$flake_lock" '
++      ($cur[0].nodes // {}) as $c | ($repo[0].nodes // {}) as $r |
++      [ ($c | keys) + ($r | keys) | unique[]
++        | select(. != "root")
++        | select(($c[.].locked.rev // "") != ($r[.].locked.rev // ""))
++      ] | join(", ")
++    ' 2>/dev/null || true)
++    if [[ -n $pending_inputs ]]; then
++      urgency="normal"
++      title="NixOS flake rebuild pending"
++      body="Pending flake input(s): ${pending_inputs}. Apply with: sudo nixos-rebuild switch --flake ${flake}"
++      click_args=(--exec omarchy-launch-floating-terminal-with-presentation omarchy-update)
++    else
++      local_match=1
++      locked_rev=$(jq -r '
++        (.nodes.root.inputs.nixarchy // "nixarchy") as $k
++        | .nodes[$k].locked.rev // ""
++      ' "$flake_lock" 2>/dev/null || true)
++    fi
++  elif [[ -r $flake_lock ]] && command -v jq >/dev/null 2>&1; then
++    locked_rev=$(jq -r '
++      (.nodes.root.inputs.nixarchy // "nixarchy") as $k
++      | .nodes[$k].locked.rev // ""
++    ' "$flake_lock" 2>/dev/null || true)
++    if [[ $running_rev =~ ^[0-9a-f]{7,}$ && -n $locked_rev ]]; then
++      if [[ $locked_rev != "$running_rev"* ]]; then
++        urgency="normal"
++        title="NixOS flake rebuild pending"
++        body="Pending flake input: nixarchy (running ${running_rev}, flake pins ${locked_rev:0:7}). Apply with: sudo nixos-rebuild switch --flake ${flake}"
++        click_args=(--exec omarchy-launch-floating-terminal-with-presentation omarchy-update)
++      else
++        local_match=1
++      fi
++    else
++      urgency="low"
++      title="NixOS updates arrive by rebuild"
++      body="No Arch migrations apply on NixOS (Omarchy ${om_ver}, nixarchy ${running_rev:-unknown}). Could not compare running generation against ${flake_lock} without /run/current-system/flake.lock or a clean generation rev; updates arrive by: sudo nixos-rebuild switch --flake ${flake}"
++      click_args=(--exec omarchy-launch-floating-terminal-with-presentation omarchy-update)
++    fi
++  else
++    urgency="low"
++    title="NixOS updates arrive by rebuild"
++    body="No Arch migrations apply on NixOS (Omarchy ${om_ver}). Could not read ${flake_lock} to compare pinned inputs; updates arrive by: sudo nixos-rebuild switch --flake ${flake}"
++    click_args=(--exec omarchy-launch-floating-terminal-with-presentation omarchy-update)
++  fi
++
++  if (( local_match )); then
++    local orig_type="" orig_owner="" orig_repo="" orig_ref="" remote_rev=""
++    IFS=$'\t' read -r orig_type orig_owner orig_repo orig_ref < <(jq -r '
++      (.nodes.root.inputs.nixarchy // "nixarchy") as $k
++      | .nodes[$k].original // {}
++      | [(.type // ""), (.owner // ""), (.repo // ""), (.ref // "")] | join("\t")
++    ' "$flake_lock" 2>/dev/null || true)
++    if [[ $orig_type == "github" && -n $orig_owner && -n $orig_repo && -n $locked_rev ]] && command -v git >/dev/null 2>&1; then
++      remote_rev=$(GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
++        GIT_ASKPASS=false SSH_ASKPASS='' timeout 5 git -c credential.helper= ls-remote \
++        "https://github.com/${orig_owner}/${orig_repo}.git" "${orig_ref:-HEAD}" 2>/dev/null |
++        awk 'NR == 1 && $1 ~ /^[0-9a-f]{40}$/ { print $1 }' || true)
++      if [[ -n $remote_rev ]]; then
++        if [[ $remote_rev == "$locked_rev" ]]; then
++          urgency="low"
++          title="NixOS system is current"
++          body="Your system is current (Omarchy ${om_ver}, nixarchy ${locked_rev:0:7}); updates arrive by nixos-rebuild switch."
++        else
++          urgency="normal"
++          title="NixOS flake update available"
++          body="Pending input: nixarchy (${locked_rev:0:7} -> ${remote_rev:0:7}). Update with: omarchy update (or nix flake update && sudo nixos-rebuild switch --flake ${flake})."
++          click_args=(--exec omarchy-launch-floating-terminal-with-presentation omarchy-update)
++        fi
++      else
++        urgency="low"
++        title="NixOS system status"
++        body="Local flake inputs match the running generation (Omarchy ${om_ver}, nixarchy ${locked_rev:0:7}), but upstream could not be verified without network access. Updates arrive by nixos-rebuild switch."
++      fi
++    else
++      urgency="low"
++      title="NixOS system status"
++      body="Local flake inputs match the running generation (Omarchy ${om_ver}, nixarchy ${running_rev:-${locked_rev:0:7}}), and remote comparison is unavailable for this flake input. Updates arrive by nixos-rebuild switch."
++    fi
++  fi
++
++  omarchy-notification-wait || true
++  if update_in_progress; then
++    exit 0
++  fi
++  omarchy-notification-send -u "$urgency" --transient -g  "$title" "$body" "${click_args[@]}" && exit 0
++  if [[ -t 1 ]]; then
++    printf '%s: %s\n' "$title" "$body"
++  else
++    printf '%s: %s\n' "$title" "$body" >&2
++  fi
++  exit 0
++}
++
++if [[ -e /run/current-system || -e /etc/NIXOS || ${OMARCHY_PATH:-} == /nix/store/* ]]; then
++  nixos_flake_notify
++fi
++
+ pending_migrations=$(omarchy-migrate --pending 2>/dev/null) || exit 0
+ pending_count=$(printf '%s\n' "$pending_migrations" | sed '/^[[:space:]]*$/d' | wc -l)
+ 

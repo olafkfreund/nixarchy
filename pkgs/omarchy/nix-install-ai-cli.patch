@@ -1,0 +1,78 @@
+--- a/bin/omarchy-install-ai-cli
++++ b/bin/omarchy-install-ai-cli
+@@ -64,26 +64,68 @@
+ # agent the user's own mise config asks for. An account dispatcher isn't the CLI
+ # itself, this home's or not.
+ installed() {
+-  type -aP "$agent" | grep -vFm1 /omarchy/agent-accounts/bin/
++  if is_nixos; then
++    PATH=$(omarchy-agent-real-path) type -aP "$agent" | grep -vFm1 /omarchy/agent-accounts/bin/
++  else
++    type -aP "$agent" | grep -vFm1 /omarchy/agent-accounts/bin/
++  fi
+ }
+ 
++is_nixos() {
++  [[ -e /run/current-system || -e /etc/NIXOS || ${OMARCHY_PATH:-} == /nix/store/* ]]
++}
++
+ if location=$(installed); then
++  rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/agent-onboarding-pending"
+   # The menu offers the package whenever it's missing, so a copy of the user's
+   # own explains why nothing happens.
+-  if [[ $mode == "install" ]] && ! omarchy-pkg-present "$package"; then
++  if [[ $mode == "install" ]] && ! is_nixos && ! omarchy-pkg-present "$package"; then
+     echo "$agent is already installed at $location, so the $package package isn't needed"
+   fi
+   [[ $mode == "install" ]] && omarchy-agent-account-dispatch "$agent"
+   exit 0
+ elif [[ $mode == "check" ]]; then
+   exit 1
+ fi
+ 
+-# Every agent is one of Omarchy's curated apps, so installing it asks for no
+-# password at the machine. pkexec's 126, a prompt dismissed where one is shown,
+-# is passed on as is.
+-omarchy-pkg-add-curated "$package" || exit
+-installed >/dev/null || exit 1
++if is_nixos; then
++  case "$agent" in
++    claude)       nix_line='programs.nixarchy.defaultAgent = "claude"; (or environment.systemPackages = [ pkgs.claude-code ]; with programs.nixarchy.allowUnfree = true;)' ;;
++    codex)        nix_line='programs.nixarchy.defaultAgent = "codex"; (or environment.systemPackages = [ pkgs.codex ];)' ;;
++    grok)         nix_line='programs.nixarchy.defaultAgent = "grok"; (or environment.systemPackages = [ pkgs.grok-cli ];)' ;;
++    opencode)     nix_line='programs.nixarchy.defaultAgent = "opencode"; (or environment.systemPackages = [ pkgs.opencode ];)' ;;
++    copilot)      nix_line='programs.nixarchy.defaultAgent = "copilot"; (or environment.systemPackages = [ pkgs.github-copilot-cli ];)' ;;
++    crush)        nix_line='programs.nixarchy.defaultAgent = "crush"; (or environment.systemPackages = [ pkgs.crush ];)' ;;
++    agy)          nix_line='programs.nixarchy.defaultAgent = "agy"; (or environment.systemPackages = [ pkgs.antigravity-cli ];)' ;;
++    cursor-agent) nix_line='environment.systemPackages = [ pkgs.cursor-cli ];' ;;
++    muse)         nix_line='environment.systemPackages = [ pkgs.muse-code ];' ;;
++    omp)          nix_line='environment.systemPackages = [ pkgs.omp ];' ;;
++    qwen)         nix_line='environment.systemPackages = [ pkgs.qwen-code ];' ;;
++    dsh)          nix_line='environment.systemPackages = [ pkgs.deepseek-harness ];' ;;
++    kilo)         nix_line='environment.systemPackages = [ pkgs.kilo ];' ;;
++    devin)        nix_line='environment.systemPackages = [ pkgs.devin-cli ];' ;;
++    amp)          nix_line='environment.systemPackages = [ pkgs.amp-cli ];' ;;
++    kimi)         nix_line='numtide/llm-agents.nix package kimi-code (not in nixpkgs)' ;;
++    ori)          nix_line='numtide/llm-agents.nix package ori (not in nixpkgs)' ;;
++    mcode)        nix_line='numtide/llm-agents.nix package minimax-code (not in nixpkgs)' ;;
++    freebuff)     nix_line='numtide/llm-agents.nix package freebuff (not in nixpkgs)' ;;
++    *)            nix_line="environment.systemPackages = [ pkgs.$package ];" ;;
++  esac
++  rebuild_cmd="sudo nixos-rebuild switch --flake ${NIXARCHY_FLAKE:-/etc/nixos}"
++  pending_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
++  mkdir -p "$pending_dir"
++  printf '%s\n' "$agent" >"$pending_dir/agent-onboarding-pending"
++  omarchy-done mark agent-setup-invitation >/dev/null 2>&1 || true
++  printf '%s CLI is not installed on NixOS.\nAdd to your configuration: %s\nThen rebuild: %s\n(Or run: omarchy default agent %s)\n' \
++    "$agent" "$nix_line" "$rebuild_cmd" "$agent" >&2
++  exit 1
++else
++  # Every agent is one of Omarchy's curated apps, so installing it asks for no
++  # password at the machine. pkexec's 126, a prompt dismissed where one is shown,
++  # is passed on as is.
++  omarchy-pkg-add-curated "$package" || exit
++  installed >/dev/null || exit 1
++fi
+ 
+ # An installed agent gets its account dispatcher, herdr's hooks, a launcher of
+ # its own beside Agent, and the shared ~/.agents/AGENTS.md from its first

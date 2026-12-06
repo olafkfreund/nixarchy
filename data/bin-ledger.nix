@@ -538,6 +538,10 @@
     reason = "Upstream's migration scripts use sudo, write under /usr and call pacman, and with no state directory every one counts as pending. --pending reports nothing to do; a bare run is told why. The user-file ones are decided in data/user-migrations.nix, and those that apply are ported into omarchy-migrate-user (#1610).";
     pacman = "Ours, in pkgs/omarchy/nix-bin. The pacman line is heredoc prose or upstream code left dead after an early exit -- neither of which comment-stripping can see.";
   };
+  "omarchy-migrate-notify" = {
+    class = "patch";
+    reason = "On NixOS, never claims Arch migrations are pending; compares the running generation against flake.lock (and upstream ref when reachable) to report pending flake inputs or that updates arrive by nixos-rebuild switch, while keeping the Arch path untouched behind the else branch.";
+  };
   "omarchy-migrate-user" = {
     class = "new";
     reason = "Not in upstream. Run once per user from a post-boot hook: ports the bar's three 4.5 migrations through the shell's IPC on a v4.0.x seed, with upstream's own migration markers (#1610).";
@@ -1333,6 +1337,15 @@
     edge = "only";
     class = "patch";
     reason = "Refuses the Arch Secure Boot continuation before queuing actions or opening the wizard (#2132).";
+  "omarchy-boot-notify" = {
+    edge = "only";
+    class = "patch";
+    reason = "On NixOS, compares /run/booted-system against /run/current-system and points to reboot or nixarchy-rollback instead of Arch's Limine/Snapper boot store, while keeping the Arch path untouched behind the else branch.";
+  };
+  "omarchy-install-ai-cli" = {
+    edge = "only";
+    class = "patch";
+    reason = "On NixOS, filters store agent-dispatch wrappers out of the installed check and, when an agent CLI is missing, prints the exact NixOS config option/package and nixos-rebuild switch command and marks onboarding pending instead of running omarchy-pkg-add-curated, while keeping the Arch path untouched behind the else branch.";
   };
   "omarchy-camera-guard" = {
     edge = "only";

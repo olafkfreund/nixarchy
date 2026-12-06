@@ -823,6 +823,19 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       + "                  --replace-fail 'exec /usr/lib/omarchy-screensaver/omarchy-screensaver \"$@\"' 'exec ${omarchy-screensaver}/lib/omarchy-screensaver/omarchy-screensaver \"$@\"'"
                     )}
 
+                      "pgrep -f '[l]ib/omarchy-screensaver/omarchy-screensaver'"
+                    substituteInPlace $out/share/omarchy/shell/plugins/services/idle/Service.qml \
+                      --replace-fail '["pkill", "-f", "[/]usr/lib/omarchy-screensaver/omarchy-screensaver"]' \
+                      '["pkill", "-f", "[l]ib/omarchy-screensaver/omarchy-screensaver"]'
+                    # The idle service's D-Bus inhibit helper imports gi (Gio, GLib,
+                    # GLibUnix), and Arch's /usr/bin/python3 has no PyGObject: it died
+                    # on import every restart, so app inhibits (a player, a browser)
+                    # never held the screen awake. Same treatment as InputMethodState.
+                    substituteInPlace $out/share/omarchy/shell/plugins/services/idle/Service.qml \
+                      --replace-fail 'command: ["/usr/bin/python3", Quickshell.env("OMARCHY_PATH")' \
+                      'command: ["${
+                        python3.withPackages (p: [ p.pygobject3 ])
+                      }/bin/python3", Quickshell.env("OMARCHY_PATH")'
                     # The channel splice goes in front of the FIRST pacman grep, not before the final comparison.
                     # Why: pkgs/AGENTS.md#version-channel-reads-nixos-version
                     substituteInPlace $out/share/omarchy/bin/omarchy-version-channel \

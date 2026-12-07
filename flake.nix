@@ -178,6 +178,8 @@
     # needs packages.cursor installed (modules/home.nix)
     # 3.0.0 (#1436): every mutating call needs generation;
     # a11y_act set_value/select, read back
+    # 4.0.0 (ai-mirror#135): MCP launch takes desktop_id, not argv; grants
+    # belong to the asking MCP connection; packages.aarch64-linux (#2152)
     # Why: spec/2026-09-22-773-ai-mirror-default.md, docs/internals/flake.md#ai-mirror
     ai-mirror = {
       url = "github:olafkfreund/ai-mirror";

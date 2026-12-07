@@ -76,7 +76,13 @@ def main():
 
     try:
         rpc('initialize', {'protocolVersion': '2025-11-25'})
-        call('control', {'mode': 'agent'})
+        # A refusal means another client holds or is asking, and the owner
+        # polled below would then be theirs, not this connection's (#2152).
+        body, err, _ = call('control', {'mode': 'agent'})
+        if err:
+            print('control refused: ' + json.dumps(body), file=sys.stderr)
+            code = 3
+            return
         deadline = time.monotonic() + 30
         while True:
             body, err, _ = call('status', {})

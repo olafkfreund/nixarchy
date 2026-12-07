@@ -60,7 +60,8 @@ def skill_parity(script):
         return {line.split('" -- ')[0][1:]: line.rsplit('"', 2)[1]
                 for line in report.stdout.splitlines()}
 
-    def row(key, digest, gate=""):
+    def row(key, digest, gate="", variant=""):
+        key = f"{key}@{variant}" if variant else key
         return f'  "{key}" = {{\n{gate}    class = "preserved";\n    upstream = "{digest}";\n    anchor = "anchor";\n  }};\n'
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -73,10 +74,10 @@ def skill_parity(script):
         file_gate = '    upstreamFile = "bin/marker";\n'
         missing_gate = '    upstreamMissing = "bin/marker";\n'
 
-        def manifest(name, variant_b_gate=missing_gate, only_gate=file_gate):
+        def manifest(name, variant_b_gate=missing_gate, only_gate=file_gate, variant_a_gate=file_gate):
             text = "{\n" + "".join(row(k, d) for k, d in sorted(old.items()) if k != "## Variant")
-            text += row("## Variant", new["## Variant"], file_gate)
-            text += row("## Variant", old["## Variant"], variant_b_gate)
+            text += row("## Variant", new["## Variant"], variant_a_gate, "a")
+            text += row("## Variant", old["## Variant"], variant_b_gate, "b")
             text += row("## Only", new["## Only"], only_gate) + "}\n"
             write(f"{tmp}/{name}.nix", text)
             return f"{tmp}/{name}.nix"
@@ -90,8 +91,12 @@ def skill_parity(script):
         expect("skill-parity: upstreamMissing rows hold where it does not", check("without", good), True)
         expect("skill-parity: an ungated row for a section the tree lacks is stale",
                check("without", manifest("ungated", only_gate="")), False, "stale: ")
-        expect("skill-parity: two rows for one key may not both apply",
-               check("with", manifest("both", variant_b_gate="")), False, "more than one row applies")
+        expect("skill-parity: two variants of one section may not both apply",
+               check("with", manifest("both", variant_b_gate=file_gate)), False, "more than one row applies")
+        expect("skill-parity: some variant must apply where upstream has the section",
+               check("without", manifest("neither", variant_b_gate=file_gate)), False, "no variant applies")
+        expect("skill-parity: a variant row must carry a gate",
+               check("with", manifest("ungated-variant", variant_b_gate="")), False, "needs upstreamFile or upstreamMissing")
         expect("skill-parity: a gate path must stay inside the tree",
                check("with", manifest("escape", only_gate='    upstreamFile = "../marker";\n')),
                False, "relative source path")

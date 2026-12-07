@@ -268,9 +268,16 @@ def main():
     if not rows:
         die(f"no rows parsed from {args.manifest}. An empty manifest agrees "
             "with everything, so it is refused.")
-    # A key may carry one row per source layout, told apart by the gate.
+    # "<section>@<variant>" rows hold for one source layout each, told apart by
+    # the gate; the suffix keeps the file valid Nix, which has no duplicate keys.
     manifest = {}
-    for key, row in rows:
+    variants = {}
+    for name, row in rows:
+        key = name.split("@", 1)[0]
+        if "@" in name:
+            if "upstreamFile" not in row and "upstreamMissing" not in row:
+                die(f"{name}: a @variant row needs upstreamFile or upstreamMissing")
+            variants.setdefault(key, []).append(name)
         if not applies(row, args.upstream):
             continue
         if key in manifest:
@@ -290,6 +297,11 @@ def main():
 
     upstream = sections(skill_md)
     mine = ours(args.skill)
+
+    for key, names in sorted(variants.items()):
+        if key in upstream and key not in manifest:
+            die(f"{key}: no variant applies to this source tree ({', '.join(names)}). "
+                "Their gates must cover every layout that has this section.")
 
     if args.report:
         for key in sorted(upstream):

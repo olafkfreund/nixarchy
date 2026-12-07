@@ -23,7 +23,8 @@ pkgs.runCommand "nixarchy-skill-parity"
     upstream = inputs.omarchy;
     revision = inputs.omarchy.rev;
     skill = ../pkgs/omarchy/skills/nixarchy;
-    manifest = ../data/skill-parity.nix;
+    # Imported first, so a key Nix cannot parse (a duplicate, say) fails evaluation.
+    manifest = builtins.seq (import ../data/skill-parity.nix) ../data/skill-parity.nix;
     script = ../.github/scripts/check-skill-parity.py;
     # The upstreamFile / upstreamMissing gate, against fixture trees (#2155).
     fixtures = ./ledger-gate-fixtures.py;

@@ -83,9 +83,10 @@
     reason = "The discovery commands are upstream's. What changes is where a command's source is read from -- $OMARCHY_PATH rather than /usr/share/omarchy -- because the store path is the only correct spelling here. Upstream's exception (run omarchy-debug directly, #1823) is for a package install whose router cannot see omarchy-debug; here every omarchy-* is a sibling in one bin/, so `omarchy debug` resolves and the port keeps it.";
   };
 
-  # Rows keyed twice hold for one script layout each: #21459 merged the
-  # setup/remove security pairs into omarchy-security-X (#2155).
-  "### Command Groups" = {
+  # A key ending in @<variant> holds for one script layout, chosen by its gate; the
+  # checker reads the part before the @. #21459 merged the setup/remove security
+  # pairs into omarchy-security-X (#2155).
+  "### Command Groups@security-merged" = {
     upstreamFile = "bin/omarchy-security-fingerprint";
     class = "adapted";
     upstream = "dc592a373823";
@@ -93,7 +94,7 @@
     reason = "As in the row below; upstream's new `omarchy security` group has its own row, and `omarchy setup`'s example is now hostname (#2155).";
   };
 
-  "### Command Groups" = {
+  "### Command Groups@security-split" = {
     upstreamMissing = "bin/omarchy-security-fingerprint";
     class = "adapted";
     upstream = "f960d4c003ee";
@@ -184,14 +185,14 @@
     reason = "`omarchy pkg add` is a pacman transaction upstream. The command still exists here and deliberately installs nothing, so the cell has to say so -- an agent reading upstream's wording would run it and report an install that never happened.";
   };
 
-  "group: omarchy setup" = {
+  "group: omarchy setup@security-merged" = {
     upstreamFile = "bin/omarchy-security-fingerprint";
     class = "preserved";
     upstream = "921ed80d3a05";
     anchor = "| `omarchy setup` | Interactive setup wizards | `omarchy setup hostname` |";
   };
 
-  "group: omarchy setup" = {
+  "group: omarchy setup@security-split" = {
     upstreamMissing = "bin/omarchy-security-fingerprint";
     class = "adapted";
     upstream = "18fd0a0973a9";

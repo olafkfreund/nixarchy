@@ -216,7 +216,8 @@ pkgs.runCommand "nixarchy-menu-guidance"
       [ -e "$rawBin/omarchy-security-$kind" ] || continue
       arms=$(grep -F -- '--active)' "$bin/omarchy-security-$kind" || true)
       test -n "$arms"
-      if grep -vF 'stacks=/etc/pam.d; grep -qs pam_' <<<"$arms" | grep -q .; then
+      other=$(grep -vF 'stacks=/etc/pam.d; grep -qs pam_' <<<"$arms" || true)
+      if [ -n "$other" ]; then
         echo "omarchy-security-$kind has an --active arm that is not the read-only probe:" >&2
         echo "$arms" >&2
         exit 1

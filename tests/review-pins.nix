@@ -362,9 +362,9 @@ pkgs.runCommand "nixarchy-review-pins"
     # its red shows (#2152): its scheduled runs must stay on the list.
     listed=$(bash ${../pkgs/review.sh} --list-ci) || exit 1
     case $'\n'"$listed"$'\n' in
-      *$'\n'"arm64.yml 200 finding schedule"$'\n'*) ;;
+      *$'\n'"arm64.yml 200 finding main"$'\n'*) ;;
       *)
-        echo "review.sh --list-ci lost arm64.yml's scheduled row" >&2
+        echo "review.sh --list-ci lost arm64.yml's row" >&2
         exit 1
         ;;
     esac

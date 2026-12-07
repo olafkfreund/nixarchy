@@ -56,14 +56,14 @@ case "${1-}" in
 esac
 
 # Every scheduled workflow the review asks about: name, hours of silence before
-# that is a finding, what no runs means, and an optional event to count only.
+# that is a finding, what no runs means, and an optional branch to count only.
 # checks.review-pins asserts a row is here (--list-ci), so a dropped one is red.
 ci_workflows="build.yml 192 finding
 nightly.yml 30 finding
 omarchy.yml 30 finding
 update.yml 200 finding
 flake-update.yml 30 finding
-arm64.yml 200 finding schedule"
+arm64.yml 200 finding main"
 
 # Was main's newest install-affecting commit ever installed (#652)? A burst of
 # merges evicts main's pending install job one after another, so main can carry
@@ -722,19 +722,19 @@ echo "${bold}Asking what CI did${off}" >&2
 # silence is itself the finding. review.yml is not in this list: a job that
 # reports on its own last run has nothing to say on the night it is the thing
 # that broke.
-# $4 limits to one event: a manual or PR run of arm64.yml must not hide a
-# red or missing scheduled one.
+# $4 limits to one branch: a PR run of arm64.yml must not hide a red or
+# missing run on main. The watchdog's fallback dispatch runs on main, so it counts.
 ci() {
-  local line event=()
-  [ -n "${4:-}" ] && event=(--event "$4")
-  line=$(gh run list --workflow "$1" "${event[@]}" --limit 1 \
+  local line branch=()
+  [ -n "${4:-}" ] && branch=(--branch "$4")
+  line=$(gh run list --workflow "$1" "${branch[@]}" --limit 1 \
     --json conclusion,createdAt --jq '.[0] // empty | "\(.conclusion)\t\(.createdAt)"' \
     2>/dev/null)
   ci_row "$1" "$2" "${3:-finding}" "$line" "$(date +%s)"
 }
 
-while read -r wf hours none event; do
-  ci "$wf" "$hours" "$none" "$event"
+while read -r wf hours none branch; do
+  ci "$wf" "$hours" "$none" "$branch"
 done <<<"$ci_workflows"
 
 # A nixpkgs bump that broke something is held as a draft PR; a held bump that

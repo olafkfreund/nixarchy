@@ -37,8 +37,10 @@ jobs:
       # the free tier holds x86 closures only.
       - name: Build nixarchy's own packages for aarch64-linux
         run: |
-          set -uo pipefail
-          failed=0 peak=0
+          # Not -e: a failed package must not stop the next one (GitHub runs
+          # `run:` under bash -e by default).
+          set +e -uo pipefail
+          failed=0 peak=0 tails=""
           {
             echo "| package | result |"
             echo "|---|---|"
@@ -50,13 +52,19 @@ jobs:
             else
               failed=1
               tail -n 40 "$RUNNER_TEMP/$p.log"
-              reason=$(grep -m1 -E '^error:' "$RUNNER_TEMP/$p.log" | tr '|' '/' | cut -c1-160)
+              reason=$(grep -m1 -E '^error:' "$RUNNER_TEMP/$p.log" | tr '|' '/' | cut -c1-160 || true)
               echo "| $p | **failed**: ${reason:-see the log} |" >> "$GITHUB_STEP_SUMMARY"
+              tails="$tails<details><summary>$p: last 20 lines</summary>"$'\n\n```\n'"$(tail -n 20 "$RUNNER_TEMP/$p.log")"$'\n```\n\n</details>\n'
               echo "::error::$p failed to build for aarch64-linux"
             fi
             echo "::endgroup::"
             used=$(df --output=used -B1M / | tail -1 | tr -d ' ')
             [ "$used" -gt "$peak" ] && peak=$used
           done
-          echo "Peak disk used on /: ${peak} MiB" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo
+            echo "Peak disk used on /: ${peak} MiB"
+            echo
+            printf '%s' "$tails"
+          } >> "$GITHUB_STEP_SUMMARY"
           exit "$failed"

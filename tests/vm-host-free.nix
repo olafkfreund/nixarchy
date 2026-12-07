@@ -27,6 +27,7 @@ pkgs.runCommand "nixarchy-vm-host-free"
 
     EDGE='{"id":11,"path":".github/workflows/omarchy-edge.yml"}'
     INST='{"id":22,"path":".github/workflows/install-check.yml"}'
+    NIGHTLY='{"id":33,"path":".github/workflows/nightly.yml"}'
     SELF='{"id":999,"path":".github/workflows/install-check.yml"}'
     # fixture <runs-json-array-body> <jobs-json-array-body for the other run>
     fixture() {
@@ -72,6 +73,11 @@ pkgs.runCommand "nixarchy-vm-host-free"
     run install-vs-verify "$script" install 1 "busy: omarchy-edge.yml run 11 job verify"
     fixture "$EDGE" "$PREPARE_UP"
     run install-vs-prepare "$script" install 0 free
+    run image-vs-prepare "$script" image 0 free
+    fixture "$EDGE" "$VERIFY_UP"
+    run image-vs-verify "$script" image 1 "busy: omarchy-edge.yml run 11 job verify"
+    fixture "$NIGHTLY" ""
+    run image-between-nightly-jobs "$script" image 1 "busy: nightly.yml run 33"
     fixture "$INST" "$INSTALL_UP"
     run edge-vs-install "$script" edge 1 "busy: install-check.yml run 22 job install"
     fixture "$SELF" "$INSTALL_UP"

@@ -55,15 +55,16 @@ permissions:
   # The guard below asks which commit the newest green nightly tested.
   actions: read
 
-# Never cancel a release mid-upload. A half-attached release is worse than a
-# late one, and two tags pushed together should queue rather than race.
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   iso:
     name: build and publish the ISO
+    # Lock the ISO job only, using the same key on a tag push and a dispatch.
+    concurrency:
+      group: release-iso-${{ inputs.tag || github.ref_name }}
+      cancel-in-progress: false
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
     runs-on: [self-hosted, nixos, kvm, big]
     # One network ISO build and upload. Was 300 minutes
     # when this also installed from the image; that step moved to the nightly,
@@ -91,7 +92,7 @@ jobs:
       # would be built from main and published under a tag's name.
       - uses: actions/checkout@v5
         with:
-          ref: ${{ steps.tag.outputs.tag }}
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
           # The notes below are derived from the range between this tag and the
           # one before it, which a depth-1 checkout does not contain: there is
           # no previous tag to name and no commit to read. Whole history, and
@@ -204,6 +205,8 @@ jobs:
           # itself -- has to go through the input when there is one.
           tag="$TAG"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          commit=$(git rev-parse HEAD)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
           tagged=${tag#v}
           tagged=${tagged%-*}
           if [ "$vendored" != "$tagged" ]; then
@@ -556,3 +559,49 @@ jobs:
       - name: Remove the prepared assets
         if: always()
         run: rm -rf out
+
+  image:
+    needs: iso
+    if: ${{ !cancelled() && needs.iso.result == 'success' }}
+    concurrency:
+      group: release-image-${{ needs.iso.outputs.tag }}
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/release-image.yml
+    with:
+      tag: ${{ needs.iso.outputs.tag }}
+      commit: ${{ needs.iso.outputs.commit }}
+
+  image-report:
+    name: report a failed VM image release
+    needs: [iso, image]
+    if: ${{ !cancelled() && needs.iso.result == 'success' && needs.image.result != 'success' }}
+    runs-on: ubuntu-26.04
+    permissions:
+      issues: write
+    steps:
+      - name: Report the image failure to the release candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.iso.outputs.tag }}
+          RESULT: ${{ needs.image.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          printf 'VM image for %s ended with status **%s**. [Release run](%s).\n' \
+            "$TAG" "$RESULT" "$RUN" > image-failure.md
+          cat image-failure.md >> "$GITHUB_STEP_SUMMARY"
+          # Weekly may already have closed the issue after the release branch moved.
+          candidates=$(gh issue list --label release-candidate --state all --limit 100 --json title,number)
+          issue=$(jq -r --arg title "Release candidate: $TAG" \
+            '[.[] | select(.title == $title)] | first | .number // empty' <<<"$candidates")
+          if [[ -z "$issue" ]]; then
+            issue=$(gh issue list --label release-candidate --state open --limit 1 \
+              --json number --jq '.[0].number // empty')
+          fi
+          if [[ -n "$issue" ]]; then
+            gh issue comment "$issue" --body-file image-failure.md
+          fi

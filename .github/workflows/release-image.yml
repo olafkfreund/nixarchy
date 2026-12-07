@@ -1,0 +1,119 @@
+name: publish the release VM image
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      commit:
+        required: true
+        type: string
+
+jobs:
+  publish:
+    if: ${{ !cancelled() }}
+    runs-on: [self-hosted, nixos, kvm, big]
+    # Three hours to wait, up to 270 minutes to build, then split and upload.
+    timeout-minutes: 510
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+      - name: Root this flake's source and inputs for the job (#1909)
+        run: |
+          set -euo pipefail
+          git show "$GITHUB_SHA:.github/scripts/root-flake.sh" > "$RUNNER_TEMP/root-flake.sh"
+          nix shell --inputs-from . nixpkgs#jq -c bash "$RUNNER_TEMP/root-flake.sh" "$RUNNER_TEMP/flake-roots"
+
+      - name: Check the release staging filesystem
+        run: |
+          set -euo pipefail
+          staging=/mnt/build/nixarchy-release
+          if [[ ! -d "$staging" || ! -w "$staging" || ! -x "$staging" ]]; then
+            echo "::error::p620 must provision $staging on the Nix build filesystem as root:kvm mode 2770 and add it to ReadWritePaths for all four nixarchy runner units."
+            exit 1
+          fi
+
+      - name: Pin the matching nightly image
+        id: reuse
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse HEAD)
+          expected=$(nix eval --raw .#checks.x86_64-linux.vm-image.outPath)
+          printf 'expected=%s\n' "$expected" >> "$GITHUB_OUTPUT"
+          root=/nix/var/nix/gcroots/nixarchy-vm-image/$commit
+          if store_path=$(readlink -e "$root") &&
+             [[ "$store_path" == "$expected" ]] &&
+             [[ -s "$store_path/nixarchy-vm.qcow2.zst" ]] &&
+             nix-store --add-root "$PWD/result-vm-image" --realise "$store_path" &&
+             [[ $(readlink -e result-vm-image) == "$expected" ]] &&
+             [[ -s result-vm-image/nixarchy-vm.qcow2.zst ]]; then
+            echo 'reused=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wait for VM checks and rebuild the release image
+        if: steps.reuse.outputs.reused != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git show "$GITHUB_SHA:.github/scripts/vm-host-free.sh" > "$RUNNER_TEMP/vm-host-free.sh"
+          bash "$RUNNER_TEMP/vm-host-free.sh" image-build \
+            nix build .#checks.x86_64-linux.vm-image --out-link result-vm-image --print-build-logs
+
+      - name: Split, upload and verify the VM image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          EXPECTED: ${{ steps.reuse.outputs.expected }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          joined="nixarchy-$TAG-vm.qcow2.zst"
+          image="$PWD/result-vm-image/nixarchy-vm.qcow2.zst"
+          [[ $(readlink -e result-vm-image) == "$EXPECTED" ]]
+          test -s "$image"
+          # The compressed image is 7.37 GiB. Its parts belong on the build disk.
+          staging=$(mktemp -d /mnt/build/nixarchy-release/vm-image.XXXXXX)
+          trap 'rm -rf -- "$staging"' EXIT
+          cd "$staging"
+          split -b 1900M -a 2 -- "$image" "$joined.part-"
+          parts=("$joined".part-??)
+          sha256sum -- "${parts[@]}" > SHA256SUMS-vm
+          digest=$(sha256sum -- "$image")
+          printf '%s  %s\n' "${digest%% *}" "$joined" >> SHA256SUMS-vm
+
+          release=$(gh release view "$TAG" --json databaseId --jq .databaseId)
+          [[ "$release" =~ ^[0-9]+$ ]]
+          list_assets() {
+            gh api --paginate "repos/$GH_REPO/releases/$release/assets?per_page=100"
+          }
+          verify_assets() {
+            local assets file bytes digest
+            assets=$(list_assets)
+            for file in "$@"; do
+              bytes=$(stat -c %s -- "$file")
+              digest=$(sha256sum -- "$file")
+              if ! jq -es --arg name "$file" --argjson size "$bytes" --arg digest "sha256:${digest%% *}" \
+                  'any(.[][]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' \
+                  >/dev/null <<<"$assets"; then
+                echo "::error::release asset $file is missing or failed size and SHA-256 verification"
+                return 1
+              fi
+            done
+          }
+
+          # Hide a previous manifest before replacing any part on a retry.
+          assets=$(list_assets)
+          manifest=$(jq -rs '.[][] | select(.name == "SHA256SUMS-vm") | .id' <<<"$assets")
+          if [[ -n "$manifest" ]]; then
+            gh release delete-asset "$TAG" SHA256SUMS-vm --yes
+          fi
+          gh release upload "$TAG" --clobber "${parts[@]}"
+          verify_assets "${parts[@]}"
+          gh release upload "$TAG" SHA256SUMS-vm
+          verify_assets SHA256SUMS-vm
+          printf 'Verified and published %s VM image parts for %s.\n' "${#parts[@]}" "$TAG" >> "$GITHUB_STEP_SUMMARY"

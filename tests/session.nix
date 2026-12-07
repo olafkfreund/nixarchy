@@ -3207,7 +3207,9 @@ pkgs.testers.runNixOSTest {
           machine.sleep(5)
       assert enabled, "the ai-mirror widget is not an enabled plugin after first login"
 
-      replies = aim_replies(aim("ai-mirror mcp < ${askAndConfirm}"))
+      # ai-mirror 4.x drops queued requests at stdin EOF, so stdin stays open
+      # until the replies are out (#2152).
+      replies = aim_replies(aim("sh -c \"cat ${askAndConfirm}; sleep 3\" | ai-mirror mcp"))
       assert replies[2]["result"]["isError"] is False, f"an agent could not ask: {replies[2]}"
       confirm = replies[3]["result"]
       assert confirm["isError"], (
@@ -3218,7 +3220,7 @@ pkgs.testers.runNixOSTest {
           f"owner is {owner} after the asking MCP server exited; an agent's "
           "request must end with the server that made it")
 
-      replies = aim_replies(aim("sh -c \"cat ${askOnly}; sleep 36; cat ${statusOnly}\" | ai-mirror mcp"))
+      replies = aim_replies(aim("sh -c \"cat ${askOnly}; sleep 36; cat ${statusOnly}; sleep 3\" | ai-mirror mcp"))
       lapsed = json.loads(replies[3]["result"]["content"][0]["text"])["owner"]
       assert lapsed == "off", f"an unanswered request did not lapse after 30 s: owner {lapsed}"
 

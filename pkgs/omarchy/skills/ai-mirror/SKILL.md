@@ -31,7 +31,7 @@ Do not start a VM or call `control` before the answer.
 4. After a keypress that should open something, confirm with `wait` before depending on it.
 5. `control {mode: off}` when done.
 
-Rules: `not_owner` or `stale_generation` means the human stopped you: stop, observe, never retry blindly. `wrong_target`: you still have control but aimed wrong; observe and aim again. An `input` error with `delivered`/`of` means part of the batch landed; observe before retrying.
+Rules: `not_owner` or `stale_generation` means the human stopped you, or another client holds control (a grant belongs to the connection that asked): stop, observe, never retry blindly. `wrong_target`: you still have control but aimed wrong; observe and aim again. An `input` error with `delivered`/`of` means part of the batch landed; observe before retrying.
 
 ## 3. VM path
 
@@ -55,23 +55,30 @@ nixarchy vm create "$vm" --template nixarchy-desktop --share "$(pwd -P):/work" &
 - If the app needs an authorized credential, import it into this VM between `create` and `run` using the sandbox skill. Start the app from `nixarchy-secrets-shell` in the guest so the value stays out of desktop input and staging.
 - If the operator authorizes host-agent signing, add the requested agent flag to the detached run as described in the sandbox skill. Disconnecting AI Mirror leaves the signing lane active until VM stop.
 - Run the example from the worktree you want to share. The guest can write in `/work`, and those writes stay in the guest until shutdown. Omit `--share` when you only need the host’s Nix store.
-- Build the app on the host and `launch` its store path in the guest. Use `nixarchy vm wait-ready "$vm"` before CLI commands. AI Mirror still needs its own desktop connection. For owner-labeled VMs, use an explicit share for hand-offs. The writable `/mnt/host` staging directory belongs to unlabeled VMs.
+- Build the app on the host, then `launch` a terminal in the guest (`foot.desktop`) and type the store path into it: MCP `launch` starts only installed desktop entries. Use `nixarchy vm wait-ready "$vm"` before CLI commands. AI Mirror still needs its own desktop connection. For owner-labeled VMs, use an explicit share for hand-offs. The writable `/mnt/host` staging directory belongs to unlabeled VMs.
 - Tell the person if the first build is long rather than waiting silently.
 - Drive the guest with `mirror-vm`, next to this file (`~/.claude/skills/ai-mirror/mirror-vm`; `~/.agents/skills/…` for other agents; it is not on `PATH`). One call is one connection, so one batch is one session: control is granted automatically, then released at the end.
 
 ```sh
 ~/.claude/skills/ai-mirror/mirror-vm "$vm" steps.json --out ./shots     # "-" reads steps from stdin
 ```
+A `launch` only reports that the desktop entry was activated; it does not say which window appeared, and typing needs a window address. So launch and look in one batch, then type in the next, using the address the first batch's `windows` line printed:
+
 ```json
 [
-  {"tool": "launch", "args": {"argv": ["uwsm-app", "--", "foot"], "timeout": 10, "generation": "@generation"}},
-  {"tool": "input", "args": {"generation": "@generation", "window": "@window",
+  {"tool": "launch", "args": {"desktop_id": "foot.desktop", "timeout": 10, "generation": "@generation"}},
+  {"tool": "windows"}
+]
+```
+```json
+[
+  {"tool": "input", "args": {"generation": "@generation", "window": "0x55d0c0ffee00",
     "actions": [{"type": "type", "text": "echo ok\n"}]}},
   {"tool": "screenshot"}
 ]
 ```
 
-`"@last"` is the latest screenshot's frame id. `"@generation"` is the latest generation seen; `"@window"` is the window the latest launch returned, cleared by a launch that did not return exactly one window or by closing it in the batch (`window` with `action: close`, `address: "@window"`; a window that exits on its own stays set, and typing then fails `wrong_target`). Each screenshot is saved as `--out/NN-screenshot.png` (default `.`) and printed as a path; look at it with your image reader. Output is one JSON line per step. A tool error or any other failure stops the batch (exit 1); exit 2 means the VM was never started (no CID file), 3 means no grant within 30 s. A VM that was started and then stopped still has its CID file: that fails as exit 1, "socat closed the connection". Screenshots overwrite earlier `NN-screenshot.png` files in `--out`; give each run its own directory.
+`"@last"` is the latest screenshot's frame id. `"@generation"` is the latest generation seen. `"@window"` is the window the latest launch returned; launches by desktop id return none, so it fills only for a launch that does. It is cleared by a launch that did not return exactly one window or by closing it in the batch (`window` with `action: close`, `address: "@window"`; a window that exits on its own stays set, and typing then fails `wrong_target`). Each screenshot is saved as `--out/NN-screenshot.png` (default `.`) and printed as a path; look at it with your image reader. Output is one JSON line per step. A tool error or any other failure stops the batch (exit 1); exit 2 means the VM was never started (no CID file), 3 means no grant within 30 s. A VM that was started and then stopped still has its CID file: that fails as exit 1, "socat closed the connection". Screenshots overwrite earlier `NN-screenshot.png` files in `--out`; give each run its own directory.
 
 ## 4. Cleanup
 

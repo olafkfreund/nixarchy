@@ -154,7 +154,10 @@ mattering.
 
 **Ask for less.** Observation — the accessibility tree, the window list, a
 screenshot — needs no control grant at all. An agent that only looks is a
-much smaller thing to hand over, even though nothing enforces the difference.
+much smaller thing to hand over. To make that a rule rather than a habit, run
+`ai-mirror observation grant-only` on the machine, so nothing is read without a
+grant, or `ai-mirror observation paused` to stop reading altogether;
+right-clicking the mark in the bar pauses and resumes it.
 
 **Read the log.** Every request, answer and stop is a line in
 `$XDG_RUNTIME_DIR/ai-mirror/audit.jsonl` on the machine that was driven. It is

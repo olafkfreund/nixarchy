@@ -96,10 +96,32 @@ pkgs.runCommand "nixarchy-mirror-vm"
     run 10-before 1 'step 1: "@last" before any screenshot' '{}' '[{"tool":"input","args":{"frame":"@last"}}]'
     calls '[.[] | select(.name=="input")] == []'
 
+    # The skill's own guest example, batch by batch, against a guest that
+    # answers like ai-mirror 4.x: argv is refused and a launch names no window (#2152).
+    awk '/^## 4\./ { exit }
+         f && /^```json/ { n++; o = "skill-" n ".json"; next }
+         f && /^```/ { o = ""; next }
+         o { print > o }
+         /mirror-vm "\$vm" steps\.json/ { f = 1 }' ${../pkgs/omarchy/skills/ai-mirror/SKILL.md}
+    batches=0
+    for b in skill-*.json; do
+      [ -e "$b" ] || continue
+      batches=$((batches + 1))
+      run "$b" 0 "" '{}' "$(cat "$b")"
+      calls 'all(.[]; .name != "launch" or (.arguments | has("desktop_id") and (has("argv") | not)))'
+    done
+    if [ "$batches" -eq 0 ]; then case_name=skill; fail "no json example found in the skill's guest section"; fi
+
+    # 4.x refuses `control agent` while another client holds or asks; the
+    # global owner may then be that client's, so the refusal must end the batch.
+    run control-refused 3 'control refused: {"code": "not_owner", "message": "another client holds control"}' \
+      '{"control":[{"_error":true,"code":"not_owner","message":"another client holds control"}]}' '[{"tool":"screenshot"}]'
+    calls '[.[] | select(.name=="screenshot")] == []'
+
     if [ "$failures" -ne 0 ]; then
       echo "mirror-vm: $failures failed assertions"
       exit 1
     fi
-    echo 'mirror-vm: all 10 cases passed'
+    echo "mirror-vm: all $((11 + batches)) cases passed"
     touch "$out"
   ''

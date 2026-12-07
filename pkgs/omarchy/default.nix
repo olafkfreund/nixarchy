@@ -2413,6 +2413,16 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   '';
 
   postInstall = ''
+    # The install phase captures qtOpts and loaderActive from the upstream lines.
+    if [[ -n $qtOpts ]] && ! grep -qxF 'output=$(LC_ALL=C.UTF-8 QT_QPA_PLATFORMTHEME="" QT_NO_XDG_DESKTOP_PORTAL=1 timeout --kill-after=1s "$ipc_timeout" qs ipc --pid "$session_pid" call -- "$@" 2>/dev/null)' "$shellBin"; then
+      echo 'FAIL: #2155 IPC Qt options port lost QT_QPA_PLATFORMTHEME="" or QT_NO_XDG_DESKTOP_PORTAL=1 on the PID-based qs ipc call' >&2
+      exit 1
+    fi
+    if [[ $loaderActive == *'!shell.startupDeferring'* ]] && ! grep -qxF '        asynchronous: panelEntry.pluginId !== "nixarchy.menu"' "$out/share/omarchy/shell/shell.qml"; then
+      echo 'FAIL: #2155 menu loader port lost synchronous loading for nixarchy.menu' >&2
+      exit 1
+    fi
+
     # Nothing may ship an unprefixed desktop file. Upstream's names are the
     # names of real programs -- Zoom, Discord, Docker -- and a user who has any
     # of those packages gets a profile buildEnv refuses to construct, with a
@@ -2491,7 +2501,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           --replace-fail "$(grep 'omarchy-browser-prewarm.service' "$autostart")" \
           '  hl.exec_cmd("omarchy-provision-next-boot")'
       fi
-      grep -qF 'omarchy-provision-next-boot' "$autostart"
+      grep -qF 'omarchy-provision-next-boot' "$autostart" || {
+        echo 'FAIL: #2155 browser prewarm port lost omarchy-provision-next-boot in autostart.lua' >&2
+        exit 1
+      }
       substituteInPlace "$system" \
         --replace-fail "$(grep 'omarchy-browser-prewarm.service' "$system")" "" \
         --replace-fail "$(printf '%s\n' \

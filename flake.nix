@@ -2857,6 +2857,11 @@
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;
           };
+          plugin-registry-rescan = import ./tests/plugin-registry-rescan.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
+            omarchySrc = omarchy;
+          };
 
           shell-session-launch = import ./tests/shell-session-launch.nix {
             pkgs = pkgsFor.${system};

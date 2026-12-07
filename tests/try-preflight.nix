@@ -27,7 +27,7 @@
 #   2. the BUILT app end to end -- which also makes the check depend on the
 #      package, so "the app evaluates and its script passes shellcheck"
 #      (writeShellApplication's own checkPhase) is asserted by construction.
-pkgs.runCommand "nixarchy-try-preflight" { } ''
+pkgs.runCommand "nixarchy-try-preflight" { nativeBuildInputs = [ pkgs.zstd ]; } ''
   test -x ${tryApp}/bin/nixarchy-try
 
   cp ${tryScript} try.sh
@@ -267,6 +267,71 @@ pkgs.runCommand "nixarchy-try-preflight" { } ''
     && ok "the dry-run's temp file is gone once QEMU is exec'd" \
     || no "the dry-run's temp file outlived the exec: $(ls -A tmp-main)"
 
+  # ---- --image: every part verified, then the joined file -----------------
+  # The release serves the parts and SHA256SUMS-vm, never the joined file.
+  # Every refusal must come before QEMU, so qemu-args must not reappear.
+  printf 'nixarchy vm disk %s\n' $(seq 400) > raw.qcow2
+  mkdir good
+  zstd -q -o good/nixarchy-v9.9.9-9-vm.qcow2.zst raw.qcow2
+  (cd good && split -n 3 nixarchy-v9.9.9-9-vm.qcow2.zst nixarchy-v9.9.9-9-vm.qcow2.zst.part- \
+    && sha256sum nixarchy-v9.9.9-9-vm.qcow2.zst.part-* nixarchy-v9.9.9-9-vm.qcow2.zst > SHA256SUMS-vm \
+    && rm nixarchy-v9.9.9-9-vm.qcow2.zst)
+  [ "$(ls good | wc -l)" -eq 4 ] || no "the image fixture is three parts and the sums"
+  cat > rel-vm.json <<'P'
+  { "tag_name": "v9.9.9-9",
+    "assets": [
+      { "name": "SHA256SUMS-vm",
+        "browser_download_url": "https://example.invalid/SHA256SUMS-vm" } ] }
+  P
+  curl() {
+    local url= dest= next=false arg
+    for arg in "$@"; do
+      if [ "$next" = true ]; then dest=$arg; next=false; continue; fi
+      case "$arg" in -o) next=true ;; https://*) url=$arg ;; esac
+    done
+    case "$url" in
+      */api) cp rel-vm.json "$dest" ;;
+      *) [ -f "serve/''${url##*/}" ] || return 22; cp "serve/''${url##*/}" "$dest" ;;
+    esac
+  }
+  reset_image() { rm -rf serve "$CACHE_DIR" "$IMAGE" qemu-args; cp -r good serve; }
+
+  reset_image
+  printf install > "$DISK"
+  printf stale > "$IMAGE_VARS"
+  printf pristine > "$OVMF_VARS"
+  ( main --image --vnc ) >main.out 2>&1
+  if cmp -s raw.qcow2 "$IMAGE" \
+    && grep -Fx "id=hd0,if=none,format=qcow2,file=$IMAGE" qemu-args >/dev/null \
+    && grep -Fx "if=pflash,format=raw,file=$IMAGE_VARS" qemu-args >/dev/null \
+    && grep -Fx 'virtio-blk-pci,drive=hd0,serial=nixarchy-try-target,bootindex=0' qemu-args >/dev/null \
+    && ! grep -Fq cdrom qemu-args \
+    && [ "$(cat "$IMAGE_VARS")" = pristine ] && [ "$(cat "$DISK")" = install ]; then
+    ok "a multipart image is verified, joined and booted alone with fresh vars"
+  else cp main.out msg; no "a multipart image is verified, joined and booted alone with fresh vars"; fi
+
+  reset_image; rm serve/nixarchy-v9.9.9-9-vm.qcow2.zst.part-ab
+  if ( main --image --vnc ) >msg 2>&1; then no "a missing part refuses"
+  elif grep -q 'part-ab, named in SHA256SUMS-vm, could not be downloaded' msg \
+    && [ ! -e qemu-args ] && [ ! -e "$IMAGE" ]; then ok "a missing part refuses before QEMU"
+  else no "a missing part refuses before QEMU"; fi
+
+  reset_image; printf x >> serve/nixarchy-v9.9.9-9-vm.qcow2.zst.part-ab
+  if ( main --image --vnc ) >msg 2>&1; then no "a corrupt part refuses"
+  elif grep -q 'part-ab did not match SHA256SUMS-vm' msg \
+    && [ ! -e qemu-args ] && [ ! -e "$IMAGE" ]; then ok "a corrupt part refuses before QEMU"
+  else no "a corrupt part refuses before QEMU"; fi
+
+  # Every part valid, the joined digest wrong: parts from two builds look so.
+  reset_image
+  sed -i "/qcow2.zst$/s/^[0-9a-f]*/$(printf other | sha256sum | cut -d' ' -f1)/" serve/SHA256SUMS-vm
+  if ( main --image --vnc ) >msg 2>&1; then no "a wrong joined digest refuses"
+  elif grep -q 'joined image did not match SHA256SUMS-vm, though every part did' msg \
+    && [ ! -e qemu-args ] && [ ! -e "$IMAGE" ]; then ok "a wrong joined digest refuses before QEMU"
+  else no "a wrong joined digest refuses before QEMU"; fi
+  # The built app below runs in this directory and must find no disks.
+  rm -f "$DISK" "$VARS" "$IMAGE" "$IMAGE_VARS"
+
   exit $fails
   EOF
   echo "--- probe functions, against a stubbed environment"
@@ -279,6 +344,7 @@ pkgs.runCommand "nixarchy-try-preflight" { } ''
   app=${tryApp}/bin/nixarchy-try
 
   $app --help > help.out
+  grep -q -- '--image' help.out
   grep -q -- '--net' help.out && grep -q 'nix run github:olafkfreund/nixarchy#try' help.out
   echo "  ok      --help reads as instructions, not as a stack trace"
 
@@ -289,6 +355,12 @@ pkgs.runCommand "nixarchy-try-preflight" { } ''
   if $app --memory 2048 2>msg; then exit 1; fi
   grep -q '4096' msg
   echo "  ok      --memory below the floor refuses with the floor"
+
+  if $app --image --fresh 2>msg; then exit 1; fi
+  grep -q 'boots its own disk' msg
+  echo "  ok      --image refuses --fresh rather than wiping either disk"
+  grep -q '${pkgs.zstd}/bin' $app
+  echo "  ok      the app carries zstd for --image"
 
   if $app --boot 2>msg; then exit 1; fi
   grep -q 'no nixarchy-try.qcow2' msg

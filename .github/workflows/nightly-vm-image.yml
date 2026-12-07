@@ -9,10 +9,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A cancelled nightly must not displace a pending image build.
+  group: ${{ github.event.workflow_run.conclusion != 'cancelled' && 'nightly-vm-image' || format('nightly-vm-image-skipped-{0}', github.run_id) }}
+  cancel-in-progress: false
+
 jobs:
   build:
     name: install and boot the release VM image
-    if: ${{ !cancelled() && github.event.workflow_run.head_repository.full_name == github.repository }}
+    if: ${{ !cancelled() && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: [self-hosted, nixos, kvm, big]
     permissions:
       actions: read

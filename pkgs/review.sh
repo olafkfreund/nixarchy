@@ -60,6 +60,7 @@ esac
 # checks.review-pins asserts a row is here (--list-ci), so a dropped one is red.
 ci_workflows="build.yml 192 finding
 nightly.yml 30 finding
+nightly-vm-image.yml 30 finding main
 omarchy.yml 30 finding
 update.yml 200 finding
 flake-update.yml 30 finding

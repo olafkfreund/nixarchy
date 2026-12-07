@@ -197,8 +197,8 @@ jobs:
     # reading as one that passed.
     needs: [install]
     if: always()
-    # The ISO build dominates: the squashfs alone is most of it.
-    timeout-minutes: 455
+    # Allow 90 minutes for ISO preparation, 271 for the host lock, and 180 for the install, plus slack.
+    timeout-minutes: 550
     steps:
       - uses: actions/checkout@v5
       - name: Root this flake's source and inputs for the job (#1909)

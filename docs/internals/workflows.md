@@ -25,11 +25,13 @@ gh run watch --interval 60            # follow the newest run
 | `build.yml` | push, PR | hosted | the bulk of the checks |
 | `install-check.yml` | push, PR | hosted gate; self-hosted for trusted relevant installs | installs into a real VM |
 | `nightly.yml` | 03:00 UTC | **self-hosted** | the expensive VM checks |
+| `nightly-vm-image.yml` | main nightly completes without cancellation | self-hosted build; hosted report | keep the five newest VM images and report failures |
 | `omarchy.yml` | 04:00 UTC | hosted | is there a new Omarchy? |
 | `update.yml` | 05:00 UTC | hosted | are the vendored tools behind? |
 | `review.yml` | 06:00 UTC | hosted | write the state into the review issue |
 | `flake-update.yml` | 07:00 UTC | hosted | bump nixpkgs; draft a fix when it breaks a pinned input |
 | `release.yml` | a `v*` tag | **self-hosted** | build and publish the images |
+| `release-image.yml` | called by `release.yml` | **self-hosted** | reuse or rebuild the VM image, then publish and verify its parts |
 | `wiki.yml` | `docs/internals/**` | hosted | mirror these pages |
 | `claude-handoff.yml` | `build` fails on `update/` | hosted | propose, verify, and publish a bounded Claude fix |
 

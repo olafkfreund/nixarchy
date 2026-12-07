@@ -3,8 +3,8 @@
 # Prints "free" (exit 0), "busy: <workflow> run <id> job <name>" (exit 1), exit 2 if unknown.
 # install asks about omarchy-edge's `verify`; edge asks about install-check's `install`.
 # An install still in its wait step does not count for edge (#1524), so the two cannot wait on each other.
-# image asks about both nightly install chains and edge verify. image-build
-# also takes an exclusive host lock against the shared locks on those jobs.
+# image asks about nightly, edge verify and PR installs. image-build
+# also takes an exclusive host lock against the shared locks on those builds.
 set -euo pipefail
 case ${1:-} in
   shared|image-build)
@@ -12,17 +12,27 @@ case ${1:-} in
     # The Nix build directory is the same inode in all p620 runner units.
     build_dir=$(nix config show build-dir)
     exec 9<"${build_dir:?Nix build-dir is empty}"
-    flock=/run/current-system/sw/bin/flock
+    flock=${VM_HOST_FLOCK:-/run/current-system/sw/bin/flock}
     if [[ $mode == shared ]]; then
-      "$flock" --shared --timeout 16260 9
+      "$flock" --shared --timeout 16260 9 || {
+        rc=$?
+        echo "::error::could not acquire shared VM host lock (flock exit $rc)" >&2
+        exit "$rc"
+      }
       exec "$@"
     fi
     deadline=$((SECONDS + 10800))
     while :; do
       if reason=$(bash "$0" image 2>&1); then
-        if "$flock" --exclusive --nonblock 9; then
+        if "$flock" --exclusive --nonblock --conflict-exit-code 200 9; then
           echo "$reason"
           exec timeout --kill-after 30s 270m "$@"
+        else
+          rc=$?
+          if (( rc != 200 )); then
+            echo "::error::could not acquire exclusive VM host lock (flock exit $rc)" >&2
+            exit "$rc"
+          fi
         fi
         reason="another VM job holds the host lock"
       fi
@@ -52,13 +62,20 @@ if [[ $1 == image ]]; then
     unknown "nightly run list unreadable"
   [ -z "$nightly" ] || { echo "busy: nightly.yml run $nightly"; exit 1; }
 fi
-ids=$(jq -r --arg p ".github/workflows/$wf" --arg me "${GITHUB_RUN_ID:-}" \
-  '.workflow_runs[] | select(.path == $p and (.id|tostring) != $me) | .id' <<<"$runs") || unknown "run list unreadable"
-for id in $ids; do
-  jobs=$(${GH:-gh} api "repos/$repo/actions/runs/$id/jobs") || unknown "job list for run $id failed"
-  hit=$(jq -r --arg j "$job" --arg w "$wait" '.jobs[] | select(.name == $j and .status == "in_progress"
-    and ([.steps[]? | select(.name == $w and .status == "in_progress")] | length) == 0) | .name' <<<"$jobs") ||
-    unknown "job list for run $id unreadable"
-  [ -z "$hit" ] || { echo "busy: $wf run $id job $hit"; exit 1; }
-done
+check_jobs() {
+  local workflow=$1 job_name=$2 wait_step=$3 ids id jobs hit
+  ids=$(jq -r --arg p ".github/workflows/$workflow" --arg me "${GITHUB_RUN_ID:-}" \
+    '.workflow_runs[] | select(.path == $p and (.id|tostring) != $me) | .id' <<<"$runs") || unknown "run list unreadable"
+  for id in $ids; do
+    jobs=$(${GH:-gh} api "repos/$repo/actions/runs/$id/jobs") || unknown "job list for run $id failed"
+    hit=$(jq -r --arg j "$job_name" --arg w "$wait_step" '.jobs[] | select(.name == $j and .status == "in_progress"
+      and ([.steps[]? | select(.name == $w and .status == "in_progress")] | length) == 0) | .name' <<<"$jobs") ||
+      unknown "job list for run $id unreadable"
+    [ -z "$hit" ] || { echo "busy: $workflow run $id job $hit"; exit 1; }
+  done
+}
+check_jobs "$wf" "$job" "$wait"
+if [[ $1 == image ]]; then
+  check_jobs install-check.yml install ""
+fi
 echo free

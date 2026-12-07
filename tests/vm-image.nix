@@ -111,8 +111,9 @@ let
 
         step BASE-HOME sh -c '! ls -A /r/home | grep -vx .snapshots'
         # A person's account has a home under /home; nixbld* (uid 30001+) do not.
-        step BASE-PASSWD sh -c '! awk -F: "\$6 ~ /^\/home\//" /r/etc/passwd | grep .'
-        step BASE-SHADOW sh -c '! awk -F: "\$2 ~ /^\\$/" /r/etc/shadow | grep .'
+        step BASE-PASSWD awk -F: '$6 ~ /^\/home\// { bad = 1 } END { exit bad }' /r/etc/passwd
+        # An empty field is a passwordless login, worse than a hash.
+        step BASE-SHADOW awk -F: '$2 == "" || substr($2, 1, 1) == "$" { bad = 1 } END { exit bad }' /r/etc/shadow
         step BASE-HASHFILE sh -c '! test -e /r/var/lib/nixarchy/password.hash'
         step BASE-MACHINEID sh -c 'test -e /r/etc/machine-id && ! test -s /r/etc/machine-id'
         # A machine-id is 32 hex digits; nix store hashes are base32 and never are.
@@ -272,7 +273,7 @@ let
           step("MOUNTED", 2, "the base disk would not mount read-only")
           step("BASE-HOME", 60, "the base disk carries a home directory")
           step("BASE-PASSWD", 60, "the base disk's /etc/passwd has an account")
-          step("BASE-SHADOW", 60, "the base disk's /etc/shadow has a password hash")
+          step("BASE-SHADOW", 60, "the base disk's /etc/shadow has a password hash or an empty password, or cannot be read")
           step("BASE-HASHFILE", 60, "the base disk carries /var/lib/nixarchy/password.hash")
           step("BASE-MACHINEID", 60, "the base disk's /etc/machine-id is not empty: every copy would share it")
           step("BASE-ESP", 60, "the ESP names a machine-id")

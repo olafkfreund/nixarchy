@@ -1299,7 +1299,7 @@ sha512_matches() {
 }
 
 read_answers() {
-  local file=$1 line key value lineno=0 password="" recovery_passphrase=""
+  local file=$1 line key value lineno=0 password="" recovery_passphrase="" image_answer=""
   [ -r "$file" ] || {
     echo "nixarchy-install: answers: cannot read $file" >&2
     exit 2

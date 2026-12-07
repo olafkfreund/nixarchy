@@ -403,7 +403,9 @@ fetch_image() {
     return 1
   fi
   rm -f "$tmp"
-  mv "$IMAGE.tmp" "$IMAGE"
+  mv -n "$IMAGE.tmp" "$IMAGE"
+  # Another launch published first: boot that disk, not a second copy over it.
+  rm -f "$IMAGE.tmp"
 }
 
 # ---------------------------------------------------------------------------

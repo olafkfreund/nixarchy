@@ -293,7 +293,9 @@ It and its parts were deleted. If this repeats, say so on the issue tracker."
     die "Decompressing the image failed; nothing was booted."
   }
   rm -f "$WORK/$joined.tmp"
-  mv "$DISK.tmp" "$DISK"
+  mv -n "$DISK.tmp" "$DISK"
+  # Another launch published first: boot that disk, not a second copy over it.
+  rm -f "$DISK.tmp"
   # Fresh firmware variables for a new image.
   cp "$OVMF_VARS" "$VARS"
   say "${bold}Starting the VM image.${off} Its first boot asks for your user."

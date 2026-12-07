@@ -162,7 +162,9 @@ already hold the inputs of every derivation that changes with the username
 (29 on 2026-12-07: activation, etc, units, system-path, the Home Manager
 generation and files). `host.nix` evaluates the same host again for a
 stand-in user (`extendModules`, `firstboot.placeholderUser`) and puts the
-`inputDerivation` of those derivations in `system.extraDependencies`. The
+`builtins.toJSON drv.drvAttrs` of those derivations in `system.extraDependencies`
+(not `inputDerivation`, which records only the environment and so loses an
+input passed as a file, such as `buildEnv`'s package list). The
 roots are listed by attribute; a new per-user derivation outside them fails
 `vm-image`'s offline first-boot switch, which is the check for completeness.
 

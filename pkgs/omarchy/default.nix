@@ -1709,25 +1709,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # cut rather than jumped over; the ledger and checks.menu-actions read this file as text.
                     fp=$remove_fingerprint
                     if [ "$fp" = "$setup_fingerprint" ]; then
-                      # One script: the tail of remove_fingerprint() is replaced, so its account
-                      # check, its sudo preflight and the --active/--disable dispatcher stay.
-                      [ "$(grep -c '^  # fprintd finds no reader when it is off or unplugged:' "$fp")" = 1 ] || {
-                        echo "$fp: the anchor for remove_fingerprint()'s tail moved" >&2
-                        exit 1
-                      }
-                      awk -v body=${./1620-remove-fingerprint.sh} '
-                        cut && /^}$/ { while ((getline l < body) > 0) print (l == "" ? l : "  " l); cut = 0 }
-                        /^  # fprintd finds no reader when it is off or unplugged:/ { cut = 1 }
-                        !cut' "$fp" > fingerprint.tmp
-                      cat fingerprint.tmp > "$fp"
-                      removal=$(sed -n '/^remove_fingerprint() {$/,/^}$/p' "$fp")
-                      grep -qF 'reader=off' <<<"$removal" || {
-                        echo "$fp: the deletion body did not land in remove_fingerprint()" >&2
-                        exit 1
-                      }
-                      substituteInPlace "$fp" \
-                        --replace-fail '--active) grep -q pam_fprintd.so /etc/pam.d/sudo ;;' \
-                          '--active) stacks=/etc/pam.d; grep -qs pam_fprintd.so "$stacks/sudo" ;;'
+                      source ${./2155-fingerprint-merged.sh} ${./1620-remove-fingerprint.sh}
                     else
                       grep -q '^# fprintd finds no reader when it is off or unplugged:' "$fp" || {
                         echo "omarchy-remove-security-fingerprint: the anchor for its tail moved" >&2

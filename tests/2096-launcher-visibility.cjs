@@ -23,6 +23,8 @@ context.root = {
   normalizeDesktopId: id => String(id || "").trim(),
   appsChanged: () => {},
 }
+// 39d35ba starts its deferred desktop scans from sortedEntries(); visibility does not depend on them.
+context.startDeferredScans = () => {}
 
 vm.runInContext(methods("  function loadDesktopEntryScan(rawText)", "  function dockClickMode(desktopId)"), context)
 context.loadDesktopEntryScan("stock-alias\tomarchy-YouTube\tYouTube\n")

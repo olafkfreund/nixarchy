@@ -1959,6 +1959,9 @@
             # this one; see the file header for what it proves and what no
             # sandboxed check can.
             "install-iso-net"
+            # The published VM image: installed with image=yes, inspected before
+            # it boots, then booted twice through the tty1 wizard (#2158).
+            "vm-image"
             # The actual upstream minimal ISO, booted through its own GRUB.
             # Its large cache and VM run belong to the weekly job only.
             "install-stock-iso"

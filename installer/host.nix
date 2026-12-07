@@ -46,22 +46,26 @@ let
     }).config;
   home = placeholder.home-manager.users.nixarchy-firstboot;
   sources = lib.filter lib.isDerivation;
-  perUserInputs = map (drv: drv.inputDerivation) (
-    lib.filter (drv: drv ? inputDerivation) (
-      [
-        placeholder.system.build.toplevel
-        placeholder.system.build.etc
-        placeholder.system.path
-        home.home.activationPackage
-        home.home-files
-        home.home.path
-      ]
-      ++ map (unit: unit.unit) (lib.attrValues placeholder.systemd.units)
-      ++ map (unit: unit.unit) (lib.attrValues placeholder.systemd.user.units)
-      ++ sources (map (file: file.source) (lib.attrValues placeholder.environment.etc))
-      ++ sources (map (file: file.source) (lib.attrValues home.home.file))
-    )
-  );
+  # Not drv.inputDerivation: it records only the environment, so an input passed
+  # as a file (buildEnv's package list) is lost. drvAttrs keeps every context.
+  perUserInputs =
+    map (drv: pkgs.writeText "nixarchy-carry-${drv.name}" (builtins.toJSON drv.drvAttrs))
+      (
+        lib.filter (drv: drv ? drvAttrs) (
+          [
+            placeholder.system.build.toplevel
+            placeholder.system.build.etc
+            placeholder.system.path
+            home.home.activationPackage
+            home.home-files
+            home.home.path
+          ]
+          ++ map (unit: unit.unit) (lib.attrValues placeholder.systemd.units)
+          ++ map (unit: unit.unit) (lib.attrValues placeholder.systemd.user.units)
+          ++ sources (map (file: file.source) (lib.attrValues placeholder.environment.etc))
+          ++ sources (map (file: file.source) (lib.attrValues home.home.file))
+        )
+      );
 in
 {
   assertions = [

@@ -2691,7 +2691,9 @@ preflight_build() {
   # EPIPE, and "printf: Broken pipe" lands immediately above the refusal this
   # function exists to print. A full closure dry-run is long enough to make
   # that likely rather than theoretical.
-  grep -m1 'error:' <<<"$plan" | sed 's/^ */  /' >&2
+  # nix prints a trace first; the cause is under its LAST `error:`.
+  awk '/error:/ { b = "" } { b = b $0 "\n" } END { printf "%s", b }' <<<"$plan" |
+    head -n 6 | sed 's/^ */  /' >&2
   echo >&2
   if grep -qiE \
     'unable to download|could not resolve|network is unreachable|couldn.t connect|connection timed out' \

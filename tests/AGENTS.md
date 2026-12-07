@@ -2557,3 +2557,25 @@ a fence closed by the wrong character, duplicate-heading suffixes, a fragment
 cut at a dot, a repeated anchor, and a link in a heading. Each that expects a
 failure also holds a valid pointer, so "no pointers found" cannot satisfy it.
 The script skips itself as a source for the same reason.
+
+## checks.vm-image
+
+`tests/vm-image.nix` is the published VM image's only proof (#2158), so it
+boots the shipped bytes rather than an instrumented copy.
+
+- **Two derivations.** The base half installs with `image=yes` from the
+  network image (install-iso-net's stub internet, serving the image host's
+  parts), inspects the disk read-only before it has ever booted, and writes
+  `nixarchy-vm.qcow2.zst`. The check boots that file, so the boot half can be
+  iterated without reinstalling, and what is booted is what the release uploads.
+- **The driver's shell is not in the image.** A backdoor written into the
+  installed flake (as `tests/install.nix` does) would change the system the
+  first-boot switch builds from, which is the thing under test. Instead systemd
+  reads the backdoor unit from an SMBIOS credential
+  (`systemd.extra-unit.*`, systemd-debug-generator), so `succeed` works on a disk
+  nobody has touched.
+- **No NIC on the clones.** The first-boot switch runs offline; a missing build
+  input fails it rather than being fetched.
+- **The paused-wizard assertions wait for `is-system-running --wait` first.**
+  Without that, a login screen whose gate was removed could still be starting
+  when the assertion looks, and the break would pass by timing.

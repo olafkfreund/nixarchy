@@ -47,7 +47,8 @@ pkgs.runCommand "nixarchy-passwordless-sudo-hidden" { nativeBuildInputs = [ pkgs
   upstream=${omarchy.src}/bin
   login=$bin/omarchy-security-passwordless-login
   [ -e "$upstream/omarchy-security-passwordless-login" ] || login=$bin/omarchy-setup-security-passwordless-login
-  if [ -e "$upstream/omarchy-setup-security-passwordless-login" ]; then
+  # Either name shipping means the feature ships; a vanished wrapper must not skip this.
+  if [ -e "$upstream/omarchy-security-passwordless-login" ] || [ -e "$upstream/omarchy-setup-security-passwordless-login" ]; then
     test -x "$login"
     grep -qF 'BarIndicator { visible: false }' "$shell/indicators/PasswordlessLogin.qml"
     test -f "$manifest"
@@ -60,7 +61,7 @@ pkgs.runCommand "nixarchy-passwordless-sudo-hidden" { nativeBuildInputs = [ pkgs
     # Check the refusal before executing even the read-only status path.
     grep -qE '^# omarchy:summary=.+$' "$login"
     grep -qF 'Passwordless login is configured through your NixOS configuration.' "$login"
-    if [ "$login" != "$bin/omarchy-setup-security-passwordless-login" ]; then
+    if [ "$login" != "$bin/omarchy-setup-security-passwordless-login" ] && [ -e "$upstream/omarchy-setup-security-passwordless-login" ]; then
       grep -qFx '# omarchy:hidden=true' "$bin/omarchy-setup-security-passwordless-login"
     fi
     for entry in omarchy-security-passwordless-login omarchy-setup-security-passwordless-login; do
@@ -81,7 +82,8 @@ pkgs.runCommand "nixarchy-passwordless-sudo-hidden" { nativeBuildInputs = [ pkgs
     done
     # The sleep lock and lid close skip locking when this answers yes.
     for caller in omarchy-system-sleep-lock omarchy-system-lid-close; do
-      asked=$(grep -oE 'omarchy-(setup-)?security-passwordless-login --active' "$bin/$caller")
+      # Code lines only: a call left in a comment asks nothing.
+      asked=$(grep -vE '^[[:space:]]*#' "$bin/$caller" | grep -oE 'omarchy-(setup-)?security-passwordless-login --active' || true)
       test -n "$asked"
       rc=0
       response=$(PATH=$bin:$PATH $asked 2>&1) || rc=$?

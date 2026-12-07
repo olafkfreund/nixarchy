@@ -98,7 +98,6 @@
     upstreamMissing = "bin/omarchy-security-fingerprint";
     class = "adapted";
     upstream = "f960d4c003ee";
-    tag_upstream = "ac64c63b62d2";
     anchor = "Run `omarchy --help` for the full list. The most common groups:";
     reason = "The table keeps upstream's frame while rewriting NixOS-specific purpose cells. Quattro's default, font/icons, dock, hyprland, display, device, remove, webapp/tui, language/region, powerprofiles, agent and snapshot groups are now listed; individual tracked groups have their own rows below (#1847, #1882).";
   };

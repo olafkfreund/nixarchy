@@ -210,6 +210,19 @@ pkgs.runCommand "nixarchy-menu-guidance"
     # shellcheck disable=SC2046
     run_case "remove fido2" "$TMPDIR/s-gum" out 'only then delete the registration' $(pick fido2 remove)
 
+    # The merged scripts' status probe reads the PAM stack through $stacks, which
+    # the literal-path guard cannot see, so every --active arm must be ours (#2155).
+    for kind in fido2 fingerprint; do
+      [ -e "$rawBin/omarchy-security-$kind" ] || continue
+      arms=$(grep -F -- '--active)' "$bin/omarchy-security-$kind" || true)
+      test -n "$arms"
+      if grep -vF 'stacks=/etc/pam.d; grep -qs pam_' <<<"$arms" | grep -q .; then
+        echo "omarchy-security-$kind has an --active arm that is not the read-only probe:" >&2
+        echo "$arms" >&2
+        exit 1
+      fi
+    done
+
     mk "$TMPDIR/s-fp" gum 0
     mk "$TMPDIR/s-fp" omarchy-hw-fingerprint 0
     fp=$(pick fingerprint setup)

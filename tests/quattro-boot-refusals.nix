@@ -81,9 +81,13 @@ pkgs.runCommand "quattro-boot-refusals"
     apple_refusal omarchy-update-apple-graphics 1796338377
     apple_refusal omarchy-update-legacy-mac-check 1796338741
     boot_refusal() { refuse 'configure the NixOS bootloader in your flake' "$@"; }
-    for name in omarchy-setup-security-secure-boot omarchy-setup-security-secure-boot-resume; do
-      if (( edgeTimestamp >= 1796393495 )); then
+    # 39d35ba renamed the wizard omarchy-security-secure-boot; the resume helper kept its name (#2155).
+    wizard=omarchy-security-secure-boot
+    [[ -f "$upstream/$wizard" ]] || wizard=omarchy-setup-security-secure-boot
+    for name in "$wizard" omarchy-setup-security-secure-boot-resume; do
+      if [[ $requireBootCommands == 1 ]] || (( edgeTimestamp >= 1796393495 )); then
         [[ -f "$upstream/$name" ]] || die "missing upstream $name"
+        [[ -x "$shipped/$name" ]] || die "missing packaged $name"
       fi
       if present "$name"; then
         ! grep -q '^# omarchy:requires-sudo=' "$shipped/$name" &&

@@ -45,7 +45,22 @@ def main():
     ap.add_argument("--measure", action="store_true")
     ap.add_argument("--no-pending", action="store_true")
     ap.add_argument("--edge", action="store_true")
+    ap.add_argument("--upstream", help="omarchy source tree, for upstreamFile / upstreamMissing")
     a = ap.parse_args()
+
+    def applies(value):
+        # A row holds only where the source tree has, or lacks, that path (#2155).
+        for field, wanted in (("upstreamFile", True), ("upstreamMissing", False)):
+            path = value.get(field)
+            if path is None:
+                continue
+            if not a.upstream:
+                sys.exit(f"menu-actions: {field} needs --upstream")
+            if any(part in ("", ".", "..") for part in path.split("/")):
+                sys.exit(f"menu-actions: {field} must be a relative source path, not {path!r}")
+            if os.path.exists(os.path.join(a.upstream, path)) != wanted:
+                return False
+        return True
 
     ledger = load(a.ledger_script)
     groups = dict(ledger.PATTERNS)
@@ -114,9 +129,10 @@ def main():
     errors = []
     for rid, value in sorted(entries.items()):
         if isinstance(value, dict):
-            if set(value) != {"reason", "edge"}:
-                errors.append(f"entry for {rid} must have exactly reason and edge")
-            if value.get("edge") not in ("only", "absent"):
+            if not {"reason"} <= set(value) <= {"reason", "edge", "upstreamFile", "upstreamMissing"} \
+                    or len(value) == 1:
+                errors.append(f"entry for {rid} must have a reason and edge, upstreamFile or upstreamMissing")
+            if value.get("edge", "only") not in ("only", "absent"):
                 errors.append(f"entry for {rid} has invalid edge marker")
             reason = value.get("reason")
         else:
@@ -129,11 +145,12 @@ def main():
         print("\n".join("menu-actions: " + e for e in errors), file=sys.stderr)
         return 1
     edge_only = {rid for rid, value in entries.items()
-                 if isinstance(value, dict) and value["edge"] == "only"}
+                 if isinstance(value, dict) and value.get("edge") == "only"}
     entries = {
         rid: value["reason"] if isinstance(value, dict) else value
         for rid, value in entries.items()
-        if not isinstance(value, dict) or value["edge"] == ("only" if a.edge else "absent")
+        if not isinstance(value, dict)
+        or (value.get("edge") in (None, "only" if a.edge else "absent") and applies(value))
     }
     # A dimmed "Not available" row must run nothing: summon ignores disabled (omacom/omarchy#15742).
     for rid, row in sorted(menu.items()):

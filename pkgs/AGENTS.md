@@ -1156,7 +1156,8 @@ whether `library` changes inside the window, and the stock menu's unload in
 the same pass shifts it, which is why unrelated PRs flipped it.
 
 Fixing only route 1 (fix (a)) crashed in 1 of 3 runs (unpatched: 3 of 3 SEGV).
-So `default.nix` rewrites the shell's `panelLoader` (`1313-panel-loader.{old,new}.qml`)
+So `default.nix` rewrites the shell's `panelLoader`, keeping whatever `active`
+expression upstream ships (39d35ba added `!shell.startupDeferring`),
 to `asynchronous: panelEntry.pluginId !== "nixarchy.menu"`: the panel is
 created in one step and the retarget happens after incubation. The inner
 loaders were already synchronous; they only ran nested because the outer

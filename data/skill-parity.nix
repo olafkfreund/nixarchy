@@ -83,7 +83,18 @@
     reason = "The discovery commands are upstream's. What changes is where a command's source is read from -- $OMARCHY_PATH rather than /usr/share/omarchy -- because the store path is the only correct spelling here. Upstream's exception (run omarchy-debug directly, #1823) is for a package install whose router cannot see omarchy-debug; here every omarchy-* is a sibling in one bin/, so `omarchy debug` resolves and the port keeps it.";
   };
 
+  # Rows keyed twice hold for one script layout each: #21459 merged the
+  # setup/remove security pairs into omarchy-security-X (#2155).
   "### Command Groups" = {
+    upstreamFile = "bin/omarchy-security-fingerprint";
+    class = "adapted";
+    upstream = "dc592a373823";
+    anchor = "Run `omarchy --help` for the full list. The most common groups:";
+    reason = "As in the row below; upstream's new `omarchy security` group has its own row, and `omarchy setup`'s example is now hostname (#2155).";
+  };
+
+  "### Command Groups" = {
+    upstreamMissing = "bin/omarchy-security-fingerprint";
     class = "adapted";
     upstream = "f960d4c003ee";
     tag_upstream = "ac64c63b62d2";
@@ -174,9 +185,26 @@
   };
 
   "group: omarchy setup" = {
+    upstreamFile = "bin/omarchy-security-fingerprint";
     class = "preserved";
+    upstream = "921ed80d3a05";
+    anchor = "| `omarchy setup` | Interactive setup wizards | `omarchy setup hostname` |";
+  };
+
+  "group: omarchy setup" = {
+    upstreamMissing = "bin/omarchy-security-fingerprint";
+    class = "adapted";
     upstream = "18fd0a0973a9";
-    anchor = "| `omarchy setup` | Interactive setup wizards |";
+    anchor = "| `omarchy setup` | Interactive setup wizards | `omarchy setup hostname` |";
+    reason = "Upstream's example is `omarchy setup security fingerprint`, which a later pin renames to `omarchy security fingerprint`. Hostname setup ships on every pin, so one skill serves both (#2155).";
+  };
+
+  "group: omarchy security" = {
+    upstreamFile = "bin/omarchy-security-fingerprint";
+    class = "adapted";
+    upstream = "b5658a2b5490";
+    anchor = "sudo, login, sshd and Secure Boot are NixOS configuration";
+    reason = "Upstream's group toggles passwords, passwordless sudo and login, sshd and Secure Boot at runtime. Here those are configuration, refused or answered with guidance; fingerprint and FIDO2 enrollment and the SSH agent still run (#2155).";
   };
 
   "group: omarchy update" = {

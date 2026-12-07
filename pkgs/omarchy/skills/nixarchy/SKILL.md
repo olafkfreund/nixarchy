@@ -228,7 +228,8 @@ Run `omarchy --help` for the full list. The most common groups:
 | `omarchy powerprofiles` | Power profile per power source | `omarchy powerprofiles set battery power-saver` |
 | `omarchy reminder` | Desktop notification reminders | `omarchy reminder 15 "Pickup Jack"` |
 | `omarchy pkg` | **Explains the declarative route; installs nothing** | `omarchy pkg add <pkg>` |
-| `omarchy setup` | Interactive setup wizards | `omarchy setup security fingerprint` |
+| `omarchy setup` | Interactive setup wizards | `omarchy setup hostname` |
+| `omarchy security` | Fingerprint and FIDO2 enrollment, the SSH agent (`omarchy setup security` on older pins); sudo, login, sshd and Secure Boot are NixOS configuration | `omarchy security fingerprint` |
 | `omarchy agent` | Coding agents and accounts; local models (quattro) | `omarchy agent account list` |
 | `omarchy update` | `nix flake update` + `nixos-rebuild switch` | `omarchy update` |
 | `omarchy snapshot` | Home directory snapshots (system rollback is generations) | `omarchy snapshot list` |

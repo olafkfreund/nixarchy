@@ -688,6 +688,18 @@
   "dell-xps-touchpad-haptics" = {
     skip = "Dell XPS hardware; not targeted.";
   };
+  "asus-proart-p16-audio" = {
+    edge = "only";
+    skip = "ASUS ProArt P16 (NVIDIA N1x, aarch64) speaker firmware; not targeted (#2155).";
+  };
+  "asus-zenbook-a14-ux3407na-support" = {
+    edge = "only";
+    skip = "ASUS Zenbook A14 (Snapdragon, aarch64) camera support; not targeted (#2155).";
+  };
+  "hp-omnibook-3-16-ct0-audio" = {
+    edge = "only";
+    skip = "HP OmniBook 3 (aarch64) audio firmware; not targeted (#2155).";
+  };
   "dell-xps13-sidecar-amps" = {
     retired = true;
     skip = "Dell XPS hardware; not targeted.";
@@ -852,6 +864,10 @@
   "vulkan-asahi" = {
     edge = "absent";
     skip = "Apple Silicon hardware; this port targets x86_64.";
+  };
+  "vulkan-panfrost" = {
+    edge = "only";
+    skip = "Arm Mali GPU on aarch64 boards; this port targets x86_64, and NixOS's Mesa carries panfrost where it applies (#2155).";
   };
   "vulkan-freedreno" = {
     skip = "Qualcomm GPU; Mesa on NixOS covers freedreno.";
@@ -1078,6 +1094,10 @@
   "seatd" = {
     edge = "only";
     skip = "the seat daemon for the sway that hosts Omarchy's own greeter; nixarchy's greetd (modules/greetd.nix) runs its own greeter under logind (#1985).";
+  };
+  "omarchy-splashd" = {
+    edge = "only";
+    skip = "Omarchy's native boot splash daemon, started from its initcpio hook and splash session; nixarchy keeps the NixOS initrd and Plymouth (#2155).";
   };
   "sway" = {
     edge = "only";

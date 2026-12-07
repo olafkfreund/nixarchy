@@ -50,12 +50,13 @@ exit 1'
 fi
 
 menu=$tree/default/omarchy/omarchy-menu.jsonc
-for name in omarchy-setup-security-secure-boot omarchy-setup-security-secure-boot-resume; do
+# 39d35ba renamed the wizard omarchy-security-secure-boot; the resume helper kept its name.
+for name in omarchy-security-secure-boot omarchy-setup-security-secure-boot omarchy-setup-security-secure-boot-resume; do
   [ -e "$tree/bin/$name" ] || continue
   delegate "$name" 'echo "Configure Secure Boot through the NixOS bootloader in your flake." >&2
 exit 1'
 done
-if [ -e "$src/bin/omarchy-setup-security-secure-boot" ]; then
+if [ -e "$src/bin/omarchy-setup-security-secure-boot" ] || [ -e "$src/bin/omarchy-security-secure-boot" ]; then
   row=$(grep -F '"setup.security.secure-boot":' "$menu")
   substituteInPlace "$menu" --replace-fail "$row" ""
 fi
@@ -97,7 +98,8 @@ if [ -e "$usage" ] && grep -qF 'symlink_to("/usr/bin/true")' "$usage"; then
   substituteInPlace "$usage" --replace-fail '"/usr/bin/true"' "\"$6\""
 fi
 
-fp=$out/share/omarchy/bin/omarchy-setup-security-fingerprint
+fp=$out/share/omarchy/bin/omarchy-security-fingerprint
+[ -e "$fp" ] || fp=$out/share/omarchy/bin/omarchy-setup-security-fingerprint
 if grep -qF 'if omarchy-pkg-missing "${packages[@]}"; then' "$fp"; then
   substituteInPlace "$fp" \
     --replace-fail 'libfprint_owner=$(pacman -Qqo /usr/lib/libfprint-2.so.2 2>/dev/null || true)' 'libfprint_owner=' \

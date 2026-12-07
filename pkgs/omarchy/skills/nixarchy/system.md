@@ -65,12 +65,14 @@ On NixOS, sudo and passwordless sudo (`security.sudo`), PAM authentication (`sec
 Interactive enrollment and credential commands (run in a terminal the user can see):
 
 ```bash
-omarchy setup security fingerprint     # Enroll a fingerprint (once services.fprintd.enable = true is applied); prints the security.pam lines to add
-omarchy remove security fingerprint    # Delete your saved fingerprints
-omarchy setup security fido2           # Register a security key into /etc/fido2/fido2; prints the security.pam.u2f lines to add
-omarchy setup security ssh-agent       # Enable the gcr-ssh-agent user socket
-omarchy drive password                 # Change the disk encryption password
+omarchy security fingerprint            # Enroll a fingerprint (once services.fprintd.enable = true is applied); prints the security.pam lines to add
+omarchy security fingerprint --disable  # Delete your saved fingerprints
+omarchy security fido2                  # Register a security key into /etc/fido2/fido2; prints the security.pam.u2f lines to add
+omarchy security ssh agent              # Enable the gcr-ssh-agent user socket
+omarchy drive password                  # Change the disk encryption password
 ```
+
+Where `omarchy security` is not a command yet (an older Omarchy), the same commands are `omarchy setup security fingerprint`, `omarchy remove security fingerprint`, `omarchy setup security fido2` and `omarchy setup security ssh-agent`.
 
 ## Updates, Snapshots, and Recovery
 

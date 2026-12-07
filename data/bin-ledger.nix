@@ -742,20 +742,24 @@
     reason = "Deletes only unmodified regular-file seeds of shipped web apps or TUIs and byte-identical upstream Hermes wrappers, leaving mise launchers and user-owned files untouched (#1304, #1623, #1625).";
   };
   "omarchy-remove-security-fido2" = {
+    upstreamFile = "bin/omarchy-remove-security-fido2";
     class = "patch";
     reason = "Its remove_pam_config seds /etc/pam.d/sudo, a symlink into /etc/static/pam.d that `sed -i` replaces with a stale regular file -- and its grep guard fires for anyone who set u2fAuth declaratively. The script exits 1 before dropping packages or deleting the registration (#1304). Its etc-write match is only the guidance text naming `sudo rm -rf /etc/fido2`; nothing here runs it.";
     allow = "etc-write";
   };
   "omarchy-remove-security-fingerprint" = {
+    upstreamFile = "bin/omarchy-remove-security-fingerprint";
     class = "patch";
     reason = "Upstream's PAM edits, lock-file rm, resume hook, lifecycle hook and pkg-drop are cut from the file, because all are wrong or inert on NixOS (#1304). What stays is what the row is named for: fprintd-delete, then rm of /var/lib/fprint/<user>, for the invoking account only, and a real fprintd failure stops before the rm, because the host's files are fprintd's only route to a reader's copy (#1620).";
   };
   "omarchy-remove-security-sshd" = {
+    upstreamFile = "bin/omarchy-remove-security-sshd";
     class = "vendor";
     reason = "Vendored unchanged. `systemctl disable --now sshd.service` and a `ufw delete` of the rate limit. services.openssh owns sshd here and there is no ufw, so neither half is the way this is turned off.";
     allow = "systemctl-system ufw";
   };
   "omarchy-remove-security-sudoless-docker" = {
+    upstreamFile = "bin/omarchy-remove-security-sudoless-docker";
     class = "patch";
     reason = "`gpasswd -d $USER docker` removes a group membership that users.users.<name>.extraGroups owns on NixOS; prints that route and exits 1 before any write (#1304).";
     allow = "account-tools";
@@ -813,10 +817,12 @@
     reason = "Not in upstream, which hardcodes /usr/lib/libretro. Resolves the core directory from the retroarch on PATH, because nixpkgs carries the cores inside the wrapper's own store path.";
   };
   "omarchy-setup-security-fido2" = {
+    upstreamFile = "bin/omarchy-setup-security-fido2";
     class = "patch";
     reason = "Its setup_pam_config seds NixOS-managed /etc/pam.d files and inserts a bare `pam_u2f.so`, which is inert here. pamu2fcfg registration stays; the PAM step names security.pam.u2f and exits non-zero.";
   };
   "omarchy-setup-security-fingerprint" = {
+    upstreamFile = "bin/omarchy-setup-security-fingerprint";
     class = "patch";
     reason = "Same as fido2: setup_pam_config and setup_lock_fingerprint_pam edit NixOS-managed PAM stacks. fprintd-enroll stays; the PAM step names services.fprintd and the fprintAuth options instead. The pacman install becomes the services.fprintd.enable line (#1304).";
   };
@@ -827,6 +833,8 @@
   };
   "omarchy-setup-security-passwordless-login" = {
     edge = "only";
+    # 39d35ba leaves a hidden wrapper under this name that execs the refused omarchy-security-passwordless-login.
+    upstreamContains = "MKINITCPIO_DROPIN";
     class = "patch";
     reason = "Refuses Arch's edits to LUKS, mkinitcpio and systemd because NixOS owns disk unlock and the login configuration. The sleep hooks' --active check reports inactive silently.";
   };
@@ -853,11 +861,53 @@
     reason = "On newer quattro, keep using udiskie with the user's existing device rules. Return nonzero from its password callback because the shell unlocks the drive independently.";
   };
   "omarchy-setup-security-sshd" = {
+    upstreamFile = "bin/omarchy-setup-security-sshd";
     class = "vendor";
     reason = "Vendored unchanged. Since v4.5.0-rc3 it enables and (re)starts sshd.service only once a key is authorized, then runs `ufw limit 22/tcp`. services.openssh and networking.firewall are the declarative route, and there is no ufw here for the second half to reach. Its remote-exec match is a false positive: the echo at the end only prints the ssh command to connect with.";
     allow = "remote-exec systemctl-system ufw";
   };
+  # #21459 merged each setup/remove pair into omarchy-security-X [--active|--disable] (#2155).
+  "omarchy-security-fido2" = {
+    upstreamFile = "bin/omarchy-security-fido2";
+    class = "patch";
+    reason = "The setup/remove pair in one script. setup_pam_config and remove_pam_config sed NixOS-managed /etc/pam.d files, so setup keeps pamu2fcfg registration and then names security.pam.u2f and exits non-zero, and --disable prints the declarative route and exits 1 before dropping packages or deleting the registration (#1304). --active reads the generated sudo stack through a variable. Its etc-write match is the registration's own /etc/fido2 staging and the guidance text; --disable exits before its rm.";
+    allow = "etc-write";
+  };
+  "omarchy-security-fingerprint" = {
+    upstreamFile = "bin/omarchy-security-fingerprint";
+    class = "patch";
+    reason = "The setup/remove pair in one script. Setup keeps fprintd-enroll, with the pacman install turned into the services.fprintd.enable line and nixarchy's read-only PAM helper. --disable keeps the account check and the sudo preflight, then fprintd-delete and rm of /var/lib/fprint/<user> for the invoking account only (#1620); upstream's PAM edits, lock-file rm, resume hook, lifecycle hook and pkg-drop are cut, and its three teardown helpers deleted (#1304). --active reads the generated sudo stack through a variable.";
+  };
+  "omarchy-security-sudoless-docker" = {
+    upstreamFile = "bin/omarchy-security-sudoless-docker";
+    class = "patch";
+    reason = "The setup/remove pair in one script. `usermod -aG docker` and `gpasswd -d` change a membership users.users.<name>.extraGroups owns on NixOS, and rootless Docker needs no group; both directions print that route and exit 1 before any write (#1304).";
+    allow = "account-tools";
+  };
+  "omarchy-security-ssh-agent" = {
+    upstreamFile = "bin/omarchy-security-ssh-agent";
+    class = "vendor";
+    reason = "Vendored unchanged. Enables, or with --disable disables, the gcr-ssh-agent socket for this user; the enable symlink lives in the user's own tree, as on Arch.";
+    allow = "systemctl-user";
+  };
+  "omarchy-security-sshd" = {
+    upstreamFile = "bin/omarchy-security-sshd";
+    class = "vendor";
+    reason = "Vendored unchanged, as its setup/remove pair was. It enables sshd.service once a key is authorized and runs `ufw limit 22/tcp`, or with --disable undoes both. services.openssh and networking.firewall are the declarative route; the menu rows go to the service catalogue instead (modules/apps.nix), and omarchy-models' share calls it directly. Its remote-exec match is the echo naming the ssh command to connect with.";
+    allow = "remote-exec systemctl-system ufw";
+  };
+  "omarchy-security-secure-boot" = {
+    upstreamFile = "bin/omarchy-security-secure-boot";
+    class = "patch";
+    reason = "The renamed Arch Secure Boot wizard, refused before privileged EFI or key changes as its old name was. NixOS boot configuration is declarative (#2132).";
+  };
+  "omarchy-security-passwordless-login" = {
+    upstreamFile = "bin/omarchy-security-passwordless-login";
+    class = "patch";
+    reason = "The implementation the old name now execs. Refuses Arch's edits to LUKS, mkinitcpio and systemd because NixOS owns disk unlock and the login configuration; --active, which the sleep lock and lid-close ask, reports inactive silently.";
+  };
   "omarchy-setup-security-sudoless-docker" = {
+    upstreamFile = "bin/omarchy-setup-security-sudoless-docker";
     class = "patch";
     reason = "`usermod -aG docker $USER` adds a group membership that users.users.<name>.extraGroups owns on NixOS, and rootless Docker needs no group; prints that route and exits 1 before any write (#1304).";
     allow = "account-tools";
@@ -1171,11 +1221,13 @@
     pacman = "`pacman -Qqtt libappindicator` only asks whether nothing else needs that library before dropping it. There is no pacman here, so the test is false and the extra drop never runs; Dropbox itself goes through omarchy-pkg-drop.";
   };
   "omarchy-remove-service-ssh-agent" = {
+    upstreamFile = "bin/omarchy-remove-service-ssh-agent";
     class = "vendor";
     reason = "Vendored unchanged. Disables the gcr-ssh-agent socket for this user; the enable symlink lives in the user's own tree, as on Arch.";
     allow = "systemctl-user";
   };
   "omarchy-setup-security-ssh-agent" = {
+    upstreamFile = "bin/omarchy-setup-security-ssh-agent";
     class = "vendor";
     reason = "Vendored unchanged. Enables the gcr-ssh-agent socket for this user; the enable symlink lives in the user's own tree, as on Arch.";
     allow = "systemctl-user";
@@ -1322,6 +1374,7 @@
     reason = "Refuses Arch bootloader detection, which reads an Arch snapper marker; NixOS's bootloader is configured in the flake.";
   };
   "omarchy-setup-security-secure-boot" = {
+    upstreamFile = "bin/omarchy-setup-security-secure-boot";
     edge = "only";
     class = "patch";
     reason = "Refuses the Arch Secure Boot wizard before privileged EFI or key changes. NixOS boot configuration is declarative (#2132).";
@@ -1342,7 +1395,7 @@
     edge = "only";
     class = "vendor";
     allow = "systemctl-user";
-    reason = "Writes per-user camera relay tuning and restarts the upstream user units. Those units and their hardware-specific tuning files are not installed by Nixarchy.";
+    reason = "Writes per-user camera relay tuning and creates, enables and restarts its user units when run. Nixarchy installs neither the units nor the hardware tuning files by default, and declines migration 1796092766, which would turn it on (#2155).";
   };
   "omarchy-rollcall" = {
     edge = "only";

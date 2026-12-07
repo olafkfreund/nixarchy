@@ -1,6 +1,12 @@
 { pkgs }:
 let
   shipped = pkgs.nixarchy-omarchy or pkgs.omarchy;
+  # #21459 made removal omarchy-security-fingerprint --disable (#2155).
+  removal =
+    if builtins.pathExists "${shipped.src}/bin/omarchy-security-fingerprint" then
+      "omarchy-security-fingerprint --disable"
+    else
+      "omarchy-remove-security-fingerprint";
 in
 pkgs.testers.runNixOSTest {
   name = "nixarchy-remove-fingerprint-vm";
@@ -64,7 +70,7 @@ pkgs.testers.runNixOSTest {
     before = stored()
     assert "alice-id" in before and "bob-id" in before, before
 
-    status, out = machine.execute("su - alice -c 'PATH=${shipped}/share/omarchy/bin:${pkgs.fprintd}/bin:$PATH bash ${shipped}/share/omarchy/bin/omarchy-remove-security-fingerprint' 2>&1")
+    status, out = machine.execute("su - alice -c 'PATH=${shipped}/share/omarchy/bin:${pkgs.fprintd}/bin:$PATH bash ${shipped}/share/omarchy/bin/${removal}' 2>&1")
     assert status == 0, out
     assert "Deleted alice's saved fingerprints" in out, out
     machine.succeed("test ! -e /var/lib/fprint/alice")

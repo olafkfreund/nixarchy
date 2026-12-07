@@ -27,6 +27,11 @@
     follow = true;
     reason = "writes ~/.config/pipewire/omarchy-speaker-tuning.conf and ~/.config/systemd/user/omarchy-speaker-tuning.service";
   };
+  "omarchy-camera-tuning" = {
+    edge = "only";
+    follow = true;
+    reason = "writes the camera tuning's user config and enables and restarts its user units, as omarchy-audio-tuning does for the speakers";
+  };
   "omarchy-bar" = {
     follow = true;
     reason = "updates bar layout and widget settings in ~/.config/omarchy/shell.json via omarchy-shell-config and omarchy-shell IPC";

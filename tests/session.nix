@@ -2758,6 +2758,10 @@ pkgs.testers.runNixOSTest {
                  "omarchy-launch-terminal",
                  # Quattro's crash watcher uses the same XDG_DATA_DIRS fallback.
                  "omarchy-crash-watch",
+                 # 39d35ba. Reads /usr/lib/modules to list the NVIDIA N1x GPU modules
+                 # for Arch's installer (install/hardware/n1x.sh), its only caller;
+                 # an aarch64 board this port does not target (#2155).
+                 "omarchy-n1x-gpu-modules",
                  # Quattro compares this fallback with -ef after a failed IPC call.
                  # The fallback path does not exist here, so the redirect is skipped.
                  "omarchy-shell"]

@@ -189,18 +189,31 @@ pkgs.runCommand "nixarchy-menu-guidance"
       fi
     done
 
+    # pick <kind> <setup|remove>: the command as this pin ships it. #21459 merged each
+    # pair into omarchy-security-<kind>, whose removal is --disable (#2155).
+    pick() {
+      if [ -e "$rawBin/omarchy-security-$1" ]; then
+        if [ "$2" = remove ]; then echo "omarchy-security-$1 --disable"; else echo "omarchy-security-$1"; fi
+      else
+        echo "omarchy-$2-security-$1"
+      fi
+    }
     mk "$TMPDIR/s-sd-set" gum 0
     mk "$TMPDIR/s-sd-set" omarchy-sudo-docker 0
-    run_case "setup sudoless-docker" "$TMPDIR/s-sd-set" out 'extraGroups' omarchy-setup-security-sudoless-docker
+    # shellcheck disable=SC2046
+    run_case "setup sudoless-docker" "$TMPDIR/s-sd-set" out 'extraGroups' $(pick sudoless-docker setup)
     mk "$TMPDIR/s-sd-rm" gum 0
     mk "$TMPDIR/s-sd-rm" omarchy-sudo-docker 1
-    run_case "remove sudoless-docker" "$TMPDIR/s-sd-rm" out 'extraGroups' omarchy-remove-security-sudoless-docker
+    # shellcheck disable=SC2046
+    run_case "remove sudoless-docker" "$TMPDIR/s-sd-rm" out 'extraGroups' $(pick sudoless-docker remove)
 
-    run_case "remove fido2" "$TMPDIR/s-gum" out 'only then delete the registration' omarchy-remove-security-fido2
+    # shellcheck disable=SC2046
+    run_case "remove fido2" "$TMPDIR/s-gum" out 'only then delete the registration' $(pick fido2 remove)
 
     mk "$TMPDIR/s-fp" gum 0
     mk "$TMPDIR/s-fp" omarchy-hw-fingerprint 0
-    run_case "setup fingerprint, fprintd off" "$TMPDIR/s-fp" out 'Enable the reader first' omarchy-setup-security-fingerprint --terminal
+    fp=$(pick fingerprint setup)
+    run_case "setup fingerprint, fprintd off" "$TMPDIR/s-fp" out 'Enable the reader first' "$fp" --terminal
 
     # The opposite: with fprintd on, the guard must let the script reach enrollment.
     mk "$TMPDIR/s-fp-on" gum 0
@@ -208,7 +221,7 @@ pkgs.runCommand "nixarchy-menu-guidance"
     mk "$TMPDIR/s-fp-on" fprintd-enroll 0
     : > "$writes"
     export PATH=$TMPDIR/s-fp-on:$rec:$bin:$base
-    bash "$bin/omarchy-setup-security-fingerprint" --terminal > "$TMPDIR/out" 2>&1 </dev/null || true
+    bash "$bin/$fp" --terminal > "$TMPDIR/out" 2>&1 </dev/null || true
     if grep -qx 'sudo fprintd-enroll tester' "$writes"; then
       ok+=("setup fingerprint, fprintd on: reached sudo fprintd-enroll tester")
     else

@@ -8,6 +8,7 @@
   # for the commands it shells out to. Regenerate with:
   #   nix run .#deps-report
   bash,
+  perl,
   coreutils,
   diffutils,
   util-linux,
@@ -212,6 +213,8 @@ let
   hasRescanQueue = lib.hasInfix "property bool rescanQueued: false" (
     builtins.readFile "${src}/shell/services/PluginRegistry.qml"
   );
+  # 39d35ba moved the inline Bash plugin scan into this Perl executable.
+  hasPluginScanner = builtins.pathExists "${src}/shell/services/scan-plugins";
   hasSplashGreeter = builtins.pathExists "${src}/default/splash/ui/greeter.qml";
   hasBrowserPrewarm = builtins.pathExists "${src}/default/systemd/user/omarchy-browser-prewarm.service";
   hasClaudeExtensionGrant = builtins.pathExists "${src}/etc/sudoers.d/omarchy-chromium-claude";
@@ -566,7 +569,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   buildInputs = [
     bash
     python3
-  ];
+  ]
+  ++ lib.optional hasPluginScanner perl;
 
   # Build-time only, and separate from buildInputs above: strictDeps keeps the
   # two apart, and these are for generating the greeter wordmark, not for
@@ -1040,7 +1044,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                   --replace-fail 'detect=(/usr/bin/env -i' 'detect=(/run/current-system/sw/bin/env -i' \
                   --replace-fail 'exec /usr/bin/env -i "''${environment[@]}"' \
                   'exec /run/current-system/sw/bin/env -i "''${environment[@]}"'
-                substituteInPlace $out/share/omarchy/bin/omarchy-remove-security-fingerprint \
+                # #21459 folded the removal into omarchy-security-fingerprint --disable.
+                fpid=$out/share/omarchy/bin/omarchy-security-fingerprint
+                [ -e "$fpid" ] || fpid=$out/share/omarchy/bin/omarchy-remove-security-fingerprint
+                substituteInPlace "$fpid" \
                   --replace-fail '$(/usr/bin/id -nu' '$(/run/current-system/sw/bin/id -nu' \
                   --replace-fail '$(/usr/bin/id -un)' '$(/run/current-system/sw/bin/id -un)'
                 substituteInPlace $out/share/omarchy/bin/omarchy-theme-set-fcitx5 \
@@ -1616,32 +1623,44 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
                     # Why: pkgs/AGENTS.md#nothing-may-sed-etcpamd
                     pambin=$out/share/omarchy/bin
+                    # #21459 merged each setup/remove pair into omarchy-security-X [--active|--disable];
+                    # the file that ships decides, so the tag keeps its pairs.
+                    for kind in fido2 fingerprint sudoless_docker; do
+                      name=security-''${kind//_/-}
+                      if [ -e "$pambin/omarchy-$name" ]; then
+                        printf -v "setup_$kind" %s "$pambin/omarchy-$name"
+                        printf -v "remove_$kind" %s "$pambin/omarchy-$name"
+                      else
+                        printf -v "setup_$kind" %s "$pambin/omarchy-setup-$name"
+                        printf -v "remove_$kind" %s "$pambin/omarchy-remove-$name"
+                      fi
+                    done
                     for pair in \
-                      omarchy-setup-security-fido2:setup_pam_config \
-                      omarchy-remove-security-fido2:remove_pam_config \
-                      omarchy-remove-security-fingerprint:remove_pam_config \
-                      omarchy-remove-security-fingerprint:remove_resume_hook \
-                      omarchy-remove-security-fingerprint:remove_lock_fingerprint_pam; do
-                      grep -q "^''${pair#*:}() {$" "$pambin/''${pair%%:*}" || {
+                      "$setup_fido2:setup_pam_config" \
+                      "$remove_fido2:remove_pam_config" \
+                      "$remove_fingerprint:remove_pam_config" \
+                      "$remove_fingerprint:remove_resume_hook" \
+                      "$remove_fingerprint:remove_lock_fingerprint_pam"; do
+                      grep -q "^''${pair#*:}() {$" "''${pair%%:*}" || {
                         echo "''${pair%%:*} no longer defines ''${pair#*:}() where the patch below expects it" >&2
                         exit 1
                       }
                     done
                     sed -i \
                       -e '/^setup_pam_config() {$/,/^}$/d' \
-                      $pambin/omarchy-setup-security-fido2
-                    if grep -q '^setup_pam_config() {$' $pambin/omarchy-setup-security-fingerprint; then
-                      sed -i '/^setup_pam_config() {$/,/^}$/d' $pambin/omarchy-setup-security-fingerprint
-                      substituteInPlace $pambin/omarchy-setup-security-fingerprint \
+                      "$setup_fido2"
+                    if grep -q '^setup_pam_config() {$' "$setup_fingerprint"; then
+                      sed -i '/^setup_pam_config() {$/,/^}$/d' "$setup_fingerprint"
+                      substituteInPlace "$setup_fingerprint" \
                         --replace-fail 'setup_pam_config' "$(cat ${./1975-setup-pam-guidance.sh})"
                     fi
                     sed -i '/^remove_pam_config() {$/,/^}$/d' \
-                      $pambin/omarchy-remove-security-fido2 \
-                      $pambin/omarchy-remove-security-fingerprint
-                    sed -i '/^remove_resume_hook() {$/,/^}$/d' $pambin/omarchy-remove-security-fingerprint
-                    sed -i '/^remove_lock_fingerprint_pam() {$/,/^}$/d' $pambin/omarchy-remove-security-fingerprint
+                      "$remove_fido2" \
+                      "$remove_fingerprint"
+                    sed -i '/^remove_resume_hook() {$/,/^}$/d' "$remove_fingerprint"
+                    sed -i '/^remove_lock_fingerprint_pam() {$/,/^}$/d' "$remove_fingerprint"
                     ! grep -q '^\(setup_pam_config\|remove_pam_config\|remove_resume_hook\|remove_lock_fingerprint_pam\)() {$' \
-                      $pambin/omarchy-{setup,remove}-security-{fido2,fingerprint} || {
+                      "$setup_fido2" "$remove_fido2" "$setup_fingerprint" "$remove_fingerprint" || {
                       echo "a function deleted above survived its sed range delete" >&2
                       exit 1
                     }
@@ -1652,7 +1671,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # from inside a running system is the last step, so that is the step
                     # that says so -- and exits non-zero, because at that point the feature
                     # is registered but not yet usable.
-                    substituteInPlace $out/share/omarchy/bin/omarchy-setup-security-fido2 \
+                    substituteInPlace "$setup_fido2" \
                       --replace-fail 'setup_pam_config' \
                         'echo "" >&2
                         echo "PAM is configured by your NixOS build, not by editing /etc/pam.d." >&2
@@ -1669,10 +1688,17 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         echo "  then: sudo nixos-rebuild switch --flake <your-flake>" >&2
                         exit 1'
 
+                    # --active only reads, and through a variable, so the drift guard below stays literal.
+                    if [ "$setup_fido2" = "$remove_fido2" ]; then
+                      substituteInPlace "$setup_fido2" \
+                        --replace-fail '--active) grep -q pam_u2f.so /etc/pam.d/sudo ;;' \
+                          '--active) stacks=/etc/pam.d; grep -qs pam_u2f.so "$stacks/sudo" ;;'
+                    fi
+
                     # Only the FIDO2 removal exits 1 before dropping packages. The fingerprint
                     # removal is cut below (#1620). /etc/pam.d/omarchy-lock-fingerprint is
                     # declared by modules/nixos.nix when fprintd is on, so removing it by hand is wrong.
-                    substituteInPlace $out/share/omarchy/bin/omarchy-remove-security-fido2 \
+                    substituteInPlace "$remove_fido2" \
                       --replace-fail 'remove_pam_config' \
                         'echo "PAM is configured by your NixOS build, so there is nothing to unpick" >&2
                         echo "in /etc/pam.d. Drop security.pam.u2f and the u2fAuth lines from your" >&2
@@ -1681,20 +1707,44 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
                     # #1620: the row deletes prints and stops. From the anchor down is Arch's teardown, so it is
                     # cut rather than jumped over; the ledger and checks.menu-actions read this file as text.
-                    fp=$out/share/omarchy/bin/omarchy-remove-security-fingerprint
-                    grep -q '^# fprintd finds no reader when it is off or unplugged:' "$fp" || {
-                      echo "omarchy-remove-security-fingerprint: the anchor for its tail moved" >&2
-                      exit 1
-                    }
-                    sed -i '/^# fprintd finds no reader when it is off or unplugged:/,$d' "$fp"
-                    cat ${./1620-remove-fingerprint.sh} >> "$fp"
-                    ! grep -E 'omarchy-pkg-drop|omarchy-lifecycle-dispatch|/etc/pam\.d|remove_pam_config|remove_lock_fingerprint_pam|remove_resume_hook' "$fp" || {
-                      echo "omarchy-remove-security-fingerprint: something from its tail survived the cut" >&2
+                    fp=$remove_fingerprint
+                    if [ "$fp" = "$setup_fingerprint" ]; then
+                      # One script: the tail of remove_fingerprint() is replaced, so its account
+                      # check, its sudo preflight and the --active/--disable dispatcher stay.
+                      [ "$(grep -c '^  # fprintd finds no reader when it is off or unplugged:' "$fp")" = 1 ] || {
+                        echo "$fp: the anchor for remove_fingerprint()'s tail moved" >&2
+                        exit 1
+                      }
+                      awk -v body=${./1620-remove-fingerprint.sh} '
+                        cut && /^}$/ { while ((getline l < body) > 0) print (l == "" ? l : "  " l); cut = 0 }
+                        /^  # fprintd finds no reader when it is off or unplugged:/ { cut = 1 }
+                        !cut' "$fp" > fingerprint.tmp
+                      cat fingerprint.tmp > "$fp"
+                      removal=$(sed -n '/^remove_fingerprint() {$/,/^}$/p' "$fp")
+                      grep -qF 'reader=off' <<<"$removal" || {
+                        echo "$fp: the deletion body did not land in remove_fingerprint()" >&2
+                        exit 1
+                      }
+                      substituteInPlace "$fp" \
+                        --replace-fail '--active) grep -q pam_fprintd.so /etc/pam.d/sudo ;;' \
+                          '--active) stacks=/etc/pam.d; grep -qs pam_fprintd.so "$stacks/sudo" ;;'
+                    else
+                      grep -q '^# fprintd finds no reader when it is off or unplugged:' "$fp" || {
+                        echo "omarchy-remove-security-fingerprint: the anchor for its tail moved" >&2
+                        exit 1
+                      }
+                      sed -i '/^# fprintd finds no reader when it is off or unplugged:/,$d' "$fp"
+                      cat ${./1620-remove-fingerprint.sh} >> "$fp"
+                      removal=$(cat "$fp")
+                      substituteInPlace "$fp" \
+                        --replace-fail '# omarchy:summary=Remove fingerprint authentication from sudo, polkit, and lock screen' \
+                          '# omarchy:summary=Delete your saved fingerprints'
+                    fi
+                    ! grep -E 'omarchy-pkg-drop|omarchy-lifecycle-dispatch|/etc/pam\.d|remove_pam_config|remove_lock_fingerprint_pam|remove_resume_hook' <<<"$removal" || {
+                      echo "$fp: something from the removal's tail survived the cut" >&2
                       exit 1
                     }
                     substituteInPlace "$fp" \
-                      --replace-fail '# omarchy:summary=Remove fingerprint authentication from sudo, polkit, and lock screen' \
-                        '# omarchy:summary=Delete your saved fingerprints' \
                       --replace-fail 'echo -e "\e[32mRemoving fingerprint scanner from authentication.\n\e[0m"' \
                         'echo -e "\e[32mDelete $fingerprint_user'"'"'s saved fingerprints\n\e[0m"'
 
@@ -1714,15 +1764,15 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail 'require_root "$provider"' \
                         "$(cat ${./1304-guidance-dns.sh})"
 
-                    substituteInPlace $out/share/omarchy/bin/omarchy-setup-security-sudoless-docker \
+                    substituteInPlace "$setup_sudoless_docker" \
                       --replace-fail $'echo "⚠️  WARNING: Enabling sudoless Docker adds you to the \'docker\' group."' \
                         "$(cat ${./1304-guidance-sudoless-docker-setup.sh})"
 
-                    substituteInPlace $out/share/omarchy/bin/omarchy-remove-security-sudoless-docker \
+                    substituteInPlace "$remove_sudoless_docker" \
                       --replace-fail 'echo "Removing $USER from the docker group..."' \
                         "$(cat ${./1304-guidance-sudoless-docker-remove.sh})"
 
-                    substituteInPlace $out/share/omarchy/bin/omarchy-remove-security-fido2 \
+                    substituteInPlace "$remove_fido2" \
                       --replace-fail 'echo -e "\e[32mRemoving FIDO2 device from authentication.\n\e[0m"' \
                         "$(cat ${./1304-guidance-remove-fido2.sh})"
 
@@ -2201,12 +2251,18 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     substituteInPlace "$menuBin" --replace-fail 'exec omarchy-shell shell hide omarchy.menu' "$menuCloseNew"
 
                     shellBin=$out/share/omarchy/bin/omarchy-shell
-                    ipcOld='output=$(timeout --kill-after=1s "$ipc_timeout" qs ipc -n -p "$OMARCHY_PATH/shell" call -- "$@" 2>/dev/null)'
+                    # 39d35ba sets two Qt options on the call; they are carried through.
+                    qtOpts=""
+                    if grep -qF 'output=$(QT_QPA_PLATFORMTHEME="" QT_NO_XDG_DESKTOP_PORTAL=1 timeout' "$shellBin"; then
+                      qtOpts='QT_QPA_PLATFORMTHEME="" QT_NO_XDG_DESKTOP_PORTAL=1 '
+                    fi
+                    ipcOld="output=\$($qtOpts"'timeout --kill-after=1s "$ipc_timeout" qs ipc -n -p "$OMARCHY_PATH/shell" call -- "$@" 2>/dev/null)'
                     # LC_ALL: quickshell 0.3.2 writes a non-UTF-8 locale warning into the reply on stdout.
                     ipcNew=$(printf '%s\n' \
                       'session_pid=$(timeout --kill-after=1s "$ipc_timeout" @session@ pid 2>/dev/null) || fail "cannot resolve the running Omarchy shell"' \
-                      'output=$(LC_ALL=C.UTF-8 timeout --kill-after=1s "$ipc_timeout" qs ipc --pid "$session_pid" call -- "$@" 2>/dev/null)')
+                      'output=$(LC_ALL=C.UTF-8 @qt@timeout --kill-after=1s "$ipc_timeout" qs ipc --pid "$session_pid" call -- "$@" 2>/dev/null)')
                     ipcNew="''${ipcNew//@session@/$out/bin/nixarchy-shell-session}"
+                    ipcNew="''${ipcNew//@qt@/$qtOpts}"
                     # A collected caller tree must not block live-instance discovery.
                     substituteInPlace "$shellBin" \
                       --replace-fail '[[ -n ''${OMARCHY_PATH:-} ]] || fail "OMARCHY_PATH is not set"' ':' \
@@ -2267,12 +2323,20 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     fi
 
                     # Why: pkgs/AGENTS.md#nixarchy-menu-loads-synchronously-1313
+                    # Only `asynchronous` changes: 39d35ba added !shell.startupDeferring to `active`.
+                    loaderActive=$(grep '^        active: panelEntry.sourceUrl !== "" && ' $out/share/omarchy/shell/shell.qml)
                     substituteInPlace $out/share/omarchy/shell/shell.qml \
-                      --replace-fail "$(cat ${./1313-panel-loader.old.qml})" "$(cat ${./1313-panel-loader.new.qml})"
+                      --replace-fail "$(printf '%s\n' "$loaderActive" '        asynchronous: true')" \
+                        "$(printf '%s\n' "$loaderActive" '        asynchronous: panelEntry.pluginId !== "nixarchy.menu"')"
 
                     # Why: pkgs/AGENTS.md#the-watcher-reaper-checks-the-scan-1923
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${
-                      if hasRescanQueue then ./1923-reaper-check-155.patch else ./1923-reaper-check.patch
+                      if hasPluginScanner then
+                        ./1923-reaper-check-scanner.patch
+                      else if hasRescanQueue then
+                        ./1923-reaper-check-155.patch
+                      else
+                        ./1923-reaper-check.patch
                     }
                     patch_reaper_guard
                     if grep -q '^    if (shell.pluginReloading || shell.pluginRegistry.scanning) {$' "$out/share/omarchy/shell/shell.qml"; then
@@ -2384,7 +2448,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     done
 
     launcherTree=$out/share/omarchy
-    patch -d "$launcherTree" -p1 --forward --fuzz=0 < ${./2096-app-library-aliases.patch}
+    # 39d35ba's sortedEntries() first starts the scans it now defers.
+    aliasesPatch=${./2096-app-library-aliases.patch}
+    if grep -qF 'function startDeferredScans()' "$launcherTree/shell/services/AppLibrary.qml"; then
+      aliasesPatch=${./2096-app-library-aliases-deferred.patch}
+    fi
+    patch -d "$launcherTree" -p1 --forward --fuzz=0 < "$aliasesPatch"
     patch -d "$launcherTree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./2113-webapp-remove.patch}
     removalCommands=("$launcherTree/bin/omarchy-webapp-remove"{,-all})
     substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "''${removalCommands[@]}" \
@@ -2425,14 +2494,22 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       rm "$tree/default/systemd/user/omarchy-browser-prewarm.service"
       autostart=$tree/default/hypr/autostart.lua
       system=$tree/bin/omarchy-system
-      substituteInPlace "$autostart" \
-        --replace-fail "$(grep 'omarchy-browser-prewarm.service' "$autostart")" \
-        '  hl.exec_cmd("dbus-update-activation-environment --systemd --all; omarchy-provision-next-boot")'
-      substituteInPlace "$autostart" \
-        --replace-fail "$(printf '%s\n' \
-          '  -- The hidden browser keeps the environment it starts with all session, and a' \
-          '  -- queued command may need the browser closed, so it starts after both and' \
-          '  -- out of the way of the first frame.')" ""
+      prewarmComment=$(printf '%s\n' \
+        '  -- The hidden browser keeps the environment it starts with all session, and a' \
+        '  -- queued command may need the browser closed, so it starts after both and' \
+        '  -- out of the way of the first frame.')
+      if grep -qF -- "$(head -n 1 <<<"$prewarmComment")" "$autostart"; then
+        substituteInPlace "$autostart" \
+          --replace-fail "$(grep 'omarchy-browser-prewarm.service' "$autostart")" \
+          '  hl.exec_cmd("dbus-update-activation-environment --systemd --all; omarchy-provision-next-boot")'
+        substituteInPlace "$autostart" --replace-fail "$prewarmComment" ""
+      else
+        # 39d35ba publishes the environment in its own call; only the prewarm goes.
+        substituteInPlace "$autostart" \
+          --replace-fail "$(grep 'omarchy-browser-prewarm.service' "$autostart")" \
+          '  hl.exec_cmd("omarchy-provision-next-boot")'
+      fi
+      grep -qF 'omarchy-provision-next-boot' "$autostart"
       substituteInPlace "$system" \
         --replace-fail "$(grep 'omarchy-browser-prewarm.service' "$system")" "" \
         --replace-fail "$(printf '%s\n' \
@@ -2521,6 +2598,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   # Upstream ships `#!/bin/bash`, which does not exist on NixOS.
   postFixup = ''
     patchShebangs $out/share/omarchy/bin
+    ${lib.optionalString hasPluginScanner ''
+      # PluginRegistry.qml executes it directly; /usr/bin/perl does not exist here.
+      patchShebangs $out/share/omarchy/shell/services/scan-plugins
+      grep -q '^#!/nix/store/.*/perl$' $out/share/omarchy/shell/services/scan-plugins
+    ''}
   '';
 
   passthru = {

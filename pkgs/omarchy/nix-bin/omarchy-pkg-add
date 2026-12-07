@@ -27,8 +27,8 @@ file="${XDG_CONFIG_HOME:-$HOME/.config}/nixarchy/apps.nix"
 # Already installed? Then say so and get out of the way.
 #
 # Sixteen shipped scripts open with this command under `set -e` --
-# omarchy-install-gaming-retroarch, -steam, -lutris, omarchy-setup-security-sshd
-# and the rest -- so exiting non-zero aborts them before the work that follows.
+# omarchy-install-gaming-retroarch, -steam, -lutris, omarchy-security-sshd (once
+# omarchy-setup-security-sshd) and the rest -- so exiting non-zero aborts them before the work that follows.
 # For retroarch that work is ~/Games, two config keys and the line telling you
 # where to put roms. Refusing was right when the package is missing; a caller
 # that goes on to configure something that was never installed should stop.

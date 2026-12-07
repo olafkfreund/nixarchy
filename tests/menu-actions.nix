@@ -20,6 +20,7 @@ pkgs.runCommand "nixarchy-menu-actions"
     nativeBuildInputs = [ pkgs.python3 ];
     menu = eval.config.environment.etc."nixarchy/omarchy-menu.jsonc".source;
     bin = "${shipped}/share/omarchy/bin";
+    upstream = inputs.omarchy;
     entries = pkgs.writeText "menu-actions.json" (
       builtins.toJSON (
         import ../data/menu-actions.nix {
@@ -30,8 +31,11 @@ pkgs.runCommand "nixarchy-menu-actions"
     );
     script = ../.github/scripts/check-menu-actions.py;
     ledger = ../.github/scripts/check-bin-ledger.py;
+    # The upstreamFile / upstreamMissing gate, against fixture trees (#2155).
+    fixtures = ./ledger-gate-fixtures.py;
   }
   ''
-    python3 -B $script --no-pending ${pkgs.lib.optionalString isEdge "--edge"} --menu "$menu" --bin "$bin" --entries "$entries" --ledger-script "$ledger"
+    python3 -B $script --no-pending ${pkgs.lib.optionalString isEdge "--edge"} --menu "$menu" --bin "$bin" --entries "$entries" --ledger-script "$ledger" --upstream "$upstream"
+    python3 -B $fixtures menu-actions $script $ledger
     touch $out
   ''

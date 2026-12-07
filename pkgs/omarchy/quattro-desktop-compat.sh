@@ -1,13 +1,17 @@
 # shellcheck shell=bash
 # Sourced by the install phase with the Bash and jq executable paths.
 # shellcheck disable=SC2154
-if [ -f "$out/share/omarchy/bin/omarchy-setup-security-passwordless-login" ]; then
+# 39d35ba moved the implementation to omarchy-security-passwordless-login and left
+# the old name as a hidden wrapper that execs it, so refusing the new one covers both.
+login=$out/share/omarchy/bin/omarchy-security-passwordless-login
+[ -f "$login" ] || login=$out/share/omarchy/bin/omarchy-setup-security-passwordless-login
+if [ -f "$login" ]; then
   # shellcheck disable=SC2016
   printf '%s\n' "#!$1" \
     '# omarchy:summary=Passwordless login is configured through NixOS' \
     '[[ "${1:-}" == --active ]] && exit 1' \
     'echo "Passwordless login is configured through your NixOS configuration." >&2' \
-    'exit 1' > "$out/share/omarchy/bin/omarchy-setup-security-passwordless-login"
+    'exit 1' > "$login"
   printf '%s\n' 'import qs.Ui' 'BarIndicator { visible: false }' \
     > "$out/share/omarchy/shell/plugins/bar/indicators/PasswordlessLogin.qml"
   substituteInPlace "$out/share/omarchy/shell/plugins/bar/widgets/Indicators.qml" \

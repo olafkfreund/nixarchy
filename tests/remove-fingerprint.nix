@@ -12,7 +12,7 @@ pkgs.runCommand "nixarchy-remove-fingerprint"
       pkgs.gnugrep
       pkgs.gnused
     ];
-    script = "${shipped}/share/omarchy/bin/omarchy-remove-security-fingerprint";
+    bin = "${shipped}/share/omarchy/bin";
     reset = "${shipped}/share/omarchy/bin/omarchy-system-factory-reset";
     shell = pkgs.runtimeShell;
   }
@@ -33,10 +33,23 @@ pkgs.runCommand "nixarchy-remove-fingerprint"
     fails=()
     fail() { fails+=("$1"); }
 
+    # #21459 made removal omarchy-security-fingerprint --disable, beside setup; the
+    # text checks then read remove_fingerprint() alone (#2155).
+    script=$bin/omarchy-security-fingerprint disable=--disable
+    if [ ! -e "$script" ]; then script=$bin/omarchy-remove-security-fingerprint disable=; fi
+    removal=$TMPDIR/removal
+    if [ -n "$disable" ]; then
+      sed -n '/^remove_fingerprint() {$/,/^}$/p' "$script" > "$removal"
+      grep -q '^--disable) remove_fingerprint ;;$' "$script" || fail "--disable no longer runs remove_fingerprint"
+    else
+      cp "$script" "$removal"
+    fi
+    grep -qF 'reader=off' "$removal" || fail "the deletion body is not in the removal"
+
     for word in omarchy-pkg-drop omarchy-lifecycle-dispatch /etc/pam.d pacman systemctl; do
-      if grep -qF "$word" "$script"; then fail "shipped script still names $word"; fi
+      if grep -qF "$word" "$removal"; then fail "shipped removal still names $word"; fi
     done
-    [ "$(grep -Ec '\brm\b' "$script")" -eq 2 ] || fail "shipped script has an unexpected rm line"
+    [ "$(grep -Ec '\brm\b' "$removal")" -eq 2 ] || fail "shipped removal has an unexpected rm line"
     for phrase in 'No devices available' 'No fingerprints to delete on' 'deleted on'; do
       grep -aqF "$phrase" ${pkgs.fprintd}/bin/fprintd-delete || fail "fprintd-delete lacks $phrase"
     done
@@ -72,7 +85,7 @@ pkgs.runCommand "nixarchy-remove-fingerprint"
         export PATH=$TMPDIR/stubs:$TMPDIR/no-reader:$base
       fi
       rc=0
-      bash "$TMPDIR/press" > "$TMPDIR/output" 2>&1 || rc=$?
+      bash "$TMPDIR/press" $disable > "$TMPDIR/output" 2>&1 || rc=$?
       if grep -q '^forbidden:' "$log"; then fail "$label: called a forbidden writer"; fi
       printf 'case %s: exit %s\n' "$label" "$rc"
     }

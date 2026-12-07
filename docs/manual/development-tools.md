@@ -332,8 +332,11 @@ replacing it. **List the groups you keep** -- `mkForce [ ]` would take `wheel`
 with it and leave you unable to `sudo`.
 
 Upstream offers _Setup > Security > Sudoless Docker_
-(`omarchy-setup-security-sudoless-docker`) for the same opt-in. It still works;
-on a rootless machine there is no root socket for it to grant access to.
+(`omarchy-security-sudoless-docker`, `omarchy-setup-security-sudoless-docker`
+on older releases) for the same opt-in. Here it changes nothing: both
+directions print the `extraGroups` line above and exit, because the group is
+declared. On a rootless machine there is no root socket for it to grant access
+to anyway.
 
 ### Podman
 

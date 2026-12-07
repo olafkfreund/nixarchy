@@ -210,6 +210,12 @@
     reason = "Arch adds the splash and its programs to the initrd here. The NixOS initrd and Plymouth package supply the boot UI.";
   };
 
+  "initcpio/install/omarchy-slim-hwdb" = {
+    edge = "only";
+    class = "na";
+    reason = "Arch's mkinitcpio install hook that trims the hwdb in the initrd. The NixOS initrd is built by the system, and no mkinitcpio runs (#2155).";
+  };
+
   "initcpio/install/omarchy-kms" = {
     edge = "only";
     class = "na";
@@ -734,6 +740,11 @@
     edge = "only";
     class = "divergent";
     reason = "Imperative per-device Wi-Fi powersave. NixOS uses the existing NetworkManager declarative settings.";
+  };
+  "wireplumber/wireplumber.conf.d/50-cix-sky1-audio.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Node names and speaker priority for CIX Sky1 / Radxa Orion boards (aarch64). Not installed: this port targets x86_64. Inert under share/omarchy/etc so checks.etc-overlay still sees upstream (#2155).";
   };
   "udev/rules.d/99-omarchy-wifi-powersave.rules" = {
     edge = "only";

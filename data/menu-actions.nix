@@ -305,7 +305,7 @@
   "setup.network.dns.google" =
     "guidance: exits 1 before its writers (decision 4, checks.menu-guidance)";
   "setup.security.fido2" =
-    "unreached: names omarchy-remove-security-fido2 in its guidance text and never runs it";
+    "unreached: names omarchy-remove-security-fido2 in its guidance text and never runs it; where setup and removal are one omarchy-security-fido2 (#2155), the walker reads the --disable branch, which exits 1 before its writers (checks.menu-guidance)";
   "setup.security.fingerprint" = "guidance: exits 1 before omarchy-apply-lock";
   "setup.security.ssh-agent" = "session: enables the user's gcr-ssh-agent socket";
   "setup.security.sudoless-docker" =
@@ -313,8 +313,10 @@
   "trigger.reminder.clear" = "session: creates, shows or clears the user's reminder timer unit";
   "trigger.reminder.set" = "session: creates, shows or clears the user's reminder timer unit";
   "trigger.reminder.show" = "session: creates, shows or clears the user's reminder timer unit";
-  "trigger.toggle.crash-capture-on" = "session: toggles the user's crash-capture unit";
-  "trigger.toggle.crash-capture-off" = "session: toggles the user's crash-capture unit";
+  "trigger.toggle.crash-capture-on" =
+    "session: toggles the user's crash-capture unit. Its crash handler reaches omarchy-models through omarchy-agent, which asks it only for status and overlay, never share (the branch that sets up sshd)";
+  "trigger.toggle.crash-capture-off" =
+    "session: toggles the user's crash-capture unit. Its crash handler reaches omarchy-models through omarchy-agent, which asks it only for status and overlay, never share (the branch that sets up sshd)";
   "update.config.shell" = "session: restarts the user's shell unit";
   "update.firmware" =
     "unreached: the /boot install runs only if /usr/lib/fwupd/efi/fwupdx64.efi exists, which it never does here (decision 11)";
@@ -332,6 +334,11 @@
     edge = "absent";
   };
   "update.process.shell" = "session: restarts the user's shell unit";
+  # #21459 put setup and removal in one script, and the walker reads all of it (#2155).
+  "remove.security.fingerprint" = {
+    reason = "unreached: omarchy-apply-lock and omarchy-lifecycle-dispatch are setup's; the row runs omarchy-security-fingerprint --disable, whose remove_fingerprint() only deletes the invoking account's saved prints (checks.remove-fingerprint)";
+    upstreamFile = "bin/omarchy-security-fingerprint";
+  };
 }
 // lib.optionalAttrs (builtins.pathExists "${omarchy}/bin/omarchy-region-set") {
   "learn.omarchy" =

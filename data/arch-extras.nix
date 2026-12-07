@@ -119,8 +119,8 @@
     note = "GeForce NOW is in the flatpak selection; see nixarchy-apply";
   };
 
-  # omarchy-setup-security-sshd opens with `omarchy-pkg-add openssh`, then
-  # configures sshd. On NixOS installing the package is not what starts the
+  # omarchy-security-sshd (omarchy-setup-security-sshd before #21459) opens with
+  # `omarchy-pkg-add openssh`, then configures sshd. On NixOS installing the package is not what starts the
   # daemon, so the package advice would have been wrong even if it had been
   # given -- and `binary` is what lets the guard see an already-running sshd.
   openssh = {

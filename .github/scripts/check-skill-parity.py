@@ -67,6 +67,22 @@ def normalise(lines):
     return re.sub(r"\n{2,}", "\n\n", text).strip()
 
 
+def applies(row, root):
+    """upstreamFile / upstreamMissing: a row holds only where the source tree
+    has, or lacks, that path. is-quattro is true for the tag and for edge's
+    pins alike, so the edge marker cannot tell two script layouts apart (#2155).
+    """
+    for field, wanted in (("upstreamFile", True), ("upstreamMissing", False)):
+        path = row.get(field)
+        if path is None:
+            continue
+        if any(part in ("", ".", "..") for part in path.split("/")):
+            die(f"{field} must be a relative source path, not {path!r}")
+        if os.path.exists(os.path.join(root, path)) != wanted:
+            return False
+    return True
+
+
 def digest(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
 
@@ -244,14 +260,23 @@ def main():
     if not os.path.exists(args.manifest):
         die(f"no manifest at {args.manifest}")
     text = open(args.manifest, encoding="utf-8").read()
-    manifest = {}
+    rows = []
     for key, body in re.findall(r'"([^"]+)"\s*=\s*\{(.*?)\};', text, re.S):
         row = dict(re.findall(r'(\w+)\s*=\s*"((?:[^"\\]|\\.)*)"', body))
         if row:
-            manifest[key] = {k: v.replace('\\"', '"') for k, v in row.items()}
-    if not manifest:
+            rows.append((key, {k: v.replace('\\"', '"') for k, v in row.items()}))
+    if not rows:
         die(f"no rows parsed from {args.manifest}. An empty manifest agrees "
             "with everything, so it is refused.")
+    # A key may carry one row per source layout, told apart by the gate.
+    manifest = {}
+    for key, row in rows:
+        if not applies(row, args.upstream):
+            continue
+        if key in manifest:
+            die(f"{key}: more than one row applies to this source tree. Tell "
+                "them apart with upstreamFile and upstreamMissing.")
+        manifest[key] = row
 
     for key, row in manifest.items():
         if row.get("class") not in CLASSES:

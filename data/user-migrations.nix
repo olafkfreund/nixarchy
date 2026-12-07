@@ -729,6 +729,16 @@
     run = "edited";
     reason = "redraws Cursor's icon as Grok Build's mark when the icon outputs are unmanaged (#1985)";
   };
+  "1792977340" = {
+    edge = "only";
+    decision = "declined";
+    reason = "installs ASUS ProArt P16 speaker firmware with pacman, then auto-enables the speaker tuning; Nixarchy keeps speaker tuning opt-in, as for 1795613633 (#2155)";
+  };
+  "1796092766" = {
+    edge = "only";
+    decision = "declined";
+    reason = "installs the ASUS Zenbook A14 camera support package and reloads udev with pacman and sudo, then auto-enables the camera tuning; Arch hardware enablement, and the tuning stays opt-in (#2155)";
+  };
   "1796229600" = {
     edge = "only";
     decision = "declined";

@@ -82,9 +82,12 @@ pkgs.runCommand "nixarchy-passwordless-sudo-hidden" { nativeBuildInputs = [ pkgs
     done
     # The sleep lock and lid close skip locking when this answers yes.
     for caller in omarchy-system-sleep-lock omarchy-system-lid-close; do
-      # Code lines only: a call left in a comment asks nothing.
-      asked=$(grep -vE '^[[:space:]]*#' "$bin/$caller" | grep -oE 'omarchy-(setup-)?security-passwordless-login --active' || true)
-      test -n "$asked"
+      # Comments cut first, trailing ones too: a call in a comment asks nothing.
+      asked=$(sed 's/#.*//' "$bin/$caller" | grep -oE 'omarchy-(setup-)?security-passwordless-login --active' || true)
+      test -n "$asked" || {
+        echo "$caller no longer asks omarchy-security-passwordless-login --active in code" >&2
+        exit 1
+      }
       rc=0
       response=$(PATH=$bin:$PATH $asked 2>&1) || rc=$?
       test "$rc" -eq 1 && test -z "$response" || {

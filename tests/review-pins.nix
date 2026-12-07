@@ -358,6 +358,13 @@ pkgs.runCommand "nixarchy-review-pins"
     app_row_case 'unorderable tag' 404 0.21.0-rc1 "$app_indeterminate" 1 '[{"name":"v0.21.0-rc1"}]'
     rm -r "$app_fixture"
 
+    # The weekly arm64 build is non-gating, so the review is the only place
+    # its red shows (#2152): its scheduled runs must stay on the list.
+    bash ${../pkgs/review.sh} --list-ci | grep -qx 'arm64.yml 200 finding schedule' || {
+      echo "review.sh --list-ci lost arm64.yml's scheduled row" >&2
+      exit 1
+    }
+
     # One workflow's row, from fixture gh output (#690). The case that broke:
     # a workflow with no runs, which a jq filter over an empty list turns into
     # "null<TAB>null" -- date refused it and the row vanished from the table.

@@ -1,0 +1,62 @@
+name: arm64
+
+# nixarchy's own packages, built weekly for aarch64-linux on GitHub's hosted
+# arm64 runner (#2152). There is no ARM build host, and p620 is x86, so this
+# is the only aarch64 build anything runs. It never gates: aarch64 is
+# community-supported. A red or silent scheduled run is a finding in the
+# nightly review (pkgs/review.sh, `ci arm64.yml`), which is what keeps a
+# non-gating failure loud (CLAUDE.md §4).
+#
+# pull_request is limited to this file: a workflow_dispatch needs the file on
+# the default branch, so the PR that adds or edits it is the only trial run it
+# can get before merge. It is not a required check.
+
+on:
+  schedule:
+    - cron: "0 4 * * 6" # Saturday, after the 03:00 nightly, before edge's 06:00
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/arm64.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-nix
+      # One build per package: a package that fails evaluation (gliff's
+      # x86-only platforms) aborts a batch before anything builds. No cachix:
+      # the free tier holds x86 closures only.
+      - name: Build nixarchy's own packages for aarch64-linux
+        run: |
+          set -uo pipefail
+          failed=0 peak=0
+          {
+            echo "| package | result |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for p in omarchy owe folio ttfx gliff; do
+            echo "::group::$p"
+            if nix build --no-link --print-build-logs ".#packages.aarch64-linux.$p" > "$RUNNER_TEMP/$p.log" 2>&1; then
+              echo "| $p | built |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              failed=1
+              tail -n 40 "$RUNNER_TEMP/$p.log"
+              reason=$(grep -m1 -E '^error:' "$RUNNER_TEMP/$p.log" | tr '|' '/' | cut -c1-160)
+              echo "| $p | **failed**: ${reason:-see the log} |" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::$p failed to build for aarch64-linux"
+            fi
+            echo "::endgroup::"
+            used=$(df --output=used -B1M / | tail -1 | tr -d ' ')
+            [ "$used" -gt "$peak" ] && peak=$used
+          done
+          echo "Peak disk used on /: ${peak} MiB" >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"

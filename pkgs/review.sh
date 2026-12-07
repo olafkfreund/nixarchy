@@ -42,6 +42,7 @@ case "${1-}" in
   --list-pins) mode=pins ;;
   --main-install-verdict) mode=verdict ;;
   --ci-row) mode=cirow ;;
+  --list-ci) mode=listci ;;
   --rev-row) mode=revrow ;;
   --blocked-row) mode=blockedrow ;;
   --carry-row) mode=carryrow ;;
@@ -49,10 +50,20 @@ case "${1-}" in
   --compare-tsv) mode=comparetsv ;;
   "") ;;
   *)
-    echo "usage: review [--report|--list-pins|--main-install-verdict|--ci-row WF HOURS NONE NOW|--rev-row ...|--blocked-row ...|--carry-row NAME STATUS|--carry-rows JSON|--compare-tsv PIN_ISO]" >&2
+    echo "usage: review [--report|--list-pins|--main-install-verdict|--list-ci|--ci-row WF HOURS NONE NOW|--rev-row ...|--blocked-row ...|--carry-row NAME STATUS|--carry-rows JSON|--compare-tsv PIN_ISO]" >&2
     exit 2
     ;;
 esac
+
+# Every scheduled workflow the review asks about: name, hours of silence before
+# that is a finding, what no runs means, and an optional event to count only.
+# checks.review-pins asserts a row is here (--list-ci), so a dropped one is red.
+ci_workflows="build.yml 192 finding
+nightly.yml 30 finding
+omarchy.yml 30 finding
+update.yml 200 finding
+flake-update.yml 30 finding
+arm64.yml 200 finding schedule"
 
 # Was main's newest install-affecting commit ever installed (#652)? A burst of
 # merges evicts main's pending install job one after another, so main can carry
@@ -351,6 +362,10 @@ fi
 if [ "$mode" = carryrow ]; then carry_row "$2" "${3-}"; printf '%s' "$rows"; exit 0; fi
 if [ "$mode" = carryrows ]; then carry_rows "${2-}"; printf '%s' "$rows"; exit 0; fi
 
+if [ "$mode" = listci ]; then
+  printf '%s\n' "$ci_workflows"
+  exit 0
+fi
 if [ "$mode" = cirow ]; then
   ci_row "$2" "$3" "$4" "$(cat)" "$5"
   printf '%s' "$rows"
@@ -707,19 +722,20 @@ echo "${bold}Asking what CI did${off}" >&2
 # silence is itself the finding. review.yml is not in this list: a job that
 # reports on its own last run has nothing to say on the night it is the thing
 # that broke.
+# $4 limits to one event: a manual or PR run of arm64.yml must not hide a
+# red or missing scheduled one.
 ci() {
-  local line
-  line=$(gh run list --workflow "$1" --limit 1 \
+  local line event=()
+  [ -n "${4:-}" ] && event=(--event "$4")
+  line=$(gh run list --workflow "$1" "${event[@]}" --limit 1 \
     --json conclusion,createdAt --jq '.[0] // empty | "\(.conclusion)\t\(.createdAt)"' \
     2>/dev/null)
   ci_row "$1" "$2" "${3:-finding}" "$line" "$(date +%s)"
 }
 
-ci build.yml 192
-ci nightly.yml 30
-ci omarchy.yml 30
-ci update.yml 200
-ci flake-update.yml 30
+while read -r wf hours none event; do
+  ci "$wf" "$hours" "$none" "$event"
+done <<<"$ci_workflows"
 
 # A nixpkgs bump that broke something is held as a draft PR; a held bump that
 # nobody has dealt with in three days is a finding. created_at is when the

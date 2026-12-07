@@ -65,6 +65,39 @@ and `--help` work as above.
 It takes the **latest release** and cannot resolve a particular commit. If
 you have Nix, `#try` is the better door and says so.
 
+## The ready-made VM image
+
+If you want to skip the installer and boot straight into the system, each
+release also ships its installed disk as a VM image:
+
+```sh
+nix run github:olafkfreund/nixarchy#try -- --image   # with Nix
+installer/try-nixarchy.sh --image                    # without Nix, from any Linux
+```
+
+The image is the release's disk, already installed. It ships with no account,
+no SSH service or host keys, and no password from the machine that built it.
+On first boot, a wizard on the console asks for your keyboard layout, user,
+hostname, timezone and password, rebuilds the system offline from the store
+already on the disk, and starts the login screen.
+
+Both launchers fetch `SHA256SUMS-vm` and the split image parts it names, verify
+each part against `SHA256SUMS-vm`, join them, verify the joined file against
+`SHA256SUMS-vm`, and decompress it to `nixarchy-vm.qcow2` in the working
+directory. A missing part, a corrupt part, or a mismatched joined digest is
+refused before any VM starts.
+
+A few things to know:
+
+- **`--image` owns `nixarchy-vm.qcow2`.** It refuses `--boot` and `--fresh`,
+  which act on `nixarchy-try.qcow2`. Running `--image` a second time boots the
+  `nixarchy-vm.qcow2` already on disk without downloading again; delete
+  `nixarchy-vm.qcow2` to fetch a fresh copy.
+- **Standalone script dependency:** `installer/try-nixarchy.sh` needs `zstd`
+  only when run with `--image`. (`#try` brings its own.)
+- **Architecture:** the image is `x86_64`. On Apple Silicon (for example in
+  UTM), it runs under emulation and is slow.
+
 ## After it is installed, on real hardware
 
 A VM cannot answer the questions that need the machine itself. From inside a

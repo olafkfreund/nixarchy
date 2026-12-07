@@ -851,6 +851,7 @@
           runtimeInputs = with pkgs; [
             coreutils # df, install, mktemp, nproc, sha256sum
             curl # the release-image fallback
+            zstd # --image decompresses the VM image
             gnugrep
             gnused
             gawk

@@ -4,6 +4,7 @@
 #
 #   nix run github:olafkfreund/nixarchy#try            the network image
 #   nix run github:olafkfreund/nixarchy#try -- --net   the same image (legacy flag)
+#   nix run github:olafkfreund/nixarchy#try -- --image the ready-to-boot VM image
 #
 # The qemu line is the small part of this file. The large part is refusing
 # early, in sentences, on the machines this will actually meet: no /dev/kvm,
@@ -45,6 +46,9 @@ OVMF_VARS="@ovmf_vars@"
 
 DISK=nixarchy-try.qcow2
 VARS=nixarchy-try-efivars.fd
+# --image's own disk and firmware variables: never the install disk above.
+IMAGE=nixarchy-vm.qcow2
+IMAGE_VARS=nixarchy-vm-efivars.fd
 # Matches installer/vm.nix's emptyDiskImages: 32 GiB, the smallest disk
 # nixarchy supports (#708). A 2G ESP plus ~14 GiB of closure, and the rest is the
 # headroom the installed machine's garbage collection is sized for.
@@ -206,6 +210,7 @@ release_urls() {
   case "$what" in
     iso-net) grep -E -- '-net\.iso$' <<<"$urls" || : ;;
     sums) grep -E '/SHA256SUMS$' <<<"$urls" | head -n1 || : ;;
+    sums-vm) grep -E '/SHA256SUMS-vm$' <<<"$urls" | head -n1 || : ;;
   esac
 }
 
@@ -297,6 +302,110 @@ fetch_release() {
   echo "$CACHE_DIR/$iso_name"
 }
 
+# The digest SHA256SUMS-vm (file $1) gives name $2, or nothing.
+sum_of() {
+  awk -v name="$2" '$2 == name || $2 == "*" name { print $1 }' "$1"
+}
+
+# The latest release's VM image: fetch SHA256SUMS-vm and every part it names,
+# verify each part, join them, verify the joined file, and decompress to
+# $IMAGE. Every refusal comes before a VM starts. Parts are cached and
+# re-verified against this run's sums, never against a cached copy.
+fetch_image() {
+  local json tag sums_url base sums joined parts p want got tmp
+  json=$(mktemp)
+  if ! curl -fsSL "$GH_API" -o "$json"; then
+    rm -f "$json"
+    say "could not reach the GitHub releases API to look for the VM image."
+    return 1
+  fi
+  tag=$(release_tag "$json")
+  sums_url=$(release_urls "$json" sums-vm)
+  rm -f "$json"
+  if [ -z "$sums_url" ]; then
+    say "the latest release${tag:+ ($tag)} carries no VM image (no SHA256SUMS-vm)."
+    say "  Run without --image to install from the network image instead."
+    return 1
+  fi
+  base=${sums_url%/*}
+  mkdir -p "$CACHE_DIR"
+  sums=$(mktemp)
+  if ! curl --proto '=https' --proto-redir '=https' -fsSL "$sums_url" -o "$sums"; then
+    rm -f "$sums"
+    say "could not download SHA256SUMS-vm; no image can be trusted."
+    return 1
+  fi
+  # Names become paths and URLs, so only plain file names are accepted.
+  joined=$(awk '{ n = $2; sub(/^\*/, "", n) } n ~ /^[A-Za-z0-9._-]+\.qcow2\.zst$/ { print n }' "$sums" | head -n1)
+  parts=$(awk '{ n = $2; sub(/^\*/, "", n) } n ~ /^[A-Za-z0-9._-]+\.qcow2\.zst\.part-[a-z]+$/ { print n }' "$sums" | sort)
+  if [ -z "$joined" ] || [ -z "$parts" ]; then
+    rm -f "$sums"
+    say "SHA256SUMS-vm names no image and parts; refusing the image."
+    return 1
+  fi
+  say "downloading release $tag VM image $joined"
+  say "  ($(wc -l <<<"$parts") parts) into $CACHE_DIR -- kept there, so a second run skips this."
+  while IFS= read -r p; do
+    want=$(sum_of "$sums" "$p")
+    if [ -e "$CACHE_DIR/$p" ]; then
+      got=$(sha256sum "$CACHE_DIR/$p" | awk '{ print $1 }')
+      if [ "$got" = "$want" ]; then
+        say "  have $p"
+        continue
+      fi
+      rm -f "$CACHE_DIR/$p"
+    fi
+    say "  fetching $p ..."
+    if ! curl --proto '=https' --proto-redir '=https' -fL --progress-bar -o "$CACHE_DIR/$p.tmp" "$base/$p"; then
+      rm -f "$CACHE_DIR/$p.tmp" "$sums"
+      say "part $p, named in SHA256SUMS-vm, could not be downloaded. The image"
+      say "  is incomplete without it; nothing was joined. Run it again; if this"
+      say "  repeats, report it: https://github.com/olafkfreund/nixarchy/issues"
+      return 1
+    fi
+    got=$(sha256sum "$CACHE_DIR/$p.tmp" | awk '{ print $1 }')
+    if [ "$got" != "$want" ]; then
+      rm -f "$CACHE_DIR/$p.tmp" "$sums"
+      say "part $p did not match SHA256SUMS-vm, so it was deleted. Run it"
+      say "  again; if this repeats, report it:"
+      say "  https://github.com/olafkfreund/nixarchy/issues"
+      return 1
+    fi
+    mv "$CACHE_DIR/$p.tmp" "$CACHE_DIR/$p"
+  done <<<"$parts"
+
+  # Every part valid is not the image valid: a part missing from the list
+  # itself, or parts from two builds, only show up in the joined digest.
+  tmp="$CACHE_DIR/$joined.tmp"
+  rm -f "$tmp"
+  while IFS= read -r p; do
+    if ! cat "$CACHE_DIR/$p" >>"$tmp"; then
+      rm -f "$tmp" "$sums"
+      say "could not join $p; nothing was booted."
+      return 1
+    fi
+  done <<<"$parts"
+  want=$(sum_of "$sums" "$joined")
+  rm -f "$sums"
+  got=$(sha256sum "$tmp" | awk '{ print $1 }')
+  if [ "$got" != "$want" ]; then
+    rm -f "$tmp"
+    say "the joined image did not match SHA256SUMS-vm, though every part did."
+    say "  It was deleted, and the parts too, so the next run starts clean."
+    say "  If this repeats, report it: https://github.com/olafkfreund/nixarchy/issues"
+    while IFS= read -r p; do rm -f "$CACHE_DIR/$p"; done <<<"$parts"
+    return 1
+  fi
+  say "checksums verified; decompressing to $IMAGE ..."
+  if ! zstd -d -q -f -o "$IMAGE.tmp" "$tmp"; then
+    rm -f "$tmp" "$IMAGE.tmp"
+    say "decompressing the image failed; nothing was booted."
+    return 1
+  fi
+  rm -f "$tmp"
+  mv "$IMAGE.tmp" "$IMAGE"
+}
+
 # ---------------------------------------------------------------------------
 
 usage() {
@@ -315,8 +424,13 @@ and the machine powers off:
   nix run github:olafkfreund/nixarchy#try -- --boot    boot the installed system
   nix run github:olafkfreund/nixarchy#try -- --fresh   wipe the disk, install again
 
+Or skip the install: --image downloads the release's ready-to-boot VM image
+into $IMAGE here, and a wizard on its first boot creates your user.
+
 Options:
   --net          use the network image (also the default)
+  --image        boot the release's VM image ($IMAGE) instead of installing;
+                 downloads and verifies it first if it is not here yet
   --boot         boot the already-installed disk instead of the installer
   --fresh        delete the disk a previous run left, then install
   --memory MB    RAM for the VM (default ${MEM_MB}, minimum ${MEM_MIN})
@@ -333,13 +447,14 @@ EOF
 }
 
 main() {
-  local attr=iso-net mem=$MEM_MB cpus="" vnc=0 fresh=0 boot=0 srcbuild=0
+  local attr=iso-net mem=$MEM_MB cpus="" vnc=0 fresh=0 boot=0 srcbuild=0 image=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --net) attr="iso-net" ;;
       --build) srcbuild=1 ;;
       --boot) boot=1 ;;
       --fresh) fresh=1 ;;
+      --image) image=1 ;;
       --vnc) vnc=1 ;;
       --memory)
         if [ $# -lt 2 ]; then
@@ -400,12 +515,18 @@ main() {
     say "--fresh wipes the disk and --boot boots it; they contradict. Pick one."
     exit 1
   fi
+  if [ "$image" = 1 ] && { [ "$boot" = 1 ] || [ "$fresh" = 1 ]; }; then
+    say "--image boots its own disk, $IMAGE; --boot and --fresh act on the"
+    say "  install disk, $DISK. Use --image alone. To download the image"
+    say "  again, delete $IMAGE first."
+    exit 1
+  fi
   if [ "$boot" = 1 ] && [ ! -e "$DISK" ]; then
     say "--boot: there is no $DISK in this directory to boot."
     say "  Run without --boot first to install one."
     exit 1
   fi
-  if [ "$boot" = 0 ] && [ -e "$DISK" ]; then
+  if [ "$image" = 0 ] && [ "$boot" = 0 ] && [ -e "$DISK" ]; then
     if [ "$fresh" = 1 ]; then
       rm -f "$DISK" "$VARS"
     else
@@ -423,8 +544,17 @@ main() {
   check_ram "$mem" || exit 1
   check_disk "$PWD" "$DISK_MB" "the VM's target disk ($DISK)" || exit 1
 
-  local iso=""
-  if [ "$boot" = 0 ]; then
+  local iso="" disk=$DISK vars=$VARS
+  if [ "$image" = 1 ]; then
+    disk=$IMAGE vars=$IMAGE_VARS
+    if [ -e "$IMAGE" ]; then
+      say "booting the VM image already here, $IMAGE (delete it to download again)."
+    else
+      # A new image gets fresh firmware variables, never ones another disk wrote.
+      rm -f "$IMAGE_VARS"
+      fetch_image || exit 1
+    fi
+  elif [ "$boot" = 0 ]; then
     if ! command -v nix >/dev/null; then
       say "nix is not on PATH, and the installer image is fetched with nix."
       exit 1
@@ -521,8 +651,8 @@ main() {
   # that boots legacy shows a stranger a refusal as their first experience.
   # Writable vars beside the disk, so the boot entry the install writes
   # survives into --boot (tests/install-iso.nix, the readonly=on lesson).
-  if [ ! -e "$VARS" ]; then
-    install -m 644 "$OVMF_VARS" "$VARS"
+  if [ ! -e "$vars" ]; then
+    install -m 644 "$OVMF_VARS" "$vars"
   fi
 
   local display_args=()
@@ -545,13 +675,13 @@ main() {
 
   local drive_args=(
     -drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE"
-    -drive "if=pflash,format=raw,file=$VARS"
-    -drive "id=hd0,if=none,format=qcow2,file=$DISK"
+    -drive "if=pflash,format=raw,file=$vars"
+    -drive "id=hd0,if=none,format=qcow2,file=$disk"
   )
   local target_device="virtio-blk-pci,drive=hd0,serial=nixarchy-try-target"
-  if [ "$boot" = 1 ]; then
+  if [ "$boot" = 1 ] || [ "$image" = 1 ]; then
     drive_args+=(-device "$target_device,bootindex=0")
-    say "booting the system installed on $DISK"
+    say "booting the system on $disk"
   else
     drive_args+=(
       -device "$target_device,bootindex=1"

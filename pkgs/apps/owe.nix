@@ -23,13 +23,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "owe";
-  version = "0.2.20";
+  version = "0.2.21";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "owe";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-VtjXZT/aeUrluLREOXaeoYh7JcxOD/YTpiBSSZq7EXk=";
+    hash = "sha256-kntqzFZzpWG8jS2NYz7+SuHczET21xqi0I7hZvUpo9Q=";
   };
 
   # No binary here is a Qt app -- owed/owe-render/owe/owe-idle are plain

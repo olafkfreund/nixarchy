@@ -10,7 +10,8 @@ flake-update.yml|0 7 * * *|-||
 build.yml|0 6 * * 1|-|push|
 weekly.yml|0 9 * * 0|stable-session||
 weekly.yml|0 15 * * 0|install-stock-iso||
-weekly.yml|0 6 * * 1|propose||nightly.yml'
+weekly.yml|0 6 * * 1|propose||nightly.yml
+arm64.yml|0 4 * * 6|-||'
 
 if [[ ${1:-} == --table && $# == 1 ]]; then
   while IFS='|' read -r workflow cron input extra waits; do

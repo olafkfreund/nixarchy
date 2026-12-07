@@ -360,10 +360,14 @@ pkgs.runCommand "nixarchy-review-pins"
 
     # The weekly arm64 build is non-gating, so the review is the only place
     # its red shows (#2152): its scheduled runs must stay on the list.
-    bash ${../pkgs/review.sh} --list-ci | grep -qx 'arm64.yml 200 finding schedule' || {
-      echo "review.sh --list-ci lost arm64.yml's scheduled row" >&2
-      exit 1
-    }
+    listed=$(bash ${../pkgs/review.sh} --list-ci) || exit 1
+    case $'\n'"$listed"$'\n' in
+      *$'\n'"arm64.yml 200 finding schedule"$'\n'*) ;;
+      *)
+        echo "review.sh --list-ci lost arm64.yml's scheduled row" >&2
+        exit 1
+        ;;
+    esac
 
     # One workflow's row, from fixture gh output (#690). The case that broke:
     # a workflow with no runs, which a jq filter over an empty list turns into

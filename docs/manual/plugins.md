@@ -349,6 +349,11 @@ the connection back out of Claude Code, Codex and opencode (and pi, where it is 
 | the theme's accent colour, steady | an agent is **watching**: reading the screen, the clipboard or the accessibility tree. It cannot type or click. |
 | red, pulsing | an agent **controls** the keyboard and mouse |
 
+Left-click the mark to stop agent control, or to ask for it. Right-click it to
+pause reading the screen; a paused mark shows Ⅱ, and a second right-click
+resumes. `ai-mirror observation grant-only` lets an agent read the screen only
+while it holds its own grant.
+
 **Without your cursor.** Since 3.0.0 an agent can act on a window you are not
 using: your pointer does not move and the window you are in keeps focus,
 measured in Chrome, Firefox and GTK4 apps (Firefox only on a visible

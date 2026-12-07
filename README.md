@@ -388,6 +388,18 @@ rest.
 It takes the latest release and cannot resolve a particular commit — if you
 have Nix, `#try` is the better door and knows it.
 
+### Platforms
+
+**x86_64-linux** is the supported platform: every check, the ISO, the
+installer and the binary cache are built and tested on it.
+
+**aarch64-linux** is community-supported. nixarchy's own packages build every
+week on GitHub's arm64 runners, and a failure shows up in the nightly review.
+There is no aarch64 binary cache, ISO or VM test, and releases are not
+verified on ARM, so expect to build locally. If something does not build or
+run, [open an issue](https://github.com/olafkfreund/nixarchy/issues) with the
+build log.
+
 ## Vendored, not reimplemented
 
 Omarchy is **vendored, not reimplemented** — the desktop is the real thing,

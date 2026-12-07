@@ -62,11 +62,12 @@ nixarchy vm create "$vm" --template nixarchy-desktop --share "$(pwd -P):/work" &
 ```sh
 ~/.claude/skills/ai-mirror/mirror-vm "$vm" steps.json --out ./shots     # "-" reads steps from stdin
 ```
-A `launch` only reports that the desktop entry was activated; it does not say which window appeared, and typing needs a window address. So launch and look in one batch, then type in the next, using the address the first batch's `windows` line printed:
+A `launch` only reports that the desktop entry was activated; it does not say which window appeared, and typing needs a window address. So launch, `wait` for its window class and look in one batch (a `not_confirmed` wait means it has not mapped yet: look again before typing), then type in the next, using the address the first batch's `windows` line printed:
 
 ```json
 [
   {"tool": "launch", "args": {"desktop_id": "foot.desktop", "timeout": 10, "generation": "@generation"}},
+  {"tool": "wait", "args": {"window_class": "foot", "timeout": 10}},
   {"tool": "windows"}
 ]
 ```

@@ -351,7 +351,8 @@ the connection back out of Claude Code, Codex and opencode (and pi, where it is 
 
 Left-click the mark to stop agent control, or to ask for it. Right-click it to
 pause reading the screen; a paused mark shows Ⅱ, and a second right-click
-resumes. `ai-mirror observation grant-only` allows reading only during a grant.
+resumes. `ai-mirror observation grant-only` lets an agent read the screen only
+while it holds its own grant.
 
 **Without your cursor.** Since 3.0.0 an agent can act on a window you are not
 using: your pointer does not move and the window you are in keeps focus,

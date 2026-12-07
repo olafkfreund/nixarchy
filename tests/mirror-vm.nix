@@ -102,13 +102,15 @@ pkgs.runCommand "nixarchy-mirror-vm"
          f && /^```json/ { n++; o = "skill-" n ".json"; next }
          f && /^```/ { o = ""; next }
          o { print > o }
-         /mirror-vm "\$vm" steps\.json/ { f = 1 }' ${../pkgs/omarchy/skills/ai-mirror/SKILL.md}
+         /^## 3\./ { f = 1 }' ${../pkgs/omarchy/skills/ai-mirror/SKILL.md}
     batches=0
     for b in skill-*.json; do
       [ -e "$b" ] || continue
       batches=$((batches + 1))
       run "$b" 0 "" '{}' "$(cat "$b")"
       calls 'all(.[]; .name != "launch" or (.arguments | has("desktop_id") and (has("argv") | not)))'
+      # A 4.x launch maps no window by itself, so the example waits before it looks.
+      calls '[.[].name] as $n | all(range(0; $n | length); $n[.] != "launch" or $n[. + 1] == "wait")'
     done
     if [ "$batches" -eq 0 ]; then case_name=skill; fail "no json example found in the skill's guest section"; fi
 

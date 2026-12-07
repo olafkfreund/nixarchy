@@ -1967,6 +1967,8 @@
             # wipes anyway, because it is the only one holding a disk.
             "installer-refusal"
             "installer-ui"
+            # The VM image's host evaluates with no account (#2158).
+            "image-host"
             # The other half of the installer: the questions themselves, answered
             # over a serial line. checks.installer-ui proves a widget can be drawn;
             # this proves the wizard can be answered, which no harness passing

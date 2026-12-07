@@ -20,6 +20,7 @@ the bugs have been. The README and the Pages docs say so to users.
 | `mkFlake.nix` | assembles the flake and lock written to the target |
 | `template/` | that flake, with its `@tokens@` still in place |
 | `host.nix` | the installed machine's own configuration |
+| `firstboot.sh` | the VM image's tty1 wizard, run by `modules/firstboot.nix`; its questions are `install.sh`'s, extracted at build time |
 | `factory-reset.nix` | `nixarchy-factory-reset.service` — restores `/home` and `/var/lib` from `@factory` on boot, imported only by `host.nix` |
 | `lib/ui.sh`, `lib/dashboard.sh` | the screens; no gum widget without a pty |
 | `try.sh` | `nix run …#try` — boots the real ISO in a local VM |
@@ -88,6 +89,7 @@ prove a personal image can fetch every package it needs.
 | `installer-answers` | the answers file's secrets: parsing, argv, cleanup (#1079) |
 | `dashboard-clock` | a clock that goes backwards mid-install |
 | `try-preflight` | every refusal path of the `#try` front door |
+| `image-host` | the VM image's host evaluates with no account, under SDDM and greetd, and carries per-user build inputs |
 | `factory-reset` | `nixarchy-factory-reset.service` and `omarchy-system-factory-reset`: both halves reset or both stay untouched, plus elevation and `.failed` handling (#1621) |
 
 **Not covered:** a personal network image installed end to end. The stock
@@ -139,6 +141,30 @@ command, because a machine in either state may not boot far enough to run one:
   (inferred, unrun) and the emergency root account is locked
   (`tests/install.nix:818-820`). Boot from the ISO, mount `subvol=/`,
   `mv @home-before-reset-<stamp> @home`, and reboot.
+
+<a id="the-image-host"></a>
+## The image host (#2158)
+
+`image=yes` in an answers file installs the published VM image: the
+`template/host-image/` machine, with no account. Validation refuses every
+credential and `encrypt=yes`; the phases skip the password file, the
+`/etc/nixos` chown, the Wi-Fi profiles and the factory baseline; and
+`seal_image` empties `/etc/machine-id`, failing if the ESP names it.
+
+`host.nix` takes `username = null` only when
+`programs.nixarchy.firstboot.enable` is set (an assertion says so). A null
+attribute name adds no attribute, so `users.users.${user}` and
+`home-manager.users.${user}` declare nothing for it; `ALLOW_USERS` is the one
+place a null needed a guard.
+
+First boot rebuilds for the chosen user with no network, so the image must
+already hold the inputs of every derivation that changes with the username
+(29 on 2026-12-07: activation, etc, units, system-path, the Home Manager
+generation and files). `host.nix` evaluates the same host again for a
+stand-in user (`extendModules`, `firstboot.placeholderUser`) and puts the
+`inputDerivation` of those derivations in `system.extraDependencies`. The
+roots are listed by attribute; a new per-user derivation outside them fails
+`vm-image`'s offline first-boot switch, which is the check for completeness.
 
 <a id="try-nixarchy-sh"></a>
 ## `try-nixarchy.sh` — the front door with no nix behind it

@@ -128,6 +128,9 @@ xkb_layout=us
 xkb_variant=""
 keymap_moved=""
 keymap_dead=""
+# image=yes in the answers: install the published VM image, a machine with no
+# account that creates one on first boot (installer/template/host-image).
+image=false
 
 # The generated flake, and this machine's directory inside it. Both are set by
 # write_flake and read by every step after it; hostdir exists so the
@@ -189,6 +192,9 @@ written, spaces included:
                             access -- see ask_recovery for the trade
   timezone=Europe/London
   keymap=us
+  image=yes                 the published VM image: no account. Refuses
+                            username, password, recovery and encrypt=yes;
+                            first boot asks for the account instead
 
 It holds a password in clear, which is inherent to installing without being
 asked. Nothing copies it onto the installed machine.
@@ -1350,6 +1356,7 @@ read_answers() {
       recovery_passphrase) recovery_passphrase=$value ;;
       timezone) timezone=$value ;;
       keymap) keymap=$value ;;
+      image) image_answer=$value ;;
       *)
         echo "nixarchy-install: answers: line $lineno: unknown key: $key" >&2
         exit 2
@@ -1361,6 +1368,11 @@ read_answers() {
     yes) allow_unidentified_disk=true ;;
     no | "") ;;
     *) echo "nixarchy-install: answers: allow_unidentified_disk must be yes or no" >&2; exit 2 ;;
+  esac
+  case ${image_answer:-} in
+    yes) image=true ;;
+    no | "") ;;
+    *) echo "nixarchy-install: answers: image must be yes or no" >&2; exit 2 ;;
   esac
 
   # Hashing here rather than in validation keeps the plaintext's life short.
@@ -1393,6 +1405,26 @@ read_answers() {
 }
 
 validate_answers() {
+  # The image is published: anything of a person's in it ships to everyone
+  # who downloads it. So the account and every credential are refused, not
+  # ignored, and first boot asks for them on the machine that runs it.
+  if [ "${image:-}" = true ]; then
+    local refused=()
+    [ -z "$from_repo" ] || refused+=("image: --from installs somebody's machine; the image is nobody's")
+    [ -z "$username" ] || refused+=("username: refused with image=yes; first boot creates the account")
+    [ -z "$password_hash" ] || refused+=("password: refused with image=yes; first boot asks for it")
+    [ -z "$recovery_hash" ] || refused+=("recovery: refused with image=yes; the image is not encrypted")
+    [ -z "$luks_passphrase" ] || refused+=("luks_passphrase: refused with image=yes; the image is not encrypted")
+    case $encrypt in
+      "" | no) encrypt=no ;;
+      *) refused+=("encrypt: must be no with image=yes") ;;
+    esac
+    if [ ${#refused[@]} -gt 0 ]; then
+      printf 'nixarchy-install: answers: %s\n' "${refused[@]}" >&2
+      exit 2
+    fi
+  fi
+
   # A machine the repository already describes has answered everything except
   # the secret. Requiring a device here would mean requiring one that is then
   # ignored, since format_disk evaluates the repository's own disko script.
@@ -1424,8 +1456,10 @@ validate_answers() {
   [ -n "$device" ] || problems+=("device: required")
   [ -n "$encrypt" ] || problems+=("encrypt: required (yes or no)")
   [ -n "$hostname" ] || problems+=("hostname: required")
-  [ -n "$username" ] || problems+=("username: required")
-  [ -n "$password_hash" ] || problems+=("password: one of password or password_hash is required")
+  if [ "${image:-}" != true ]; then
+    [ -n "$username" ] || problems+=("username: required")
+    [ -n "$password_hash" ] || problems+=("password: one of password or password_hash is required")
+  fi
   [ -n "$timezone" ] || problems+=("timezone: required")
   [ -n "$keymap" ] || problems+=("keymap: required")
 
@@ -1740,7 +1774,13 @@ write_flake() {
   # the template derivation has no hostname baked into it.
   mkdir -p "$work/hosts"
   hostdir="$work/hosts/$hostname"
-  mv "$work/host" "$hostdir"
+  if [ "${image:-}" = true ]; then
+    mv "$work/host-image" "$hostdir"
+    rm -rf "$work/host"
+  else
+    mv "$work/host" "$hostdir"
+    rm -rf "$work/host-image"
+  fi
 
   substitute_host_files
 
@@ -2894,6 +2934,26 @@ take_factory_snapshot() {
   return 0
 }
 
+# The image is copied, so nothing that identifies this one machine may stay in
+# it. /etc/machine-id goes empty, which systemd treats as a first boot and fills
+# in afresh. systemd-boot can name entries and their directory after it, and a
+# copied id there would follow every clone; NixOS names them by generation, so
+# finding one means something changed, and the install fails rather than ship it.
+seal_image() {
+  local id hits
+  id=$(cat /mnt/etc/machine-id 2>/dev/null || true)
+  if [ -n "$id" ]; then
+    hits=$(find /mnt/boot -iname "*$id*" 2>/dev/null; grep -rlis -- "$id" /mnt/boot/loader 2>/dev/null || true)
+    if [ -n "$hits" ]; then
+      echo "nixarchy-install: the ESP names this machine's id ($id), so every copy of the image would share it:" >&2
+      printf '%s\n' "$hits" >&2
+      return 1
+    fi
+  fi
+  : >/mnt/etc/machine-id || return 1
+  echo "nixarchy-install: /etc/machine-id emptied; each copy of the image makes its own."
+}
+
 early_exit_hold() {
   local rc=$?
   [ "$rc" -ne 0 ] || return 0
@@ -3166,13 +3226,18 @@ install_once() {
         verify_subvolume_mounts &&
         generate_hardware_config &&
         install_flake_dir &&
-        write_password_hash &&
+        { [ "${image:-}" = true ] || write_password_hash; } &&
         write_hostname &&
-        run_install && installed=true
+        run_install &&
+        { [ "${image:-}" != true ] || seal_image; } && installed=true
     fi &&
-      chown_flake_dir &&
-      carry_network_profiles &&
-      take_factory_snapshot
+      # The image has no account to own /etc/nixos, and must not carry this
+      # machine's Wi-Fi keys or a baseline of a machine nobody has used yet.
+      { [ "${image:-}" = true ] || {
+        chown_flake_dir &&
+          carry_network_profiles &&
+          take_factory_snapshot
+      }; }
   } >>"$log" 2>&1 || rc=$?
   ui_dashboard_stop
   # A frame already in flight when the drawer was killed can land AFTER the

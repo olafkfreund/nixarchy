@@ -428,6 +428,7 @@ in
     (import ./services inputs)
     ./preview.nix
     (import ./greetd.nix omarchySessionLauncher)
+    ./firstboot.nix
     ./flatpaks.nix
     inputs.nix-flatpak.nixosModules.nix-flatpak
     # Flatpak & Snap from the menu (#912). `default` = the plugin's module plus

@@ -5,6 +5,8 @@
   autoPatchelfHook,
   zstd,
   makeWrapper,
+  coreutils,
+  util-linux,
   python3,
   gtk4,
   gtk4-layer-shell,
@@ -81,6 +83,19 @@ stdenv.mkDerivation {
     cp -a . $out/share/superwhisper/
     makeWrapper $out/share/superwhisper/app/run.sh $out/bin/superwhisper \
       --prefix PATH : ${lib.makeBinPath [ python ]}
+    # Hyprland's reload waits for the shortcut bridge; hand it a shim that
+    # detaches the bridge and exits (#2179, superwhisper-bridge.sh).
+    install -Dm755 ${./superwhisper-bridge.sh} $out/libexec/superwhisper-bridge
+    wrapProgram $out/libexec/superwhisper-bridge \
+      --prefix PATH : ${
+        lib.makeBinPath [
+          coreutils
+          util-linux
+        ]
+      }
+    substituteInPlace $out/share/superwhisper/app/run.sh --replace-fail \
+      'exec "$loop_dir/bin/superwhisper" "$@"' \
+      '[[ "''${1:-}" == shortcut-bridge ]] && exec '"$out"'/libexec/superwhisper-bridge "$loop_dir/bin/superwhisper" "$SUPERWHISPER_RUNTIME"; exec "$loop_dir/bin/superwhisper" "$@"'
     runHook postInstall
   '';
 

@@ -149,6 +149,39 @@ pkgs.runCommand "nixarchy-installer-answers"
     ) > from.out 2>&1 && failed "--from accepted a plaintext password_hash"
     if grep -q 'not a crypt(3) hash' from.out; then ok "--from refuses a non-hash password_hash"; else failed "--from refusal gave: $(cat from.out)"; fi
 
+    # image=yes (#2158): the published image refuses every credential, and
+    # an answers file without any installs with encryption off.
+    image_answers() ( # <extra assignments>
+      . ./va.sh
+      function [() { if builtin [ "$1" = ! ] && builtin [ "$2" = -b ]; then return 1; fi; builtin [ "$@"; }
+      boot_medium() { :; }
+      lsblk() { echo disk; }
+      disk_under_floor() { return 1; }
+      validate_hostname() { :; }
+      validate_timezone() { :; }
+      validate_keymap() { :; }
+      xkb_for_keymap() { echo us; }
+      set_keyboard() { :; }
+      image=true from_repo="" from_host_exists=false device=/dev/test disk_mode=whole encrypt=""
+      hostname=box username="" password_hash="" recovery_hash="" luks_passphrase=""
+      timezone=UTC keymap=us build_store_choice=auto
+      eval "$1"
+      validate_answers
+      printf 'encrypt=%s\n' "$encrypt"
+    )
+    image_answers "username=user password_hash='\$6\$x' recovery_hash='\$6\$y' luks_passphrase=z encrypt=yes from_repo=https://x" > image-refused.out 2>&1 &&
+      failed "image=yes accepted credentials"
+    for why in 'username: refused' 'password: refused' 'recovery: refused' 'luks_passphrase: refused' 'encrypt: must be no' 'image: --from'; do
+      if grep -qF "$why" image-refused.out; then ok "image=yes: $why"; else failed "image=yes did not say '$why': $(cat image-refused.out)"; fi
+    done
+    if image_answers "" > image-ok.out 2>&1 && grep -qx 'encrypt=false' image-ok.out; then
+      ok "image=yes with no account installs unencrypted"
+    else failed "image=yes with no credentials: $(cat image-ok.out)"; fi
+    printf 'image=maybe\n' > a-image
+    if ( . ./ra.sh; read_answers a-image ) > a-image.out 2>&1; then failed "image=maybe was accepted"
+    elif grep -q 'image must be yes or no' a-image.out; then ok "image must be yes or no"
+    else failed "image=maybe refused for the wrong reason: $(cat a-image.out)"; fi
+
     # The answers path reads the menu first, then systemd's map, then falls back to US.
     for item in 'de-latin1|de|' 'de|de|' 'ru|us,ru|,winkeys' 'bg|us,bg|'; do
       IFS='|' read -r cmap want_layout want_variant <<<"$item"
@@ -390,6 +423,26 @@ pkgs.runCommand "nixarchy-installer-answers"
     else
       failed "a retry after a successful install reran: $(tr '\n' ' ' < phases) $(cat retry.out)"
     fi
+
+    # The image's phases: no password, no owner, no Wi-Fi keys, no baseline;
+    # the machine-id sealed after the install.
+    if (
+      . ./ia.sh
+      . ./io.sh
+      log=image.log; : > "$log"
+      image=true
+      ui_dashboard_start() { :; }
+      ui_dashboard_stop() { :; }
+      ui_failed() { return 1; }
+      sleep() { :; }
+      for phase in format_disk verify_subvolume_mounts generate_hardware_config install_flake_dir write_password_hash write_hostname run_install seal_image chown_flake_dir carry_network_profiles take_factory_snapshot; do
+        eval "$phase() { echo $phase >> image-phases; }"
+      done
+      install_attempts
+    ) > image-run.out 2>&1 && grep -qx run_install image-phases && grep -qx seal_image image-phases &&
+      ! grep -qxE 'write_password_hash|chown_flake_dir|carry_network_profiles|take_factory_snapshot' image-phases; then
+      ok "image=yes skips the password, owner, Wi-Fi and baseline phases, and seals the machine-id"
+    else failed "image=yes ran: $(tr '\n' ' ' < image-phases) $(cat image-run.out)"; fi
 
     if (
       . ./ph.sh

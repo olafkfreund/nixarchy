@@ -368,6 +368,13 @@ pkgs.runCommand "nixarchy-review-pins"
         exit 1
         ;;
     esac
+    case $'\n'"$listed"$'\n' in
+      *$'\n'"nightly-vm-image.yml 30 finding main"$'\n'*) ;;
+      *)
+        echo "review.sh --list-ci lost nightly-vm-image.yml's row" >&2
+        exit 1
+        ;;
+    esac
 
     # One workflow's row, from fixture gh output (#690). The case that broke:
     # a workflow with no runs, which a jq filter over an empty list turns into

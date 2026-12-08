@@ -429,6 +429,19 @@ pkgs.testers.runNixOSTest {
 
       # Wayland/UWSM and keyring
       machine.wait_until_succeeds("pgrep -u 1000 -f gnome-keyring-daemon >/dev/null", timeout=30)
+      # Read Locked only once both XDG autostart helpers have run and exited:
+      # mid-handover, gnome-keyring aborts on that read (#2171). Their units'
+      # exit timestamps, not pgrep, which passes in the gap before the second starts.
+      env = "XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
+      machine.wait_until_succeeds(
+          f"su omarchy -c '{env} busctl --user call org.freedesktop.DBus /org/freedesktop/DBus "
+          "org.freedesktop.DBus NameHasOwner s org.freedesktop.secrets' | grep -x 'b true' >/dev/null && "
+          f"su omarchy -c '{env} systemctl --user show -p ExecMainExitTimestampMonotonic --value "
+          '"app-gnome\\x2dkeyring\\x2dsecrets@autostart.service" '
+          '"app-gnome\\x2dkeyring\\x2dpkcs11@autostart.service"\' '
+          "| awk '$1 > 0 { n++ } END { exit n != 2 }'",
+          timeout=30,
+      )
       locked = machine.succeed(
           "su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 "
           "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "

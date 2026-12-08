@@ -329,11 +329,8 @@ jobs:
     # takes an expression, but a label LIST has to arrive as JSON.
     runs-on: ${{ needs.gate.result == 'success' && fromJSON(needs.gate.outputs.runner) || 'ubuntu-26.04' }}
 
-    # 90, not 45: this job does two full installs now. The old number was sized
-    # for one, and a timeout is recorded as `cancelled` -- which reads like
-    # somebody pressed a button rather than like the job running out of road,
-    # the exact confusion the top of this file is about.
-    timeout-minutes: 90
+    # Budget 271 minutes for an image already holding the host, 30 for edge, and 90 for the checks.
+    timeout-minutes: 400
 
     steps:
       - name: The gate did not succeed, so this check cannot pass
@@ -342,10 +339,27 @@ jobs:
           echo "::error::gate concluded '${{ needs.gate.result }}'; refusing to report this required check as passed (#1134)"
           exit 1
 
+      # The base copy, as the gate's: a fork may edit the script that vouches for it.
+      - uses: actions/checkout@v5
+        if: needs.gate.outputs.fork == 'true' && needs.gate.outputs.relevant == 'true'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          # Its own path: tests/root-flake.nix reads a checkout without one as the workspace.
+          path: .fork-check
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      # Fork code never runs on the self-hosted pool. A maintainer pushes the
+      # same commit to a branch here, and that run's install is this verdict (#2169).
       - name: Fork changes need a trusted install run
         if: needs.gate.outputs.fork == 'true' && needs.gate.outputs.relevant == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          echo '::error::Install-relevant fork changes need a maintainer to run this check from a trusted branch.'
+          if bash .fork-check/.github/scripts/fork-trusted-install.sh "$SHA"; then exit 0; fi
+          echo "::error::Install-relevant fork changes need a maintainer to review the diff, workflow files included, and then install $SHA from a branch of this repository: git fetch origin pull/$PR/head && git push origin $SHA:refs/heads/fork-install/$PR && gh workflow run install-check.yml --ref fork-install/$PR, then re-run this job once that install passes."
           exit 1
 
       - name: Nothing here can affect an install
@@ -431,8 +445,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          # Start the edge deadline after an image already holding the host finishes.
+          bash .github/scripts/vm-host-free.sh shared bash -euo pipefail -s <<'WAIT_FOR_EDGE'
           # Waits out the whole of edge's verify (~20 min); edge does not wait on an
-          # install still in this step (#1524). 30 + ~25 fits the 90-min cap.
+          # install still in this step (#1524).
           deadline=$((SECONDS + 1800))
           while :; do
             rc=0
@@ -446,6 +463,7 @@ jobs:
             fi
             sleep 60
           done
+          WAIT_FOR_EDGE
 
       # No installer action, and cachix to PULL from only. The runner is a
       # NixOS machine with a warm store, which is most of why this is ten
@@ -485,7 +503,7 @@ jobs:
       # The envelope still fits with room: 6144 + 6144 + 2048 is 14.3 GB and
       # ten cores of a 40-core, 94 GB box. Each install also carries its own
       # globalTimeout of 85 minutes, so the driver still loses the race against
-      # this job's 90 and fails with a log instead of being recorded as
+      # the build's 90 and fails with a log instead of being recorded as
       # cancelled.
       #
       # What this gives up, stated because it was deliberate: free-space used
@@ -571,7 +589,8 @@ jobs:
           # a post-job push of new store paths, while this job publishes only
           # the three verified check outputs (#697).
           # shellcheck disable=SC2016
-          .github/scripts/vm-host-sample.sh --quiet 1200 --label install-check -- \
+          bash .github/scripts/vm-host-free.sh shared timeout --kill-after 30s 90m \
+            .github/scripts/vm-host-sample.sh --quiet 1200 --label install-check -- \
             bash -c 'json=$1; shift; exec nix build "$@" >"$json"' _ "$dir/build.json" \
               --json --out-link "$dir/result" --print-build-logs --max-jobs 3 \
               --extra-substituters https://nixarchy.cachix.org \

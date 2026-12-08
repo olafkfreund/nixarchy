@@ -684,6 +684,33 @@ let
           || builtins.elem (toString inputs.self.outPath) (rooted loaderOff);
       };
 
+    # #2158: the image's first boot owns tty1 and holds the login screen until
+    # the account exists. An ordinary desktop and Mode A gain neither.
+    firstboot =
+      let
+        settings = {
+          displayManager = true;
+          user = "someone";
+        };
+        on = configWith (settings // { firstboot.enable = true; });
+        desktop = configWith settings;
+        unit = c: c.systemd.services.nixarchy-firstboot or null;
+        gate =
+          c:
+          let
+            dm = if c.services.greetd.enable then "greetd" else "display-manager";
+          in
+          (c.systemd.services.${dm} or { }).unitConfig.ConditionPathExists or null;
+      in
+      {
+        on =
+          (unit on).unitConfig.ConditionPathExists == "!/var/lib/nixarchy/provisioned"
+          && (unit on).serviceConfig.TTYPath == "/dev/tty1"
+          && builtins.elem "getty@tty1.service" (unit on).conflicts
+          && gate on == "/var/lib/nixarchy/provisioned";
+        off = unit desktop != null || unit loaderOff != null || gate desktop != null;
+      };
+
     # ---- #628: command-not-found that answers, and comma ----------------
     #
     # Every pair here is "a default machine has it / a machine that said

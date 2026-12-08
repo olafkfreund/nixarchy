@@ -1,0 +1,92 @@
+name: nightly VM image
+
+on:
+  workflow_run:
+    workflows: [nightly]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A cancelled nightly must not displace a pending image build.
+  group: ${{ github.event.workflow_run.conclusion != 'cancelled' && 'nightly-vm-image' || format('nightly-vm-image-skipped-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: install and boot the release VM image
+    if: ${{ !cancelled() && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: [self-hosted, nixos, kvm, big]
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 480
+    steps:
+      - name: Check the VM image gcroot directory
+        run: |
+          set -euo pipefail
+          roots=/nix/var/nix/gcroots/nixarchy-vm-image
+          if [[ ! -d "$roots" || ! -w "$roots" || ! -x "$roots" ]]; then
+            echo "::error::p620 must provision $roots as root:kvm mode 2770 and add it to ReadWritePaths for all four nixarchy runner units."
+            exit 1
+          fi
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Root this flake's source and inputs for the job (#1909)
+        run: nix shell --inputs-from . nixpkgs#jq -c .github/scripts/root-flake.sh "$RUNNER_TEMP/flake-roots"
+      - name: Wait for VM checks, then install and boot the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/vm-host-free.sh image-build \
+            .github/scripts/vm-host-sample.sh 30 -- nix build .#checks.x86_64-linux.vm-image --out-link result-vm-image --print-build-logs
+      - name: Keep the five newest VM images on the runner host
+        run: |
+          set -euo pipefail
+          roots=/nix/var/nix/gcroots/nixarchy-vm-image
+          test -s result-vm-image/nixarchy-vm.qcow2.zst
+          commit=$(git rev-parse HEAD)
+          store_path=$(readlink -e result-vm-image)
+          # A direct root can replace a link created by a different runner UID.
+          ln -sfnT -- "$store_path" "$roots/$commit"
+          [[ $(readlink -e "$roots/$commit") == "$store_path" ]]
+          expired=$(find "$roots" -regextype posix-extended -maxdepth 1 -type l \
+            -regex '.*/[0-9a-f]{40}' -printf '%T@ %f\n' | LC_ALL=C sort -k1,1nr | tail -n +6)
+          while read -r _ sha; do
+            [[ -n "$sha" ]] || continue
+            rm -f -- "$roots/$sha"
+          done <<<"$expired"
+
+  report:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'failure' || needs.build.result == 'cancelled') }}
+    runs-on: ubuntu-26.04
+    permissions:
+      issues: write
+    steps:
+      - name: File or update the nightly VM image issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          RESULT: ${{ needs.build.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="nightly: the release VM image check is failing"
+          body="The release VM image job for $COMMIT ended with status **$RESULT**. [VM image run]($RUN)."
+          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
+          existing=$(gh issue list --state open --search "$title in:title" --json title,number \
+            --jq 'map(select(.title == "nightly: the release VM image check is failing")) | .[0].number // empty')
+          milestone="Keeping the lights on"
+          if [[ -n "$existing" ]]; then
+            gh issue edit "$existing" --milestone "$milestone"
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --label installer --milestone "$milestone" --body "$body"
+          fi

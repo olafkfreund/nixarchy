@@ -81,7 +81,7 @@ elif [ "${EVENT_NAME:-}" = "push" ] && [ "$install_only" = true ] &&
   # `.before` (a new branch or a force push), no event payload, no `jq`, an
   # API that errors. Unknown means run everything.
   files=$(gh api "repos/$GH_REPO/compare/$before...$GITHUB_SHA" \
-    --jq '.files[].filename' 2>/dev/null || true)
+    --jq '.files[] | .filename, (.previous_filename // empty)' 2>/dev/null || true)
   if [ -z "$(printf '%s' "$files" | tr -d '[:space:]')" ]; then
     echo true
     exit 0
@@ -95,8 +95,9 @@ else
   # The API, not `git diff`: actions/checkout gives a job a single commit by
   # default, so a diff against the base needs a deepened fetch whose depth is
   # a guess. The PR's file list is the same answer without one.
+  # A rename's old path counts too: moving an input out is a change to it (#2170).
   files=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER/files" \
-    --paginate --jq '.[].filename')
+    --paginate --jq '.[] | .filename, (.previous_filename // empty)')
 fi
 
 # A pull request that changed no files is not a pull request. An empty list

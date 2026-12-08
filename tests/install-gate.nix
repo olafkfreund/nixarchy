@@ -16,6 +16,7 @@ pkgs.runCommand "nixarchy-install-gate"
     nativeBuildInputs = [
       pkgs.bash
       pkgs.coreutils
+      pkgs.jq
     ];
     gate = ../.github/scripts/pr-touches-build.sh;
   }
@@ -133,6 +134,39 @@ pkgs.runCommand "nixarchy-install-gate"
     got=$(EVENT_NAME=push bash $gate 2>/dev/null || true)
     if [ "$got" = true ]; then echo "  ok      the build question on a push is never filtered"
     else echo "  FAILED  build question on push: got '$got', wanted 'true'"; fails=$((fails + 1)); fi
+
+    echo "a rename counts its old path (#2170):"
+    # The gh paths, not the stdin seam: the stub applies the script's own --jq
+    # to a fixture, so this tests the expression the script really sends.
+    mkdir -p stubs
+    printf '%s\n' '#!${pkgs.bash}/bin/bash' \
+      'while [ "$1" != --jq ]; do shift || exit 2; done' \
+      'exec jq -r "$2" "$FIX"' > stubs/gh
+    chmod +x stubs/gh
+    rename='{"filename":"docs/moved.md","previous_filename":"modules/nixos.nix"}'
+    printf '[%s]\n' "$rename" > pr.json
+    printf '{"files":[%s]}\n' "$rename" > push.json
+    printf '{"before":"%s"}\n' 1111111111111111111111111111111111111111 > event.json
+    got=$(PATH=$PWD/stubs:$PATH FIX=pr.json EVENT_NAME=pull_request GH_REPO=o/r PR_NUMBER=1 \
+      bash $gate --install 2>/dev/null || true)
+    if [ "$got" = true ]; then echo "  ok      a PR moving a module into docs/ runs the VM"
+    else echo "  FAILED  PR rename: got '$got', wanted 'true'"; fails=$((fails + 1)); fi
+    got=$(PATH=$PWD/stubs:$PATH FIX=push.json EVENT_NAME=push GH_REPO=o/r GITHUB_SHA=2222 \
+      GITHUB_EVENT_PATH=$PWD/event.json bash $gate --install 2>/dev/null || true)
+    if [ "$got" = true ]; then echo "  ok      a push moving a module into docs/ runs the VM"
+    else echo "  FAILED  push rename: got '$got', wanted 'true'"; fails=$((fails + 1)); fi
+    # Control: the stub really answers, so a docs-only rename still skips.
+    printf '[{"filename":"docs/b.md","previous_filename":"docs/a.md"}]\n' > pr.json
+    got=$(PATH=$PWD/stubs:$PATH FIX=pr.json EVENT_NAME=pull_request GH_REPO=o/r PR_NUMBER=1 \
+      bash $gate --install 2>/dev/null || true)
+    if [ "$got" = false ]; then echo "  ok      a rename inside docs/ does not"
+    else echo "  FAILED  docs rename: got '$got', wanted 'false'"; fails=$((fails + 1)); fi
+    # The push path too: its fail-safe answers true, so only a false proves its query.
+    printf '{"files":[{"filename":"docs/b.md","previous_filename":"docs/a.md"}]}\n' > push.json
+    got=$(PATH=$PWD/stubs:$PATH FIX=push.json EVENT_NAME=push GH_REPO=o/r GITHUB_SHA=2222 \
+      GITHUB_EVENT_PATH=$PWD/event.json bash $gate --install 2>/dev/null || true)
+    if [ "$got" = false ]; then echo "  ok      a pushed rename inside docs/ does not"
+    else echo "  FAILED  pushed docs rename: got '$got', wanted 'false'"; fails=$((fails + 1)); fi
 
     echo "fails safe:"
     # An empty list means the question could not be answered -- a paginated API

@@ -2568,3 +2568,25 @@ run on an aarch64 machine, where builder and target agree, so the green there
 could not have gone red. Name such a value anything else (`evalSystem`), and
 check it with `nix derivation show` on the check for a system other than the
 one it asserts.
+
+## checks.vm-image
+
+`tests/vm-image.nix` is the published VM image's only proof (#2158), so it
+boots the shipped bytes rather than an instrumented copy.
+
+- **Two derivations.** The base half installs with `image=yes` from the
+  network image (install-iso-net's stub internet, serving the image host's
+  parts), inspects the disk read-only before it has ever booted, and writes
+  `nixarchy-vm.qcow2.zst`. The check boots that file, so the boot half can be
+  iterated without reinstalling, and what is booted is what the release uploads.
+- **The driver's shell is not in the image.** A backdoor written into the
+  installed flake (as `tests/install.nix` does) would change the system the
+  first-boot switch builds from, which is the thing under test. Instead systemd
+  reads the backdoor unit from an SMBIOS credential
+  (`systemd.extra-unit.*`, systemd-debug-generator), so `succeed` works on a disk
+  nobody has touched.
+- **No NIC on the clones.** The first-boot switch runs offline; a missing build
+  input fails it rather than being fetched.
+- **The paused-wizard assertions wait for `is-system-running --wait` first.**
+  Without that, a login screen whose gate was removed could still be starting
+  when the assertion looks, and the break would pass by timing.

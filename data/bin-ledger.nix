@@ -1157,7 +1157,7 @@
   };
   "omarchy-remove-dictation-superwhisper" = {
     class = "replace";
-    reason = "Disables the declarative app and clears only its selected backend after a successful rebuild (#1613).";
+    reason = "Disables the declarative app and, only after a successful rebuild, stops the shortcut bridge, strips Superwhisper's bindings.lua block and clears only its selected backend; a failed rebuild changes nothing else and says how to finish (#1613, #2179).";
     allow = "systemctl-user";
   };
   "omarchy-remove-dictation-voxtype" = {

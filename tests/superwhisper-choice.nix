@@ -10,6 +10,7 @@ pkgs.runCommand "superwhisper-choice"
       pkgs.bash
       pkgs.coreutils
       pkgs.gnugrep
+      pkgs.gawk
       pkgs.jq
     ];
   }
@@ -32,7 +33,7 @@ pkgs.runCommand "superwhisper-choice"
       'esac' > stubs/stub
     chmod +x stubs/stub
     for name in nix gum nixarchy-app-enable nixarchy-app-disable nixarchy-apply systemctl superwhisper \
-      omarchy-dictation-use omarchy-restart-hyprctl omarchy-notification-send omarchy-i18n hostname; do
+      omarchy-dictation-use omarchy-restart-hyprctl omarchy-notification-send omarchy-i18n hostname pgrep; do
       ln -s stub "stubs/$name"
     done
     export PATH="$PWD/stubs:$PATH" HOME="$PWD/home" XDG_CONFIG_HOME="$PWD/home/config"
@@ -76,16 +77,33 @@ pkgs.runCommand "superwhisper-choice"
 
     : > "$CALL_LOG"
     printf '%s\n' superwhisper > "$selection"
+    bindings="$XDG_CONFIG_HOME/hypr/bindings.lua"
+    mkdir -p "$(dirname "$bindings")"
+    printf '%s\n' 'keep_before()' '-- Superwhisper managed shortcuts BEGIN' 'dofile("x")' \
+      '-- Superwhisper managed shortcuts END' 'keep_after()' > "$bindings"
+    cp "$bindings" bindings-seed
     bash ${removeScript}
     test ! -e "$selection" || fail 'remove kept a superwhisper selection'
     [ "$(first nixarchy-app-disable)" -lt "$(first nixarchy-apply)" ] || fail 'remove applied before disabling'
+    [ "$(printf '%s\n' 'keep_before()' 'keep_after()')" = "$(cat "$bindings")" ] || fail 'remove left the managed block or lost a binding'
 
     : > "$CALL_LOG"
     printf '%s\n' superwhisper > "$selection"
+    cp bindings-seed "$bindings"
+    : > "$CALL_LOG"
     export APPLY_STUB_FAIL=1
     if bash ${removeScript} >remove-failed 2>&1; then echo 'failed removal apply succeeded' >&2; exit 1; fi
     [ "$(cat "$selection" 2>/dev/null)" = superwhisper ] || fail 'a failed removal cleared the selection'
+    cmp -s bindings-seed "$bindings" || fail 'a failed removal changed bindings.lua'
+    grep -q 'nixarchy-apply on the desktop' remove-failed || fail 'a failed removal did not say how to finish'
+    ! grep -q '^systemctl ' "$CALL_LOG" || fail 'a failed removal stopped the service'
     unset APPLY_STUB_FAIL
+    printf '%s\n' keep '-- Superwhisper managed shortcuts BEGIN' 'x' '-- Superwhisper managed shortcuts END' \
+      'mine()' '-- Superwhisper managed shortcuts BEGIN' 'mine_too()' > "$bindings"
+    cp "$bindings" bindings-stray
+    bash ${removeScript} 2>remove-stray
+    cmp -s bindings-stray "$bindings" || fail 'remove edited bindings.lua around a stray BEGIN'
+    grep -q 'Left .* alone' remove-stray || fail 'remove did not say it left a malformed block'
     printf '%s\n' voxtype > "$selection"
     bash ${removeScript}
     [ "$(cat "$selection")" = voxtype ] || fail 'remove cleared a voxtype selection'

@@ -2204,6 +2204,11 @@
             reinstallScript = ./pkgs/omarchy/nix-bin/nixarchy-reinstall-iso;
           };
 
+          superwhisper-bridge = import ./tests/superwhisper-bridge.nix {
+            pkgs = pkgsFor.${system};
+            shim = ./pkgs/apps/superwhisper-bridge.sh;
+          };
+
           superwhisper-choice = import ./tests/superwhisper-choice.nix {
             pkgs = pkgsFor.${system};
             installScript = ./pkgs/omarchy/nix-bin/omarchy-install-dictation-superwhisper;

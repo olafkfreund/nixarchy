@@ -3,9 +3,40 @@
 
 set -euo pipefail
 
-systemctl --user disable --now superwhisper.service || true
+# The rebuild is the step that can fail (over SSH there is no polkit agent to
+# ask for the password), so nothing else changes until it has succeeded (#2179).
 nixarchy-app-disable superwhisper
-nixarchy-apply --yes --no-preview
+if ! nixarchy-apply --yes --no-preview; then
+  echo "The rebuild failed, so Superwhisper is still installed; it is only off in your app selection. Run nixarchy-apply on the desktop, where it can ask for your password, to finish." >&2
+  exit 1
+fi
+
+systemctl --user disable --now superwhisper.service || true
+
+# Hyprland waits for the shortcut bridge on a reload, so it goes first. Only a
+# Superwhisper binary with exactly `shortcut-bridge` among its arguments.
+for pid in $(pgrep -f shortcut-bridge || true); do
+  mapfile -d '' -t argv < "/proc/$pid/cmdline" 2> /dev/null || continue
+  [[ ${argv[0]:-} == */share/superwhisper/app/bin/superwhisper && ${argv[1]:-} == shortcut-bridge ]] &&
+    kill -KILL "$pid" 2> /dev/null || true
+done
+
+# Superwhisper wrote this block into bindings.lua. Removed only when there is
+# exactly one BEGIN line followed by one END line; anything else is left alone.
+bindings=${XDG_CONFIG_HOME:-$HOME/.config}/hypr/bindings.lua
+if [[ -f $bindings && ! -L $bindings ]]; then
+  tmp=$(mktemp)
+  if awk -v b='-- Superwhisper managed shortcuts BEGIN' -v e='-- Superwhisper managed shortcuts END' '
+      $0 == b { nb++; if (state != 0) bad = 1; state = 1; next }
+      $0 == e { ne++; if (state != 1) bad = 1; state = 2; next }
+      state != 1 { print }
+      END { exit (bad || nb != 1 || ne != 1) }' "$bindings" > "$tmp"; then
+    cat "$tmp" > "$bindings"
+  elif grep -qF 'Superwhisper managed shortcuts' "$bindings"; then
+    echo "Left $bindings alone: its Superwhisper block is not one BEGIN line followed by one END line." >&2
+  fi
+  rm -f "$tmp"
+fi
 
 selection=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/dictation
 if [[ -f $selection && $(< "$selection") == superwhisper ]]; then

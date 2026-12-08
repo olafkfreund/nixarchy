@@ -26,13 +26,16 @@ pkgs.runCommand "nixarchy-fork-trusted-install"
     bad() { echo "FAILED: $*"; fails=$((fails + 1)); }
 
     SHA=abc123
-    run() { printf '{"id":%s,"head_sha":"%s","conclusion":"%s","head_repository":{"full_name":"%s"}}' "$1" "$2" "$3" "$4"; }
-    install() { printf '{"jobs":[{"name":"gate","steps":[]},{"name":"install","steps":[{"name":"Install onto a blank disk, and into free space beside a neighbour","conclusion":"%s"}]}]}' "$1"; }
-    # fixture <runs-array-body> <install step conclusion for run 7>
+    # run <id> <sha> <conclusion> <repo> [event]
+    run() { printf '{"id":%s,"head_sha":"%s","conclusion":"%s","head_repository":{"full_name":"%s"},"event":"%s"}' "$1" "$2" "$3" "$4" "''${5:-workflow_dispatch}"; }
+    step='Install onto a blank disk, and into free space beside a neighbour'
+    # jobs <install step conclusion> [job name] [step name]
+    jobs() { printf '{"jobs":[{"name":"gate","steps":[]},{"name":"%s","steps":[{"name":"%s","conclusion":"%s"}]}]}' "''${2:-install}" "''${3:-$step}" "$1"; }
+    # fixture <runs-array-body> <install step conclusion for run 7> [job name] [step name]
     fixture() {
       rm -rf fix; mkdir fix
       printf '{"workflow_runs":[%s]}\n' "$1" > fix/runs.json
-      install "$2" > fix/jobs-7.json
+      jobs "$2" "''${3:-install}" "''${4:-$step}" > fix/jobs-7.json
     }
     expect() {
       local want=$1 name=$2 rc=0
@@ -54,6 +57,14 @@ pkgs.runCommand "nixarchy-fork-trusted-install"
     expect 1 'a failed run'
     fixture "$(run 7 other success o/r)" success
     expect 1 'another commit'
+    fixture "$(run 7 $SHA success o/r pull_request)" success
+    expect 1 'a pull-request run, which installs the merge commit'
+    fixture "$(run 7 $SHA success o/r push)" success
+    expect 0 'a passed install from a push here'
+    fixture "$(run 7 $SHA success o/r)" success gate
+    expect 1 'the step under another job'
+    fixture "$(run 7 $SHA success o/r)" success install 'Some other step'
+    expect 1 'another step under install'
     fixture "$(run 7 $SHA success o/r)" success
     touch fix/fail
     expect 2 'GitHub did not answer'

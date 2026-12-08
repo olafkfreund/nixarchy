@@ -121,11 +121,20 @@ branch's `pr-touches-build.sh`, not the fork's copy. An irrelevant fork change
 gets the same green no-op as other irrelevant changes. An install-relevant fork
 fails its required `install` check on the hosted runner until a maintainer
 installs the same commit from a branch of this repository
-(`git fetch origin pull/<n>/head && git push origin <sha>:refs/heads/fork-install/<n>`).
-Once that branch's install has passed, re-running the fork's job passes it:
+and dispatches its install (`install-check.yml` runs on pushes to `main`
+only):
+
+    git fetch origin pull/<n>/head
+    git push origin <sha>:refs/heads/fork-install/<n>
+    gh workflow run install-check.yml --ref fork-install/<n>
+
+Once that install has passed, re-running the fork's job passes it:
 `.github/scripts/fork-trusted-install.sh`, from the base commit, finds a
-successful run of that exact commit, from this repository, whose install step
-ran (#2169). A green run that installed nothing does not count.
+successful push or dispatch run of that exact commit, from this repository,
+whose install step ran (#2169). A green run that installed nothing does not
+count, and neither does a pull-request run, which installs the merge commit.
+The pushed commit runs its own workflow file, so the maintainer's review of
+the diff, workflow files included, is what makes that install trustworthy.
 
 The owner must require approval for **all outside collaborators** before their
 fork workflows run. That repository setting protects the self-hosted pool:

@@ -109,13 +109,13 @@
 
     # Why: docs/internals/flake.md#zen-is-not-in-nixpkgs-and-upstream-maintains-its-o
     zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake/3fbf7eed3c215aba7a64e37d4e75a28538d080b8";
+      url = "github:0xc000022070/zen-browser-flake/07fce4ada14b362d95807a6acaaadd70401e5335";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Why: docs/internals/flake.md#gliff-from-a-non-flake-input-pinned-to-a-tag
     gliff = {
-      url = "github:omacom/gliff/v0.4.3";
+      url = "github:omacom/gliff/v0.5.0";
       flake = false;
     };
 
@@ -853,6 +853,7 @@
           runtimeInputs = with pkgs; [
             coreutils # df, install, mktemp, nproc, sha256sum
             curl # the release-image fallback
+            zstd # --image decompresses the VM image
             gnugrep
             gnused
             gawk
@@ -1960,6 +1961,9 @@
             # this one; see the file header for what it proves and what no
             # sandboxed check can.
             "install-iso-net"
+            # The published VM image: installed with image=yes, inspected before
+            # it boots, then booted twice through the tty1 wizard (#2158).
+            "vm-image"
             # The actual upstream minimal ISO, booted through its own GRUB.
             # Its large cache and VM run belong to the weekly job only.
             "install-stock-iso"
@@ -1969,6 +1973,8 @@
             # wipes anyway, because it is the only one holding a disk.
             "installer-refusal"
             "installer-ui"
+            # The VM image's host evaluates with no account (#2158).
+            "image-host"
             # The other half of the installer: the questions themselves, answered
             # over a serial line. checks.installer-ui proves a widget can be drawn;
             # this proves the wizard can be answered, which no harness passing
@@ -2215,6 +2221,12 @@
             removeScript = ./pkgs/omarchy/nix-bin/omarchy-remove-dictation-superwhisper;
           };
 
+          # #2182: Superwhisper off cannot leave Hyprland starting its bridge.
+          superwhisper-off = import ./tests/superwhisper-off.nix {
+            pkgs = pkgsFor.${system};
+            script = ./modules/retire-dictation-bridge.sh;
+          };
+
           reinstall-image = import ./tests/reinstall-image.nix {
             inherit inputs;
             pkgs = pkgsFor.${system};
@@ -2397,6 +2409,17 @@
           stable-eval = import ./tests/stable-eval.nix {
             inherit inputs stableInputs stableVm;
             pkgs = pkgsFor.${system};
+          };
+
+          # The vm configuration for aarch64-linux, evaluated only (#2152). Not a
+          # nixosConfigurations entry, for the reason stableVm gives.
+          aarch64-eval = import ./tests/aarch64-eval.nix {
+            pkgs = pkgsFor.${system};
+            aarch64Vm = nixpkgs.lib.nixosSystem {
+              system = "aarch64-linux";
+              specialArgs = { inherit inputs; };
+              modules = vmModulesWith inputs homeManagerModule;
+            };
           };
 
           # The gate that decides whether a PR runs the install VM. Both

@@ -95,7 +95,8 @@ in
   config = lib.mkIf (cfg.enable && cfg.displayManager && cfg.displayManagerBackend == "greetd") {
     assertions = [
       {
-        assertion = normalUser cfg.user;
+        # An image creates its account on first boot (modules/firstboot.nix), behind greetd.
+        assertion = normalUser cfg.user || (cfg.firstboot.enable && cfg.user == null);
         message = "Nixarchy greetd requires programs.nixarchy.user to name a declared normal local account. Set it, or set programs.nixarchy.displayManagerBackend = \"sddm\" to keep SDDM.";
       }
       {

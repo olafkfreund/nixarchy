@@ -25,12 +25,56 @@
   username,
 }:
 {
+  config,
+  extendModules,
   inputs,
   lib,
   pkgs,
   ...
 }:
+let
+  firstboot = config.programs.nixarchy.firstboot;
+  # null only on an image, whose account is created on first boot (modules/firstboot.nix).
+  user = if username != null then username else firstboot.placeholderUser;
+
+  # Why: installer/AGENTS.md#the-image-host
+  # What the first-boot switch builds is what changes with the username; ship
+  # those derivations' inputs, taken from this host evaluated for a stand-in.
+  placeholder =
+    (extendModules {
+      modules = [ { programs.nixarchy.firstboot.placeholderUser = "nixarchy-firstboot"; } ];
+    }).config;
+  home = placeholder.home-manager.users.nixarchy-firstboot;
+  sources = lib.filter lib.isDerivation;
+  # Not drv.inputDerivation: it records only the environment, so an input passed
+  # as a file (buildEnv's package list) is lost. drvAttrs keeps every context.
+  perUserInputs =
+    map (drv: pkgs.writeText "nixarchy-carry-${drv.name}" (builtins.toJSON drv.drvAttrs))
+      (
+        lib.filter (drv: drv ? drvAttrs) (
+          [
+            placeholder.system.build.toplevel
+            placeholder.system.build.etc
+            placeholder.system.path
+            home.home.activationPackage
+            home.home-files
+            home.home.path
+          ]
+          ++ map (unit: unit.unit) (lib.attrValues placeholder.systemd.units)
+          ++ map (unit: unit.unit) (lib.attrValues placeholder.systemd.user.units)
+          ++ sources (map (file: file.source) (lib.attrValues placeholder.environment.etc))
+          ++ sources (map (file: file.source) (lib.attrValues home.home.file))
+        )
+      );
+in
 {
+  assertions = [
+    {
+      assertion = user != null || firstboot.enable;
+      message = "installer/host.nix needs a username unless programs.nixarchy.firstboot.enable creates the account on first boot.";
+    }
+  ];
+
   imports = [
     ./factory-reset.nix
     ./keyboard.nix
@@ -42,7 +86,7 @@
     # Puts the user in the `input` group -- upstream's installer does
     # `usermod -aG input`, and without it dictation and controllers cannot read
     # their devices. The module cannot guess who logs in, so it is told.
-    user = username;
+    inherit user;
 
     # "Nixarchy wrote this machine." This file is imported only by a
     # hosts/<name>/default.nix the installer generated, so a configuration that
@@ -213,13 +257,14 @@
     useGlobalPkgs = true;
     useUserPackages = true;
     sharedModules = [ inputs.self.homeManagerModules.nixarchy ];
-    users.${username} = {
+    users.${user} = {
       programs.nixarchy.enable = true;
       home.stateVersion = "25.05";
     };
   };
 
-  users.users.${username} = {
+  # A null name adds no attribute, so an image declares no account here.
+  users.users.${user} = {
     isNormalUser = true;
     # No "docker" here. modules/nixos.nix adds it if and only if the rooted
     # daemon is enabled, which by default it is not; listing it outright left
@@ -286,7 +331,8 @@
     # sources `nix eval /etc/nixos` needs, kept safe from min-free's collection
     # (nix.settings above). `self` here is nixarchy, never the user's flake, so
     # editing /etc/nixos does not change the closure (#701).
-    extraDependencies = inputs.self.lib.inputSources inputs;
+    extraDependencies =
+      inputs.self.lib.inputSources inputs ++ lib.optionals (user == null) perUserInputs;
   };
 
   # The name, applied once, from what the installer collected.
@@ -349,7 +395,7 @@
     # home list` and an undo of their own file something they can do.
     configs.home = {
       SUBVOLUME = "/home";
-      ALLOW_USERS = [ username ];
+      ALLOW_USERS = lib.optional (user != null) user;
       TIMELINE_CREATE = true;
       TIMELINE_CLEANUP = true;
     };

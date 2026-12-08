@@ -2557,3 +2557,51 @@ a fence closed by the wrong character, duplicate-heading suffixes, a fragment
 cut at a dot, a repeated anchor, and a link in a heading. Each that expects a
 failure also holds a valid pointer, so "no pointers found" cannot satisfy it.
 The script skips itself as a source for the same reason.
+
+## `system` in a runCommand's environment is the builder's platform (#2168)
+
+`checks.aarch64-eval` first passed the evaluated platform as
+`runCommand "…" { inherit system; }`. stdenv sets `system` itself, so `$system`
+read the platform the check is built on: `x86_64-linux` in CI, and the check
+refused a configuration that evaluated correctly for aarch64. Its §1 proof had
+run on an aarch64 machine, where builder and target agree, so the green there
+could not have gone red. Name such a value anything else (`evalSystem`), and
+check it with `nix derivation show` on the check for a system other than the
+one it asserts.
+
+## checks.vm-image
+
+`tests/vm-image.nix` is the published VM image's only proof (#2158), so it
+boots the shipped bytes rather than an instrumented copy.
+
+- **Two derivations.** The base half installs with `image=yes` from the
+  network image (install-iso-net's stub internet, serving the image host's
+  parts), inspects the disk read-only before it has ever booted, and writes
+  `nixarchy-vm.qcow2.zst`. The check boots that file, so the boot half can be
+  iterated without reinstalling, and what is booted is what the release uploads.
+- **The driver's shell is not in the image.** A backdoor written into the
+  installed flake (as `tests/install.nix` does) would change the system the
+  first-boot switch builds from, which is the thing under test. Instead systemd
+  reads the backdoor unit from an SMBIOS credential
+  (`systemd.extra-unit.*`, systemd-debug-generator), so `succeed` works on a disk
+  nobody has touched.
+- **No NIC on the clones.** The first-boot switch runs offline; a missing build
+  input fails it rather than being fetched.
+- **The paused-wizard assertions wait for `is-system-running --wait` first.**
+  Without that, a login screen whose gate was removed could still be starting
+  when the assertion looks, and the break would pass by timing.
+
+## A fake parent that exits early reparents the children its guard is about (#2182)
+
+`checks.superwhisper-off` starts a copy of bash named `Hyprland` that waits on a fake
+bridge, and keeps an unrelated child beside it. The script it tests ends a process only
+if its argv names the bridge and its parent's exe is Hyprland. A break that removed the
+argv test stayed green. The script ended the bridge first, the fake `Hyprland` returned
+from its `wait` and exited, and the unrelated child moved to a subreaper. When the loop
+reached that child, its parent was no longer Hyprland, so the parent test spared it and
+covered for the argv test that had been removed.
+
+The fixture's parent has to outlive the action under test (`wait $b; …; wait`), so each
+guard is the only thing standing between the action and a negative control. More
+generally: a negative control has to stay inside the guard it is meant to test, for the
+whole time the code acts. Otherwise a second guard answers for the one you broke.

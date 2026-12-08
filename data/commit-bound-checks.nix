@@ -12,6 +12,7 @@
   iso-wifi = "installer/cd.nix inputSources collects the source commit";
   iso-budget = "installer/cd.nix inputSources collects the source commit";
   install-iso-net = "installer/cd.nix inputSources collects the source commit";
+  vm-image = "tests/vm-image.nix installs from the iso-net image, whose installer/cd.nix inputSources collect the source commit";
   install-stock-iso = "tests/install-stock-iso.nix:15 collects inputSources, which starts with the source tree, into the cache it installs from offline";
   installer-lock = "installer/mkFlake.nix:22 pins self.rev";
   nixarchy-options = "tests/nixarchy-options.nix asserts the real rev";

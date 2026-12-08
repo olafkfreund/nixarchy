@@ -428,6 +428,7 @@ in
     (import ./services inputs)
     ./preview.nix
     (import ./greetd.nix omarchySessionLauncher)
+    ./firstboot.nix
     ./flatpaks.nix
     inputs.nix-flatpak.nixosModules.nix-flatpak
     # Flatpak & Snap from the menu (#912). `default` = the plugin's module plus
@@ -2457,9 +2458,14 @@ in
       # Setting it here rather than leaving it to the generated config is what
       # makes them match: reference and installed now agree by construction,
       # on metal and in a VM alike. nixpkgs ignores the vendor that is not
-      # present, so naming both costs nothing.
-      cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
-      cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+      # present, so naming both costs nothing. x86 only: microcode-intel's
+      # meta.platforms is x86, so an aarch64 machine refuses to evaluate it (#2152).
+      cpu.intel.updateMicrocode = lib.mkIf pkgs.stdenv.hostPlatform.isx86 (
+        lib.mkDefault config.hardware.enableRedistributableFirmware
+      );
+      cpu.amd.updateMicrocode = lib.mkIf pkgs.stdenv.hostPlatform.isx86 (
+        lib.mkDefault config.hardware.enableRedistributableFirmware
+      );
 
       # Wireless, Bluetooth and most graphics need a firmware blob, and this is
       # the option that puts one on the machine.

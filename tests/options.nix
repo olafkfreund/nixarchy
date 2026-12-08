@@ -527,6 +527,17 @@ let
     on = (aiHomeWith app).home.activation ? "nixarchyNeovimAi-${app}";
     off = (aiHomeWith (aiNeighbour app)).home.activation ? "nixarchyNeovimAi-${app}";
   };
+  # #2182: retire on a nixarchy home with Superwhisper off, ahead of writeBoundary; none
+  # with it on, on standalone Home Manager (osConfig null), or with nixarchy off (Mode A).
+  superwhisperOffCase = {
+    on =
+      defaultHomeOn.home.activation ? nixarchySuperwhisperRetire
+      && builtins.elem "writeBoundary" defaultHomeOn.home.activation.nixarchySuperwhisperRetire.before;
+    off =
+      (homeOn { apps.superwhisper.enable = true; } { }).home.activation ? nixarchySuperwhisperRetire
+      || (homeWith { }).home.activation ? nixarchySuperwhisperRetire
+      || fixtureNixarchyOff.home.activation ? nixarchySuperwhisperRetire;
+  };
   t3CodeThemeCase = {
     on = (homeOn { apps.t3-code.enable = true; } { }).home.activation ? "nixarchyT3CodeTheme";
     off = defaultHomeOn.home.activation ? "nixarchyT3CodeTheme";
@@ -682,6 +693,33 @@ let
         off =
           builtins.elem (toString inputs.nixpkgs.outPath) (rooted loaderOff)
           || builtins.elem (toString inputs.self.outPath) (rooted loaderOff);
+      };
+
+    # #2158: the image's first boot owns tty1 and holds the login screen until
+    # the account exists. An ordinary desktop and Mode A gain neither.
+    firstboot =
+      let
+        settings = {
+          displayManager = true;
+          user = "someone";
+        };
+        on = configWith (settings // { firstboot.enable = true; });
+        desktop = configWith settings;
+        unit = c: c.systemd.services.nixarchy-firstboot or null;
+        gate =
+          c:
+          let
+            dm = if c.services.greetd.enable then "greetd" else "display-manager";
+          in
+          (c.systemd.services.${dm} or { }).unitConfig.ConditionPathExists or null;
+      in
+      {
+        on =
+          (unit on).unitConfig.ConditionPathExists == "!/var/lib/nixarchy/provisioned"
+          && (unit on).serviceConfig.TTYPath == "/dev/tty1"
+          && builtins.elem "getty@tty1.service" (unit on).conflicts
+          && gate on == "/var/lib/nixarchy/provisioned";
+        off = unit desktop != null || unit loaderOff != null || gate desktop != null;
       };
 
     # ---- #628: command-not-found that answers, and comma ----------------
@@ -1143,6 +1181,8 @@ let
     aiNeovimOpencode = aiCase "opencode";
     # #1803: T3 Code's theme activation follows the app switch in Mode A.
     t3CodeTheme = t3CodeThemeCase;
+    # #2182: the Superwhisper-off activations follow the app and the machine.
+    superwhisperOff = superwhisperOffCase;
 
     aiNeovimLocal = {
       on = (localHome { }).home.activation ? nixarchyNeovimAiLocal;

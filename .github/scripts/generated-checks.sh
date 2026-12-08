@@ -46,7 +46,7 @@ claimed="wifi-hwsim greeter-theme greetd update-launch-vm factory-reset remove-f
   box-boot box-template terminal-config-activation coexist coexistence dashboard-clock installer-ui
   installer-wizard integration microvm-template
   options-system options-home options-microvm options-files plugin
-  reference-toplevel session try-nixarchy vm-toplevel"
+  reference-toplevel session try-nixarchy vm-image vm-toplevel"
 
 # Two are covered by a path the grep in build.yml cannot see, and are listed
 # here rather than left to look accidental:
@@ -75,9 +75,10 @@ exempt="omarchy omarchy-runtime reference-unencrypted-toplevel"
 #   microvm-dev-twin-boot nested Home Manager guests on -tcg runners
 #   microvm-work-slots   direct TCG guest with unprivileged virtiofsd
 #   keyboard-boot    two desktop VMs that boot through LUKS and type at the greeter
+#   vm-image         installs from the network image, then boots the result twice
 # It is also the list a keep-alive must never rebuild: a nightly that rebuilt
 # install-iso-net to refresh a proof would spend hours doing it.
-nightly_only="iso-budget microvm-boot microvm-dev-twin-boot microvm-work-slots install-iso-net install-stock-iso install-encrypted keyboard-boot"
+nightly_only="iso-budget microvm-boot microvm-dev-twin-boot microvm-work-slots install-iso-net install-stock-iso install-encrypted keyboard-boot vm-image"
 
 # Collapsed to single spaces before anything tests membership.
 # `case " $claimed " in *" $c "*)` wants a space on BOTH sides, and the lists

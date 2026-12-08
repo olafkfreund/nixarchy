@@ -69,6 +69,9 @@ runCommand "nixarchy-flake-template"
     cp ${./template}/flake.nix           $out/flake.nix
     cp ${./template}/host/default.nix    $out/host/default.nix
     cp ${./template}/host/configuration.nix $out/host/configuration.nix
+    # The VM image's machine (image=yes); install.sh keeps one of the two.
+    cp -r ${./template}/host-image $out/host-image
+    chmod -R u+w $out/host-image
 
     # Verbatim, never hand-maintained: the user's flake carries its own disk
     # layout so their fileSystems stay declarative without depending on
@@ -83,6 +86,7 @@ runCommand "nixarchy-flake-template"
     # parses the same and would silently break that rewrite -- so the file is
     # generated here, where the linter cannot ask for it.
     printf '{ ... }:\n{ }\n' > $out/host/nixarchy-apps.nix
+    cp $out/host/nixarchy-apps.nix $out/host-image/nixarchy-apps.nix
 
     # The lock is transformed rather than regenerated. `nix flake lock` on the
     # target would re-resolve every input against whatever is current, so the

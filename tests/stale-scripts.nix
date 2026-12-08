@@ -16,7 +16,9 @@ pkgs.runCommand "nixarchy-stale-scripts"
     printf '%s\n' '#!${pkgs.bash}/bin/bash' 'exit 0' > stub/omarchy-pkg-add
     printf '%s\n' '#!${pkgs.bash}/bin/bash' 'exit 0' > stub/omarchy-pkg-add-curated
     printf '%s\n' '#!${pkgs.bash}/bin/bash' 'exec "$@"' > stub/setsid
-    printf '%s\n' '#!${pkgs.bash}/bin/bash' 'printf "%s\n" "$*" > "$STUB_LOG"' > stub/uwsm-app
+    # Renamed into place: the launch is backgrounded, and the poll below must not
+    # read the file between its creation and its write (#2164).
+    printf '%s\n' '#!${pkgs.bash}/bin/bash' 'printf "%s\n" "$*" > "$STUB_LOG.tmp"' 'mv "$STUB_LOG.tmp" "$STUB_LOG"' > stub/uwsm-app
     printf '%s\n' '#!${pkgs.bash}/bin/bash' 'exit 0' > stub/omarchy-hw-x86
     chmod +x stub/*
     export PATH="$PWD/stub:$PATH"

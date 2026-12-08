@@ -88,11 +88,19 @@ shard holding the case, `options-shards`, every target
   `select`-only `voxtype` would never see `superwhisper`. Test fixtures tightened: a live
   symlink target, an unrelated `shortcut-bridge` process, the emptied file must exist, and
   `fixtureNixarchyOff` in the options case. Both symlinked: accepted, documented.
+- **After CI on PR #2183, the selection rewrite was dropped.** `checks.coexistence` (#1613)
+  asserts that a default machine keeps the `superwhisper` selection while the app is not
+  installed: it is the "ready to choose" state the first-run notice and Setup menu use.
+  Upstream's loader skips a missing `shortcuts.lua`, so moving the file and ending the
+  bridge fix #2182 without the selection. `select`, the voxtype choice and the second
+  activation are gone. `nixarchyDictationSelection` is restored unchanged. The script is
+  now `superwhisper-off.sh <config-home> [session-path]`, run by one activation,
+  `nixarchySuperwhisperRetire`. A break that empties the selection is now one of the
+  check's proofs.
 - Not taken: narrowing to installer-managed homes. An installed nixarchy with the app off
   and no `superwhisper` of its own is exactly the affected machine.
 
 ## Rollback
 
 Revert the PR. A moved `shortcuts.lua.nixarchy-off` can be renamed back by hand. The
-emptied selection stays, because the seed keeps it. `omarchy-dictation-use superwhisper`
-(or Setup > Defaults > Dictation) sets it again.
+selection is never changed.

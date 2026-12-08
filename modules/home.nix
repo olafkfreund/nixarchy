@@ -196,17 +196,6 @@ let
   # one they made themselves.
   appEnabled = name: osConfig.programs.nixarchy.apps.${name}.enable or false;
   superwhisperOff = (osConfig.programs.nixarchy.enable or false) && !(appEnabled "superwhisper");
-  superwhisperOffRun = verb: ''
-    run env PATH=${
-      lib.makeBinPath [
-        pkgs.coreutils
-        pkgs.procps
-        pkgs.gawk
-      ]
-    }:$PATH ${pkgs.bash}/bin/bash ${./superwhisper-off.sh} ${verb} "${config.xdg.configHome}" ${
-      if (options.services ? voxtype) && config.services.voxtype.enable then "1" else "0"
-    } "${lib.concatStringsSep ":" config.home.sessionPath}"
-  '';
 
   # Whether this machine declares a secret -- the predicate sops-nix itself
   # gates on, so the editor plugin below (#658) appears exactly when the
@@ -1727,14 +1716,35 @@ in
       ''
     );
 
+    home.activation.nixarchyDictationSelection =
+      lib.mkIf (!(osConfig.programs.nixarchy.allowUnfree or true))
+        (
+          # After the seed, which copies upstream's default (`superwhisper`) into a new home.
+          lib.hm.dag.entryAfter [ "writeBoundary" "nixarchySeed" ] ''
+            selection="${config.xdg.configHome}/omarchy/defaults/dictation"
+            if [ -f "$selection" ] && [ ! -L "$selection" ] && [ "$(cat "$selection")" = superwhisper ] &&
+              ! command -v superwhisper >/dev/null 2>&1; then
+              if [[ -v DRY_RUN ]]; then
+                echo "nixarchy: would switch missing Superwhisper selection to Voxtype"
+              else
+                printf '%s\n' voxtype > "$selection"
+              fi
+            fi
+          ''
+        );
+
     # #2182: Superwhisper off on a nixarchy machine. Why: modules/AGENTS.md#superwhisper-off
     # Before writeBoundary, like #2180's repair: ahead of any reload this switch causes.
     home.activation.nixarchySuperwhisperRetire = lib.mkIf superwhisperOff (
-      lib.hm.dag.entryBefore [ "writeBoundary" ] (superwhisperOffRun "retire")
-    );
-    # After the seed, which restores a missing selection as upstream's `superwhisper`.
-    home.activation.nixarchySuperwhisperSelect = lib.mkIf superwhisperOff (
-      lib.hm.dag.entryAfter [ "writeBoundary" "nixarchySeed" ] (superwhisperOffRun "select")
+      lib.hm.dag.entryBefore [ "writeBoundary" ] ''
+        run env PATH=${
+          lib.makeBinPath [
+            pkgs.coreutils
+            pkgs.procps
+            pkgs.gawk
+          ]
+        }:$PATH ${pkgs.bash}/bin/bash ${./superwhisper-off.sh} "${config.xdg.configHome}" "${lib.concatStringsSep ":" config.home.sessionPath}"
+      ''
     );
 
     # #2179: shortcuts.lua names run.sh by store path, so it would keep starting the

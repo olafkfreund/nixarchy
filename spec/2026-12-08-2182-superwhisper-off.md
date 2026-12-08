@@ -35,6 +35,14 @@ that is not installed was the same bug in a milder form.
 
 Both verbs honour `DRY_RUN` through Home Manager's `run`.
 
+## Amendment (after CI on #2183)
+
+The selection rewrite (`select`, and the empty or `voxtype` value) is dropped: it broke
+#1613's "ready to choose" state, which `checks.coexistence` holds. `retire` alone (move
+`shortcuts.lua` aside, end the Hyprland-parented bridge) fixes the freeze, because the
+loader skips a missing integration file. `nixarchyDictationSelection` stays as it was.
+See the plan's Deviations.
+
 ## Alternatives rejected
 
 - Patching upstream's `dictation-backend.lua` (Codex's C): a carried patch at

@@ -527,22 +527,16 @@ let
     on = (aiHomeWith app).home.activation ? "nixarchyNeovimAi-${app}";
     off = (aiHomeWith (aiNeighbour app)).home.activation ? "nixarchyNeovimAi-${app}";
   };
-  # #2182: both activations on a nixarchy home with Superwhisper off; none with it on,
-  # and none on standalone Home Manager (osConfig null), which has no app selection.
-  superwhisperOffActivations = [
-    "nixarchySuperwhisperRetire"
-    "nixarchySuperwhisperSelect"
-  ];
+  # #2182: retire on a nixarchy home with Superwhisper off, ahead of writeBoundary; none
+  # with it on, on standalone Home Manager (osConfig null), or with nixarchy off (Mode A).
   superwhisperOffCase = {
-    # The edges are the fix: retire ahead of any reload, select after the seed.
     on =
-      hasAll defaultHomeOn superwhisperOffActivations
-      && builtins.elem "writeBoundary" defaultHomeOn.home.activation.nixarchySuperwhisperRetire.before
-      && builtins.elem "nixarchySeed" defaultHomeOn.home.activation.nixarchySuperwhisperSelect.after;
+      defaultHomeOn.home.activation ? nixarchySuperwhisperRetire
+      && builtins.elem "writeBoundary" defaultHomeOn.home.activation.nixarchySuperwhisperRetire.before;
     off =
-      hasAny (homeOn { apps.superwhisper.enable = true; } { }) superwhisperOffActivations
-      || hasAny (homeWith { }) superwhisperOffActivations
-      || hasAny fixtureNixarchyOff superwhisperOffActivations;
+      (homeOn { apps.superwhisper.enable = true; } { }).home.activation ? nixarchySuperwhisperRetire
+      || (homeWith { }).home.activation ? nixarchySuperwhisperRetire
+      || fixtureNixarchyOff.home.activation ? nixarchySuperwhisperRetire;
   };
   t3CodeThemeCase = {
     on = (homeOn { apps.t3-code.enable = true; } { }).home.activation ? "nixarchyT3CodeTheme";

@@ -2583,46 +2583,37 @@ check gives the hooks 360 s).
 ## Turning Superwhisper off retires its Hyprland integration (#2182)
 
 Upstream's `default/hypr/dictation-backend.lua` runs
-`~/.config/superwhisper/shortcuts.lua` on every Hyprland reload when
-`omarchy/defaults/dictation` says `superwhisper`. The test is only that the wrapper
+`~/.config/superwhisper/shortcuts.lua` on every Hyprland reload when the first line of
+`omarchy/defaults/dictation` says `superwhisper`. The only test is that the wrapper
 `omarchy-dictation-superwhisper` exists, and it always ships. That file starts the bridge
 by its store path. #2180 repaired the path, but only while the app was on. So a machine
-that turned `apps.superwhisper` off kept a selection that the seed restores, and a file
-that starts the old, unpatched bridge. The bridge is Hyprland's `popen` child, and the
-reload waited on it for good (p620, 2026-12-08).
+that turned `apps.superwhisper` off kept a file that starts the old, unpatched bridge.
+That bridge is Hyprland's `popen` child, and the reload waited on it for good (p620,
+2026-12-08).
 
-`superwhisper-off.sh` runs on a nixarchy machine whose Superwhisper is off and that has no
-`superwhisper` of its own in a session profile:
+`superwhisper-off.sh` runs before `writeBoundary` on a nixarchy machine whose Superwhisper
+is off and that has no `superwhisper` of its own. Its own means on PATH, in a session
+profile, or on `home.sessionPath`: activation's PATH carries none of those, so the script
+looks there itself. The script:
 
-- **`retire`, before `writeBoundary`:**
-  - Moves `shortcuts.lua` aside if the loader would run it. That means it is a regular
-    file and the selection says `superwhisper` or is missing.
-  - Empties the selection.
-  - Ends a bridge whose parent is Hyprland, by #2180's identity rule.
+- moves `shortcuts.lua` to `shortcuts.lua.nixarchy-off` if the loader would run it, that
+  is, when it is a regular file and the selection says `superwhisper` or is missing;
+- ends a bridge whose parent is Hyprland, by #2180's identity rule.
 
-  It runs before `writeBoundary` because a reload that resumes must find nothing to run.
-- **`select`, after `nixarchySeed`:** the seed writes `superwhisper` into a home that has
-  no selection. `select` turns it into `voxtype` when Home Manager's Voxtype service is
-  enabled, and into an empty file otherwise.
+The loader skips a missing integration file, so that is the whole fix.
 
-An **empty** selection is upstream's own "no backend":
-- `omarchy-default-dictation` reports that none is configured;
-- the loader reads nil and returns;
-- `cp --update=none` keeps the file.
-
-`none` is not an option. It passes upstream's name check, so `omarchy dictation` would
-report it as a backend that is not installed.
+**The selection is deliberately left alone.** A `superwhisper` selection while the app is
+not installed is #1613's "ready to choose". The first-run notice and the Setup menu rely
+on it, and `checks.coexistence` asserts that nixarchy does not rewrite it on a default
+machine. An earlier draft of this fix emptied the selection, which is upstream's "no
+backend". It passed its own check, and `coexistence` caught it in CI.
+`nixarchyDictationSelection` (unfree off -> `voxtype`) is unchanged.
 
 The loader itself is not patched. A patch would have to be carried at every Omarchy bump,
 and it could not free a bridge Hyprland is already waiting on.
 
-A symlinked `shortcuts.lua` or selection belongs to the user and is never moved. When
-both are links and the selection says `superwhisper`, a later reload can start the bridge
-again: that setup is the user's to change. The loader reads only the first line of the
-selection, so so does the script. A `superwhisper` reached only through
-`home.sessionPath` counts as the user's own: activation's PATH does not carry it, so the
-path list is passed in.
-Standalone Home Manager has no app selection, so it gets neither activation.
+A symlinked `shortcuts.lua` belongs to the user and is never moved. A reload with
+`superwhisper` selected can still start the bridge it names, and that setup is the user's
+to change. Standalone Home Manager has no app selection and gets no activation.
 `checks.superwhisper-off` runs the script against a copy of bash named `Hyprland` that
-waits on a fake bridge. The `superwhisperOff` options case holds the gate and both DAG
-edges.
+waits on a fake bridge. The `superwhisperOff` options case holds the gate and the DAG edge.

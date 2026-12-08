@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2169
 spec: spec/2026-12-08-2169-fork-trusted-install.md
 tiers:

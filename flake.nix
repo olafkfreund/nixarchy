@@ -109,13 +109,13 @@
 
     # Why: docs/internals/flake.md#zen-is-not-in-nixpkgs-and-upstream-maintains-its-o
     zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake/3fbf7eed3c215aba7a64e37d4e75a28538d080b8";
+      url = "github:0xc000022070/zen-browser-flake/07fce4ada14b362d95807a6acaaadd70401e5335";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Why: docs/internals/flake.md#gliff-from-a-non-flake-input-pinned-to-a-tag
     gliff = {
-      url = "github:omacom/gliff/v0.4.3";
+      url = "github:omacom/gliff/v0.5.0";
       flake = false;
     };
 

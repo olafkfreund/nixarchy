@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # #2182: Superwhisper is off on this nixarchy machine. Why: modules/AGENTS.md#superwhisper-off
-# Usage: superwhisper-off.sh <config-home> [session-path]
+# Usage: retire-dictation-bridge.sh <config-home> [session-path]
 set -u
 config=${1:-} session_path=${2:-}
 [[ -n $config ]] || { echo "usage: $0 <config-home> [session-path]" >&2; exit 2; }

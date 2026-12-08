@@ -15,7 +15,7 @@ reviewers:
 # Plan: turning Superwhisper off cannot leave Hyprland starting its bridge
 
 Decisions carried from the spec:
-- Script `modules/superwhisper-off.sh`, verbs `retire` and `select`. Exits 0 when
+- Script `modules/retire-dictation-bridge.sh`, verbs `retire` and `select`. Exits 0 when
   `superwhisper` is on PATH.
 - Gate: `osConfig.programs.nixarchy.enable or false && !appEnabled "superwhisper"`.
   Mode A and standalone Home Manager (`osConfig` null) get nothing.
@@ -29,7 +29,7 @@ Decisions carried from the spec:
 
 ## Steps
 
-1. `modules/superwhisper-off.sh` (new): `set -u`; args `<verb> <config-home>
+1. `modules/retire-dictation-bridge.sh` (new): `set -u`; args `<verb> <config-home>
    [voxtype 0|1]`; PATH guard; the two verbs as above; writes through a temp
    file + `mv` for the selection.
    Traps: the shell edit guard (`checks.grep-q-pipefail`, memory) — no
@@ -38,7 +38,7 @@ Decisions carried from the spec:
 2. `modules/home.nix` ~1717-1760: delete `nixarchyDictationSelection`; add
    `nixarchySuperwhisperRetire` (`entryBefore [ "writeBoundary" ]`) and
    `nixarchySuperwhisperSelect` (`entryAfter [ "writeBoundary" "nixarchySeed" ]`),
-   each `run env PATH=<coreutils procps gawk>:$PATH bash ${./superwhisper-off.sh} …`,
+   each `run env PATH=<coreutils procps gawk>:$PATH bash ${./retire-dictation-bridge.sh} …`,
    under the gate. Leave #2180's enabled-branch activation as it is.
    → verify: `nix eval` both activation names on a homeOn fixture; `nix fmt -- --ci`
    (the hook reformats .nix with nixpkgs-fmt, §5).
@@ -94,9 +94,14 @@ shard holding the case, `options-shards`, every target
   Upstream's loader skips a missing `shortcuts.lua`, so moving the file and ending the
   bridge fix #2182 without the selection. `select`, the voxtype choice and the second
   activation are gone. `nixarchyDictationSelection` is restored unchanged. The script is
-  now `superwhisper-off.sh <config-home> [session-path]`, run by one activation,
+  now `retire-dictation-bridge.sh <config-home> [session-path]`, run by one activation,
   `nixarchySuperwhisperRetire`. A break that empties the selection is now one of the
   check's proofs.
+- **The script was renamed `modules/retire-dictation-bridge.sh`.** `cache-budget.sh` refuses
+  any allowlisted closure with a store path matching `-superwhisper(-|$)`, so the public
+  cache never carries the proprietary app. The script's own path,
+  `…-superwhisper-off.sh`, matched it and failed `system-build` on 47b21360. The guard was
+  right to be strict, and the name was what needed to change.
 - Not taken: narrowing to installer-managed homes. An installed nixarchy with the app off
   and no `superwhisper` of its own is exactly the affected machine.
 

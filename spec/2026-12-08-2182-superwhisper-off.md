@@ -8,7 +8,7 @@ intent: intent/2026-12-08-2182-superwhisper-off.md
 
 ## Design
 
-A new script, `modules/superwhisper-off.sh`, with two verbs, run by two Home
+A new script, `modules/retire-dictation-bridge.sh`, with two verbs, run by two Home
 Manager activations that exist only when
 `osConfig.programs.nixarchy.enable && !appEnabled "superwhisper"`. The script
 exits 0 at once when `superwhisper` is on PATH (the user's own install).

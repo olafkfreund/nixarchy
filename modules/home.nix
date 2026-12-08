@@ -1743,7 +1743,7 @@ in
             pkgs.procps
             pkgs.gawk
           ]
-        }:$PATH ${pkgs.bash}/bin/bash ${./superwhisper-off.sh} "${config.xdg.configHome}" "${lib.concatStringsSep ":" config.home.sessionPath}"
+        }:$PATH ${pkgs.bash}/bin/bash ${./retire-dictation-bridge.sh} "${config.xdg.configHome}" "${lib.concatStringsSep ":" config.home.sessionPath}"
       ''
     );
 

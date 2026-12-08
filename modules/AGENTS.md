@@ -2591,7 +2591,7 @@ that turned `apps.superwhisper` off kept a file that starts the old, unpatched b
 That bridge is Hyprland's `popen` child, and the reload waited on it for good (p620,
 2026-12-08).
 
-`superwhisper-off.sh` runs before `writeBoundary` on a nixarchy machine whose Superwhisper
+`retire-dictation-bridge.sh` runs before `writeBoundary` on a nixarchy machine whose Superwhisper
 is off and that has no `superwhisper` of its own. Its own means on PATH, in a session
 profile, or on `home.sessionPath`: activation's PATH carries none of those, so the script
 looks there itself. The script:
@@ -2615,5 +2615,9 @@ and it could not free a bridge Hyprland is already waiting on.
 A symlinked `shortcuts.lua` belongs to the user and is never moved. A reload with
 `superwhisper` selected can still start the bridge it names, and that setup is the user's
 to change. Standalone Home Manager has no app selection and gets no activation.
+The script's name must not contain `superwhisper`. `cache-budget.sh` refuses any closure
+path matching `-superwhisper(-|$)`, which is how the public cache stays free of the
+proprietary app, and `superwhisper-off.sh` tripped it.
+
 `checks.superwhisper-off` runs the script against a copy of bash named `Hyprland` that
 waits on a fake bridge. The `superwhisperOff` options case holds the gate and the DAG edge.

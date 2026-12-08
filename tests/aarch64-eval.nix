@@ -21,10 +21,11 @@ let
   toplevel = builtins.substring 44 (-1) (
     builtins.unsafeDiscardStringContext aarch64Vm.config.system.build.toplevel.drvPath
   );
-  inherit (aarch64Vm.pkgs.stdenv.hostPlatform) system;
+  # Not `system`: runCommand reads that as the builder's platform (x86_64 in CI).
+  evalSystem = aarch64Vm.pkgs.stdenv.hostPlatform.system;
 in
-pkgs.runCommand "nixarchy-aarch64-eval" { inherit toplevel system; } ''
-  echo "the $system system evaluates: $toplevel"
+pkgs.runCommand "nixarchy-aarch64-eval" { inherit toplevel evalSystem; } ''
+  echo "the $evalSystem system evaluates: $toplevel"
 
   # An empty or unexpected value would pass everything below while proving
   # nothing, so refuse it.
@@ -36,8 +37,8 @@ pkgs.runCommand "nixarchy-aarch64-eval" { inherit toplevel system; } ''
     echo "::error::the aarch64 toplevel is not a system derivation name: '$toplevel'" >&2
     exit 1
   }
-  [ "$system" = aarch64-linux ] || {
-    echo "::error::the configuration evaluated for $system, not aarch64-linux" >&2
+  [ "$evalSystem" = aarch64-linux ] || {
+    echo "::error::the configuration evaluated for $evalSystem, not aarch64-linux" >&2
     exit 1
   }
 

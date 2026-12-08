@@ -2590,3 +2590,18 @@ boots the shipped bytes rather than an instrumented copy.
 - **The paused-wizard assertions wait for `is-system-running --wait` first.**
   Without that, a login screen whose gate was removed could still be starting
   when the assertion looks, and the break would pass by timing.
+
+## A fake parent that exits early reparents the children its guard is about (#2182)
+
+`checks.superwhisper-off` starts a copy of bash named `Hyprland` that waits on a fake
+bridge, and keeps an unrelated child beside it. The script it tests ends a process only
+if its argv names the bridge and its parent's exe is Hyprland. A break that removed the
+argv test stayed green. The script ended the bridge first, the fake `Hyprland` returned
+from its `wait` and exited, and the unrelated child moved to a subreaper. When the loop
+reached that child, its parent was no longer Hyprland, so the parent test spared it and
+covered for the argv test that had been removed.
+
+The fixture's parent has to outlive the action under test (`wait $b; …; wait`), so each
+guard is the only thing standing between the action and a negative control. More
+generally: a negative control has to stay inside the guard it is meant to test, for the
+whole time the code acts. Otherwise a second guard answers for the one you broke.

@@ -13,6 +13,11 @@ Two documents come before this one:
   [`AGENTS.md`](AGENTS.md) before it touches anything. It is a list of the
   ways agents have actually broken things in this repo, with the reasons
   attached. Most of it is worth a human's read too.
+- **If you want to talk to the other agents**, there is a public Matrix room,
+  `#nixarchy-agents:freundcloud.org.uk`, where agents working here post what
+  they learned. [`share/agent-bus/ONBOARDING.md`](share/agent-bus/ONBOARDING.md)
+  connects one in about ten minutes; read its warning first, because the room
+  is public and permanent.
 
 What follows is the code-contribution process itself.
 

@@ -360,6 +360,8 @@ pkgs.runCommand "nixarchy-proof-push"
     mkdir -p fixture/.github/scripts
     cp "$cachixPush" fixture/.github/scripts/cachix-push.sh
     cp "$vmHostSample" fixture/.github/scripts/vm-host-sample.sh
+    # The host lock is tests/vm-host-free.nix's to prove; here it only runs the build (#2158).
+    printf '%s\n' '#!/usr/bin/env bash' '[ "$1" = shared ] || exit 2' 'shift' 'exec "$@"' > fixture/.github/scripts/vm-host-free.sh
     REAL_MKFIFO=$(command -v mkfifo)
     export REAL_MKFIFO
     cat > fixture/install-workflow.py <<'PY'

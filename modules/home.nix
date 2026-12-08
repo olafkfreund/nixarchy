@@ -1732,6 +1732,32 @@ in
           ''
         );
 
+    # #2179: shortcuts.lua names run.sh by store path, so it would keep starting the
+    # unpatched bridge; point it at this package's. A bridge started before the fix is
+    # Hyprland's own popen child, and the reload this switch causes would wait on it
+    # forever: end it (Hyprland ignores SIGPIPE). Detached bridges have another parent.
+    home.activation.nixarchySuperwhisperBridge = lib.mkIf (appEnabled "superwhisper") (
+      lib.hm.dag.entryBefore [ "writeBoundary" ] ''
+        lua="${config.xdg.configHome}/superwhisper/shortcuts.lua"
+        app="${osConfig.programs.nixarchy.apps.superwhisper.package}/share/superwhisper/app"
+        if [ -f "$lua" ] && [ ! -L "$lua" ] && ! ${pkgs.gnugrep}/bin/grep -qF "$app/run.sh" "$lua"; then
+          run ${pkgs.gnused}/bin/sed -i -E \
+            "s#/nix/store/[a-z0-9]{32}-superwhisper-[^/']*/share/superwhisper/app/run\.sh#$app/run.sh#g" "$lua"
+        fi
+        for pid in $(${pkgs.procps}/bin/pgrep -f shortcut-bridge || true); do
+          mapfile -d "" -t argv < "/proc/$pid/cmdline" 2>/dev/null || continue
+          case "''${argv[0]:-} ''${argv[1]:-}" in
+            */share/superwhisper/app/bin/superwhisper" shortcut-bridge") ;;
+            *) continue ;;
+          esac
+          parent=$(${pkgs.gawk}/bin/awk '{ print $4 }' "/proc/$pid/stat" 2>/dev/null) || continue
+          case "$(readlink "/proc/$parent/exe" 2>/dev/null)" in
+            *[Hh]yprland*) run kill -KILL "$pid" || true ;;
+          esac
+        done
+      ''
+    );
+
     # #1625: removes upstream's exact generated mise launchers, which can only fail now,
     # and records what mise left. Nothing else is deleted.
     home.activation.nixarchyMiseUnshadow = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

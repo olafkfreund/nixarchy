@@ -2204,6 +2204,11 @@
             reinstallScript = ./pkgs/omarchy/nix-bin/nixarchy-reinstall-iso;
           };
 
+          superwhisper-bridge = import ./tests/superwhisper-bridge.nix {
+            pkgs = pkgsFor.${system};
+            shim = ./pkgs/apps/superwhisper-bridge.sh;
+          };
+
           superwhisper-choice = import ./tests/superwhisper-choice.nix {
             pkgs = pkgsFor.${system};
             installScript = ./pkgs/omarchy/nix-bin/omarchy-install-dictation-superwhisper;
@@ -2702,6 +2707,12 @@
           # Install and edge's VM checks never share p620 (#1365). See
           # tests/vm-host-free.nix.
           vm-host-free = import ./tests/vm-host-free.nix {
+            pkgs = pkgsFor.${system};
+          };
+
+          # A fork PR's install check passes only on a maintainer's install of
+          # the same commit (#2169). See tests/fork-trusted-install.nix.
+          fork-trusted-install = import ./tests/fork-trusted-install.nix {
             pkgs = pkgsFor.${system};
           };
 

@@ -2705,6 +2705,12 @@
             pkgs = pkgsFor.${system};
           };
 
+          # A fork PR's install check passes only on a maintainer's install of
+          # the same commit (#2169). See tests/fork-trusted-install.nix.
+          fork-trusted-install = import ./tests/fork-trusted-install.nix {
+            pkgs = pkgsFor.${system};
+          };
+
           # The omarchy-app skill's templates build as written (#1406). See
           # tests/omarchy-app-template.nix.
           omarchy-app-template =

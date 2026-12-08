@@ -347,6 +347,8 @@ jobs:
         if: needs.gate.outputs.fork == 'true' && needs.gate.outputs.relevant == 'true'
         with:
           ref: ${{ github.event.pull_request.base.sha }}
+          # Its own path: tests/root-flake.nix reads a checkout without one as the workspace.
+          path: .fork-check
           sparse-checkout: .github/scripts
           sparse-checkout-cone-mode: false
 
@@ -359,8 +361,8 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          if bash .github/scripts/fork-trusted-install.sh "$SHA"; then exit 0; fi
-          echo "::error::Install-relevant fork changes need a maintainer to install $SHA from a branch of this repository: git fetch origin pull/$PR/head && git push origin $SHA:refs/heads/fork-install/$PR && gh workflow run install-check.yml --ref fork-install/$PR, then re-run this job once that install passes."
+          if bash .fork-check/.github/scripts/fork-trusted-install.sh "$SHA"; then exit 0; fi
+          echo "::error::Install-relevant fork changes need a maintainer to review the diff, workflow files included, and then install $SHA from a branch of this repository: git fetch origin pull/$PR/head && git push origin $SHA:refs/heads/fork-install/$PR && gh workflow run install-check.yml --ref fork-install/$PR, then re-run this job once that install passes."
           exit 1
 
       - name: Nothing here can affect an install

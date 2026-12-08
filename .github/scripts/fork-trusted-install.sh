@@ -17,7 +17,7 @@ ids=$(jq -r --arg repo "$repo" --arg sha "$sha" '.workflow_runs[]
 for id in $ids; do
   jobs=$("$gh" api "repos/$repo/actions/runs/$id/jobs") || exit 2
   # An irrelevant change also concludes success, having installed nothing: only the install step counts.
-  step=$(jq -r '.jobs[] | select(.name == "install") | .steps[]
+  step=$(jq -r '.jobs[] | select(.name == "install") | (.steps // [])[]
     | select(.name | startswith("Install onto a blank disk")) | .conclusion' <<<"$jobs") || exit 2
   if [[ $step == success ]]; then
     echo "run $id installed $sha from a branch of $repo"

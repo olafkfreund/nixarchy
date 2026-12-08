@@ -72,7 +72,7 @@ pkgs.runCommand "nixarchy-fork-trusted-install"
     # The names the script matches must still be the workflow's.
     grep -Eq '^    name: install$' "$workflow" || bad 'install-check.yml has no job named install'
     grep -Fq -- '- name: Install onto a blank disk' "$workflow" || bad 'install-check.yml has no "Install onto a blank disk" step'
-    grep -Fq 'fork-trusted-install.sh "$SHA"' "$workflow" || bad 'install-check.yml does not ask fork-trusted-install.sh'
+    grep -Fq '.fork-check/.github/scripts/fork-trusted-install.sh "$SHA"' "$workflow" || bad 'install-check.yml does not ask fork-trusted-install.sh'
 
     [ "$fails" = 0 ] || exit 1
     touch $out

@@ -2558,6 +2558,17 @@ cut at a dot, a repeated anchor, and a link in a heading. Each that expects a
 failure also holds a valid pointer, so "no pointers found" cannot satisfy it.
 The script skips itself as a source for the same reason.
 
+## `system` in a runCommand's environment is the builder's platform (#2168)
+
+`checks.aarch64-eval` first passed the evaluated platform as
+`runCommand "…" { inherit system; }`. stdenv sets `system` itself, so `$system`
+read the platform the check is built on: `x86_64-linux` in CI, and the check
+refused a configuration that evaluated correctly for aarch64. Its §1 proof had
+run on an aarch64 machine, where builder and target agree, so the green there
+could not have gone red. Name such a value anything else (`evalSystem`), and
+check it with `nix derivation show` on the check for a system other than the
+one it asserts.
+
 ## checks.vm-image
 
 `tests/vm-image.nix` is the published VM image's only proof (#2158), so it

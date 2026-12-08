@@ -67,6 +67,9 @@ rustPlatform.buildRustPackage {
       bsd2
     ];
     mainProgram = "gliff";
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+    ];
   };
 }

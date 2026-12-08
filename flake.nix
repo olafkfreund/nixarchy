@@ -2405,6 +2405,17 @@
             pkgs = pkgsFor.${system};
           };
 
+          # The vm configuration for aarch64-linux, evaluated only (#2152). Not a
+          # nixosConfigurations entry, for the reason stableVm gives.
+          aarch64-eval = import ./tests/aarch64-eval.nix {
+            pkgs = pkgsFor.${system};
+            aarch64Vm = nixpkgs.lib.nixosSystem {
+              system = "aarch64-linux";
+              specialArgs = { inherit inputs; };
+              modules = vmModulesWith inputs homeManagerModule;
+            };
+          };
+
           # The gate that decides whether a PR runs the install VM. Both
           # questions it answers, and both directions. See tests/install-gate.nix.
           install-gate = import ./tests/install-gate.nix { pkgs = pkgsFor.${system}; };

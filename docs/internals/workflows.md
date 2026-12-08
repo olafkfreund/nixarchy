@@ -119,8 +119,13 @@ its first step if the runner does not have it.
 otherwise. For a fork, the hosted gate computes relevance using the base
 branch's `pr-touches-build.sh`, not the fork's copy. An irrelevant fork change
 gets the same green no-op as other irrelevant changes. An install-relevant fork
-gets a failing required `install` check on the hosted runner; a maintainer
-must test it from a trusted same-repository branch before merge.
+fails its required `install` check on the hosted runner until a maintainer
+installs the same commit from a branch of this repository
+(`git fetch origin pull/<n>/head && git push origin <sha>:refs/heads/fork-install/<n>`).
+Once that branch's install has passed, re-running the fork's job passes it:
+`.github/scripts/fork-trusted-install.sh`, from the base commit, finds a
+successful run of that exact commit, from this repository, whose install step
+ran (#2169). A green run that installed nothing does not count.
 
 The owner must require approval for **all outside collaborators** before their
 fork workflows run. That repository setting protects the self-hosted pool:

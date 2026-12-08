@@ -21,6 +21,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   nativeBuildInputs = [ installShellFiles ];
 
+  # Bit-exact against CPython's libm, so it fails on aarch64 and on x86_64 without
+  # FMA: the builder's libm decides, not the platform. Drop once
+  # https://github.com/omacom/ttfx/issues/56 gives the test a tolerance.
+  checkFlags = [ "--skip=easing_matches_python_bit_exactly" ];
+
   # `--print-completion <SHELL>`, not a `completions` subcommand -- and bash and
   # zsh only, which is what clap_complete is wired for here. Generated from the
   # binary rather than written out, so they cannot drift from its arguments.

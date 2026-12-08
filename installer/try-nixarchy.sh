@@ -7,6 +7,7 @@
 #   ./try-nixarchy.sh --full     refused: the full image is gone
 #   ./try-nixarchy.sh --boot     boot what you already installed
 #   ./try-nixarchy.sh --fresh    wipe the disk and install again
+#   ./try-nixarchy.sh --image    boot the release's ready-to-boot VM image
 #   ./try-nixarchy.sh --help     the rest
 #
 # Needs qemu and curl from your distribution, and nothing else. `nix run
@@ -22,6 +23,7 @@ REPO=${NIXARCHY_REPO:-olafkfreund/nixarchy}
 API=${NIXARCHY_API:-https://api.github.com/repos/$REPO/releases?per_page=1}
 WORK=${NIXARCHY_TRY_DIR:-$PWD}
 DISK="$WORK/nixarchy-try.qcow2"
+VARS="$WORK/OVMF_VARS.fd"
 DISK_GB=${NIXARCHY_TRY_DISK:-64}
 # Keep equal to installer/install.sh's MIN_DISK_GIB; checks.try-nixarchy compares them.
 MIN_DISK_GB=32
@@ -33,12 +35,13 @@ red=$(printf '\033[31m'); off=$(printf '\033[0m')
 say() { printf '%s\n' "$*"; }
 die() { printf '%s%s%s\n' "$red" "$*" "$off" >&2; exit 1; }
 
-boot_only=false fresh=false
+boot_only=false fresh=false image=false
 while (($#)); do
   case "$1" in
     --full) die "The full image is gone. Run without --full for the network image." ;;
     --boot) boot_only=true; shift ;;
     --fresh) fresh=true; shift ;;
+    --image) image=true; shift ;;
     --memory) MEM_MB=${2:?--memory needs a number in MB}; shift 2 ;;
     -h | --help)
       sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
@@ -51,9 +54,15 @@ while (($#)); do
     *) die "Unknown option: $1 -- try --help" ;;
   esac
 done
+if $image; then
+  { $boot_only || $fresh; } && die "--image boots its own disk; --boot and --fresh act on the install disk.
+Use --image alone. To download the image again, delete $WORK/nixarchy-vm.qcow2."
+  # Its own disk and firmware variables, never the install disk's.
+  DISK="$WORK/nixarchy-vm.qcow2" VARS="$WORK/nixarchy-vm-OVMF_VARS.fd"
+fi
 [[ $DISK_GB =~ ^[0-9]+$ ]] || die "NIXARCHY_TRY_DISK=$DISK_GB must be a whole number of GB."
 # --boot creates no disk, so the creation size cannot refuse it.
-$boot_only || (( DISK_GB >= MIN_DISK_GB )) || die "NIXARCHY_TRY_DISK=$DISK_GB is under the installer's $MIN_DISK_GB GB minimum."
+$boot_only || $image || (( DISK_GB >= MIN_DISK_GB )) || die "NIXARCHY_TRY_DISK=$DISK_GB is under the installer's $MIN_DISK_GB GB minimum."
 
 # ---------------------------------------------------------------------------
 # Refuse early, in sentences, naming the number and the way out.
@@ -75,6 +84,7 @@ need qemu-system-x86_64 qemu-system-x86 qemu-system-x86 qemu-full
 need qemu-img qemu-utils qemu-img qemu-full
 need curl curl curl curl
 need sha256sum coreutils coreutils coreutils
+if $image; then need zstd zstd zstd zstd; fi
 
 # UEFI firmware, which every distribution puts somewhere different and none of
 # them puts on PATH. The machine boots UEFI-only -- systemd-boot, an ESP -- so
@@ -162,7 +172,7 @@ run_vm() {
     -machine "q35,accel=$ACCEL" -cpu "$CPUOPT"
     -m "$MEM_MB" -smp "$CPUS"
     -drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE"
-    -drive "if=pflash,format=raw,file=$WORK/OVMF_VARS.fd"
+    -drive "if=pflash,format=raw,file=$VARS"
     -drive "file=$DISK,if=none,id=target,format=qcow2"
     -device "virtio-blk-pci,drive=target,serial=nixarchy-try-no-nix"
     -netdev "user,id=n0" -device "virtio-net-pci,netdev=n0"
@@ -187,7 +197,7 @@ run_vm() {
 
 # A fresh copy of the firmware variables per disk: they hold the boot entries
 # the installer writes, and a read-only or shared VARS file loses them.
-[ -f "$WORK/OVMF_VARS.fd" ] || cp "$OVMF_VARS" "$WORK/OVMF_VARS.fd"
+[ -f "$VARS" ] || cp "$OVMF_VARS" "$VARS"
 
 if $boot_only; then
   [ -f "$DISK" ] || die "No $DISK to boot. Run without --boot to install first."
@@ -197,12 +207,12 @@ if $boot_only; then
 fi
 
 if $fresh && [ -f "$DISK" ]; then
-  rm -f "$DISK" "$WORK/OVMF_VARS.fd"
-  cp "$OVMF_VARS" "$WORK/OVMF_VARS.fd"
+  rm -f "$DISK" "$VARS"
+  cp "$OVMF_VARS" "$VARS"
   say "Wiped $DISK."
 fi
 
-if [ -f "$DISK" ]; then
+if ! $image && [ -f "$DISK" ]; then
   info=$(qemu-img info "$DISK" 2>/dev/null) || info=""
   bytes=$(printf '%s\n' "$info" | sed -n 's/^[[:space:]]*virtual size:.*(\([0-9][0-9]*\) bytes).*$/\1/p' | head -1)
   if [[ $bytes =~ ^[0-9]+$ ]] && (( bytes < MIN_DISK_GB * 1024 * 1024 * 1024 )); then
@@ -213,6 +223,13 @@ if [ -f "$DISK" ]; then
   die "$DISK already exists.
   --boot   start the machine you installed into it
   --fresh  wipe it and install again"
+fi
+
+if $image && [ -f "$DISK" ]; then
+  say "${bold}Booting the VM image already here, $DISK.${off}"
+  say "  Delete it to download a fresh one."
+  run_vm ""
+  exit $?
 fi
 
 say "${bold}Finding the latest nixarchy release...${off}"
@@ -230,6 +247,61 @@ fetch() {
     die "Download failed: $base/$name"
   mv "$WORK/$name.part" "$WORK/$name"
 }
+
+# --image: every part SHA256SUMS-vm names, each verified, then the joined
+# file verified too -- parts that each match can still be the wrong image.
+if $image; then
+  rm -f "$WORK/SHA256SUMS-vm" "$VARS"
+  fetch SHA256SUMS-vm
+  sums="$WORK/SHA256SUMS-vm"
+  want_of() { awk -v name="$1" '$2 == name || $2 == "*" name { print $1 }' "$sums"; }
+  # Names become paths and URLs, so only plain file names are accepted.
+  joined=$(awk '{ n = $2; sub(/^\*/, "", n) } n ~ /^[A-Za-z0-9._-]+\.qcow2\.zst$/ { print n }' "$sums" | head -1)
+  parts=$(awk '{ n = $2; sub(/^\*/, "", n) } n ~ /^[A-Za-z0-9._-]+\.qcow2\.zst\.part-[a-z]+$/ { print n }' "$sums" | sort)
+  [ -n "$joined" ] && [ -n "$parts" ] || die "SHA256SUMS-vm names no image and parts; refusing the image."
+  while IFS= read -r p; do
+    if [ -f "$WORK/$p" ] && [ "$(sha256sum "$WORK/$p" | cut -d' ' -f1)" = "$(want_of "$p")" ]; then
+      say "  have $p"; continue
+    fi
+    say "  downloading $p"
+    curl -fL --progress-bar -o "$WORK/$p.tmp" "$base/$p" || {
+      rm -f "$WORK/$p.tmp"
+      die "Part $p, named in SHA256SUMS-vm, could not be downloaded:
+  $base/$p
+The image is incomplete without it, so nothing was joined or booted."
+    }
+    [ "$(sha256sum "$WORK/$p.tmp" | cut -d' ' -f1)" = "$(want_of "$p")" ] || {
+      rm -f "$WORK/$p.tmp"
+      die "$p does not match SHA256SUMS-vm, so it was deleted. Run this again;
+if it fails a second time, say so on the issue tracker."
+    }
+    mv "$WORK/$p.tmp" "$WORK/$p"
+  done <<<"$parts"
+  rm -f "$WORK/$joined.tmp"
+  while IFS= read -r p; do
+    cat "$WORK/$p" >>"$WORK/$joined.tmp" || die "Could not join $p."
+  done <<<"$parts"
+  if [ "$(sha256sum "$WORK/$joined.tmp" | cut -d' ' -f1)" != "$(want_of "$joined")" ]; then
+    rm -f "$WORK/$joined.tmp"
+    while IFS= read -r p; do rm -f "$WORK/$p"; done <<<"$parts"
+    die "The joined image does not match SHA256SUMS-vm, though every part did.
+It and its parts were deleted. If this repeats, say so on the issue tracker."
+  fi
+  say "${bold}Checksums verified; decompressing to $DISK...${off}"
+  zstd -d -q -f -o "$DISK.tmp" "$WORK/$joined.tmp" || {
+    rm -f "$DISK.tmp" "$WORK/$joined.tmp"
+    die "Decompressing the image failed; nothing was booted."
+  }
+  rm -f "$WORK/$joined.tmp"
+  mv -n "$DISK.tmp" "$DISK"
+  # Another launch published first: boot that disk, not a second copy over it.
+  rm -f "$DISK.tmp"
+  # Fresh firmware variables for a new image.
+  cp "$OVMF_VARS" "$VARS"
+  say "${bold}Starting the VM image.${off} Its first boot asks for your user."
+  run_vm ""
+  exit $?
+fi
 
 fetch SHA256SUMS
 iso="nixarchy-$tag-net.iso"

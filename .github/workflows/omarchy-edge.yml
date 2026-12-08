@@ -630,8 +630,8 @@ jobs:
     if: needs.prepare.result == 'success' && needs.main-pin.result == 'success' && needs.wait-idle.result == 'success' && needs.prepare.outputs.skip != 'true'
     # The VM runners, labels as install-check.yml's `runner` output gives them.
     runs-on: [self-hosted, nixos, kvm, big]
-    # Build and boot the candidate checks one at a time. Initial queue wait is in wait-idle.
-    timeout-minutes: 240
+    # Allow up to 270 minutes for an image build already holding the host.
+    timeout-minutes: 515
     outputs:
       failed: ${{ steps.vms.outputs.failed || (steps.promote.outcome == 'failure' && 'promote') || '' }}
       promoted: ${{ steps.promote.outputs.promoted }}
@@ -659,6 +659,9 @@ jobs:
           # would need pipefail on every build.
           exec > >(tee -a "${RUNNER_TEMP:-/tmp}/build.log") 2>&1
           failed=""
+          build_dir=$(nix config show build-dir) || exit 1
+          exec 9<"$build_dir"
+          /run/current-system/sw/bin/flock --shared --timeout 16260 9 || exit 1
           # An install check's VMs and these must not share the host (#1365).
           # Exit 2 (unknown) counts as busy; the bound is per check.
           host_free() {

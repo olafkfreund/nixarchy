@@ -1,7 +1,5 @@
 { pkgs, ... }:
-# Install and edge's VM checks never share p620 (#1365, #1524). The real script
-# against a stub `gh` serving fixture JSON, the step-name guard against
-# install-check.yml, and five broken copies that must be caught.
+# Exercise p620's VM job probes with fixture JSON, and its locks with real flock.
 pkgs.runCommand "nixarchy-vm-host-free"
   {
     nativeBuildInputs = with pkgs; [
@@ -11,11 +9,13 @@ pkgs.runCommand "nixarchy-vm-host-free"
       gnused
       jq
       diffutils
+      util-linux
     ];
     script = ../.github/scripts/vm-host-free.sh;
     workflow = ../.github/workflows/install-check.yml;
   }
   ''
+    set -o pipefail
     printf '%s\n' '#!${pkgs.bash}/bin/bash' \
       '[ ! -e "$FIX/fail" ] || exit 1' \
       'case "$2" in' \
@@ -27,6 +27,7 @@ pkgs.runCommand "nixarchy-vm-host-free"
 
     EDGE='{"id":11,"path":".github/workflows/omarchy-edge.yml"}'
     INST='{"id":22,"path":".github/workflows/install-check.yml"}'
+    NIGHTLY='{"id":33,"path":".github/workflows/nightly.yml"}'
     SELF='{"id":999,"path":".github/workflows/install-check.yml"}'
     # fixture <runs-json-array-body> <jobs-json-array-body for the other run>
     fixture() {
@@ -44,16 +45,16 @@ pkgs.runCommand "nixarchy-vm-host-free"
     INSTALL_BETWEEN='{"name":"install","status":"in_progress","steps":[{"name":"Run actions/checkout@v5","status":"completed"},{"name":"Wait for edge'"'"'s VM checks to leave this host","status":"completed"},{"name":"Install onto a blank disk, and into free space beside a neighbour","status":"queued"}]}'
     VERIFY_WAITING='{"name":"verify","status":"in_progress","steps":[{"name":"Wait for edge'"'"'s VM checks to leave this host","status":"in_progress"}]}'
 
-    # try <script> <asker> -> sets rc and got
+    # try <script> <asker> [command...] -> sets rc and got
     try() {
       set +e
-      got=$(FIX=$PWD/fix bash "$1" "$2" 2>err)
+      got=$(FIX=$PWD/fix bash "$@" 2>err)
       rc=$?
       set -e
     }
-    # run <name> <script> <asker> <want-rc> <want-output-prefix>
+    # run <name> <script> <asker> <want-rc> <want-output-prefix> [command...]
     verdict() {
-      try "$2" "$3"
+      try "$2" "$3" "''${@:6}"
       [ "$rc" = "$4" ] || return 1
       case $got in "$5"*) ;; *) return 1 ;; esac
     }
@@ -72,8 +73,14 @@ pkgs.runCommand "nixarchy-vm-host-free"
     run install-vs-verify "$script" install 1 "busy: omarchy-edge.yml run 11 job verify"
     fixture "$EDGE" "$PREPARE_UP"
     run install-vs-prepare "$script" install 0 free
+    run image-vs-prepare "$script" image 0 free
+    fixture "$EDGE" "$VERIFY_UP"
+    run image-vs-verify "$script" image 1 "busy: omarchy-edge.yml run 11 job verify"
+    fixture "$NIGHTLY" ""
+    run image-between-nightly-jobs "$script" image 1 "busy: nightly.yml run 33"
     fixture "$INST" "$INSTALL_UP"
     run edge-vs-install "$script" edge 1 "busy: install-check.yml run 22 job install"
+    run image-vs-install "$script" image 1 "busy: install-check.yml run 22 job install"
     fixture "$SELF" "$INSTALL_UP"
     run edge-vs-own-run "$script" edge 0 free
     fixture "" ""
@@ -96,6 +103,38 @@ pkgs.runCommand "nixarchy-vm-host-free"
     printf '{"jobs":[%s]}\n' "$INSTALL_WAITING" > fix/jobs-22.json
     run standoff-install "$script" install 1 "busy: omarchy-edge.yml run 11 job verify"
     run standoff-edge "$script" edge 0 free
+
+    fixture "" ""
+    mkdir bin build-dir
+    export VM_HOST_FLOCK=$(command -v flock) TEST_BUILD_DIR=$PWD/build-dir
+    printf '%s\n' '#!${pkgs.bash}/bin/bash' \
+      '[[ "$*" == "config show build-dir" ]] || exit 2' \
+      'printf "%s\n" "$TEST_BUILD_DIR"' > bin/nix
+    # One simulated wait is enough to observe contention without delaying the test.
+    printf '%s\n' '#!${pkgs.bash}/bin/bash' '[[ "$*" == 60 ]] || exit 2' 'exit 99' > bin/sleep
+    chmod +x bin/nix bin/sleep
+    export PATH=$PWD/bin:$PATH
+    run shared-holds-lock "$script" shared 0 shared bash -ec '
+      flock --shared --nonblock "$TEST_BUILD_DIR" true
+      rc=0
+      flock --exclusive --nonblock --conflict-exit-code 200 "$TEST_BUILD_DIR" true || rc=$?
+      [[ $rc == 200 ]]
+      echo shared'
+    run image-build-holds-lock "$script" image-build 0 $'free\nexclusive' bash -ec '
+      rc=0
+      flock --shared --nonblock --conflict-exit-code 200 "$TEST_BUILD_DIR" true || rc=$?
+      [[ $rc == 200 ]]
+      echo exclusive'
+    (
+      exec 8<"$TEST_BUILD_DIR"
+      flock --shared --nonblock 8
+      run image-build-retries-contention "$script" image-build 99 \
+        'Waiting for the VM host: another VM job holds the host lock' false
+    )
+    for mode in shared image-build; do
+      VM_HOST_FLOCK=$PWD/missing-flock run "$mode-reports-flock-error" "$script" "$mode" 127 "" false
+      grep -E '^::error::could not acquire (shared|exclusive) VM host lock \(flock exit 127\)$' err
+    done
 
     guard() {
       name=$(sed -n 's/.*edge) .* wait="\([^"]*\)".*/\1/p' "$script")

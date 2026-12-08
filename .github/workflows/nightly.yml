@@ -14,8 +14,8 @@ permissions:
 #
 # So they run here, nightly, on the self-hosted runners -- all four on p620
 # (128 threads, 251 GB, KVM) -- where builds land on its build-dir,
-# `/mnt/games/nix-build`, with hundreds of gigabytes free. See hosts/*/nixos/github-runner.nix in the NixOS config repo
-# for the runners themselves.
+# `/mnt/build/nix`, with hundreds of gigabytes free. See
+# modules/services/nixarchy-runner.nix in the NixOS config repo for the runners.
 #
 # Nothing here writes outside the Nix store. An earlier version archived each
 # night's ISO to /mnt/img_pool on p510; that never once succeeded (the runner
@@ -48,7 +48,8 @@ jobs:
   install:
     name: install onto a blank disk
     runs-on: [self-hosted, nixos, kvm, big]
-    timeout-minutes: 60
+    # Allow a VM image already holding the host to finish. The build keeps its 60-minute cap.
+    timeout-minutes: 335
     steps:
       - uses: actions/checkout@v5
       - name: Root this flake's source and inputs for the job (#1909)
@@ -58,7 +59,10 @@ jobs:
       # nix already on it and the store already warm, which is most of why it
       # is fast enough to do this nightly.
       - name: Install onto a blank disk and boot the result
-        run: .github/scripts/vm-host-sample.sh 30 -- nix build .#checks.x86_64-linux.install --print-build-logs
+        run: >-
+          bash .github/scripts/vm-host-free.sh shared timeout --kill-after 30s 60m
+          .github/scripts/vm-host-sample.sh 30 --
+          nix build .#checks.x86_64-linux.install --print-build-logs
 
       # installer-vm is a runnable script, not a check, so nothing has ever
       # built it -- and it sat broken for weeks because of that: its writable
@@ -104,13 +108,16 @@ jobs:
     # argument that moved checks.install per-PR after #123 -- but it should
     # be made with nightly timings in hand, and this step prints them.
     runs-on: [self-hosted, nixos, kvm, big]
-    timeout-minutes: 90
+    timeout-minutes: 365
     steps:
       - uses: actions/checkout@v5
       - name: Root this flake's source and inputs for the job (#1909)
         run: nix shell --inputs-from . nixpkgs#jq -c .github/scripts/root-flake.sh "$RUNNER_TEMP/flake-roots"
       - name: Install with encryption, boot through the LUKS prompt
-        run: .github/scripts/vm-host-sample.sh 30 -- nix build .#checks.x86_64-linux.install-encrypted --print-build-logs
+        run: >-
+          bash .github/scripts/vm-host-free.sh shared timeout --kill-after 30s 90m
+          .github/scripts/vm-host-sample.sh 30 --
+          nix build .#checks.x86_64-linux.install-encrypted --print-build-logs
 
       - name: Report the install duration
         if: always()
@@ -127,13 +134,16 @@ jobs:
     needs: [install-encrypted]
     if: always()
     # Provisional until the supervisor's first measured run sets this margin.
-    timeout-minutes: 120
+    timeout-minutes: 395
     steps:
       - uses: actions/checkout@v5
       - name: Root this flake's source and inputs for the job (#1909)
         run: nix shell --inputs-from . nixpkgs#jq -c .github/scripts/root-flake.sh "$RUNNER_TEMP/flake-roots"
       - name: Boot German and Russian keyboard layouts
-        run: .github/scripts/vm-host-sample.sh 30 -- nix build .#checks.x86_64-linux.keyboard-boot --print-build-logs
+        run: >-
+          bash .github/scripts/vm-host-free.sh shared timeout --kill-after 30s 120m
+          .github/scripts/vm-host-sample.sh 30 --
+          nix build .#checks.x86_64-linux.keyboard-boot --print-build-logs
 
   microvm:
     name: boot a MicroVM on the -tcg runner
@@ -187,8 +197,8 @@ jobs:
     # reading as one that passed.
     needs: [install]
     if: always()
-    # The ISO build dominates: the squashfs alone is most of it.
-    timeout-minutes: 180
+    # Allow 90 minutes for ISO preparation, 271 for the host lock, and 180 for the install, plus slack.
+    timeout-minutes: 550
     steps:
       - uses: actions/checkout@v5
       - name: Root this flake's source and inputs for the job (#1909)
@@ -225,7 +235,10 @@ jobs:
 
       # This probes a substituter and fetches the closure it does not carry.
       - name: Install from the NETWORK ISO, fetching the closure
-        run: .github/scripts/vm-host-sample.sh 30 -- .github/scripts/vm-host-sample.sh --quiet 1200 --label install-iso-net -- nix build .#checks.x86_64-linux.install-iso-net --print-build-logs --log-format raw-with-logs
+        run: >-
+          bash .github/scripts/vm-host-free.sh shared timeout --kill-after 30s 180m
+          .github/scripts/vm-host-sample.sh 30 -- .github/scripts/vm-host-sample.sh --quiet 1200 --label install-iso-net --
+          nix build .#checks.x86_64-linux.install-iso-net --print-build-logs --log-format raw-with-logs
 
   # A failure at 03:00 that nobody sees until someone opens the Actions tab is
   # a failure that costs a day. This turns one into an issue.
@@ -795,7 +808,7 @@ jobs:
 
           The install jobs run on self-hosted runners on p620. If the failure
           is 'no space left', check the nix build-dir and store --
-          /mnt/games/nix-build and /. A VM test that runs out of room does not
+          /mnt/build/nix and /. A VM test that runs out of room does not
           fail cleanly, it wedges."
           fi
           if [ -z "$DIGEST" ]; then

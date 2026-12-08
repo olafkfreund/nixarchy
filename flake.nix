@@ -853,6 +853,7 @@
           runtimeInputs = with pkgs; [
             coreutils # df, install, mktemp, nproc, sha256sum
             curl # the release-image fallback
+            zstd # --image decompresses the VM image
             gnugrep
             gnused
             gawk
@@ -1960,6 +1961,9 @@
             # this one; see the file header for what it proves and what no
             # sandboxed check can.
             "install-iso-net"
+            # The published VM image: installed with image=yes, inspected before
+            # it boots, then booted twice through the tty1 wizard (#2158).
+            "vm-image"
             # The actual upstream minimal ISO, booted through its own GRUB.
             # Its large cache and VM run belong to the weekly job only.
             "install-stock-iso"
@@ -1969,6 +1973,8 @@
             # wipes anyway, because it is the only one holding a disk.
             "installer-refusal"
             "installer-ui"
+            # The VM image's host evaluates with no account (#2158).
+            "image-host"
             # The other half of the installer: the questions themselves, answered
             # over a serial line. checks.installer-ui proves a widget can be drawn;
             # this proves the wizard can be answered, which no harness passing

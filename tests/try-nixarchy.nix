@@ -25,6 +25,7 @@ pkgs.runCommand "nixarchy-try-nixarchy"
       pkgs.gnused
       pkgs.gawk
       pkgs.shellcheck
+      pkgs.zstd
     ];
   }
   ''
@@ -202,6 +203,77 @@ pkgs.runCommand "nixarchy-try-nixarchy"
     grep -Fx 'virtio-blk-pci,drive=target,serial=nixarchy-try-no-nix' qemu-args >/dev/null || {
       echo "no-Nix try launched without a target-disk serial" >&2; fail=1;
     }
+
+    # ---- --image: every part verified, then the joined file ----------------
+    # A release serves the parts and SHA256SUMS-vm, never the joined file. Each
+    # refusal must come before qemu, so qemu-args must not reappear.
+    printf 'nixarchy vm disk %s\n' $(seq 400) > raw.qcow2
+    mkdir good
+    zstd -q -o good/nixarchy-vTEST-vm.qcow2.zst raw.qcow2
+    (cd good && split -n 3 nixarchy-vTEST-vm.qcow2.zst nixarchy-vTEST-vm.qcow2.zst.part- \
+      && sha256sum nixarchy-vTEST-vm.qcow2.zst.part-* nixarchy-vTEST-vm.qcow2.zst > SHA256SUMS-vm \
+      && rm nixarchy-vTEST-vm.qcow2.zst)
+    [ "$(ls good | wc -l)" -eq 4 ] || { echo "image fixture is not three parts" >&2; exit 1; }
+    printf '%s\n' '#!/bin/sh' 'o=; u=' \
+      'while [ $# -gt 0 ]; do case "$1" in -o) o=$2; shift ;; http*) u=$1 ;; esac; shift; done' \
+      '[ -n "$o" ] || { echo "{ \"tag_name\": \"vTEST\" }"; exit 0; }' \
+      'f="$SERVE/''${u##*/}"; [ -f "$f" ] || exit 22; cp "$f" "$o"' > "$stub/curl"
+    chmod +x "$stub/curl"
+    patchShebangs "$stub/curl" >/dev/null
+    export SERVE=$PWD/serve
+    image_run() {  # $1: work dir; serves a fresh copy of good/ unless asked not to
+      rm -rf "$1" qemu-args; mkdir -p "$1"
+      NIXARCHY_TRY_DIR=$1 bash ./try-nixarchy.sh --image 2>&1 || true
+    }
+    reset_serve() { rm -rf serve; cp -r good serve; }
+
+    reset_serve
+    mkdir -p w6; printf install > w6/nixarchy-try.qcow2
+    printf stale > w6/nixarchy-vm-OVMF_VARS.fd
+    res=$(NIXARCHY_TRY_DIR=$PWD/w6 bash ./try-nixarchy.sh --image 2>&1 || true)
+    if cmp -s raw.qcow2 w6/nixarchy-vm.qcow2 \
+      && grep -Fx "file=$PWD/w6/nixarchy-vm.qcow2,if=none,id=target,format=qcow2" qemu-args >/dev/null \
+      && grep -Fx "if=pflash,format=raw,file=$PWD/w6/nixarchy-vm-OVMF_VARS.fd" qemu-args >/dev/null \
+      && ! grep -Fx -- -cdrom qemu-args >/dev/null \
+      && cmp -s vars.fd w6/nixarchy-vm-OVMF_VARS.fd \
+      && [ "$(cat w6/nixarchy-try.qcow2)" = install ]; then
+      echo "  a multipart image is verified, joined and booted with fresh vars"
+    else
+      echo "a valid multipart image was not booted as itself" >&2; printf %s\\n "$res" | sed "s/^/    | /" >&2; fail=1
+    fi
+
+    reset_serve; rm serve/nixarchy-vTEST-vm.qcow2.zst.part-ab
+    res=$(image_run "$PWD/w7")
+    case "$res" in
+      *"part-ab, named in SHA256SUMS-vm, could not be downloaded"*) [ ! -e qemu-args ] && [ ! -e w7/nixarchy-vm.qcow2 ] \
+        && echo "  a missing part refuses before qemu" || { echo "a missing part still started qemu" >&2; fail=1; } ;;
+      *) echo "a missing part was not refused" >&2; printf %s\\n "$res" | sed "s/^/    | /" >&2; fail=1 ;;
+    esac
+
+    reset_serve; printf x >> serve/nixarchy-vTEST-vm.qcow2.zst.part-ab
+    res=$(image_run "$PWD/w8")
+    case "$res" in
+      *"part-ab does not match SHA256SUMS-vm"*) [ ! -e qemu-args ] && [ ! -e w8/nixarchy-vm.qcow2 ] \
+        && echo "  a corrupt part refuses before qemu" || { echo "a corrupt part still started qemu" >&2; fail=1; } ;;
+      *) echo "a corrupt part was not refused" >&2; printf %s\\n "$res" | sed "s/^/    | /" >&2; fail=1 ;;
+    esac
+
+    # Every part valid, the joined digest wrong: parts from two builds look so.
+    reset_serve
+    sed -i "/qcow2.zst$/s/^[0-9a-f]*/$(printf other | sha256sum | cut -d' ' -f1)/" serve/SHA256SUMS-vm
+    res=$(image_run "$PWD/w9")
+    case "$res" in
+      *"joined image does not match SHA256SUMS-vm, though every part did"*) [ ! -e qemu-args ] && [ ! -e w9/nixarchy-vm.qcow2 ] \
+        && echo "  a wrong joined digest refuses before qemu" || { echo "a wrong joined digest still started qemu" >&2; fail=1; } ;;
+      *) echo "a wrong joined digest was not refused" >&2; printf %s\\n "$res" | sed "s/^/    | /" >&2; fail=1 ;;
+    esac
+
+    res=$(NIXARCHY_TRY_DIR=$PWD/w6 bash ./try-nixarchy.sh --image --fresh 2>&1 || true)
+    case "$res" in
+      *"--image boots its own disk"*) echo "  --image refuses --fresh rather than wiping either disk" ;;
+      *) echo "--image --fresh was not refused" >&2; fail=1 ;;
+    esac
+    bash ./try-nixarchy.sh --help | grep -- '--image' >/dev/null || { echo "--help does not name --image" >&2; fail=1; }
 
     [ "$fail" = 0 ] || { echo "try-nixarchy.sh does not refuse the way it claims" >&2; exit 1; }
     echo "the no-nix front door refuses in sentences"

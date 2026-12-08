@@ -2577,3 +2577,52 @@ that variable says. A one-attempt version of the hook fails four cases.
 No new attempt starts once two minutes have passed: a restart can take
 minutes on a slow machine, and post-boot waits for this hook (the plugin
 check gives the hooks 360 s).
+
+<a id="superwhisper-off"></a>
+
+## Turning Superwhisper off retires its Hyprland integration (#2182)
+
+Upstream's `default/hypr/dictation-backend.lua` runs
+`~/.config/superwhisper/shortcuts.lua` on every Hyprland reload when
+`omarchy/defaults/dictation` says `superwhisper`. The test is only that the wrapper
+`omarchy-dictation-superwhisper` exists, and it always ships. That file starts the bridge
+by its store path. #2180 repaired the path, but only while the app was on. So a machine
+that turned `apps.superwhisper` off kept a selection that the seed restores, and a file
+that starts the old, unpatched bridge. The bridge is Hyprland's `popen` child, and the
+reload waited on it for good (p620, 2026-12-08).
+
+`superwhisper-off.sh` runs on a nixarchy machine whose Superwhisper is off and that has no
+`superwhisper` of its own in a session profile:
+
+- **`retire`, before `writeBoundary`:**
+  - Moves `shortcuts.lua` aside if the loader would run it. That means it is a regular
+    file and the selection says `superwhisper` or is missing.
+  - Empties the selection.
+  - Ends a bridge whose parent is Hyprland, by #2180's identity rule.
+
+  It runs before `writeBoundary` because a reload that resumes must find nothing to run.
+- **`select`, after `nixarchySeed`:** the seed writes `superwhisper` into a home that has
+  no selection. `select` turns it into `voxtype` when Home Manager's Voxtype service is
+  enabled, and into an empty file otherwise.
+
+An **empty** selection is upstream's own "no backend":
+- `omarchy-default-dictation` reports that none is configured;
+- the loader reads nil and returns;
+- `cp --update=none` keeps the file.
+
+`none` is not an option. It passes upstream's name check, so `omarchy dictation` would
+report it as a backend that is not installed.
+
+The loader itself is not patched. A patch would have to be carried at every Omarchy bump,
+and it could not free a bridge Hyprland is already waiting on.
+
+A symlinked `shortcuts.lua` or selection belongs to the user and is never moved. When
+both are links and the selection says `superwhisper`, a later reload can start the bridge
+again: that setup is the user's to change. The loader reads only the first line of the
+selection, so so does the script. A `superwhisper` reached only through
+`home.sessionPath` counts as the user's own: activation's PATH does not carry it, so the
+path list is passed in.
+Standalone Home Manager has no app selection, so it gets neither activation.
+`checks.superwhisper-off` runs the script against a copy of bash named `Hyprland` that
+waits on a fake bridge. The `superwhisperOff` options case holds the gate and both DAG
+edges.

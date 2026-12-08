@@ -67,6 +67,32 @@ shard holding the case, `options-shards`, every target
 `generated-checks.sh generated` prints, `nix fmt -- --ci`, statix, deadnix,
 `checks.grep-q-pipefail`.
 
+## Deviations (Codex plan review, gpt-6.2-sol)
+
+- PATH guard also looks in `/run/current-system/sw/bin`, the per-user profile and
+  `~/.nix-profile/bin`: activation's PATH is narrower than a session's.
+- `retire` also empties a `superwhisper` selection, so a reload that resumes after the
+  bridge ends cannot load a symlinked `shortcuts.lua`. It moves `shortcuts.lua` only when
+  the selection is `superwhisper` or missing.
+- `voxtype` is chosen from Home Manager's effective `services.voxtype.enable` (when that
+  option exists), not from the NixOS `dictation.enable` flag.
+- The check adds: a symlinked selection kept, `shortcuts.lua` kept under `hex`, a bridge
+  under a non-Hyprland parent surviving, and `retire` emptying the selection. A fifth
+  break proof turns the parent rule into a match-anything. The options case asserts both
+  DAG edges.
+- Section `superwhisper-off` in `modules/AGENTS.md` (the script's `Why:` pointer).
+- Codex diff review (gpt-6.2-sol): the anchor goes above its heading (why-pointers);
+  selection compared on its first line, as the loader reads it; `home.sessionPath` passed
+  to the PATH guard; a failed write leaves the old selection. `retire` and `select` write
+  the same thing (empty, or `voxtype` when its service is on): `retire` runs first, so a
+  `select`-only `voxtype` would never see `superwhisper`. Test fixtures tightened: a live
+  symlink target, an unrelated `shortcut-bridge` process, the emptied file must exist, and
+  `fixtureNixarchyOff` in the options case. Both symlinked: accepted, documented.
+- Not taken: narrowing to installer-managed homes. An installed nixarchy with the app off
+  and no `superwhisper` of its own is exactly the affected machine.
+
 ## Rollback
 
-Revert the PR; a moved `shortcuts.lua.nixarchy-off` can be renamed back by hand.
+Revert the PR. A moved `shortcuts.lua.nixarchy-off` can be renamed back by hand. The
+emptied selection stays, because the seed keeps it. `omarchy-dictation-use superwhisper`
+(or Setup > Defaults > Dictation) sets it again.

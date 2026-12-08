@@ -527,6 +527,23 @@ let
     on = (aiHomeWith app).home.activation ? "nixarchyNeovimAi-${app}";
     off = (aiHomeWith (aiNeighbour app)).home.activation ? "nixarchyNeovimAi-${app}";
   };
+  # #2182: both activations on a nixarchy home with Superwhisper off; none with it on,
+  # and none on standalone Home Manager (osConfig null), which has no app selection.
+  superwhisperOffActivations = [
+    "nixarchySuperwhisperRetire"
+    "nixarchySuperwhisperSelect"
+  ];
+  superwhisperOffCase = {
+    # The edges are the fix: retire ahead of any reload, select after the seed.
+    on =
+      hasAll defaultHomeOn superwhisperOffActivations
+      && builtins.elem "writeBoundary" defaultHomeOn.home.activation.nixarchySuperwhisperRetire.before
+      && builtins.elem "nixarchySeed" defaultHomeOn.home.activation.nixarchySuperwhisperSelect.after;
+    off =
+      hasAny (homeOn { apps.superwhisper.enable = true; } { }) superwhisperOffActivations
+      || hasAny (homeWith { }) superwhisperOffActivations
+      || hasAny fixtureNixarchyOff superwhisperOffActivations;
+  };
   t3CodeThemeCase = {
     on = (homeOn { apps.t3-code.enable = true; } { }).home.activation ? "nixarchyT3CodeTheme";
     off = defaultHomeOn.home.activation ? "nixarchyT3CodeTheme";
@@ -1170,6 +1187,8 @@ let
     aiNeovimOpencode = aiCase "opencode";
     # #1803: T3 Code's theme activation follows the app switch in Mode A.
     t3CodeTheme = t3CodeThemeCase;
+    # #2182: the Superwhisper-off activations follow the app and the machine.
+    superwhisperOff = superwhisperOffCase;
 
     aiNeovimLocal = {
       on = (localHome { }).home.activation ? nixarchyNeovimAiLocal;

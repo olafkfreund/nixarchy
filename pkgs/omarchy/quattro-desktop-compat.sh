@@ -25,6 +25,17 @@ if grep -Eq 'Passwordless(Sudo|Login)' "$out/share/omarchy/shell/plugins/bar/wid
   exit 1
 fi
 
+if [ -f "${src:?}/bin/omarchy-luks-tpm2" ]; then
+  # shellcheck disable=SC2016
+  delegate omarchy-luks-tpm2 '[[ ${1:-} == --active ]] && exit 1
+echo "Configure TPM2 disk unlock through your NixOS initrd configuration." >&2
+exit 1'
+  # shellcheck disable=SC2016
+  substituteInPlace "$out/share/omarchy/bin/omarchy-drive-password" \
+    --replace-fail '  sync_tpm2_passphrase "$new" || return 1' "" \
+    --replace-fail '  sync_tpm2_passphrase "$password" || return 1' ""
+fi
+
 # udiskie still reads existing device rules and is on the Nixarchy runtime PATH.
 autostart="$out/share/omarchy/default/hypr/autostart.lua"
 if grep -qF 'o.launch("omarchy-drive-automount")' "$autostart"; then

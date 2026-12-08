@@ -623,8 +623,8 @@
   };
   "omarchy-provision-owner" = {
     class = "vendor";
-    reason = "Vendored unchanged. This row exists only to record why an Arch-only package path is carried and unreachable -- see `pacman` below.";
-    pacman = "Reads pacman state for display only; nothing is installed or removed.";
+    reason = "The Arch ISO owner unit requires its provisioning-pending marker. Nixarchy installs neither. On pins with TPM2 enrollment, this path also calls the disk-unlock helper, which refuses on NixOS.";
+    pacman = "Reads package state and can delegate to the Arch region and mirror setup, on the same unreachable provisioning path.";
     allow = "account-tools boot-write ctl-set etc-write initrd-boot";
   };
   "omarchy-provision-user" = {
@@ -843,6 +843,16 @@
     class = "patch";
     allow = "systemctl-user";
     reason = "Manages its opt-in user service only. The generated unit starts Bash from the current system profile, including on a host without envfs.";
+  };
+  "omarchy-drive-password" = {
+    upstreamFile = "bin/omarchy-luks-tpm2";
+    class = "patch";
+    reason = "Skips the Arch TPM2 rotation step after changing or recovering a plain LUKS password so the refused helper cannot interrupt completion after a disk write.";
+  };
+  "omarchy-luks-tpm2" = {
+    upstreamFile = "bin/omarchy-luks-tpm2";
+    class = "patch";
+    reason = "Refuses Arch's TPM2 enrollment and keyslot writes because its PIN unlock depends on the Omarchy splash hook and NixOS owns the initrd. The --active probe reports inactive silently.";
   };
   "omarchy-drive-mount" = {
     upstreamFile = "bin/omarchy-drive-mount";

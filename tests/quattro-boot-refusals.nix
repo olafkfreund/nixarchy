@@ -34,7 +34,7 @@ pkgs.runCommand "quattro-boot-refusals"
     die() { echo "$*" >&2; cat calls >&2; exit 1; }
     : > calls
     for name in sudo pkexec bootctl efibootmgr reboot systemctl omarchy-system script \
-      btrfs mount umount mkinitcpio ukify sbsign systemd-sbsign snapper \
+      btrfs mount umount cryptsetup systemd-cryptenroll mkinitcpio ukify sbsign systemd-sbsign snapper \
       limine-snapper-restore omarchy-boot-backend omarchy-boot-switch gum \
       pacman pacman-conf vercmp omarchy-update-pacman omarchy-i18n \
       omarchy-update-apple-graphics omarchy-update-legacy-mac-check; do
@@ -118,6 +118,27 @@ pkgs.runCommand "quattro-boot-refusals"
     if present omarchy-boot-sync; then
       OMARCHY_BOOT_ESP=$PWD/boot OMARCHY_BOOT_XBOOTLDR=$PWD/boot boot_refusal omarchy-boot-sync sync
       boot_refusal omarchy-boot-sync windows
+    fi
+    if present omarchy-luks-tpm2; then
+      for arg in --active "" __rotate; do
+        status=0
+        "$shipped/omarchy-luks-tpm2" ''${arg:+"$arg"} > stdout 2> stderr || status=$?
+        [[ $status == 1 ]] || die "omarchy-luks-tpm2 $arg exited $status, expected 1"
+        [[ ! -s calls && ! -s stdout ]] || die "omarchy-luks-tpm2 $arg wrote output or called a writer"
+        if [[ $arg == --active ]]; then
+          [[ ! -s stderr ]] || die 'omarchy-luks-tpm2 --active printed output'
+        else
+          grep -Fq 'Configure TPM2 disk unlock through your NixOS initrd configuration.' stderr ||
+            die "omarchy-luks-tpm2 $arg lost its refusal guidance"
+        fi
+      done
+      present omarchy-drive-password || die 'missing upstream omarchy-drive-password'
+      if grep -Fq 'sync_tpm2_passphrase "$new" || return 1' "$shipped/omarchy-drive-password"; then
+        die 'omarchy-drive-password still rotates TPM2 after a password change'
+      fi
+      if grep -Fq 'sync_tpm2_passphrase "$password" || return 1' "$shipped/omarchy-drive-password"; then
+        die 'omarchy-drive-password still rotates TPM2 after password recovery'
+      fi
     fi
     stub omarchy-cmd-missing '! command -v "$1" >/dev/null'
     stub snapper 'echo "snapper $*" >> calls'

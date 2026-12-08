@@ -2221,6 +2221,12 @@
             removeScript = ./pkgs/omarchy/nix-bin/omarchy-remove-dictation-superwhisper;
           };
 
+          # #2182: Superwhisper off cannot leave Hyprland starting its bridge.
+          superwhisper-off = import ./tests/superwhisper-off.nix {
+            pkgs = pkgsFor.${system};
+            script = ./modules/retire-dictation-bridge.sh;
+          };
+
           reinstall-image = import ./tests/reinstall-image.nix {
             inherit inputs;
             pkgs = pkgsFor.${system};

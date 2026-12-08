@@ -195,6 +195,7 @@ let
   # ~/.config/Cursor is indistinguishable, to the person who finds it, from
   # one they made themselves.
   appEnabled = name: osConfig.programs.nixarchy.apps.${name}.enable or false;
+  superwhisperOff = (osConfig.programs.nixarchy.enable or false) && !(appEnabled "superwhisper");
 
   # Whether this machine declares a secret -- the predicate sops-nix itself
   # gates on, so the editor plugin below (#658) appears exactly when the
@@ -1731,6 +1732,20 @@ in
             fi
           ''
         );
+
+    # #2182: Superwhisper off on a nixarchy machine. Why: modules/AGENTS.md#superwhisper-off
+    # Before writeBoundary, like #2180's repair: ahead of any reload this switch causes.
+    home.activation.nixarchySuperwhisperRetire = lib.mkIf superwhisperOff (
+      lib.hm.dag.entryBefore [ "writeBoundary" ] ''
+        run env PATH=${
+          lib.makeBinPath [
+            pkgs.coreutils
+            pkgs.procps
+            pkgs.gawk
+          ]
+        }:$PATH ${pkgs.bash}/bin/bash ${./retire-dictation-bridge.sh} "${config.xdg.configHome}" "${lib.concatStringsSep ":" config.home.sessionPath}"
+      ''
+    );
 
     # #2179: shortcuts.lua names run.sh by store path, so it would keep starting the
     # unpatched bridge; point it at this package's. A bridge started before the fix is

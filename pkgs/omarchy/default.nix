@@ -1758,6 +1758,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail 'echo -e "\e[32mRemoving FIDO2 device from authentication.\n\e[0m"' \
                         "$(cat ${./1304-guidance-remove-fido2.sh})"
 
+                    # #2184: the TPM SSH agent is the configuration's choice.
+                    [ ! -f $out/share/omarchy/install/user/first-run/ssh-agent.sh ] || echo : > $out/share/omarchy/install/user/first-run/ssh-agent.sh
                     # fingerprint setup, first-run wifi and the local model runner (#1577, #1623, #1896)
                     source ${./quattro-script-ports.sh} ${./1304-guidance-setup-fingerprint.sh} ${./agent-local-use.upstream.sh} ${./agent-local-preflight.sh} ${./1896-guidance-hostname.sh} ${./1985-bluetooth-service-guidance.patch} ${coreutils}/bin/true
 
@@ -2345,12 +2347,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail "  function openDmenu(payload) {"$'\n'"    requestSerial += 1" "  function openDmenu(payload) {"$'\n'"    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1"
 
                     # Why: pkgs/AGENTS.md#the-menu-fits-its-widest-label-1339
-                    if grep -q 'root.wideMenus\[root.activeMenu\]' $out/share/omarchy/shell/plugins/menu/Menu.qml; then
+                    if grep -q 'root.menuWidths\[root.activeMenu\]' $out/share/omarchy/shell/plugins/menu/Menu.qml; then
                       substituteInPlace $out/share/omarchy/shell/plugins/menu/Menu.qml \
-                        --replace-fail '  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : (root.wideMenus[root.activeMenu] === true ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)' "$(cat ${./1339-menu-fit-width-155.qml})"
+                        --replace-fail '  property int cardWidth: Math.min(Style.space(root.dmenuActive ? root.dmenuWidth : (root.menuWidths[root.activeMenu] || 300)), panel.width - Style.gapsOut * 2)' "$(cat ${./1339-menu-fit-width-menuwidths.qml})"
                     else
                       substituteInPlace $out/share/omarchy/shell/plugins/menu/Menu.qml \
-                        --replace-fail '  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : ((root.activeMenu === "trigger.capture.screenrecord" || root.activeMenu === "appearance.font" || root.activeMenu === "update.kernel") ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)' "$(cat ${./1339-menu-fit-width.qml})"
+                        --replace-fail '  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : (root.wideMenus[root.activeMenu] === true ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)' "$(cat ${./1339-menu-fit-width-155.qml})"
                     fi
 
                     # The plugin lives in the system profile, not /usr/lib (#1572).

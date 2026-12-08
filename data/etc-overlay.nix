@@ -709,6 +709,12 @@
     reason = "Lowers default NVMe APST exit latency from 100 ms to 15 ms, trading idle power for response time. Nixarchy leaves the kernel default and host NVMe power policy in control.";
   };
 
+  "udev/rules.d/71-omarchy-tpm-uaccess.rules" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Grants the logged-in user access to /dev/tpmrm0 for ssh-tpm-agent (#2184). Not ported: the TPM SSH agent is the configuration's choice, and security.tpm2 (its tssGroup) is NixOS's route to the device.";
+  };
+
   "udev/rules.d/71-omarchy-accel-uaccess.rules" = {
     edge = "only";
     class = "divergent";

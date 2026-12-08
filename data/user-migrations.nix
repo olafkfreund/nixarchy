@@ -754,6 +754,11 @@
     decision = "not-needed";
     reason = "replaces legacy Apple Silicon builds of voxtype and the screen-share picker through pacman. NixOS supplies these packages (#1985)";
   };
+  "1796630073" = {
+    edge = "only";
+    decision = "declined";
+    reason = "installs ssh-tpm-agent with omarchy-pkg-add, waits for Omarchy's TPM udev rule, then makes the TPM agent the user's SSH agent over gcr. On NixOS the package, the udev rule and the user agent units are the configuration's to choose (#2184)";
+  };
   "1796371830" = {
     edge = "only";
     decision = "not-needed";

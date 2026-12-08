@@ -69,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/7efcaf1359c8d35720708692a5b4d3c2297a2489";
+      url = "github:basecamp/omarchy/d10a20835bf00ea3b1ad68135ab534b06b1261a7";
       flake = false;
     };
 
@@ -425,7 +425,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "edge-20261208-7efcaf1";
+      omarchyVersion = "edge-20261208-d10a208";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).
@@ -2084,6 +2084,8 @@
             "store-owned"
             "swap-guard"
             "switch-indicator"
+            # First login does not set up quattro's TPM SSH agent (#2184).
+            "tpm-first-run"
             "update-available"
             "user-unit-links"
             "verify-boxes"

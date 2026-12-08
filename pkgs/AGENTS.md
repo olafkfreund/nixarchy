@@ -329,9 +329,13 @@ Checks: `checks.menu-model-merge` (node over the built `MenuModel.js`) and
 CARRIED, not filed upstream (the owner's call). Upstream sizes the card to a
 fixed `Style.space(300)` (520 for two menus, `dmenuWidth` for a prompt), so a long label
 is cut off. One `--replace-fail` substitution in `pkgs/omarchy/default.nix`
-rewrites the single `cardWidth` line of `Menu.qml` (Omarchy v4.0.5). It runs
-after the #1301 patch and the #1305 substitutions on the same file. The
-replacement text is `pkgs/omarchy/1339-menu-fit-width.qml`, because a
+rewrites the single `cardWidth` line of `Menu.qml`. It runs
+after the #1301 patch and the #1305 substitutions on the same file. Upstream
+has rewritten that line twice, so there is one replacement file per shape:
+`1339-menu-fit-width-155.qml` for the `wideMenus` table (the tag) and
+`1339-menu-fit-width-menuwidths.qml` for the `menuWidths` map (quattro
+d10a208, #2184). A shape no pin has any more is deleted, because the
+`installPhase` has a byte budget. They are files because a
 multi-line argument inside the `installPhase` string re-flows the phase under
 `nix fmt`.
 

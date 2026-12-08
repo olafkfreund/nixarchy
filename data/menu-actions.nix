@@ -151,8 +151,10 @@
   "remove.security.fido2" = "guidance: exits 1 before its writers (decision 7, checks.menu-guidance)";
   "remove.security.sudoless-docker" =
     "guidance: exits 1 before its writers (decision 6, checks.menu-guidance)";
-  "remove.service.ssh-agent" =
-    "session: disables the user's gcr-ssh-agent socket and removes its own environment.d file";
+  "remove.service.ssh-agent" = {
+    reason = "session: disables the user's gcr-ssh-agent socket and removes its own environment.d file";
+    edge = "only"; # the tag only: quattro d10a208 replaced it with setup.security.ssh.* (#2184)
+  };
   "setup.config.git" = {
     reason = "session: restarts the user's XCompose unit after writing the git identity into ~/.XCompose";
     edge = "absent";
@@ -307,7 +309,14 @@
   "setup.security.fido2" =
     "unreached: names omarchy-remove-security-fido2 in its guidance text and never runs it; where setup and removal are one omarchy-security-fido2 (#2155), the walker reads the --disable branch, which exits 1 before its writers (checks.menu-guidance)";
   "setup.security.fingerprint" = "guidance: exits 1 before omarchy-apply-lock";
-  "setup.security.ssh-agent" = "session: enables the user's gcr-ssh-agent socket";
+  "setup.security.ssh-agent" = {
+    reason = "session: enables the user's gcr-ssh-agent socket";
+    edge = "only"; # the tag only: quattro d10a208 replaced it with setup.security.ssh.* (#2184)
+  };
+  "setup.security.ssh.gcr-off" = {
+    reason = "session: disables the user's gcr-ssh-agent socket and removes its environment.d file";
+    edge = "only";
+  };
   "setup.security.sudoless-docker" =
     "guidance: exits 1 before its writers (decision 6, checks.menu-guidance)";
   "trigger.reminder.clear" = "session: creates, shows or clears the user's reminder timer unit";

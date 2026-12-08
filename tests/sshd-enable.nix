@@ -7,6 +7,11 @@ let
   vm = inputs.self.nixosConfigurations.vm.config;
   template = vm.environment.etc."nixarchy/services-template.nix".source;
   menu = vm.environment.etc."nixarchy/omarchy-menu.jsonc".source;
+  moved = inputs.nixpkgs.lib.hasInfix ''"setup.security.ssh.sshd"'' (
+    builtins.readFile "${inputs.omarchy}/default/omarchy/omarchy-menu.jsonc"
+  );
+  setupRow = if moved then "setup.security.ssh.sshd" else "setup.security.sshd";
+  removeRow = if moved then "setup.security.ssh.stop-logins" else "remove.security.sshd";
   # Row 23 only: the vm turns sshd on itself, so it cannot show an ordinary machine's facts.
   referenceEnable = builtins.head (
     builtins.filter (
@@ -202,9 +207,9 @@ pkgs.runCommand "nixarchy-sshd-enable"
     case20() {
       reset_case
       action="omarchy-launch-floating-terminal-with-presentation 'nixarchy-service-enable openssh'"
-      [ "$(field ${menu} setup.security.sshd action)" = "$action" ] &&
+      [ "$(field ${menu} ${setupRow} action)" = "$action" ] &&
         [ "$(field ${menu} install.service.openssh action)" = "$action" ] &&
-        [ "$(field ${menu} remove.security.sshd action)" = 'nixarchy-service-disable openssh' ]
+        [ "$(field ${menu} ${removeRow} action)" = 'nixarchy-service-disable openssh' ]
     }
     case21() {
       reset_case

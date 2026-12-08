@@ -944,6 +944,10 @@
   };
 
   # ── nixpkgs has it; this port does not install it by default ──────────────
+  "ssh-tpm-agent" = {
+    edge = "only";
+    skip = "quattro d10a208's TPM SSH agent (#2184): replacing the user's SSH agent is the configuration's choice, so migration 1796630073 is declined and the menu rows that need it are hidden.";
+  };
   "amdsmi" = {
     edge = "only";
     skip = "Optional AMD GPU telemetry via rocmPackages.amdsmi. Keep it opt-in (#2132).";

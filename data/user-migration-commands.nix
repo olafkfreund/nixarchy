@@ -108,6 +108,11 @@
     follow = true;
     reason = "writes altScreenMode into ~/.gemini/antigravity-cli/settings.json where the user has not chosen, through a link if the file is one (#2070)";
   };
+  "omarchy-security-ssh-agent" = {
+    edge = "only";
+    follow = true;
+    reason = "quattro d10a208's TPM SSH agent: writes ~/.config/environment.d/95-ssh-tpm-agent.conf and a drop-in under ~/.config/systemd/user/ssh-tpm-agent.service.d, and can remove gcr's environment.d file and disable its socket. Migration 1796630073 runs it only after /etc/udev/rules.d/71-omarchy-tpm-uaccess.rules exists, and exits 75 to wait until then";
+  };
   "omarchy-state" = {
     follow = false;
     reason = "writes and removes only state markers in ~/.local/state/omarchy";

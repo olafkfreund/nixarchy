@@ -1020,18 +1020,6 @@ let
           "omarchy-launch-floating-terminal-with-presentation 'omarchy-dns Cloudflare'";
         "setup.network.dns.google".action =
           "omarchy-launch-floating-terminal-with-presentation 'omarchy-dns Google'";
-        # #1304: the catalogue's openssh route, in its rows' shape. Setup dims
-        # rather than hides: a negated grep on a missing services.nix is true.
-        "setup.security.sshd" = {
-          action = "omarchy-launch-floating-terminal-with-presentation 'nixarchy-service-enable openssh'";
-          disabled = "grep -qE '^[[:space:]]*[^#[:space:]].*#@ openssh([[:space:]]|$)' $HOME/.config/nixarchy/services.nix";
-          description = "Add your key and turn on SSH with passwords off, then Apply changes";
-        };
-        "remove.security.sshd" = {
-          action = "nixarchy-service-disable openssh";
-          when = "grep -qE '^[[:space:]]*[^#[:space:]].*#@ openssh([[:space:]]|$)' $HOME/.config/nixarchy/services.nix";
-          description = "Remove from your services, then Apply changes";
-        };
         # #1304: plain bash, so #1301's rule for pkg-guarded rows leaves these alone.
         "remove.security.fingerprint".when = "command -v fprintd-enroll >/dev/null";
         "remove.security.fido2".when = "[[ -e /etc/fido2 ]]";
@@ -1089,6 +1077,41 @@ let
           description = "Ollama is programs.nixarchy.localAi here: set it up in a terminal";
         };
       }
+      # #1304: the catalogue's openssh route, in its rows' shape. Setup dims
+      # rather than hides: a negated grep on a missing services.nix is true.
+      # Quattro d10a208 moved both rows under setup.security.ssh (#2184).
+      // (
+        let
+          moved = lib.hasInfix ''"setup.security.ssh.sshd"'' (
+            builtins.readFile "${inputs.omarchy}/default/omarchy/omarchy-menu.jsonc"
+          );
+          enabled = "grep -qE '^[[:space:]]*[^#[:space:]].*#@ openssh([[:space:]]|$)' $HOME/.config/nixarchy/services.nix";
+        in
+        {
+          ${if moved then "setup.security.ssh.sshd" else "setup.security.sshd"} = {
+            action = "omarchy-launch-floating-terminal-with-presentation 'nixarchy-service-enable openssh'";
+            disabled = enabled;
+            description = "Add your key and turn on SSH with passwords off, then Apply changes";
+          };
+          ${if moved then "setup.security.ssh.stop-logins" else "remove.security.sshd"} = {
+            action = "nixarchy-service-disable openssh";
+            when = enabled;
+            description = "Remove from your services, then Apply changes";
+          };
+        }
+        # Both need ssh-tpm-agent, which the declined migration 1796630073 would install.
+        // lib.optionalAttrs moved {
+          # `true` too: summoning a row by id runs its action whatever `when` says.
+          "setup.security.ssh.publish" = {
+            when = "false";
+            action = "true";
+          };
+          "setup.security.ssh.switch" = {
+            when = "false";
+            action = "true";
+          };
+        }
+      )
       # Snapshots need the `home` snapper config omarchy-snapshot drives;
       # only the installer sets one, so Mode A gets no rows that only refuse (#1303).
       // lib.optionalAttrs (cfg.enable && !isEdge) {

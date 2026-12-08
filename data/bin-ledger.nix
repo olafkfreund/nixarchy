@@ -897,8 +897,15 @@
   "omarchy-security-ssh-agent" = {
     upstreamFile = "bin/omarchy-security-ssh-agent";
     class = "vendor";
-    reason = "Vendored unchanged. Enables, or with --disable disables, the gcr-ssh-agent socket for this user; the enable symlink lives in the user's own tree, as on Arch.";
+    reason = "Vendored unchanged. On the tag it enables, or with --disable disables, the gcr-ssh-agent socket for this user. Quattro d10a208 makes it switch the user to ssh-tpm-agent, which nixarchy does not ship: its first-run step is emptied and its menu rows hidden (#2184). Its gcr-off path still works.";
     allow = "systemctl-user";
+  };
+  "omarchy-security-ssh-key" = {
+    upstreamFile = "bin/omarchy-security-ssh-key";
+    edge = "only";
+    class = "vendor";
+    reason = "Vendored unchanged (quattro d10a208, #2184). It prints or creates a TPM-bound key with ssh-tpm-keygen, which nixarchy does not ship, so it cannot work here; the menu rows that call it are hidden. Its remote-exec match is `ssh -G github.com`, which only prints the local client configuration.";
+    allow = "remote-exec";
   };
   "omarchy-security-sshd" = {
     upstreamFile = "bin/omarchy-security-sshd";

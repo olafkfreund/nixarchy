@@ -1,9 +1,25 @@
 { pkgs, omarchySrc }:
+let
+  inherit (pkgs) lib;
+  # The curated list as modules/apps.nix builds it: appAttrTable's keys are what
+  # nixarchy-pkg-add refuses, and templateRow's `#@ id` markers are the catalogue.
+  available = lib.filterAttrs (_: a: !(a ? unavailable)) (import ../data/apps.nix);
+  curatedKeys = pkgs.writeText "curated-keys" (
+    lib.concatMapStrings (k: "${k}\n") (
+      lib.unique (
+        lib.concatLists (lib.mapAttrsToList (n: a: [ n ] ++ lib.optional (a ? attr) a.attr) available)
+      )
+    )
+  );
+  templates = pkgs.writeTextDir "apps-template.nix" (
+    lib.concatMapStrings (n: "    # ${n}.enable = true;  #@ ${n}\n") (lib.attrNames available)
+  );
+in
 pkgs.runCommand "nixarchy-default-agent-routes" { } ''
   set -euo pipefail
   script=${../pkgs/omarchy/nix-bin/omarchy-default-agent}
   menu=${omarchySrc}/default/omarchy/omarchy-menu.jsonc
-  tools=${pkgs.coreutils}/bin:${pkgs.bash}/bin
+  tools=${pkgs.coreutils}/bin:${pkgs.bash}/bin:${pkgs.gnugrep}/bin
   grep_bin=${pkgs.gnugrep}/bin/grep
   sed_bin=${pkgs.gnused}/bin/sed
   real_home=$HOME
@@ -21,7 +37,12 @@ pkgs.runCommand "nixarchy-default-agent-routes" { } ''
   empty() { [ ! -s "$1" ] || fail "$2: unexpected call $(head -n 1 "$1")"; }
 
   mkdir -p "$TMPDIR/stubs" "$TMPDIR/mise-bin"
-  printf '%s\n' '#!${pkgs.bash}/bin/bash' 'printf "pkg-add %s\n" "$*" >> "$log"' 'exit "$PKG_ADD_RC"' > "$TMPDIR/stubs/nixarchy-pkg-add"
+  # Refuses a curated app with exit 1, as the real one does (#2165).
+  printf '%s\n' '#!${pkgs.bash}/bin/bash' 'printf "pkg-add %s\n" "$*" >> "$log"' \
+    'if ${pkgs.gnugrep}/bin/grep -Fxq -- "$1" ${curatedKeys}; then echo "$1 curated: nixarchy-app-enable" >&2; exit 1; fi' \
+    'exit "$PKG_ADD_RC"' > "$TMPDIR/stubs/nixarchy-pkg-add"
+  printf '%s\n' '#!${pkgs.bash}/bin/bash' 'printf "app-enable %s\n" "$*" >> "$log"' > "$TMPDIR/stubs/nixarchy-app-enable"
+  export NIXARCHY_TEMPLATES=${templates}
   printf '%s\n' '#!${pkgs.bash}/bin/bash' 'printf "apply %s\n" "$(cat "$agent_file")" >> "$log"' > "$TMPDIR/stubs/nixarchy-apply"
   printf '%s\n' '#!${pkgs.bash}/bin/bash' 'printf "launched %s\n" "$(command -v "$WANT")" >> "$log"' 'exit 0' > "$TMPDIR/stubs/omarchy-agent"
   printf '%s\n' '#!${pkgs.bash}/bin/bash' 'printf "launcher %s\n" "$*" >> "$log"' > "$TMPDIR/stubs/omarchy-launch-floating-terminal-with-presentation"
@@ -113,7 +134,7 @@ pkgs.runCommand "nixarchy-default-agent-routes" { } ''
   for id in "''${rows[@]}"; do
     run_case "$id" --install "$TMPDIR/mise-bin"
     if [ "$rc" -eq 0 ]; then
-      has "$log" 'pkg-add ' "$id route"
+      "$grep_bin" -Eq '^(pkg-add|app-enable) ' "$log" || fail "$id route: neither pkg-add nor app-enable"
       has "$log" 'apply ' "$id route"
     elif [ "$rc" -eq 1 ]; then
       has "$out_file" 'nixarchy does not install it' "$id route"
@@ -132,6 +153,16 @@ pkgs.runCommand "nixarchy-default-agent-routes" { } ''
     # Whole line: "pkg-add kilo" is a prefix of the retired kilocode-cli.
     "$grep_bin" -Fxq -- "pkg-add $attr" "$log" || fail "$id attr: missing pkg-add $attr"
     has "$log" "apply $id" "$id attr"
+  done
+
+  # Curated apps go through their app row, never pkg-add (#2165).
+  for pair in claude:claude-code codex:codex opencode:opencode openclaw:openclaw amp:amp-cli; do
+    IFS=: read -r id attr <<< "$pair"
+    run_case "$id" --install "$TMPDIR/mise-bin"
+    [ "$rc" -eq 0 ] || fail "$id curated: exited $rc"
+    "$grep_bin" -Fxq -- "app-enable $attr" "$log" || fail "$id curated: missing app-enable $attr"
+    lacks "$log" 'pkg-add' "$id curated"
+    has "$log" "apply $id" "$id curated"
   done
 
   for pair in kimi:kimi-code mcode:minimax-code freebuff:freebuff commandcode:command-code ori:ori hermes:hermes-agent; do

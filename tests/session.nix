@@ -3591,16 +3591,6 @@ pkgs.testers.runNixOSTest {
           timeout=20)
       print("owe: locked with a video background set")
 
-      # owed's own view of the lock, not just the shell's: handle_status's
-      # "locked" field is OR'd from logind and Hyprland, read independently of
-      # the IPC call just above.
-      for _ in range(15):
-          status = owe_status()
-          if status.get("locked"):
-              break
-          machine.sleep(2)
-      assert status.get("locked"), f"owed does not see the session as locked: {status}"
-
       # The lock screen blanks the display about 5s after locking, which can land
       # inside the series; a blank is not playback, and the video has no black.
       lock_readings = [r for r in shot_series("owe-lock") if not near_black(r)]
@@ -3612,6 +3602,17 @@ pkgs.testers.runNixOSTest {
       assert holds_still(lock_readings), (
           f"the locked screen plays the video over 2.8s ({lock_readings}); "
           f"since quattro 1381fa0 it shows the still")
+
+      # owed's own view of the lock, not just the shell's: handle_status's
+      # "locked" field is OR'd from logind and Hyprland. Read after the series,
+      # which has only until the display blanks; this poll took 2.4s of that
+      # on a hosted runner (#2174).
+      for _ in range(15):
+          status = owe_status()
+          if status.get("locked"):
+              break
+          machine.sleep(2)
+      assert status.get("locked"), f"owed does not see the session as locked: {status}"
 
       # Unlock. The lock screen blanks after a few seconds, and a keystroke
       # that only wakes it is lost, so a single send_chars timed out on one

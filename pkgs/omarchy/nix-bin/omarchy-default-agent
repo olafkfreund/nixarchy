@@ -5,7 +5,8 @@
 # omarchy:examples=omarchy default agent | omarchy default agent codex | omarchy default agent claude
 
 # Upstream installs the agent with `mise use -g`; nixarchy installs nothing that way.
-# Each row either adds a nixpkgs package through nixarchy-pkg-add and rebuilds
+# Each row either adds a nixpkgs package through nixarchy-pkg-add (a curated app
+# through nixarchy-app-enable) and rebuilds
 # (attr_for), or says plainly that nixarchy does not install it and where it is
 # packaged (elsewhere_attr_for). Each package's meta.mainProgram is the agent's id,
 # which is the command omarchy-agent looks for.
@@ -210,7 +211,14 @@ if [[ -n $attr ]]; then
   echo "the next rebuild and on the next machine you install from this flake."
   echo
 
-  if ! nixarchy-pkg-add "$attr"; then
+  # nixarchy-pkg-add refuses a curated app and exits 1 (#2165), so one goes
+  # through its app row: the catalogue nixarchy-app-enable itself reads.
+  add=nixarchy-pkg-add
+  if grep -qsE "#@ $attr([[:space:]]|\$)" "${NIXARCHY_TEMPLATES:-/etc/nixarchy}/apps-template.nix"; then
+    add=nixarchy-app-enable
+  fi
+
+  if ! "$add" "$attr"; then
     echo >&2
     echo "Could not add $attr to ~/.config/nixarchy/apps.nix." >&2
     echo "Add it by hand and run: nixarchy apply" >&2

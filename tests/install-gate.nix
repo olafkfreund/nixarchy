@@ -63,6 +63,9 @@ pkgs.runCommand "nixarchy-install-gate"
     t "nor the root one"                        --install "AGENTS.md" false
     t "an intent does not run the VM"           --install "intent/2026-11-08-1-x.md" false
     t "nor a plan with a doc change"            --install "$(printf '%s\n' plan/2026-11-08-1-x.md spec/2026-11-08-1-x.md AGENTS.md)" false
+    # checks.contribute-skill reads these, and no install can (#2194).
+    t "nor the contributor skill"               --install ".agents/skills/nixarchy-contribute/testing.md" false
+    t "nor its Claude Code link"                --install ".claude/skills/nixarchy-contribute" false
     t "a plan with a module still does"         --install "$(printf '%s\n' plan/2026-11-08-1-x.md modules/nixos.nix)" true
 
     echo "the build question, unchanged:"
@@ -73,6 +76,11 @@ pkgs.runCommand "nixarchy-install-gate"
     t "README still builds"                    "" "README.md" true
     t "the gate itself always does"            "" ".github/scripts/pr-touches-build.sh" true
     t "a nested AGENTS.md builds nothing"      "" "modules/AGENTS.md" false
+    # The root one is what the skill cites by section, so renaming a heading
+    # must run checks.contribute-skill (#2194).
+    t "the root AGENTS.md builds"              "" "AGENTS.md" true
+    t "the contributor skill builds"           "" ".agents/skills/nixarchy-contribute/lessons.md" true
+    t "a nested AGENTS.md in a skill does not" "" ".agents/skills/example/AGENTS.md" false
     t "an artifact-only PR builds nothing"     "" "$(printf '%s\n' intent/2026-11-08-1-x.md spec/2026-11-08-1-x.md)" false
     t "install-check.yml always does"          "" ".github/workflows/install-check.yml" true
 

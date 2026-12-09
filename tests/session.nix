@@ -11,6 +11,12 @@ let
     inputs.self.nixosConfigurations.vm.config.programs.nixarchy.displayManagerBackend == "greetd";
   # The agents panel tries icon candidates in turn and logs each it cannot open.
   # One upstream never shipped is its fallback, not a file this port lost (#1896).
+  # Quattro d10a208 stopped shipping a gum template; the tag still renders one (#2184).
+  themedFiles = [
+    "btop.theme"
+    "foot.ini"
+  ]
+  ++ pkgs.lib.optional (builtins.pathExists "${inputs.omarchy}/default/themed/gum_env.lua.tpl") "gum_env.lua";
   agentAssetsDir = "${inputs.omarchy}/shell/plugins/agents/assets";
   agentAssets = pkgs.lib.optionals (builtins.pathExists agentAssetsDir) (
     builtins.attrNames (builtins.readDir agentAssetsDir)
@@ -1971,7 +1977,7 @@ pkgs.testers.runNixOSTest {
       # first-run theme-set ran without the package on PATH, so every sibling it
       # calls by bare name was silently not found. foot.ini and gum_env.lua come
       # from the same pass, so they stand in for the rest of it.
-      for generated in ["btop.theme", "foot.ini", "gum_env.lua"]:
+      for generated in ${builtins.toJSON themedFiles}:
           machine.succeed(
               f"test -s /home/omarchy/.local/state/omarchy/current/theme/{generated}")
 
@@ -2762,6 +2768,11 @@ pkgs.testers.runNixOSTest {
                  # for Arch's installer (install/hardware/n1x.sh), its only caller;
                  # an aarch64 board this port does not target (#2155).
                  "omarchy-n1x-gpu-modules",
+                 # quattro d10a208 (#2184): writes a drop-in running /usr/bin/ssh-tpm-agent
+                 # when it turns the TPM agent on. Its callers are rows made inert in
+                 # modules/apps.nix, a first-run step emptied in pkgs/omarchy/default.nix
+                 # and declined migration 1796630073; --disable-gcr never reaches it.
+                 "omarchy-security-ssh-agent",
                  # Quattro compares this fallback with -ef after a failed IPC call.
                  # The fallback path does not exist here, so the redirect is skipped.
                  "omarchy-shell"]

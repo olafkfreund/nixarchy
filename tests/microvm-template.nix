@@ -245,6 +245,38 @@ pkgs.runCommand "nixarchy-microvm-template"
         fail=1
       fi
 
+      # Multi-vCPU TCG guests pass the host TSC rate via tsc_early_khz so PIT calibration
+      # cannot hang boot (#2193); single-vCPU TCG and KVM runners must not set it.
+      if grep -qF -- '-smp 1 ' "$tcg/bin/microvm-run"; then
+        if grep -qF -- 'tsc_early_khz' "$tcg/bin/microvm-run"; then
+          echo "${name} tcg: $tcg/bin/microvm-run has one vCPU and tsc_early_khz" >&2
+          fail=1
+        fi
+      else
+        if ! grep -qF -- 'tsc_early_khz=$khz' "$tcg/bin/microvm-run"; then
+          echo "${name} tcg: $tcg/bin/microvm-run has several vCPUs and no tsc_early_khz=\$khz" >&2
+          fail=1
+        else
+          # The whole line, so nothing can sit between the runner's own cmdline and the suffix.
+          qemuCmdline=$(grep '^exec ' "$tcg/bin/microvm-run" | grep -oE -- "-append '[^']*'" | sed 's/^-append //' | head -1 || true)
+          setLine=$(grep -F -- 'set -- -append' "$tcg/bin/microvm-run" | sed 's/^ *//' || true)
+          expected="set -- -append $qemuCmdline\" tsc_early_khz=\$khz\" \"\$@\""
+          if [ -z "$qemuCmdline" ] || [ "$setLine" != "$expected" ]; then
+            echo "${name} tcg: $tcg/bin/microvm-run preStart line is not the runner's own -append plus tsc_early_khz" >&2
+            fail=1
+          fi
+          # QEMU only sees the new -append if microvm-run passes "$@" on (microvm.nix since #2189).
+          if ! grep -qE -- '^exec .*"\$@"$' "$tcg/bin/microvm-run"; then
+            echo "${name} tcg: $tcg/bin/microvm-run does not pass \"\$@\" to QEMU" >&2
+            fail=1
+          fi
+        fi
+      fi
+      if grep -qF -- 'tsc_early_khz' "$kvm/bin/microvm-run"; then
+        echo "${name} kvm: $kvm/bin/microvm-run has tsc_early_khz" >&2
+        fail=1
+      fi
+
       for variant in "$kvm" "$tcg"; do
         for slot in work0 work1 work2 work3 secrets; do
           socket="$variant/share/microvm/virtiofs/$slot/socket"

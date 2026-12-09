@@ -2123,11 +2123,22 @@ in
                         case "$user" in
                           "" | -* | *[!A-Za-z0-9-]*) refuse "'$user' is not a GitHub username" ;;
                         esac
-                        fetched=$(curl -fsSL "https://github.com/$user.keys") || refuse "could not fetch keys for '$user'"
-                        while IFS= read -r key; do
-                          [ -n "$key" ] || continue
-                          if authorize_key "$key"; then added=$((added + 1)); fi
-                        done <<<"$fetched"
+                        # Quattro's sync imports and enrolls in one fetch, so its Sync row shows and a
+                        # key deleted on GitHub goes later (#2185). If it fails, the plain import runs.
+                        if command -v omarchy-security-ssh-sync >/dev/null; then
+                          if omarchy-security-ssh-sync "$user" >/dev/null; then
+                            added=$(grep -ciF " github:$user:" "$keys") || added=0
+                          else
+                            echo "nixarchy: could not enroll $user for GitHub key sync; importing the keys once instead." >&2
+                          fi
+                        fi
+                        if [ "$added" -eq 0 ]; then
+                          fetched=$(curl -fsSL "https://github.com/$user.keys") || refuse "could not fetch keys for '$user'"
+                          while IFS= read -r key; do
+                            [ -n "$key" ] || continue
+                            if authorize_key "$key"; then added=$((added + 1)); fi
+                          done <<<"$fetched"
+                        fi
                         ;;
                       "$paste")
                         key=$(gum input --prompt "$(omarchy-i18n sshd.publicKeyPrompt)" --placeholder "ssh-ed25519 AAAA... you@host") || refuse "$no_key"

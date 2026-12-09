@@ -314,7 +314,7 @@
     # (`git ls-remote --tags` is empty), which is the situation sops-nix is
     # already in. Bump it deliberately; never track the branch.
     mcp-servers-nix = {
-      url = "github:natsukium/mcp-servers-nix/1e66869d83cb811d2ec801caf99bb2c8f48df7e3";
+      url = "github:natsukium/mcp-servers-nix/ef44673c637b6fd69e09b26921337d5be213f84f";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -362,7 +362,7 @@
 
     # Why: docs/internals/flake.md#221-222
     microvm = {
-      url = "github:microvm-nix/microvm.nix/430a46d03ef15f1b8b715fafa85f21847960b783";
+      url = "github:microvm-nix/microvm.nix/b3d2faec8b67921d5ddbd424c52bef040f5d17d7";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

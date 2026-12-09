@@ -21,6 +21,7 @@ failure history for its own area, and they are where the long reasoning lives:
 | `tests/AGENTS.md` | what each check covers, and what only a cheap one can reach |
 | `docs/AGENTS.md` | the site, the manual's three lists, and the house style for pictures |
 | `docs/internals/flake.md` | the flake's own reasoning — inputs, the overlay, the checks |
+| `.agents/skills/nixarchy-contribute/` | how to contribute: the gates, testing, VMs, agents, feedback, and an index of these lessons; `checks.contribute-skill` keeps it pointing at what exists |
 
 `CLAUDE.md` is a symlink to this file, and so is a `CLAUDE.md` beside each
 of the registers above. Claude Code has read `AGENTS.md` natively since

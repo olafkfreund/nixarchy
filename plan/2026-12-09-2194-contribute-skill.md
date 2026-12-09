@@ -79,6 +79,14 @@ deadnix.
   requirements and a fork-to-approval walkthrough; onboarding is copied to the wiki and told
   newcomers to run `nix flake check`; `readme-counts.sh --check` runs outside the generated set.
 
+- Codex's diff review found, and this commit fixes: paths under a missing directory and
+  top-level non-markdown paths passed the checker (paths are now detected by extension or a
+  trailing slash); a guide named outside the router counted as routed (the router is now the
+  "What are you doing?" table only); a quoted empty description passed; the `.agents/*` gate arm
+  shadowed the nested `AGENTS.md` exemption (moved below it, with a fixture); the fork guide
+  omitted the maintainer-run install; the batch command could build the default package on an
+  empty list; `environment.md` presented `session` as local when `tests/AGENTS.md` marks it CI only.
+
 ## Rollback
 
 Revert the commit; nothing ships to installed machines.

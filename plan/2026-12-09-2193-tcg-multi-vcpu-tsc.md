@@ -75,3 +75,6 @@ Revert the commit: runners return to plain MTTCG.
   before the suffix).
 - Steps 1 and 3 were done by Codex and agy in separate worktrees, because
   agent-mcp locks a worktree for one run at a time.
+- After merge (Codex PR review, P2): step 3's multi-vCPU assertion is gated on
+  x86-64, because `checks.aarch64-linux.microvm-template` builds runners that
+  never get `tsc_early_khz`. Elsewhere the check requires that it is absent.

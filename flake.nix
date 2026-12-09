@@ -425,7 +425,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "edge-20261208-d10a208";
+      omarchyVersion = "edge-20261209-d10a208";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).

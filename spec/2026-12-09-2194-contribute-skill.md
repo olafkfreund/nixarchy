@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2194
 intent: intent/2026-12-09-2194-contribute-skill.md
 ---

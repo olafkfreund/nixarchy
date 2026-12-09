@@ -7,6 +7,7 @@ let
   vm = inputs.self.nixosConfigurations.vm.config;
   template = vm.environment.etc."nixarchy/services-template.nix".source;
   menu = vm.environment.etc."nixarchy/omarchy-menu.jsonc".source;
+  syncScript = "${inputs.omarchy}/bin/omarchy-security-ssh-sync";
   # Row 23 only: the vm turns sshd on itself, so it cannot show an ordinary machine's facts.
   referenceEnable = builtins.head (
     builtins.filter (
@@ -20,6 +21,9 @@ pkgs.runCommand "nixarchy-sshd-enable"
       coreutils
       gnugrep
       gnused
+      gawk
+      jq
+      openssh
       python3
       util-linux
     ];
@@ -38,6 +42,9 @@ pkgs.runCommand "nixarchy-sshd-enable"
     ${pkgs.openssh}/bin/ssh-keygen -q -t ed25519 -N "" -f "$PWD/testkey"
     good=$(cat "$PWD/testkey.pub")
     export GOOD_KEY="$good"
+    export BARE_KEY="$(cut -d' ' -f1,2 "$PWD/testkey.pub")"
+    ${pkgs.openssh}/bin/ssh-keygen -q -t ed25519 -N "" -f "$PWD/testkey2"
+    export BARE_KEY2="$(cut -d' ' -f1,2 "$PWD/testkey2.pub")"
     old='    # services.openssh.enable = true;  #@ openssh  # Remote login. Opens port 22 and NixOS defaults to keys only, not passwords.'
     enable=${enable}/bin/nixarchy-service-enable
     disable=${disable}/bin/nixarchy-service-disable
@@ -50,12 +57,12 @@ pkgs.runCommand "nixarchy-sshd-enable"
     }
     reset_case() {
       umask 022
-      rm -rf "$HOME/.ssh"
+      rm -rf "$HOME/.ssh" "$HOME/sync-called" "$HOME/curl-called"
       # install, not cp: a store file is read-only, and cp could not overwrite its own copy.
       install -m644 ${template} "$file"
       install -m644 ${template} "$NIXARCHY_TEMPLATES/services-template.nix"
       printf '%s\n' '{"declaredUsers":[],"homeRead":true,"otherSources":[],"sshdOn":false}' > "$facts"
-      unset -f gum curl 2>/dev/null || true
+      unset -f gum curl omarchy-security-ssh-sync 2>/dev/null || true
       rc=0
       : > result
     }
@@ -252,7 +259,60 @@ pkgs.runCommand "nixarchy-sshd-enable"
         grep -qE '^[[:space:]]*#[[:space:]]*programs[.]nixarchy[.]services[.]openssh[.]enable.*#@ openssh' "$file"
     }
 
-    for n in $(seq 1 25); do run_case "$n" "case$n"; done
+    # Where quattro's sync exists, it does the GitHub import and enrolls the account (#2185).
+    sync_stub() {
+      gum() { if [ "$1" = choose ]; then echo "$CHOICE"; elif [ "$CHOICE" = sshd.keyPaste ]; then echo "$GOOD_KEY"; else echo alice; fi; }
+      curl() { touch "$HOME/curl-called"; printf '%s\n' "$GOOD_KEY"; }
+      omarchy-security-ssh-sync() {
+        echo "$*" >> "$HOME/sync-called"
+        [ "$SYNC_RC" = 0 ] || return 1
+        mkdir -p "$HOME/.ssh"; echo "$BARE_KEY github:alice:7" >> "$HOME/.ssh/authorized_keys"
+      }
+      export -f gum curl omarchy-security-ssh-sync
+    }
+    case26() {
+      reset_case; CHOICE=sshd.keyFromGithub SYNC_RC=0; export CHOICE SYNC_RC; sync_stub; run_enable
+      enabled && [ "$(cat "$HOME/sync-called")" = alice ] && [ ! -e "$HOME/curl-called" ] &&
+        grep -qxF "$BARE_KEY github:alice:7" "$HOME/.ssh/authorized_keys" && grep -qF 'Added 1 key(s)' result
+    }
+    case27() {
+      reset_case; CHOICE=sshd.keyFromGithub SYNC_RC=1; export CHOICE SYNC_RC; sync_stub; run_enable
+      enabled && grep -qF 'could not enroll alice' result && grep -qxF "$good" "$HOME/.ssh/authorized_keys"
+    }
+    case28() {
+      reset_case; CHOICE=sshd.keyPaste SYNC_RC=0; export CHOICE SYNC_RC; sync_stub; run_enable
+      enabled && [ ! -e "$HOME/sync-called" ]
+    }
+    # Upstream's own sync, where the pin ships it: enrolled, and a key revoked later goes.
+    case29() {
+      ${
+        if builtins.pathExists syncScript then
+          ''
+            reset_case
+            gum() { if [ "$1" = choose ]; then echo sshd.keyFromGithub; else echo alice; fi; }
+            curl() {
+              case "''${@: -1}" in
+                */users/alice) echo '{"id":7}' ;;
+                */alice.keys) printf '%s\n' $KEYS_NOW | paste -d' ' - - ;;
+                *) return 22 ;;
+              esac
+            }
+            omarchy-security-ssh-sync() { bash ${syncScript} "$@"; }
+            KEYS_NOW="$BARE_KEY $BARE_KEY2"; export KEYS_NOW
+            export -f gum curl omarchy-security-ssh-sync
+            run_enable
+            enabled && omarchy-security-ssh-sync --active &&
+              grep -qxF "$BARE_KEY github:alice:7" "$HOME/.ssh/authorized_keys" &&
+              KEYS_NOW="$BARE_KEY2" omarchy-security-ssh-sync >/dev/null &&
+              ! grep -qF "$BARE_KEY" "$HOME/.ssh/authorized_keys" &&
+              grep -qxF "$BARE_KEY2 github:alice:7" "$HOME/.ssh/authorized_keys"
+          ''
+        else
+          "echo 'no upstream sync at this pin'"
+      }
+    }
+
+    for n in $(seq 1 29); do run_case "$n" "case$n"; done
     [ "$fails" -eq 0 ]
     echo 'sshd-enable: every case passed'
     touch $out

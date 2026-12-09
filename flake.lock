@@ -1059,17 +1059,17 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1793727707,
-        "narHash": "sha256-I7WjkD8YotmrXGCPzmEO0odUsAH1VgbK8+TZg1wut9I=",
+        "lastModified": 1796840093,
+        "narHash": "sha256-PEvcKW4TLzY63sMbMFBgVKlaQqQzMcDIDp2GdqtkOfk=",
         "owner": "olafkfreund",
         "repo": "nixarchy-voice",
-        "rev": "2bcba434b9fc402117db0c482fb9277bcbb8ea7d",
+        "rev": "d303804b8cdf7f265c9a2fe6ec16ca2ddd6c2bd7",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-voice",
-        "rev": "2bcba434b9fc402117db0c482fb9277bcbb8ea7d",
+        "rev": "d303804b8cdf7f265c9a2fe6ec16ca2ddd6c2bd7",
         "type": "github"
       }
     },

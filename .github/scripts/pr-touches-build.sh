@@ -175,8 +175,15 @@ while IFS= read -r f; do
 
     # intent/, spec/ and plan/ are the artifact workflow's markdown, on nearly
     # every pull request; nothing reads one into a derivation (grepped).
-    AGENTS.md|*/AGENTS.md|CONTRIBUTING.md|.envrc|.gitignore|.github/*|intent/*|spec/*|plan/*)
+    */AGENTS.md|CONTRIBUTING.md|.envrc|.gitignore|.github/*|intent/*|spec/*|plan/*)
       continue ;;
+
+    # The root AGENTS.md and the contributor skill feed checks.contribute-skill,
+    # which cites AGENTS.md by section, so they build; no install reads them.
+    # Below the arm above, so a nested AGENTS.md under .agents/ stays exempt (#2194).
+    AGENTS.md|.agents/*|.claude/*)
+      if [ "$install_only" = true ]; then continue; fi
+      relevant=true; break ;;
 
     # Only for the install question, and only files the install job cannot
     # reach. install-check.yml builds exactly three checks -- install,

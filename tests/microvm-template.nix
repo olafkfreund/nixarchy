@@ -229,6 +229,22 @@ pkgs.runCommand "nixarchy-microvm-template"
         fi
       done
 
+      # -icount keeps a single-vCPU TCG guest's clock calibration from hanging boot (#2193);
+      # a multi-vCPU one keeps multi-threaded TCG, and KVM refuses it.
+      if grep -qF -- '-smp 1 ' "$tcg/bin/microvm-run"; then
+        if ! grep -qF -- "-icount 'shift=auto'" "$tcg/bin/microvm-run"; then
+          echo "${name} tcg: $tcg/bin/microvm-run has one vCPU and no -icount 'shift=auto'" >&2
+          fail=1
+        fi
+      elif grep -qF -- '-icount' "$tcg/bin/microvm-run"; then
+        echo "${name} tcg: $tcg/bin/microvm-run has several vCPUs and -icount" >&2
+        fail=1
+      fi
+      if grep -qF -- '-icount' "$kvm/bin/microvm-run"; then
+        echo "${name} kvm: $kvm/bin/microvm-run has -icount" >&2
+        fail=1
+      fi
+
       for variant in "$kvm" "$tcg"; do
         for slot in work0 work1 work2 work3 secrets; do
           socket="$variant/share/microvm/virtiofs/$slot/socket"

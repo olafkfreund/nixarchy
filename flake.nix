@@ -1846,6 +1846,8 @@
           uniformChecks = [
             # Shared agent instructions respect Home Manager links, and default-agent records a usable choice (#1760).
             "agent-instructions"
+            # The contributor skill points only at paths and AGENTS.md sections that exist (#2194).
+            "contribute-skill"
             "agent-local-memlock"
             "app-selection"
             "apply-detach-interface"

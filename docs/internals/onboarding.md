@@ -50,7 +50,6 @@ nix develop            # or direnv allow
 Then, before touching anything:
 
 ```bash
-nix flake check                                # everything (slow)
 nix build .#checks.x86_64-linux.options-system   # or -home, -microvm, -files: one per command, each its own evaluation
 nix run .#review                               # what is stale right now
 nix run .#vm                                   # boot the desktop in a VM
@@ -91,6 +90,21 @@ disagrees with what you just wrote, run it twice before assuming a bug.
 - The PR template asks for your check's *failing* output. That is §1 in
   form-field shape, and it is not decoration: a check nobody has seen fail is
   a check that may not be able to.
+
+## The contributor skill
+
+The repository carries a skill for agents and people alike:
+[`nixarchy-contribute`](https://github.com/olafkfreund/nixarchy/tree/main/.agents/skills/nixarchy-contribute).
+Agents that read skills pick it up from `.agents/skills/` (Claude Code through
+a link in `.claude/skills/`). Its entry file routes to one guide per task: the
+intent, spec and plan gates and why they exist, testing by cost, VM and
+MicroVM checks, working with agents, feedback, and an index from a symptom to
+the `AGENTS.md` section that explains it.
+
+`checks.contribute-skill` fails when the skill names a file, a section or a
+template field that no longer exists. To improve it, open a pull request; a
+new lesson goes in the right `AGENTS.md` with one row in the skill's
+`lessons.md`.
 
 ## Filing work
 

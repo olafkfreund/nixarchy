@@ -19,6 +19,13 @@ Two documents come before this one:
   connects one in about ten minutes; read its warning first, because the room
   is public and permanent.
 
+- **If your agent reads skills**, it finds the process itself in
+  [`.agents/skills/nixarchy-contribute/`](.agents/skills/nixarchy-contribute/SKILL.md)
+  (linked at `.claude/skills/` for Claude Code). It routes to the one guide a
+  task needs: the gates, testing and its cost, VM and MicroVM checks, working
+  with agents, feedback, and an index of past lessons. Read it yourself too;
+  it is written for people as much as for agents.
+
 What follows is the code-contribution process itself.
 
 ## The one rule that outranks the others
@@ -61,11 +68,30 @@ how this repo runs its suite:
 nix build .#checks.x86_64-linux.<name> --print-build-logs
 ```
 
-`AGENTS.md` §5 has the full table of checks and what each costs. The one
+`AGENTS.md` §6 has the full table of checks and what each costs, and the
+skill's `testing.md` turns it into what to run on your own machine. The one
 number to know: **`checks.install` gates every PR, takes ~25 minutes, and
 runs on a single self-hosted machine.** Concurrent PRs queue behind each
 other, so batch your pushes — every push restarts your own run and lengthens
 everyone else's wait.
+
+## Intent, spec and plan
+
+Anything tracked as an issue, or touching more than one file, goes through
+three short documents before code: `intent/` (why), `spec/` (what) and
+`plan/` (how), one slug per task, each approved before the next is written.
+A typo, a comment, a one-line config change or a flake lock bump is exempt.
+
+They exist because most bugs that reached users here were decided too early:
+a fix chosen before anyone wrote down what was wrong, checked by a test that
+could not fail, reviewed by the mind that wrote it. The spec is where the
+second option and the risks get written down; the plan makes each step
+something a person or an agent can implement with nothing else open.
+
+You do not approve your own. Open a draft pull request with the intent, a
+maintainer approves it in a comment, and you record the approval as its own
+commit naming that comment. The templates, the tiers and a walkthrough are in
+the skill's `workflow.md`.
 
 ## What a change needs to bring with it
 

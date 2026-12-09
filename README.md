@@ -878,6 +878,30 @@ The short version of the whole process: a fix that would also fix Arch
 belongs upstream, and a check that has never been seen failing has never
 been seen working.
 
+### The contributor skill
+
+If you work with an AI agent, it picks up the
+[`nixarchy-contribute`](.agents/skills/nixarchy-contribute/SKILL.md) skill
+from this repository: `.agents/skills/` for agents that read the shared
+location, and a link at `.claude/skills/` for Claude Code. Humans can read
+it the same way.
+
+**Why it exists.** `AGENTS.md` records what went wrong. The skill records
+how we work: the intent, spec and plan gates and why each one is there, which
+checks to run and what they cost, VM and MicroVM checks, how to use agents
+well (and what they must never do), how to file and answer feedback, and an
+index from a symptom to the section that already explains it.
+
+**What it does.** A short entry file routes the agent to the one guide its
+task needs, so a typo fix reads one page and a feature reads three.
+`checks.contribute-skill` fails on any pull request where the skill names a
+file, an `AGENTS.md` section or a template field that no longer exists.
+
+**Making it better.** Change it like any other code: open a pull request.
+A new lesson goes in the `AGENTS.md` it belongs to, with one row in the
+skill's `lessons.md` pointing at it. If the skill sent you the wrong way,
+open an issue saying where. That is exactly the feedback it needs.
+
 ## License
 
 [MIT](LICENSE). Vendored Omarchy is MIT, © Basecamp — see [NOTICE](NOTICE).

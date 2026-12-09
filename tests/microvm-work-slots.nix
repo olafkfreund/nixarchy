@@ -49,21 +49,9 @@ let
       template = templates.${name}.module;
       modules = [
         ../modules/microvm/work-slots.nix
+        ../modules/microvm/disposable-tcg.nix
         {
-          microvm = {
-            mem = 1024;
-            cpu = "max";
-            qemu.machineOpts = {
-              accel = "tcg";
-              acpi = "on";
-              "mem-merge" = "on";
-              pcie = "on";
-              pit = "on";
-              pic = "on";
-              rtc = "on";
-              usb = "off";
-            };
-          };
+          microvm.mem = 1024;
 
           # A tag no device offers; QEMU's work0 device and its daemon stay.
           fileSystems."/mnt/.work/0".device = pkgs.lib.mkIf (!agent) (

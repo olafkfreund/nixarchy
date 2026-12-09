@@ -1184,7 +1184,8 @@ in
       # and said so as "two given paths contain a conflicting subpath" naming
       # the same version twice.
       packages = [
-        cfg.package
+        # nixarchy-voice's omarchy-voice wins over quattro's own when it is on (#2200).
+        (if config.programs.omarchy-voice.enable or false then lib.lowPrio cfg.package else cfg.package)
       ]
       ++ lib.optionals (!(osConfig.programs.nixarchy.enable or false)) cfg.package.passthru.runtimeDeps
       # lowPrio, because these arrive without being asked for: the default

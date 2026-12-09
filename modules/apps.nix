@@ -895,6 +895,31 @@ let
         # The tag still has Direct Boot; hide its Arch bootloader action.
         "setup.direct-boot".when = "false";
       }
+      # With nixarchy-voice on, omarchy-voice is its program, which has no effect or voice
+      # subcommand (#2200). Hidden rows still run `checked`, and `menu summon` runs an action.
+      //
+        lib.optionalAttrs
+          (cfg.user != null && (config.home-manager.users.${cfg.user}.programs.omarchy-voice.enable or false))
+          (
+            lib.genAttrs [ "appearance.voice-effect" "setup.default.voice" ] (_: {
+              ifUpstream = true;
+              when = "false";
+            })
+            //
+              lib.genAttrs
+                [
+                  "appearance.voice-effect.halo"
+                  "appearance.voice-effect.ribbons"
+                  "setup.default.voice.man"
+                  "setup.default.voice.woman"
+                ]
+                (_: {
+                  ifUpstream = true;
+                  when = "false";
+                  checked = "false";
+                  action = "true";
+                })
+          )
       // lib.optionalAttrs isEdge {
         "install.gaming.tools" = {
           ifUpstream = true;

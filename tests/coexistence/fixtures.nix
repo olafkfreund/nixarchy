@@ -453,4 +453,7 @@ in
     imports = [ ownSddm ];
     services.displayManager.sddm.theme = "omarchy";
   };
+
+  # nixarchy-voice ships omarchy-voice, and so does quattro (#2200).
+  voice-on.home-manager.users.omarchy.programs.omarchy-voice.enable = true;
 }

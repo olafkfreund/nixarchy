@@ -755,6 +755,41 @@ let
         fail=1
       '';
 
+  voiceOn = configOf fixtures.voice-on;
+  voiceHm = voiceOn.home-manager.users.omarchy;
+  voicePkg = voiceHm.programs.omarchy-voice.package;
+  voiceTreeOmarchy = lib.findFirst (
+    p: (p.name or "") == voiceOn.programs.nixarchy.package.name
+  ) null voiceHm.home.packages;
+  voiceScript =
+    if
+      voiceTreeOmarchy != null
+      && builtins.elem voicePkg.outPath (map (p: p.outPath) voiceHm.home.packages)
+      && (voiceTreeOmarchy.meta.priority or 5) > (voicePkg.meta.priority or 5)
+    then
+      ''
+        echo "voice-on: ok, nixarchy-voice's omarchy-voice wins"
+        # Only a pin whose menu ships these rows has them to neutralise (the 4.6.0 tag does not).
+        for row in appearance.voice-effect setup.default.voice setup.default.voice.man setup.default.voice.woman; do
+          python3 - ${voiceOn.programs.nixarchy.package}/share/omarchy/default/omarchy/omarchy-menu.jsonc \
+            ${voiceOn.programs.nixarchy.tree}/default/omarchy/omarchy-menu.jsonc "$row" <<'PY' || fail=1
+        import json, re, sys
+        load = lambda f: json.loads(re.sub(r",(\s*[}\]])", r"\1", re.sub(r"^\s*//.*$", "", open(f).read(), flags=re.M)))
+        upstream, ours, row = load(sys.argv[1]), load(sys.argv[2]), sys.argv[3]
+        if row in upstream:
+            r = ours.get(row, {})
+            bad = [k for k in ("checked", "action") if "omarchy-voice" in str(r.get(k, ""))]
+            if r.get("when") != "false" or bad:
+                sys.exit(f"voice-on: FAIL menu row {row} still runs quattro's omarchy-voice ({bad or 'shown'})")
+        PY
+        done
+      ''
+    else
+      ''
+        echo "voice-on: FAIL nixarchy-voice's omarchy-voice is not installed or does not outrank quattro's" >&2
+        fail=1
+      '';
+
   nmScript =
     if nmConnectivity.uri == "http://example.invalid/check" && nmConnectivity.enabled == false then
       ''
@@ -787,6 +822,7 @@ pkgs.runCommand "nixarchy-coexistence"
     ${ownHypeScript}
     ${nmScript}
     ${qtScript}
+    ${voiceScript}
     ${
       if homeConflictCheck then
         ''

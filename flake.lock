@@ -629,17 +629,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795916599,
-        "narHash": "sha256-oguzlcTvgATPZIRJtHQZy4bL/gr8Fe8etq8fE3zsfhs=",
+        "lastModified": 1796785871,
+        "narHash": "sha256-dDAulZaJfAwKke7UdtD1URxOmCvRCV2y356iM2QXs8w=",
         "owner": "natsukium",
         "repo": "mcp-servers-nix",
-        "rev": "1e66869d83cb811d2ec801caf99bb2c8f48df7e3",
+        "rev": "ef44673c637b6fd69e09b26921337d5be213f84f",
         "type": "github"
       },
       "original": {
         "owner": "natsukium",
         "repo": "mcp-servers-nix",
-        "rev": "1e66869d83cb811d2ec801caf99bb2c8f48df7e3",
+        "rev": "ef44673c637b6fd69e09b26921337d5be213f84f",
         "type": "github"
       }
     },

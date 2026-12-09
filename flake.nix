@@ -1848,6 +1848,8 @@
             "agent-instructions"
             # The contributor skill points only at paths and AGENTS.md sections that exist (#2194).
             "contribute-skill"
+            # The CI-cost collector replaces rows by job id and draws one bar per value (#2198).
+            "ci-stats"
             "agent-local-memlock"
             "app-selection"
             "apply-detach-interface"

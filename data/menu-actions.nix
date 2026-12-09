@@ -25,6 +25,22 @@
     reason = "unreached: omarchy-agent-make starts the default agent through omarchy-agent, which calls omarchy-agent-local only for status and overlay, never share (the branch that sets up sshd); the OpenClaw user unit starts only when OpenClaw is the default agent, as for the agent.harness rows";
     edge = "only";
   };
+  "appearance.voice-effect.halo" = {
+    reason = "unreached: omarchy-voice effect writes ~/.config/omarchy/voice.json and messages the shell; omarchy-voice calls omarchy-models only from its setup subcommand, and the voice package never calls share (the branch that sets up sshd)";
+    edge = "only";
+  };
+  "appearance.voice-effect.ribbons" = {
+    reason = "unreached: omarchy-voice effect writes ~/.config/omarchy/voice.json and messages the shell; omarchy-voice calls omarchy-models only from its setup subcommand, and the voice package never calls share (the branch that sets up sshd)";
+    edge = "only";
+  };
+  "setup.default.voice.man" = {
+    reason = "session: omarchy-voice voice saves the choice and plays a preview, which may start an already set-up voice model's user unit through omarchy-models start and hold; the built-in preview never calls share (the branch that sets up sshd), and a same-named executable in the user's own voice plugin directory runs the user's code instead";
+    edge = "only";
+  };
+  "setup.default.voice.woman" = {
+    reason = "session: omarchy-voice voice saves the choice and plays a preview, which may start an already set-up voice model's user unit through omarchy-models start and hold; the built-in preview never calls share (the branch that sets up sshd), and a same-named executable in the user's own voice plugin directory runs the user's code instead";
+    edge = "only";
+  };
   "install.browser.chromium" = {
     reason = "unreached: the row is disabled while omarchy-pkg-present chromium holds, and Chromium is a runtime dependency of the package (chromium-flags in pkgs/omarchy/default.nix), so the pacman path in omarchy-install-browser never runs";
     edge = "only";

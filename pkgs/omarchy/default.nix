@@ -222,6 +222,7 @@ let
     builtins.readFile "${src}/bin/omarchy-install-service-1password"
   );
   hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
+  hasVoice = builtins.pathExists "${src}/default/voice/omarchy_voice/audio.py";
   hasSddm = builtins.pathExists "${src}/default/sddm/omarchy";
   hasSddmRecover = builtins.pathExists "${src}/bin/omarchy-system-sddm-recover";
 
@@ -2462,6 +2463,21 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"
     ln -s /var/lib/nixarchy-greeter/out/current/theme.conf "$out/share/sddm/themes/omarchy/theme.conf.user"
 
+    ${lib.optionalString hasVoice ''
+      voice=$out/share/omarchy/default/voice/omarchy_voice
+      # Voice runs the system's pipewire, whose modules NixOS links under the system
+      # profile, and desktop entries live in XDG_DATA_DIRS, not /usr (#2191).
+      substituteInPlace "$voice/audio.py" \
+        --replace-fail '"/usr/lib/pipewire-0.3/' '"/run/current-system/sw/lib/pipewire-0.3/' \
+        --replace-fail '"/usr/lib/spa-0.2/' '"/run/current-system/sw/lib/spa-0.2/'
+      substituteInPlace "$voice/brain.py" --replace-fail \
+        "$(printf '%s\n' '    Path("/usr/local/share/applications"),' '    Path("/usr/share/applications"),')" \
+        '    *(Path(d) / "applications" for d in os.environ.get("XDG_DATA_DIRS", "").split(":") if d),'
+      if grep -n '/usr/' "$voice"/*.py; then
+        echo "omarchy: Omarchy Voice names /usr above; patch it for NixOS (#2191)" >&2
+        exit 1
+      fi
+    ''}
     ${lib.optionalString hasRegionSwitch ''
       printf '%s\n' '#!/bin/bash' '# omarchy:summary=Report why Omarchy edition switching is unavailable' \
         'echo "The Arch mirror and provisioning switch is unavailable on NixOS." >&2' 'exit 1' \

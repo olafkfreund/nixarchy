@@ -723,7 +723,7 @@ let
   fileManagerScript =
     let
       cfg = ownFileManager.programs.nixarchy;
-      tree = cfg.tree;
+      inherit (cfg) tree;
       profile = ownFileManager.system.path;
       upstreamMenu = "${cfg.package}/share/omarchy/bin/omarchy-menu";
     in

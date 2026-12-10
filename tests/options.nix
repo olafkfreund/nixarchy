@@ -715,7 +715,7 @@ let
         callsChooser =
           home: value:
           let
-            lib = pkgs.lib;
+            inherit (pkgs) lib;
             seed = home.home.activation.nixarchySeed.data;
             lines = lib.concatMapStringsSep "\n" lib.trim (lib.splitString "\n" seed);
             state = lib.escapeShellArg "${home.home.homeDirectory}/.local/state/nixarchy/file-chooser";

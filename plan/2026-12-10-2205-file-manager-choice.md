@@ -293,6 +293,8 @@ None yet.
 - 1: `nix build` of nixarchy-file-manager-service with service = pkgs.nautilus → share/dbus-1/services/org.freedesktop.FileManager1.service containing Name=org.freedesktop.FileManager1
 - 1: assertions with service = null on the Folio pin → "programs.nixarchy.fileManager.service may be null only when the selected Omarchy package has no file manager."
 - 1: `statix check modules/nixos.nix` → exit 0 (first run flagged repeated `programs` keys; launchers moved into the existing block)
+- 2: `nix eval --impure --file eval-2205.nix` → command null: tree drvPath mnlwwlbjf46a…-nixarchy-omarchy-tree.drv, the same as before step 2; command set: kb808n7ww60j…
+- 2: `nix build` of the command-set tree → bin/ holds 713 entries, as upstream does; omarchy-launch-files{,-cwd} link to the step-1 launchers (`exec setsid uwsm-app -- nautilus --new-window "$(omarchy-cmd-terminal-cwd)"`)
 
 ## Review triage
 

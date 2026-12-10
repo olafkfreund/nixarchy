@@ -266,15 +266,16 @@ pkgs.testers.runNixOSTest {
           raise AssertionError(str(exc) + "; probe: "
                                + machine.execute("cat /tmp/portal-probe.out")[1]) from exc
       assert not any("folio" in c for c in classes()), f"Folio's chooser opened: {classes()}"
-      # Closed until the probe hears the cancel: a close sent while the dialog
-      # is still mapping can be lost.
+      # Closed until the probe hears back: a close sent while the dialog is
+      # still mapping can be lost. GTK's portal answers a compositor close with
+      # 2 ("ended another way"); only Folio's maps it to 1.
       for _ in range(30):
           close_class(lambda c: "portal-gtk" in c)
-          if machine.execute("grep -qx 'response 1' /tmp/portal-probe.out")[0] == 0:
+          if machine.execute("grep -qx 'response 2' /tmp/portal-probe.out")[0] == 0:
               break
           time.sleep(2)
       else:
-          raise AssertionError("#2205: closing the GTK chooser gave no cancel; probe: "
+          raise AssertionError("#2205: closing the GTK chooser gave no response 2; probe: "
                                + machine.execute("cat /tmp/portal-probe.out")[1]
                                + "; close: " + machine.execute("cat /tmp/close.out")[1]
                                + f"; classes {classes()}")

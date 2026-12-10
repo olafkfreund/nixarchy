@@ -7,6 +7,9 @@ state=$2
 wanted=$3
 shipped='folio;gtk'
 [[ ! -L $file && -f $file && -s $file ]] || exit 0
+# A linked or read-only directory is managed elsewhere (Home Manager, a dotfiles repo).
+dir=$(dirname -- "$file")
+[[ ! -L $dir && -w $dir ]] || exit 0
 [[ -n $wanted || -f $state ]] || exit 0
 
 key='org.freedesktop.impl.portal.FileChooser'

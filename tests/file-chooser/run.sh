@@ -68,3 +68,23 @@ touch "$file"
 no_write "$a" empty
 printf '%s\n' 'FileChooser=folio;gtk' "${key}Extra=folio;gtk" > "$file"
 no_write "$a" absent-key
+
+# A directory Home Manager links (or a dotfiles repo) is not ours, even when
+# the file inside it is a plain file with the shipped value.
+mkdir linked-target
+cp "$shipped" linked-target/hyprland-portals.conf
+ln -s linked-target linked
+before=$(stamp linked-target/hyprland-portals.conf)
+bash "$script" linked/hyprland-portals.conf state/linked "$a" ||
+  { echo "linked-dir: the script failed" >&2; exit 1; }
+[[ $(stamp linked-target/hyprland-portals.conf) == "$before" && ! -e state/linked ]] ||
+  { echo "linked-dir changed linked-target/hyprland-portals.conf" >&2; exit 1; }
+# And a read-only one, as a store path is: no write, and no failed activation.
+mkdir ro
+cp "$shipped" ro/hyprland-portals.conf
+chmod 555 ro
+bash "$script" ro/hyprland-portals.conf state/ro "$a" ||
+  { chmod 755 ro; echo "read-only-dir: the script failed" >&2; exit 1; }
+chmod 755 ro
+cmp ro/hyprland-portals.conf "$shipped"
+[[ ! -e state/ro ]]

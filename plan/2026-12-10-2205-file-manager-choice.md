@@ -285,6 +285,7 @@ version that ships it say so.
 
 ## Deviations
 
+- Step 4: `tests/file-manager-standin.nix` is a helper that `checks.coexistence` and `checks.coexist` import, not a check, so `checks.test-registration` flagged it; it joins that check's `exempt` list in `tests/test-registration.nix`, which is not in `files:`.
 - Step 1: Folio's service file is `org.omarchy.folio.FileManager1.service`, not the standard name, so the standard-name copy did not shadow it. `system.path` held three providers of `org.freedesktop.FileManager1` and dbus-broker kept whichever it read first (found by step 7's red proof, which stayed green with the copy dropped). When `service` is chosen, `environment.extraSetup` now removes every other file with that exact `Name=` from `system.path`, and `checks.coexistence` asserts exactly one provider.
 - Step 5: `portalProbe` moved out of `tests/session.nix` into a new `tests/portal-probe.py`, which both `session.nix` and `coexist.nix` read. The step allowed "moved to a shared file"; the file was not in `files:`.
 
@@ -317,6 +318,9 @@ version that ships it say so.
 - 7 red: `nix build .#checks.x86_64-linux.file-chooser` with the whole file replaced by the one line → exit 1, `hyprland-portals.conf expected-a differ: char 1, line 1`
 - O5: scratch tree (`git worktree add --detach`, origin/main's modules/, committed), `nixosConfigurations.vm`: `programs.nixarchy.tree.drvPath` mnlwwlbjf46a… in both; `nix-diff` of system.path (0b499z33… vs g2pv3nva…) → one input differs, `nixarchy-vm`, by `flakeUrl=github:olafkfreund/nixarchy/<rev>` only
 - O5: the same with a simulated Folio-less pin (passthru hasFiles/fileManager/fileManagerDesktop null) → tree drvPath equal, inode/directory unset, no failed assertion in either tree
+- 7: full local tier (`generated-checks.sh generated` plus options-{system,home,microvm,files}, coexistence, coexist, session; `--keep-going`) → one failure, `test-registration`: `tests/file-manager-standin.nix` imported by no checks entry; `readme-counts.sh --check`, `nix fmt -- --ci`, deadnix, statix → exit 0
+- 7: `nix build .#checks.x86_64-linux.test-registration` with the helper exempt → exit 0, `255 imports, 259 files, 4 exempt`
+- 1: `nix eval` of reference with chooserPortal = "" and "gtk;evil" → `is not of type null or string matching the pattern [A-Za-z0-9._-]+`; "gtk" → the activation passes `gtk`
 
 ## Review triage
 
@@ -328,3 +332,6 @@ version that ships it say so.
 - codex-plan r1 F5 fixture and manual omit installation; regex dots; no near-miss case => fixed (steps 1, 4, 6)
 - codex-plan r1 F6 no-write needs inode/mtime and symlink checks; A to B to null transitions => fixed (2af8c374 state file; step 3 fixtures)
 - codex-plan r1 F7 shared fixture file and CLAUDE.md missing from files: => fixed (files: lists tests/file-manager-standin.nix and AGENTS.md)
+- agy-diff r1: 2 findings
+- agy-diff r1 F1 chooserPortal accepts "" and writes `;gtk` => fixed (chooserPortal is nullOr (strMatching "[A-Za-z0-9._-]+"))
+- agy-diff r1 F2 tests/portal-probe.py is not in files: => rejected: recorded under Deviations (step 5)

@@ -555,7 +555,7 @@ in
           };
 
           chooserPortal = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
+            type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9._-]+");
             default = null;
             description = ''
               Portal backend name for the `FileChooser=` preference in

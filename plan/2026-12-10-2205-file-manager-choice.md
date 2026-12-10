@@ -312,6 +312,11 @@ version that ships it say so.
 - 1 red: `nix build .#checks.x86_64-linux.coexistence` with the one-provider assertion and no extraSetup → exit 1, `FAIL 3 FileManager1 providers on the system path` (org.example.StandinFm…, org.freedesktop…, org.omarchy.folio…)
 - 1: `nix build .#checks.x86_64-linux.coexistence` with extraSetup → exit 0, `file-manager-own: one FileManager1 provider on the system path`
 - 7 red: `nix build '<coexist drv with step 2's launcher swap removed>^*'` (3rz4hisn…) → exit 1, `grep -q standin-fm $(readlink -f …-nixarchy-omarchy-tree/bin/omarchy-launch-files)` failed
+- 5: `nix build '<coexist drv>^*'` (769v45w5…, with the one-provider fix) → exit 0, all four `#2205:` lines
+- 7 red: `nix build '<coexist drv with the copy dropped>^*'` (2s6a7wp8…, with the one-provider fix) → exit 1, the FileManager1 subtest `action timed out after 30.51 seconds`
+- 7 red: `nix build .#checks.x86_64-linux.file-chooser` with the whole file replaced by the one line → exit 1, `hyprland-portals.conf expected-a differ: char 1, line 1`
+- O5: scratch tree (`git worktree add --detach`, origin/main's modules/, committed), `nixosConfigurations.vm`: `programs.nixarchy.tree.drvPath` mnlwwlbjf46a… in both; `nix-diff` of system.path (0b499z33… vs g2pv3nva…) → one input differs, `nixarchy-vm`, by `flakeUrl=github:olafkfreund/nixarchy/<rev>` only
+- O5: the same with a simulated Folio-less pin (passthru hasFiles/fileManager/fileManagerDesktop null) → tree drvPath equal, inode/directory unset, no failed assertion in either tree
 
 ## Review triage
 

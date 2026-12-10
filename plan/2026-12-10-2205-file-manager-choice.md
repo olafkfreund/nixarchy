@@ -295,6 +295,12 @@ None yet.
 - 1: `statix check modules/nixos.nix` → exit 0 (first run flagged repeated `programs` keys; launchers moved into the existing block)
 - 2: `nix eval --impure --file eval-2205.nix` → command null: tree drvPath mnlwwlbjf46a…-nixarchy-omarchy-tree.drv, the same as before step 2; command set: kb808n7ww60j…
 - 2: `nix build` of the command-set tree → bin/ holds 713 entries, as upstream does; omarchy-launch-files{,-cwd} link to the step-1 launchers (`exec setsid uwsm-app -- nautilus --new-window "$(omarchy-cmd-terminal-cwd)"`)
+- 3: `nix build .#checks.x86_64-linux.file-chooser` → exit 0 (fixtures: shipped→A, A→B, A→null, user value, symlink, missing, already-A)
+- 3 red: `nix build .#checks.x86_64-linux.file-chooser` with `! -L $file` removed from modules/file-chooser.sh → exit 1, `symlink changed hyprland-portals.conf`
+- 3 red: `nix build .#checks.x86_64-linux.file-chooser` with the state-file ownership test replaced by `true` → exit 1, `user-value changed hyprland-portals.conf`
+- 3: `nix build .#checks.x86_64-linux.options-home` → exit 0, `fileChooserActivation: on=1 off=`
+- 3 red: `nix build .#checks.x86_64-linux.options-home` with the osConfig enable guard replaced by `true` → exit 1, `fileChooserActivation: on=1 off=1`
+- 3: `nix build .#checks.x86_64-linux.{options-shards,why-pointers,grep-q-pipefail}` → exit 0, `225 cases, each in exactly one shard`
 
 ## Review triage
 

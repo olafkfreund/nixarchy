@@ -325,6 +325,7 @@ version that ships it say so.
 - 3: `nix build .#checks.x86_64-linux.file-chooser` with the linked-dir and read-only-dir fixtures → exit 0
 - 3 red: same, with `! -L $dir` dropped → exit 1, `linked-dir changed linked-target/hyprland-portals.conf`
 - 3 red: same, with `-w $dir` dropped → exit 1, `mktemp: failed to create file via template 'ro/hyprland-portals.conf.XXXXXX': Permission denied`
+- 7: full local tier rerun after Codex's PR fix (generated checks plus options-{system,home,microvm,files}, coexistence, coexist, session) → exit 0; `nix fmt -- --ci` → exit 0
 
 ## Review triage
 

@@ -2740,6 +2740,10 @@ pkgs.testers.runNixOSTest {
                  # callers are the Arch Qualcomm installer and a migration that
                  # exits unless omarchy-hw-aarch64-qualcomm; x86_64 reaches neither.
                  "omarchy-update-qualcomm-device-trees",
+                 # 39d35ba. Reads /usr/lib/modules to list the NVIDIA N1x GPU modules
+                 # for Arch's installer (install/hardware/n1x.sh), its only caller;
+                 # an aarch64 board this port does not target (#2155).
+                 "omarchy-n1x-gpu-modules",
                  # quattro c6945de (#1847): the hybrid GPU switch now stages files
                  # with /usr/bin/mktemp, install and mv, and writes its sleep hook
                  # under /usr/lib/systemd/system-sleep. Both menu rows that run it

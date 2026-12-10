@@ -321,6 +321,7 @@ version that ships it say so.
 - 7: full local tier (`generated-checks.sh generated` plus options-{system,home,microvm,files}, coexistence, coexist, session; `--keep-going`) → one failure, `test-registration`: `tests/file-manager-standin.nix` imported by no checks entry; `readme-counts.sh --check`, `nix fmt -- --ci`, deadnix, statix → exit 0
 - 7: `nix build .#checks.x86_64-linux.test-registration` with the helper exempt → exit 0, `255 imports, 259 files, 4 exempt`
 - 1: `nix eval` of reference with chooserPortal = "" and "gtk;evil" → `is not of type null or string matching the pattern [A-Za-z0-9._-]+`; "gtk" → the activation passes `gtk`
+- 7: full local tier rerun on e28fdc9f (generated checks plus options-{system,home,microvm,files}, coexistence, coexist, session; `--keep-going`) → exit 0, no failed builds
 
 ## Review triage
 

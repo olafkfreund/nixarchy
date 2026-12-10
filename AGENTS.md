@@ -1479,3 +1479,12 @@ A changed default for an option a user commonly sets is announced in the
 release notes and the Discussions post, with the migration step — the same
 rule `announce-features-in-discussions` already carries, extended to
 defaults nobody asked to change.
+
+`system.path`'s collision rule is about **file names**, and a provider is not
+always one. D-Bus picks a service by the `Name=` inside the file, so two files
+named differently that claim the same bus name both survive the merge, and
+dbus-broker keeps whichever it reads first. #2205 installed a chosen
+`org.freedesktop.FileManager1.service` expecting it to shadow Folio's, which is
+`org.omarchy.folio.FileManager1.service`; the system path held three providers
+and the test passed only because the stand-in's name was read first. Count
+providers by what the consumer reads, not by path.

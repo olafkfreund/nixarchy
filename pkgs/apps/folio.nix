@@ -12,13 +12,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "folio";
-  version = "0.8.6";
+  version = "0.8.7";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "folio";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-4mhmc4+evZ8I6y4k4/PfAMejif2xDX4CymHdVlOWscc=";
+    hash = "sha256-qv7+JPa//0fEZhP2y13YbO8s285XSHtVtfJ8BJQtFlY=";
   };
 
   nativeBuildInputs = [

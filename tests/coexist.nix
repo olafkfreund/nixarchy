@@ -300,7 +300,13 @@ pkgs.testers.runNixOSTest {
       wait_class(lambda c: c == "standin-fm", "SUPER+SHIFT+F")
       assert not any("folio" in c for c in classes()), f"Folio opened: {classes()}"
       close_class(lambda c: c == "standin-fm")
-      machine.wait_until_succeeds("! su omarchy -c 'pgrep -f -- \"--app-id standin-fm\"'", timeout=30)
+      # Its window, not pgrep -f: that matches the su shell carrying the pattern.
+      for _ in range(30):
+          if "standin-fm" not in classes():
+              break
+          time.sleep(1)
+      else:
+          raise AssertionError(f"the stand-in's window did not close: {classes()}")
 
       # SUPER+ALT+SHIFT+F opens it in the focused terminal's directory.
       machine.succeed("install -d -m 0777 /tmp/fm-cwd")

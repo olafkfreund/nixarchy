@@ -86,6 +86,15 @@ own `inode/directory` beats the option's `mkDefault`.
 - **Hooks that edit user files.** The portal hook matches the exact shipped
   line and leaves anything else alone. Its check has a fixture with a user edit
   that must survive.
+- **Screen sharing shares the portal file.** `hyprland-portals.conf`'s
+  `default=hyprland;gtk` line is what routes ScreenCast to xdph. The hook
+  rewrites only the `FileChooser=` line, atomically (a temp file then `mv`).
+  Its fixture check asserts that every other line survives byte for byte. The
+  booted check asserts that `default=hyprland;gtk` is still there after the
+  hook runs. The `bin/` mirror links every other entry, and xdph's
+  `custom_picker_binary` (`hyprland-preview-share-picker`) comes from the
+  system profile, not the tree. `session`'s existing ScreenCast guard
+  (`tests/session.nix:3105`) keeps running.
 - **Mode A.** The option is under `programs.nixarchy`, and a configuration
   that does not set it is unchanged. `tests/options.nix` asserts the option in
   both states.

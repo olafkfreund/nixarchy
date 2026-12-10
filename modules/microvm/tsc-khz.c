@@ -1,4 +1,4 @@
-/* Multi-vCPU TCG guests need the host TSC rate when early PIT calibration fails (#2193). */
+/* TCG guests need the host TSC rate when early PIT calibration fails (#2193, #2207). */
 #ifndef __x86_64__
 #error "tsc-khz requires x86-64"
 #else

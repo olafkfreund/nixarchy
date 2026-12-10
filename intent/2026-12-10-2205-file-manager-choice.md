@@ -52,13 +52,7 @@ rest silently (CLAUDE.md §2, §3).
 
 ## Open questions
 
-1. **Option or recipe for the keybindings?** The profile-priority route cannot
-   reach the keys. Either nixarchy adds an option (for example a
-   `programs.nixarchy.fileManager.command` that the session's launcher
-   honours), or the manual documents the reporter's `o.rebind(...)` in
-   `~/.config/hypr/layouts.lua`. Upstream's own `bindings.lua` shows that as
-   the supported route. The spec will weigh both; this is your call if you
-   already have a preference.
-2. **Is the file-chooser portal in scope?** It was not in the original
-   request, but the reporter calls it the fourth place Folio shows up. This
-   intent includes it in O1 and O2.
+None. Decided by the owner on 2026-12-10: take the choices closest to the
+reporter's request. So the keybindings follow an option (the issue's proposal 1,
+`programs.nixarchy.fileManager`), not a documented `o.rebind`, and the file
+chooser is in scope.

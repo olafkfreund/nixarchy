@@ -109,6 +109,13 @@ let
   # `homeWith` has no osConfig at all; collapsing them would delete the Mode A
   # distinction this file exists to assert.
   defaultMachine = configWith { };
+  fileManagerMachine = configBeside {
+    imports = [ (import ./coexistence/fixtures.nix).file-manager-own ];
+    home-manager.users.someone = {
+      imports = [ inputs.self.homeManagerModules.nixarchy ];
+      programs.nixarchy.enable = true;
+    };
+  };
   agyDefault = configWith { defaultAgent = "agy"; };
   geminiDefault = configWith { defaultAgent = "gemini"; };
   agyDisabled = configWith {
@@ -678,6 +685,61 @@ let
 
   # Each case is (what it should look like on, what it should look like off).
   casesA = {
+    fileManagerDesktop = {
+      on = fileManagerMachine.xdg.mime.defaultApplications."inode/directory" == "standin-fm.desktop";
+      off = defaultMachine.xdg.mime.defaultApplications."inode/directory" != "folio.desktop";
+    };
+    fileManagerCommand =
+      let
+        names = [
+          "omarchy-launch-files"
+          "omarchy-launch-files-cwd"
+        ];
+        systemLaunchers =
+          cfg: builtins.filter (p: builtins.elem (p.name or "") names) cfg.environment.systemPackages;
+      in
+      {
+        on =
+          builtins.attrNames fileManagerMachine.programs.nixarchy.fileManagerLaunchers == names
+          && map (p: p.name) (systemLaunchers fileManagerMachine) == names;
+        off =
+          defaultMachine.programs.nixarchy.fileManagerLaunchers != { }
+          || systemLaunchers defaultMachine != [ ];
+      };
+    fileManagerService = {
+      on = hasPackageNamed fileManagerMachine "nixarchy-file-manager-service";
+      off = hasPackageNamed defaultMachine "nixarchy-file-manager-service";
+    };
+    fileManagerChooserPortal =
+      let
+        callsChooser =
+          home: value:
+          let
+            lib = pkgs.lib;
+            seed = home.home.activation.nixarchySeed.data;
+            lines = lib.concatMapStringsSep "\n" lib.trim (lib.splitString "\n" seed);
+            state = lib.escapeShellArg "${home.home.homeDirectory}/.local/state/nixarchy/file-chooser";
+          in
+          lib.hasInfix "file-chooser.sh \\\n" lines
+          && lib.hasInfix "${state} \\\n${lib.escapeShellArg value}\n" lines;
+      in
+      {
+        on = callsChooser fileManagerMachine.home-manager.users.someone "gtk";
+        off = !callsChooser defaultHomeOn "";
+      };
+    fileManagerServiceNullRefusal =
+      let
+        message = "programs.nixarchy.fileManager.service may be null only when the selected Omarchy package has no file manager.";
+      in
+      {
+        on = builtins.elem message (
+          failedAssertions (configWith {
+            fileManager.service = null;
+          })
+        );
+        off = builtins.elem message (failedAssertions defaultMachine);
+      };
+
     # #701: an installed machine keeps its flake inputs' sources in its closure,
     # or min-free's collection deletes them and an offline machine cannot
     # evaluate itself. The vm configuration imports installer/host.nix, so it is

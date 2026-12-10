@@ -719,6 +719,63 @@ let
     (viScript "reference-vi" reference.config "exec nvim" true)
   ];
 
+  ownFileManager = configOf fixtures.file-manager-own;
+  fileManagerScript =
+    let
+      cfg = ownFileManager.programs.nixarchy;
+      tree = cfg.tree;
+      profile = ownFileManager.system.path;
+      upstreamMenu = "${cfg.package}/share/omarchy/bin/omarchy-menu";
+    in
+    ''
+      if cmp -s "${profile}/share/dbus-1/services/org.freedesktop.FileManager1.service" \
+          "${cfg.fileManager.service}/share/dbus-1/services/org.example.StandinFm.FileManager1.service"; then
+        echo 'file-manager-own: profile FileManager1 service is the stand-in'
+      else
+        echo 'file-manager-own: FAIL profile FileManager1 service differs from the stand-in' >&2
+        fail=1
+      fi
+      if grep -Fxq 'exec setsid uwsm-app -- standin-fm' "${tree}/bin/omarchy-launch-files" &&
+         grep -Fxq 'exec setsid uwsm-app -- standin-fm "$(omarchy-cmd-terminal-cwd)"' "${tree}/bin/omarchy-launch-files-cwd" &&
+         [ -x "${tree}/bin/omarchy-menu" ] &&
+         [ "$(readlink -f "${tree}/bin/omarchy-menu")" = "$(readlink -f "${upstreamMenu}")" ] &&
+         [ "$(readlink -f "${profile}/bin/omarchy-launch-files")" = "$(readlink -f "${tree}/bin/omarchy-launch-files")" ]; then
+        echo 'file-manager-own: tree and profile launchers are the stand-in'
+      else
+        echo 'file-manager-own: FAIL launcher or upstream menu link in the tree or profile' >&2
+        fail=1
+      fi
+    '';
+
+  fileManagerNearMissScript =
+    let
+      c = configOf (
+        { pkgs, ... }:
+        {
+          programs.nixarchy.fileManager.service =
+            (import ../file-manager-standin.nix { inherit pkgs; }).nearMiss;
+        }
+      );
+      copy =
+        lib.findFirst (p: (p.name or "") == "nixarchy-file-manager-service")
+          (throw "file-manager-near-miss: missing nixarchy-file-manager-service")
+          c.environment.systemPackages;
+      # Run the module's builder without making its failing output a dependency.
+      script = pkgs.writeText "file-manager-service-copy.sh" copy.buildCommand;
+    in
+    ''
+      status=0
+      source=${shQuote copy.source} out="$(mktemp -d)" ${pkgs.bash}/bin/bash -e ${script} \
+        > file-manager-near-miss.log 2>&1 || status=$?
+      if [ "$status" = 1 ] && grep -Fxq ${shQuote "programs.nixarchy.fileManager.service: ${copy.source} must provide exactly one .service file with Name=org.freedesktop.FileManager1 (found 0)."} file-manager-near-miss.log; then
+        echo 'file-manager-near-miss: refused the near-miss service'
+      else
+        echo "file-manager-near-miss: FAIL expected the named refusal and exit 1, got exit $status" >&2
+        cat file-manager-near-miss.log >&2
+        fail=1
+      fi
+    '';
+
   ownHypeScript =
     let
       c = configOf fixtures.systempkg-own-hype;
@@ -768,6 +825,9 @@ let
 in
 assert lib.assertMsg bootChoicesSurvive
   "boot-and-btop: bootloader, kernel, driver or btop source changed";
+assert lib.assertMsg (
+  ownFileManager.xdg.mime.defaultApplications."inode/directory" == "standin-fm.desktop"
+) "file-manager-own: the user's inode/directory association did not stand";
 pkgs.runCommand "nixarchy-coexistence"
   {
     nativeBuildInputs = [
@@ -784,6 +844,8 @@ pkgs.runCommand "nixarchy-coexistence"
     ${ffmpegScript}
     ${miseOwnScript}
     ${lib.concatStrings viScripts}
+    ${fileManagerScript}
+    ${fileManagerNearMissScript}
     ${ownHypeScript}
     ${nmScript}
     ${qtScript}

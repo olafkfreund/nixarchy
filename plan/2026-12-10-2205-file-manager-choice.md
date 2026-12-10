@@ -11,7 +11,7 @@ coders:
 tiers:
   1: "standard — a new option and three uses of it in modules/nixos.nix, with regression checks (options, coexistence)"
   2: "standard — the bin/ mirror in omarchyTree, local new logic, checked by the coexistence fixture and the booted check"
-  3: "heavy — a hook that edits a user's file which screen sharing also reads; its invariant (every other line survives) needs a new check"
+  3: "heavy — an activation script that edits a user's file which screen sharing also reads; its invariants (every other line survives, a user's value or link is never touched) need a new check"
   4: "standard — new fixtures and option cases"
   5: "heavy — a booted VM check that has to read the compositor's own PATH, the layer the earlier reply never tested"
   6: "light — documentation, checked by docs-lists"
@@ -23,18 +23,19 @@ files:
   - modules/nixos.nix
   - modules/apps.nix
   - modules/home.nix
-  - modules/file-chooser.sh      # new: the portal hook body
-  - modules/AGENTS.md            # a short section the hook's Why: pointer names
-  - tests/file-chooser.nix       # new: the hook's fixture check
+  - modules/file-chooser.sh      # new: the activation script for the chooser line
+  - modules/AGENTS.md            # a short section the script's Why: pointer names
+  - tests/file-chooser.nix       # new: the script's fixture check
   - tests/file-chooser/**        # new: its fixtures
   - tests/coexistence/fixtures.nix
   - tests/coexistence/default.nix
   - tests/options.nix
   - tests/coexist.nix
+  - tests/file-manager-standin.nix   # new: the stand-in both coexistence and coexist import
   - tests/session.nix
   - flake.nix                    # registers checks.file-chooser
   - docs/manual/configuration.md
-  - CLAUDE.md                    # §2 lesson
+  - AGENTS.md                    # §2 lesson (CLAUDE.md is a symlink to it)
   - plan/2026-12-10-2205-file-manager-choice.md
 dependencies: []
 ---
@@ -56,10 +57,16 @@ same `omarchyTree` and `system.path` as today.
   `runCommand` installs the package's one `.service` with
   `Name=org.freedesktop.FileManager1` under that standard file name. It fails
   the build, naming the package, if there is none.
-- `chooserPortal` (`nullOr str`, default `null`): a post-boot hook rewrites
-  only the `FileChooser=` line of `~/.config/xdg-desktop-portal/hyprland-portals.conf`,
-  only while it reads the shipped `folio;gtk`, atomically. Every other line,
-  `default=hyprland;gtk` above all (screen sharing), survives byte for byte.
+- `chooserPortal` (`nullOr str`, default `null`): the Home Manager activation,
+  right after `seed_dir`, owns the `FileChooser=` line of
+  `~/.config/xdg-desktop-portal/hyprland-portals.conf`. It runs before the session,
+  so the portal reads it at first start. The line is nixarchy's while it reads
+  the shipped `folio;gtk` or the value recorded in
+  `~/.local/state/nixarchy/file-chooser`. It is set to `<name>;gtk`, or back to
+  `folio;gtk` when the option returns to `null`. Any other value, and a
+  symlinked file, is the user's and is never touched. Writes are atomic, and
+  every other line (`default=hyprland;gtk` above all, which screen sharing
+  reads) survives byte for byte.
 
 Rejected (spec): an `o.rebind` recipe, an env-var or `/etc` patch to the shared
 launcher, a filtered `folio`, `service = null`, `cwdTemplate`, and a dock-pin
@@ -73,7 +80,7 @@ rewrite. The Dropbox panel stays upstream's.
 | O2 a booted check sees each of the four, compositor PATH included, and fails on a fallback to Folio | step 5's red proof, plus `checks.file-chooser` and `checks.coexistence` | pre-merge |
 | O3 the manual has the recipe with its caveats and the remaining Folio callers | `docs/manual/configuration.md` section; `checks.docs-lists` | pre-merge |
 | O4 the thread is corrected and the contributor thanked | issue comment 7592979736; PR link posted on merge | post-merge |
-| O5 nothing changes for a user who chooses nothing | step 7's same-tree `drvPath` comparison | pre-merge |
+| O5 nothing changes for a user who chooses nothing | step 7: `omarchyTree` drvPath equal; `system.path` differs only in the options index (`nix-diff`) | pre-merge |
 
 ## Steps
 
@@ -87,15 +94,21 @@ rewrite. The Dropbox panel stays upstream's.
      (`pkgs.writeShellScriptBin`, `exec setsid uwsm-app -- …`) to
      `environment.systemPackages`, normal priority;
    - when `cfg.fileManager.service` is neither `null` nor
-     `cfg.package.passthru.fileManager`, add a `runCommand` that greps the
-     package's `share/dbus-1/services/*.service` for
-     `^Name=org.freedesktop.FileManager1$`, refuses with a named error when
-     there is no match or more than one, and installs the match as
+     `cfg.package.passthru.fileManager`, add a `runCommand` that finds the
+     package's `share/dbus-1/services/*.service` files containing the exact
+     line `Name=org.freedesktop.FileManager1` (`grep -Fxl`, so the dots are
+     literal), refuses with a named error when there is no match or more than
+     one, and installs the match as
      `share/dbus-1/services/org.freedesktop.FileManager1.service`.
-   Expose the two launcher derivations (for example `let`-bound and passed
+   Add an assertion: `service` may be `null` only when
+   `cfg.package.passthru.fileManager` is `null` (spec: no "no provider" on a
+   Folio pin). Expose the two launcher derivations (for example `let`-bound and passed
    through an internal option) so step 2 reuses them rather than writing them
-   twice. → verify by `nix eval` of a configuration with and without the
-   option (manager), then steps 4 and 7.
+   twice. Keep them independent of `cfg.tree` and of the merged package
+   list, so no cycle. → verify by `nix eval` of a configuration with and without the
+   option (manager), forcing both `programs.nixarchy.tree.drvPath` and
+   `system.path.drvPath` in the configured evaluation so a cycle cannot hide
+   behind laziness. Then steps 4 and 7.
    Deps: none.
    Traps: §7 (`mkDefault` on scalars, plain assignment on lists); Mode A (all
    under `mkIf cfg.enable` as the surrounding code is); §5 (an agent hook may
@@ -112,38 +125,56 @@ rewrite. The Dropbox panel stays upstream's.
    Traps: `shopt -s dotglob` is already on, so dotfiles in `bin/` are covered;
    symlinks, not copies (the tree is large); same traps as step 1.
 
-3. The portal hook. Create `modules/file-chooser.sh`, sourced after a shebang
-   and PATH line from a new `modules/home.nix` post-boot hook beside
-   `dock-pins` (~:2768), enabled only when
-   `osConfig.programs.nixarchy.fileManager.chooserPortal != null`. It reads the
-   wanted portal name from its first argument or a variable the hook sets.
-   Behaviour, all of it asserted by the check:
-   - file missing or empty: exit 0, write nothing;
-   - the line is exactly `org.freedesktop.impl.portal.FileChooser=folio;gtk`:
-     replace only that line with `…FileChooser=<name>;gtk`, via a temp file in
-     the same directory and `mv`;
-   - the line is anything else, or absent: exit 0, write nothing (the user's
-     own choice wins);
-   - already `<name>;gtk`: no write (idempotent).
-   Log through `systemd-cat` as `dock-pins.sh` does. Add `tests/file-chooser.nix`
-   (`runCommand`, shaped like `tests/dock-pins.nix`), with fixtures for each
-   case above. For every case, assert the bytes of every other line are
-   unchanged (`cmp` against an expected file), `default=hyprland;gtk`
-   included. Register `checks.file-chooser` in `flake.nix`. Add a short
-   `## file-chooser-2205` section to `modules/AGENTS.md` and a
-   `# Why: modules/AGENTS.md#file-chooser-2205` pointer in the script.
+3. The chooser line. Create `modules/file-chooser.sh`, run from the
+   `nixarchySeed` activation (`modules/home.nix:1236`) right after
+   `seed_dir "${omarchyPath}/config" …` (~:1295), with the wanted value
+   (`<name>;gtk`, or empty for `null`) and the state path as arguments. It is
+   not a post-boot hook: `autostart.lua` starts the shell before the hooks
+   run, and the portal could read the old line first (Codex plan review F1).
+   It writes a value only when
+   `(osConfig.programs.nixarchy.enable or false) && (osConfig.programs.nixarchy.fileManager.chooserPortal or null) != null`.
+   When the state file exists, it also runs with an empty value, so a return
+   to `null` restores `folio;gtk`. Behaviour, all of it asserted by the check:
+   - the file is missing or empty, or is a symlink: exit 0, no write;
+   - the `FileChooser=` value is `folio;gtk` or equals the state file's
+     recorded value: set it to the wanted value (`folio;gtk` when empty), then
+     record the new value, or remove the state file when restoring. Write via
+     a temp file in the same directory and `mv`;
+   - any other value, or no such line: exit 0, no write;
+   - already the wanted value: no write (idempotent).
+   Add `tests/file-chooser.nix` (`runCommand`, shaped like
+   `tests/dock-pins.nix`) with fixtures for: shipped to A; A to B; A to `null`;
+   a user's own value with A wanted; a symlink to identical content; a missing
+   file; already-A. For each no-write case, assert the inode and mtime are
+   unchanged and that a symlink still points at its target. For each write
+   case, `cmp` every other line against the expected file,
+   `default=hyprland;gtk` included. Register `checks.file-chooser` in
+   `flake.nix`. Add a short `## file-chooser-2205` section to
+   `modules/AGENTS.md`, and a `# Why: modules/AGENTS.md#file-chooser-2205`
+   pointer in the script.
+   `tests/options.nix` covers the guard: no write for a standalone Home
+   Manager configuration, and none with the system module disabled and the
+   option set.
    → verify by `nix build .#checks.x86_64-linux.file-chooser` (manager).
    Deps: 1.
-   Traps: §1 (a content test is not an ownership test: if the file is a
-   symlink, a home-manager link, leave it alone, and add a fixture for that);
-   §5 (`set -e` does not reach inside `$(...)`; an EXIT trap reads its
-   variables at exit); bash, not zsh (§1). No build in the codex sandbox.
+   Traps: §1 (a content test is not an ownership test, hence `-L` before
+   `cmp`); §5 (`set -e` does not reach inside `$(...)`; an EXIT trap reads its
+   variables at exit; the write goes through Home Manager's `run` wrapper, so
+   a dry run writes nothing); bash, not zsh (§1). No build in the codex
+   sandbox.
 
-4. `tests/coexistence/fixtures.nix`: add `file-manager-own`. It is a stand-in
-   package (`pkgs.runCommand`) with `bin/standin-fm`, a desktop file
-   `standin-fm.desktop`, and a `FileManager1` service named
-   `share/dbus-1/services/org.example.StandinFm.FileManager1.service`, the
-   non-standard name. The fixture sets all four options. Assertions in
+4. `tests/file-manager-standin.nix` (new): the stand-in package
+   (`pkgs.runCommand`) with `bin/standin-fm` (it records its arguments to
+   `/tmp/standin-fm.args` and opens a `foot --app-id standin-fm` window),
+   `share/applications/standin-fm.desktop`, and a `FileManager1` service under
+   the non-standard name
+   `share/dbus-1/services/org.example.StandinFm.FileManager1.service`, whose
+   `Exec=` writes `/tmp/standin-fm.dbus`. A second package carries a
+   near-miss service (`Name=org.freedesktop.FileManager1X`), for the refusal
+   case. `tests/coexistence/fixtures.nix` adds `file-manager-own`: the
+   stand-in in `environment.systemPackages` (the user installs the binary and
+   desktop entry, as the manual says), with
+   `fileManager = { desktop = "standin-fm.desktop"; command = "standin-fm"; service = standin; chooserPortal = "gtk"; }`. Assertions in
    `tests/coexistence/default.nix`:
    - `inode/directory` is `standin-fm.desktop`;
    - the system path's `share/dbus-1/services/org.freedesktop.FileManager1.service`
@@ -151,40 +182,45 @@ rewrite. The Dropbox panel stays upstream's.
    - `${config.programs.nixarchy.tree}/bin/omarchy-launch-files{,-cwd}` resolve
      to scripts naming `standin-fm`, and some other `bin/` entry (for example
      `omarchy-menu`) still resolves into the package's tree;
-   - the profile's `bin/omarchy-launch-files` is the stand-in's.
+   - the profile's `bin/omarchy-launch-files` is the stand-in's;
+   - with the near-miss package as `service`, the service copy refuses with
+     the named error. `builtins.tryEval` cannot catch a build failure, so this
+     is a `runCommand` that runs the copy script against the near-miss and
+     expects exit 1.
    `tests/options.nix`: cases for each of the four options in both states,
-   following the file's existing case shape and shard rules (`options-shards`).
+   following the file's existing case shape and shard rules (`options-shards`),
+   plus the assertion that `service = null` on a Folio pin is refused.
    → verify by `nix build .#checks.x86_64-linux.{coexistence,options-shards}`,
    then the `options-*` shards at the VM tier (manager).
    Deps: 1, 2.
    Traps: the `options-*` shards peak at about 11.5 GB RSS: VM tier gate (§6).
    §1: a fixture must be able to fail, so the manager runs the red proof.
 
-5. Manager. In `tests/coexist.nix`, give the machine the stand-in from step 4
-   (shared through a small file both tests import, not copied). The stand-in's
-   binary opens a window with a known class: a tiny GTK or foot-based window
-   is enough, and its own service answers
-   `org.freedesktop.FileManager1.ShowItems` by writing a marker. Subtests, in
-   the booted session:
-   - read Hyprland's own PATH: `hyprctl dispatch 'hl.dsp.exec_cmd(...)'`
-     writes `command -v omarchy-launch-files` to a file, which must be the
-     tree's stand-in launcher;
-   - press the binding path: dispatch `omarchy-launch-files` through the
-     compositor and wait for the stand-in's window class (not `folio`);
+5. Manager. `tests/coexist.nix` imports the stand-in and sets the same four
+   options as step 4's fixture. Subtests, in the booted session:
+   - Hyprland's own PATH: `hyprctl dispatch 'hl.dsp.exec_cmd(...)'` writes
+     `command -v omarchy-launch-files` and `-cwd`, unresolved. Each must be
+     `$OMARCHY_PATH/bin/…`, with the stand-in launcher as its target;
+   - both bindings: dispatch the two binding actions through the compositor
+     (the Lua binding path, not the bare name). The plain one opens a window
+     with class `standin-fm`, and no window has class `folio`. For the `-cwd`
+     one, first open a terminal in a known directory and focus it; the
+     stand-in's recorded arguments must be that directory;
    - `gdbus call --session` to `org.freedesktop.FileManager1.ShowItems`
-     reaches the stand-in (the marker appears);
+     creates `/tmp/standin-fm.dbus`;
    - `xdg-mime query default inode/directory` is `standin-fm.desktop`;
-   - after the post-boot hook, the portal file has
-     `FileChooser=<name>;gtk`, and `default=hyprland;gtk` is still its line.
+   - the chooser: on the first login, run `session.nix`'s `portalProbe`
+     (moved to a shared file, or imported). A window of the GTK portal
+     backend appears, and none of class `folio-chooser`. The portal file
+     still has `default=hyprland;gtk`.
    In `tests/session.nix`, the existing launcher subtest (~:2470) gains the
    same compositor-PATH resolution for the default: `omarchy-launch-files`
    resolved in Hyprland's own environment is `$OMARCHY_PATH/bin`'s.
    → verify by `nix build .#checks.x86_64-linux.{coexist,session}` (VM tier).
    Deps: 2, 3, 4.
-   Traps: §6 VM tier: no self-hosted runner busy, at most two local VMs;
-   evaluate once and build `'<drv>^*'` (§5, background builds). The session
-   re-reads service files only at login: the stand-in is in the machine's
-   config from boot, so this is not a mid-session change.
+   Traps: §6 VM tier: no self-hosted runner busy, at most two local VMs.
+   Evaluate once and build `'<drv>^*'` (§5, background builds). The stand-in
+   is in the machine's config from boot, so this is not a mid-session change.
 
 6. `docs/manual/configuration.md`: a "Use another file manager" section. It
    shows the four options with a stand-in name. It says the change takes
@@ -193,7 +229,13 @@ rewrite. The Dropbox panel stays upstream's.
    default. It names what still reaches Folio: the Dropbox panel (upstream's,
    linking omacom/omarchy#10478) and the dock pin (one click to change). And
    it says `command` must accept a directory argument for the `-cwd` key.
-   `CLAUDE.md` §2 gets one paragraph: a `buildEnv` model of PATH said a profile
+   It says the binary and desktop entry must be installed
+   (`environment.systemPackages`), and the chooser backend registered
+   (`xdg.portal.extraPortals`); the options only point at them. For
+   `service`, the package's file may have any name: its `Name=` must be
+   exactly `org.freedesktop.FileManager1`, and nixarchy installs it under the
+   standard name.
+   `AGENTS.md` §2 (`CLAUDE.md` is a symlink to it) gets one paragraph: a `buildEnv` model of PATH said a profile
    script wins, Hyprland's `envs.lua` prepends `$OMARCHY_PATH/bin`, and only a
    booted check reading the compositor's PATH could tell (#2205).
    → verify by `nix build .#checks.x86_64-linux.docs-lists` (manager).
@@ -201,10 +243,14 @@ rewrite. The Dropbox panel stays upstream's.
    Traps: CLAUDE.md "put it in the section it belongs to": §2, appended,
    never inserting a section.
 
-7. Manager. O5: in this tree, check `modules/apps.nix` and `modules/nixos.nix`
-   out of `origin/main` beside the new ones, and compare
-   `programs.nixarchy.tree` and `system.path` `drvPath`s for `vm-toplevel`'s
-   configuration: they must be equal (§5, never across commits). §1 red proofs:
+7. Manager. O5: make a scratch tree with `git worktree add --detach` (§5: not
+   `cp -a`) at this branch, and copy `origin/main`'s `modules/` into it, so
+   the old and new modules are evaluated from one source tree with the same
+   inputs. Evaluate `vm-toplevel`'s configuration in both trees and print
+   both `programs.nixarchy.tree.drvPath`s, which must be equal, and both
+   `system.path.drvPath`s. `nix-diff` the latter: the only difference allowed
+   is the options index (`modules/apps.nix:232`). Repeat with a pin whose
+   `hasFiles` is false, so the null defaults evaluate. §1 red proofs:
    - step 2: link `bin/` whole again → the coexistence fixture and the
      `coexist` window-class subtest fail;
    - step 3: replace the whole file instead of the line → `file-chooser` fails
@@ -244,3 +290,12 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 7 findings
+- codex-plan r1 F1 [blocker] a post-boot hook can rewrite the chooser line after the portal read it, and reading the file proves nothing => fixed (2af8c374: set at activation; step 5 opens a real chooser)
+- codex-plan r1 F2 the HM guard breaks standalone evaluation and ignores the system enable flag => fixed (step 3 guard and options cases)
+- codex-plan r1 F3 no runtime proof for the -cwd binding => fixed (step 5 presses both bindings and checks the directory argument)
+- codex-plan r1 F4 O5 construction unspecified, and system.path carries the options index => fixed (2af8c374 restates O5; step 7 method)
+- codex-plan r1 F5 fixture and manual omit installation; regex dots; no near-miss case => fixed (steps 1, 4, 6)
+- codex-plan r1 F6 no-write needs inode/mtime and symlink checks; A to B to null transitions => fixed (2af8c374 state file; step 3 fixtures)
+- codex-plan r1 F7 shared fixture file and CLAUDE.md missing from files: => fixed (files: lists tests/file-manager-standin.nix and AGENTS.md)

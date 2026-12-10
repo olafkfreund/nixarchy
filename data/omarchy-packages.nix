@@ -665,6 +665,9 @@
     edge = "only";
     skip = "One ASUS laptop; not targeted.";
   };
+  "asus-proart-p16-audio" = {
+    skip = "ASUS ProArt P16 (NVIDIA N1x, aarch64) speaker firmware; not targeted (#2155).";
+  };
   "asus-proart-pz13-audio" = {
     edge = "only";
     skip = "One ASUS laptop; not targeted.";

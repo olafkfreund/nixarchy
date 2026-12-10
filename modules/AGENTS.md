@@ -2621,3 +2621,13 @@ proprietary app, and `superwhisper-off.sh` tripped it.
 
 `checks.superwhisper-off` runs the script against a copy of bash named `Hyprland` that
 waits on a fake bridge. The `superwhisperOff` options case holds the gate and the DAG edge.
+
+## file-chooser-2205
+
+Set the chooser during Home Manager activation, immediately after seeding.
+By the time post-boot hooks run, `autostart.lua` has started the shell and
+the portal may already have read its preferences. The state file records the
+last value activation wrote so a later switch can change or restore it.
+A different user value or a symlink belongs to its owner. Leave both alone.
+Screen sharing reads `default=hyprland;gtk` from the same file, so replace
+only the exact `org.freedesktop.impl.portal.FileChooser` entry.

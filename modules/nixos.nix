@@ -9,6 +9,8 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
+  fileManagerServiceChosen =
+    cfg.fileManager.service != null && cfg.fileManager.service != cfg.package.passthru.fileManager;
   defaultDisplayManager =
     import ../pkgs/omarchy/default-display-manager.nix lib cfg.package.version
       inputs.omarchy;
@@ -514,6 +516,64 @@ in
       default = nixarchyPkgs.omarchy;
       defaultText = lib.literalExpression "(nixarchy.lib.overlayPkgs pkgs).omarchy";
       description = "The vendored Omarchy tree providing OMARCHY_PATH.";
+    };
+
+    fileManager = lib.mkOption {
+      type = lib.types.submodule {
+        options = {
+          desktop = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = cfg.package.passthru.fileManagerDesktop;
+            defaultText = lib.literalExpression "config.programs.nixarchy.package.passthru.fileManagerDesktop";
+            description = ''
+              Desktop file ID to use as the system default for `inode/directory`.
+              `null` leaves the folder association unset by Nixarchy.
+            '';
+          };
+
+          command = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = ''
+              Shell command used by the Omarchy file manager keybindings and
+              menu launchers. The `-cwd` launcher appends one directory
+              argument, which the command must accept. `null` uses the launchers
+              from the selected Omarchy package.
+            '';
+          };
+
+          service = lib.mkOption {
+            type = lib.types.nullOr lib.types.package;
+            default = cfg.package.passthru.fileManager;
+            defaultText = lib.literalExpression "config.programs.nixarchy.package.passthru.fileManager";
+            description = ''
+              Package providing the `org.freedesktop.FileManager1` D-Bus service.
+              A replacement must ship exactly one `.service` file with that
+              `Name=` in `share/dbus-1/services`. `null` is allowed when the
+              selected Omarchy package has no file manager.
+            '';
+          };
+
+          chooserPortal = lib.mkOption {
+            type = lib.types.nullOr (lib.types.strMatching "[A-Za-z0-9._-]+");
+            default = null;
+            description = ''
+              Portal backend name for the `FileChooser=` preference in
+              `hyprland-portals.conf`, with GTK as the fallback. `null` uses the
+              shipped preference when Nixarchy owns the line.
+            '';
+          };
+        };
+      };
+      default = { };
+      description = "File manager choices for the Nixarchy desktop.";
+    };
+
+    fileManagerLaunchers = lib.mkOption {
+      type = lib.types.attrsOf lib.types.package;
+      default = { };
+      internal = true;
+      description = "File manager launcher packages shared by the system profile and the Omarchy tree, keyed by script name.";
     };
 
     session = lib.mkOption {
@@ -1101,6 +1161,10 @@ in
           )
           ''services.displayManager.sddm.theme = "omarchy" needs the login screen nixarchy manages (programs.nixarchy.displayManager = true with the "sddm" backend). On your own SDDM it cannot take input; choose another theme, such as "breeze".'';
     assertions = [
+      {
+        assertion = cfg.fileManager.service != null || cfg.package.passthru.fileManager == null;
+        message = "programs.nixarchy.fileManager.service may be null only when the selected Omarchy package has no file manager.";
+      }
       (
         let
           # Left with Omarchy 4.5. Still accepted, and do nothing, so a machine that
@@ -1196,6 +1260,15 @@ in
       # Derived, not chosen -- see the option. Published here so modules/home.nix
       # can write the same settings into every editor it configures.
       inherit nixdSettings;
+
+      fileManagerLaunchers = lib.optionalAttrs (cfg.fileManager.command != null) {
+        omarchy-launch-files = pkgs.writeShellScriptBin "omarchy-launch-files" ''
+          exec setsid uwsm-app -- ${cfg.fileManager.command}
+        '';
+        omarchy-launch-files-cwd = pkgs.writeShellScriptBin "omarchy-launch-files-cwd" ''
+          exec setsid uwsm-app -- ${cfg.fileManager.command} "$(omarchy-cmd-terminal-cwd)"
+        '';
+      };
     };
 
     nix.settings =
@@ -1520,6 +1593,17 @@ in
     };
 
     environment = {
+      # #2205: Folio's file is org.omarchy.folio.FileManager1.service, so the copy
+      # does not shadow it; the bus keeps whichever duplicate it reads first.
+      extraSetup = lib.mkIf fileManagerServiceChosen ''
+        for service in "$out"/share/dbus-1/services/*.service; do
+          [ "''${service##*/}" = org.freedesktop.FileManager1.service ] && continue
+          if grep -Fxq 'Name=org.freedesktop.FileManager1' "$service"; then
+            rm -f "$service"
+          fi
+        done
+      '';
+
       # The single indirection point. bin/, shell/, themes/, the Hyprland Lua
       # defaults and the menu's defaults file are all resolved relative to
       # this. It is the package's own tree unless the apps module has
@@ -1564,6 +1648,23 @@ in
         map lib.lowPrio [
           cfg.package
         ]
+        ++ lib.attrValues cfg.fileManagerLaunchers
+        ++ lib.optional fileManagerServiceChosen (
+          pkgs.runCommand "nixarchy-file-manager-service" { source = cfg.fileManager.service; } ''
+            shopt -s nullglob
+            matches=()
+            for service in "$source"/share/dbus-1/services/*.service; do
+              if grep -Fxl -- 'Name=org.freedesktop.FileManager1' "$service" > /dev/null; then
+                matches+=("$service")
+              fi
+            done
+            if [ "''${#matches[@]}" -ne 1 ]; then
+              echo "programs.nixarchy.fileManager.service: $source must provide exactly one .service file with Name=org.freedesktop.FileManager1 (found ''${#matches[@]})." >&2
+              exit 1
+            fi
+            install -Dm644 -- "''${matches[0]}" "$out/share/dbus-1/services/org.freedesktop.FileManager1.service"
+          ''
+        )
         # Why: modules/AGENTS.md#minus-hyprland-itself
         ++ map lib.lowPrio (
           builtins.filter (
@@ -2737,8 +2838,8 @@ in
             "video/mpeg" = "mpv.desktop";
           }
       )
-      // lib.optionalAttrs (cfg.package.passthru.fileManagerDesktop != null) {
-        "inode/directory" = cfg.package.passthru.fileManagerDesktop;
+      // lib.optionalAttrs (cfg.fileManager.desktop != null) {
+        "inode/directory" = cfg.fileManager.desktop;
       }
     );
 

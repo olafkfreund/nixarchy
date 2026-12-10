@@ -76,6 +76,21 @@ in
     home-manager.extraSpecialArgs.foo = 1;
   };
 
+  file-manager-own =
+    { pkgs, ... }:
+    let
+      inherit (import ../file-manager-standin.nix { inherit pkgs; }) standin;
+    in
+    {
+      environment.systemPackages = [ standin ];
+      programs.nixarchy.fileManager = {
+        desktop = "standin-fm.desktop";
+        command = "standin-fm";
+        service = standin;
+        chooserPortal = "gtk";
+      };
+    };
+
   # The commonest pattern: add a package to the merged graphics-drivers env.
   # Use nixarchy's selected package: its Mesa follows Hyprland's own nixpkgs,
   # not necessarily this configuration's pkgs.mesa.

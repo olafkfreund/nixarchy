@@ -201,6 +201,11 @@ copied from somewhere, find the line in the tool that reads it; and a check
 that greps the generated config for the key proves only that the key was
 written.
 
+A `buildEnv` model of `PATH` said a profile script would beat Omarchy's
+low-priority copy, but Hyprland's `default/hypr/envs.lua` prepends
+`$OMARCHY_PATH/bin`, so keybindings resolve the tree's script first. Only a
+booted check reading the compositor's own `PATH` could tell (#2205).
+
 ## 3. Vary the variable that matters
 
 §1 is about a check that cannot fail. This is its wider form: **a check that

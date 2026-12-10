@@ -304,6 +304,7 @@ None yet.
 - 4: `nix build .#checks.x86_64-linux.{coexistence,options-shards,options-system}` → exit 0; `file-manager-own: profile FileManager1 service is the stand-in`, `tree and profile launchers are the stand-in`, `file-manager-near-miss: refused the near-miss service`; `230 cases, each in exactly one shard`; fileManagerDesktop, fileManagerCommand, fileManagerService, fileManagerChooserPortal, fileManagerServiceNullRefusal all `on=1 off=`
 - 4 red: `nix build .#checks.x86_64-linux.coexistence` with `grep -Fxl` loosened to `grep -l` in the service copy → exit 1, `file-manager-near-miss: FAIL expected the named refusal and exit 1, got exit 0`
 - 4 red: `nix build .#checks.x86_64-linux.coexistence` with the tree's launcher swap removed → exit 1, `file-manager-own: FAIL launcher or upstream menu link in the tree or profile`
+- 6: `nix build .#checks.x86_64-linux.{docs-lists,doc-options,why-pointers}` → exit 0, `168 programs.nixarchy.* paths quoted in prose, all of them real`
 
 ## Review triage
 

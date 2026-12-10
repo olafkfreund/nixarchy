@@ -322,6 +322,9 @@ version that ships it say so.
 - 7: `nix build .#checks.x86_64-linux.test-registration` with the helper exempt → exit 0, `255 imports, 259 files, 4 exempt`
 - 1: `nix eval` of reference with chooserPortal = "" and "gtk;evil" → `is not of type null or string matching the pattern [A-Za-z0-9._-]+`; "gtk" → the activation passes `gtk`
 - 7: full local tier rerun on e28fdc9f (generated checks plus options-{system,home,microvm,files}, coexistence, coexist, session; `--keep-going`) → exit 0, no failed builds
+- 3: `nix build .#checks.x86_64-linux.file-chooser` with the linked-dir and read-only-dir fixtures → exit 0
+- 3 red: same, with `! -L $dir` dropped → exit 1, `linked-dir changed linked-target/hyprland-portals.conf`
+- 3 red: same, with `-w $dir` dropped → exit 1, `mktemp: failed to create file via template 'ro/hyprland-portals.conf.XXXXXX': Permission denied`
 
 ## Review triage
 
@@ -336,3 +339,5 @@ version that ships it say so.
 - agy-diff r1: 2 findings
 - agy-diff r1 F1 chooserPortal accepts "" and writes `;gtk` => fixed (chooserPortal is nullOr (strMatching "[A-Za-z0-9._-]+"))
 - agy-diff r1 F2 tests/portal-probe.py is not in files: => rejected: recorded under Deviations (step 5)
+- codex-pr r1: 1 finding
+- codex-pr r1 F1 a Home Manager-linked xdg-desktop-portal directory holds a plain file, so the leaf -L test passes and mktemp fails activation => fixed (file-chooser.sh skips a linked or unwritable directory; two fixtures)

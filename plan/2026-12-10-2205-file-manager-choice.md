@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2205
 spec: spec/2026-12-10-2205-file-manager-choice.md
 coders:

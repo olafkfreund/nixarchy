@@ -247,7 +247,8 @@ pkgs.runCommand "nixarchy-microvm-template"
 
       # Multi-vCPU TCG guests pass the host TSC rate via tsc_early_khz so PIT calibration
       # cannot hang boot (#2193); single-vCPU TCG and KVM runners must not set it.
-      if grep -qF -- '-smp 1 ' "$tcg/bin/microvm-run"; then
+      # x86-64 only, as disposable-tcg.nix adds it.
+      if ! ${lib.boolToString pkgs.stdenv.hostPlatform.isx86_64} || grep -qF -- '-smp 1 ' "$tcg/bin/microvm-run"; then
         if grep -qF -- 'tsc_early_khz' "$tcg/bin/microvm-run"; then
           echo "${name} tcg: $tcg/bin/microvm-run has one vCPU and tsc_early_khz" >&2
           fail=1

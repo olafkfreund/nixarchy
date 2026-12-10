@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2205
 intent: intent/2026-12-10-2205-file-manager-choice.md
 ---
@@ -26,7 +26,7 @@ programs.nixarchy.fileManager = {
 | folders | `xdg.mime.defaultApplications."inode/directory" = mkDefault cfg.fileManager.desktop` (today's line, fed from the option) | `modules/nixos.nix:2740` |
 | keybindings, menu rows, `-cwd` | when `command != null`, `omarchyTree` stops linking `bin/` whole. It links each entry except `omarchy-launch-files` and `-cwd`, and writes those two as `exec setsid uwsm-app -- <command>` and `… <command> "$(omarchy-cmd-terminal-cwd)"`. `envs.lua` puts `$OMARCHY_PATH/bin` first, and `OMARCHY_PATH` is this tree (`modules/nixos.nix:215`), so the keybindings resolve to the user's launcher. The same two scripts also go into `environment.systemPackages` at normal priority, for callers that use the system PATH (the tree is `lowPrio`, `modules/nixos.nix:1563`) | `modules/apps.nix:1471` (`omarchyTree`), `modules/nixos.nix` |
 | `FileManager1` | when `service` is not the pin's package, a normal-priority `runCommand` installs the one `.service` in it whose `Name=` is `org.freedesktop.FileManager1` as `share/dbus-1/services/org.freedesktop.FileManager1.service`. The profile is `ignoreCollisions`, so it replaces Folio's same-named file and dbus sees one provider. The build fails, naming the package, if no such file exists. This is the reporter's tested recipe, done by the module | `modules/nixos.nix` |
-| file chooser | when `chooserPortal != null`, a post-boot hook rewrites the `FileChooser=` line of `~/.config/xdg-desktop-portal/hyprland-portals.conf` to `<name>;gtk`, but only while it still reads the shipped `folio;gtk`. A user's own edit is never touched. Registering the portal stays the user's `xdg.portal.extraPortals`, which already merges | `modules/home.nix`, beside the `dock-pins` hook (`:2768`), which rewrites `shell.json` the same way |
+| file chooser | the Home Manager activation, right after `seed_dir` (`modules/home.nix:1295`), owns the `FileChooser=` line of `~/.config/xdg-desktop-portal/hyprland-portals.conf`. That is before the session starts, so the portal reads the new value at its first start. A post-boot hook would run after `autostart.lua` has started the shell, which can already have activated the portal. The line counts as nixarchy's while it reads the shipped `folio;gtk` or the value nixarchy last wrote, which is recorded in `~/.local/state/nixarchy/file-chooser`. If it is nixarchy's, it is set to `<name>;gtk`, or back to `folio;gtk` when `chooserPortal` is `null` again. Any other value is the user's own and is never touched. Registering the portal stays the user's `xdg.portal.extraPortals`, which already merges | `modules/home.nix`, a script beside the seed (`modules/file-chooser.sh`) |
 
 The `bin/` mirror is built only when `command` is set, so the default tree's
 derivation is unchanged. A pin without a file manager (`hasFiles = false`)
@@ -83,15 +83,17 @@ own `inode/directory` beats the option's `mkDefault`.
   coexistence fixture and the booted check below cover that path, and the
   default path is proven unchanged by comparing `drvPath` within the same tree
   (§5).
-- **Hooks that edit user files.** The portal hook matches the exact shipped
-  line and leaves anything else alone. Its check has a fixture with a user edit
-  that must survive.
+- **A script that edits a user's file.** It touches the line only while it
+  is the shipped value or the one nixarchy recorded, and never follows a
+  symlink (a home-manager link is somebody else's). Its check has fixtures for
+  a user edit, a symlink, A to B, and back to `null`, and each one asserts
+  that no write happened where none should (inode and mtime, not only bytes).
 - **Screen sharing shares the portal file.** `hyprland-portals.conf`'s
-  `default=hyprland;gtk` line is what routes ScreenCast to xdph. The hook
+  `default=hyprland;gtk` line is what routes ScreenCast to xdph. The script
   rewrites only the `FileChooser=` line, atomically (a temp file then `mv`).
   Its fixture check asserts that every other line survives byte for byte. The
   booted check asserts that `default=hyprland;gtk` is still there after the
-  hook runs. The `bin/` mirror links every other entry, and xdph's
+  script runs. The `bin/` mirror links every other entry, and xdph's
   `custom_picker_binary` (`hyprland-preview-share-picker`) comes from the
   system profile, not the tree. `session`'s existing ScreenCast guard
   (`tests/session.nix:3105`) keeps running.
@@ -106,16 +108,20 @@ own `inode/directory` beats the option's `mkDefault`.
   `omarchy-launch-files` there, launches it through the keybinding path and
   sees the stand-in's window class. Then `gdbus call` on
   `org.freedesktop.FileManager1` reaches the stand-in, `xdg-mime` reports its
-  id for `inode/directory`, and the portal file reads `<name>;gtk` after the
-  hook. The existing `session` launcher subtest gains the same
+  id for `inode/directory`, and on the first login a real `FileChooser.OpenFile` request is answered
+  by the stand-in's portal backend, not Folio's, while the portal file still
+  has `default=hyprland;gtk`. The existing `session` launcher subtest gains the same
   compositor-PATH resolution for the default, so a change to `envs.lua` or
   the tree is seen either way. Which VM carries the stand-in (`coexist`, or a
   `session` specialisation) is the plan's choice, by cost. §1 red proof: with
   the `bin/` mirror removed, the booted check fails on the window class.
-- O2 (cheap tier): the coexistence fixture above, the portal hook's fixture
+- O2 (cheap tier): the coexistence fixture above, the portal script's fixture
   check, and `tests/options.nix` in both states.
 - O3: the manual section exists and `checks.docs-lists` passes.
 - O4: done (issue comment 7592979736). The issue gets the PR link when it
   merges.
-- O5: the default configuration's `omarchyTree` and `system.path`
-  `drvPath`s are identical before and after, compared within one tree (§5).
+- O5: the default configuration's `omarchyTree` `drvPath` is identical before
+  and after. `system.path` may differ only through the NixOS options index
+  (`modules/apps.nix:232` installs it, and a new option is a new entry there),
+  which `nix-diff` shows. Both are evaluated from the same source tree with old
+  and new module wiring (§5).

@@ -36,8 +36,11 @@ def holds_files(pid, *paths):
                 return True
         except (FileNotFoundError, PermissionError):
             pass
-    children = Path(f"/proc/{pid}/task/{pid}/children")
-    return children.exists() and any(holds_files(child, *paths) for child in children.read_text().split())
+    try:
+        children = Path(f"/proc/{pid}/task/{pid}/children").read_text().split()
+    except FileNotFoundError:  # the process exited between the walk and this read (#2207)
+        return False
+    return any(holds_files(child, *paths) for child in children)
 
 
 def exercise(root):

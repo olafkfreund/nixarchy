@@ -229,33 +229,24 @@ pkgs.runCommand "nixarchy-microvm-template"
         fi
       done
 
-      # -icount keeps a single-vCPU TCG guest's clock calibration from hanging boot (#2193);
-      # a multi-vCPU one keeps multi-threaded TCG, and KVM refuses it.
-      if grep -qF -- '-smp 1 ' "$tcg/bin/microvm-run"; then
-        if ! grep -qF -- "-icount 'shift=auto'" "$tcg/bin/microvm-run"; then
-          echo "${name} tcg: $tcg/bin/microvm-run has one vCPU and no -icount 'shift=auto'" >&2
+      # No runner carries -icount: it slowed one-vCPU TCG guests about 12x (#2207), and KVM refuses it.
+      for variant in "$kvm" "$tcg"; do
+        if grep -qF -- '-icount' "$variant/bin/microvm-run"; then
+          echo "${name}: $variant/bin/microvm-run has -icount" >&2
           fail=1
         fi
-      elif grep -qF -- '-icount' "$tcg/bin/microvm-run"; then
-        echo "${name} tcg: $tcg/bin/microvm-run has several vCPUs and -icount" >&2
-        fail=1
-      fi
-      if grep -qF -- '-icount' "$kvm/bin/microvm-run"; then
-        echo "${name} kvm: $kvm/bin/microvm-run has -icount" >&2
-        fail=1
-      fi
+      done
 
-      # Multi-vCPU TCG guests pass the host TSC rate via tsc_early_khz so PIT calibration
-      # cannot hang boot (#2193); single-vCPU TCG and KVM runners must not set it.
-      # x86-64 only, as disposable-tcg.nix adds it.
-      if ! ${lib.boolToString pkgs.stdenv.hostPlatform.isx86_64} || grep -qF -- '-smp 1 ' "$tcg/bin/microvm-run"; then
+      # Every TCG guest gets the host TSC rate via tsc_early_khz, so PIT calibration cannot hang
+      # boot (#2193, #2207). x86-64 only, as disposable-tcg.nix adds it; KVM runners must not set it.
+      if ! ${lib.boolToString pkgs.stdenv.hostPlatform.isx86_64}; then
         if grep -qF -- 'tsc_early_khz' "$tcg/bin/microvm-run"; then
-          echo "${name} tcg: $tcg/bin/microvm-run has one vCPU and tsc_early_khz" >&2
+          echo "${name} tcg: $tcg/bin/microvm-run is not x86-64 and has tsc_early_khz" >&2
           fail=1
         fi
       else
         if ! grep -qF -- 'tsc_early_khz=$khz' "$tcg/bin/microvm-run"; then
-          echo "${name} tcg: $tcg/bin/microvm-run has several vCPUs and no tsc_early_khz=\$khz" >&2
+          echo "${name} tcg: $tcg/bin/microvm-run has no tsc_early_khz=\$khz" >&2
           fail=1
         else
           # The whole line, so nothing can sit between the runner's own cmdline and the suffix.

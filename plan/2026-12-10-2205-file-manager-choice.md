@@ -289,6 +289,11 @@ None yet.
 
 ## Evidence
 
+- 1: `nix eval --impure --file eval-2205.nix` (reference config, off and with all four options; forces tree and system.path drvPaths) → no cycle; off: launchers [], inode/directory folio.desktop; on: both launchers, org.gnome.Nautilus.desktop
+- 1: `nix build` of nixarchy-file-manager-service with service = pkgs.nautilus → share/dbus-1/services/org.freedesktop.FileManager1.service containing Name=org.freedesktop.FileManager1
+- 1: assertions with service = null on the Folio pin → "programs.nixarchy.fileManager.service may be null only when the selected Omarchy package has no file manager."
+- 1: `statix check modules/nixos.nix` → exit 0 (first run flagged repeated `programs` keys; launchers moved into the existing block)
+
 ## Review triage
 
 - codex-plan r1: 7 findings

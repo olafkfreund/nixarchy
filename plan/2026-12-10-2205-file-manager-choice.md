@@ -301,6 +301,9 @@ None yet.
 - 3: `nix build .#checks.x86_64-linux.options-home` → exit 0, `fileChooserActivation: on=1 off=`
 - 3 red: `nix build .#checks.x86_64-linux.options-home` with the osConfig enable guard replaced by `true` → exit 1, `fileChooserActivation: on=1 off=1`
 - 3: `nix build .#checks.x86_64-linux.{options-shards,why-pointers,grep-q-pipefail}` → exit 0, `225 cases, each in exactly one shard`
+- 4: `nix build .#checks.x86_64-linux.{coexistence,options-shards,options-system}` → exit 0; `file-manager-own: profile FileManager1 service is the stand-in`, `tree and profile launchers are the stand-in`, `file-manager-near-miss: refused the near-miss service`; `230 cases, each in exactly one shard`; fileManagerDesktop, fileManagerCommand, fileManagerService, fileManagerChooserPortal, fileManagerServiceNullRefusal all `on=1 off=`
+- 4 red: `nix build .#checks.x86_64-linux.coexistence` with `grep -Fxl` loosened to `grep -l` in the service copy → exit 1, `file-manager-near-miss: FAIL expected the named refusal and exit 1, got exit 0`
+- 4 red: `nix build .#checks.x86_64-linux.coexistence` with the tree's launcher swap removed → exit 1, `file-manager-own: FAIL launcher or upstream menu link in the tree or profile`
 
 ## Review triage
 

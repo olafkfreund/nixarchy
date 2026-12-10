@@ -251,7 +251,7 @@ pkgs.testers.runNixOSTest {
           for c in clients():
               if match((c.get("class") or "").lower()):
                   desktop("close", 'hyprctl dispatch "hl.dsp.window.close({ window = \\"address:'
-                          + c["address"] + '\\" })"')
+                          + c["address"] + '\\" })" > /tmp/close.out 2>&1')
 
       # The chooser, on the first login: the activation set the line before the
       # session started, so the portal's first read is already gtk.
@@ -266,8 +266,18 @@ pkgs.testers.runNixOSTest {
           raise AssertionError(str(exc) + "; probe: "
                                + machine.execute("cat /tmp/portal-probe.out")[1]) from exc
       assert not any("folio" in c for c in classes()), f"Folio's chooser opened: {classes()}"
-      close_class(lambda c: "portal-gtk" in c)
-      machine.wait_until_succeeds("grep -qx 'response 1' /tmp/portal-probe.out", timeout=60)
+      # Closed until the probe hears the cancel: a close sent while the dialog
+      # is still mapping can be lost.
+      for _ in range(30):
+          close_class(lambda c: "portal-gtk" in c)
+          if machine.execute("grep -qx 'response 1' /tmp/portal-probe.out")[0] == 0:
+              break
+          time.sleep(2)
+      else:
+          raise AssertionError("#2205: closing the GTK chooser gave no cancel; probe: "
+                               + machine.execute("cat /tmp/portal-probe.out")[1]
+                               + "; close: " + machine.execute("cat /tmp/close.out")[1]
+                               + f"; classes {classes()}")
       machine.succeed(f"grep -qx 'default=hyprland;gtk' {portal_file}")
       print("#2205: the chooser is GTK's, and screen sharing's default line is intact")
 

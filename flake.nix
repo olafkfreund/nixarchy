@@ -1931,6 +1931,8 @@
             "omatheme-runtime"
             # The post-boot dock repair survives a shell that rewrites shell.json (#2068).
             "dock-pins"
+            # The chooser follows activation while user values and screen sharing survive (#2205).
+            "file-chooser"
             "hardware-modules"
             # A missing Hyprland user file loads its shipped default (#1950).
             "hypr-seedless"

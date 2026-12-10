@@ -214,10 +214,13 @@ let
   hookLists =
     id: h:
     h.xdg.configFile ? ${defaultHook} && pkgs.lib.hasInfix id h.xdg.configFile.${defaultHook}.text;
-  fixtureHome = homeOn { } (fixtureDefaults { });
+  fixtureHome = homeOn { fileManager.chooserPortal = "fixture"; } (fixtureDefaults { });
   # Bound once each: every homeOn is a NixOS evaluation (#747).
   fixtureStandalone = homeWith (fixtureDefaults { });
-  fixtureNixarchyOff = homeOn { enable = false; } (fixtureDefaults { });
+  fixtureNixarchyOff = homeOn {
+    enable = false;
+    fileManager.chooserPortal = "fixture";
+  } (fixtureDefaults { });
   # Every real default opted out: the home with nothing resolved.
   noDefaultsHome = homeOn { } {
     programs.nixarchy.defaultPlugins = {
@@ -1531,6 +1534,17 @@ let
       off = homeAppsWorking.home-manager.users.alice.home.sessionVariables.NIXARCHY_PKGS_OTHER != "null";
     };
 
+    # #2205: the chooser line is set at activation only for a home whose
+    # system runs nixarchy; standalone and Mode A homes never call the script.
+    fileChooserActivation =
+      let
+        seed = home: home.home.activation.nixarchySeed.data;
+        callsChooser = home: pkgs.lib.hasInfix "file-chooser.sh" (seed home);
+      in
+      {
+        on = callsChooser fixtureHome && pkgs.lib.hasInfix "fixture;gtk" (seed fixtureHome);
+        off = callsChooser fixtureStandalone || callsChooser fixtureNixarchyOff;
+      };
     # ---- nixi, on for everyone, and provably gone when told ----
     #
     # These are the reverse of every other case in this file, and the header's

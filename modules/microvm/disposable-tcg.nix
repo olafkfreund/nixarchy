@@ -19,26 +19,14 @@ in
   # Why: docs/internals/flake.md#two-runners-per-data-microvm-templates-nix-entry-b
   microvm = {
     cpu = "max";
-    # The TSC follows instruction count, as the PIT does, so the kernel's PIT calibration cannot fail and hang boot (#2193).
-    # Single-vCPU only: -icount puts every vCPU on one thread, about 3.4x slower to boot at four.
-    qemu.extraArgs = lib.mkIf (config.microvm.vcpu == 1) [
-      "-icount"
-      "shift=auto"
-    ];
-    # Several vCPUs: the guest gets the host's TSC rate, so a failed PIT calibration cannot hang boot (#2193).
+    # The guest gets the host's TSC rate, so a failed PIT calibration cannot hang boot (#2193).
+    # Not -icount: one-vCPU guests ran about 12x slower under it, and a nested one failed to boot (#2207).
     # QEMU keeps the last -append; a failed measurement adds nothing.
-    preStart =
-      lib.mkIf
-        (
-          config.microvm.vcpu > 1
-          && pkgs.stdenv.hostPlatform.isx86_64
-          && hostPkgs.stdenv.hostPlatform.isx86_64
-        )
-        ''
-          if khz=$(${tscKhz}/bin/tsc-khz); then
-            set -- -append ${lib.escapeShellArg cmdline}" tsc_early_khz=$khz" "$@"
-          fi
-        '';
+    preStart = lib.mkIf (pkgs.stdenv.hostPlatform.isx86_64 && hostPkgs.stdenv.hostPlatform.isx86_64) ''
+      if khz=$(${tscKhz}/bin/tsc-khz); then
+        set -- -append ${lib.escapeShellArg cmdline}" tsc_early_khz=$khz" "$@"
+      fi
+    '';
     qemu.machineOpts = {
       accel = "tcg";
       acpi = "on";

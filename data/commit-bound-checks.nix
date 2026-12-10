@@ -19,4 +19,5 @@
   options-files = "vm/configuration.nix:173 writes path: plus inputs.self into the VM's generated flake (owner, 2026-11-08: evaluation only, so it stays commit-bound)";
   cache-keys = "hashes the whole source tree by design (owner, 2026-11-08: evaluation only, so it stays commit-bound)";
   why-pointers = "tests/why-pointers.nix reads the whole tree by design: any new file may hold a Why: pointer (#2069)";
+  contribute-skill = "tests/contribute-skill.nix reads the whole tree by design: the skill may name any path in the repo (#2207)";
 }

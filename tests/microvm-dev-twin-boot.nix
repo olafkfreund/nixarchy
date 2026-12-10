@@ -23,6 +23,8 @@ let
       imports = [ ../modules/microvm/disposable-tcg.nix ];
       microvm.qemu.machine = "q35";
       microvm.qemu.machineOpts = lib.mkForce { accel = "tcg"; };
+      # Nested TCG: activation takes 3.5 of Home Manager's 5 minutes, and a loaded host ran out (#2207).
+      systemd.services.home-manager-dev.serviceConfig.TimeoutStartSec = lib.mkForce "15min";
     };
   declaredSshProbe =
     { pkgs, ... }:

@@ -285,6 +285,7 @@ version that ships it say so.
 
 ## Deviations
 
+- Step 1: Folio's service file is `org.omarchy.folio.FileManager1.service`, not the standard name, so the standard-name copy did not shadow it. `system.path` held three providers of `org.freedesktop.FileManager1` and dbus-broker kept whichever it read first (found by step 7's red proof, which stayed green with the copy dropped). When `service` is chosen, `environment.extraSetup` now removes every other file with that exact `Name=` from `system.path`, and `checks.coexistence` asserts exactly one provider.
 - Step 5: `portalProbe` moved out of `tests/session.nix` into a new `tests/portal-probe.py`, which both `session.nix` and `coexist.nix` read. The step allowed "moved to a shared file"; the file was not in `files:`.
 
 ## Evidence
@@ -305,6 +306,12 @@ version that ships it say so.
 - 4 red: `nix build .#checks.x86_64-linux.coexistence` with `grep -Fxl` loosened to `grep -l` in the service copy → exit 1, `file-manager-near-miss: FAIL expected the named refusal and exit 1, got exit 0`
 - 4 red: `nix build .#checks.x86_64-linux.coexistence` with the tree's launcher swap removed → exit 1, `file-manager-own: FAIL launcher or upstream menu link in the tree or profile`
 - 6: `nix build .#checks.x86_64-linux.{docs-lists,doc-options,why-pointers}` → exit 0, `168 programs.nixarchy.* paths quoted in prose, all of them real`
+- 5: `nix build '<coexist drv>^*'` (kv38pb2b…) → exit 0; `#2205: the chooser is GTK's, and screen sharing's default line is intact`, `#2205: Hyprland's PATH resolves both launchers to the stand-in's`, `#2205: both bindings open the stand-in, the cwd one in the terminal's directory`, `#2205: FileManager1 and inode/directory reach the stand-in`
+- 5: `nix build '<session drv>^*'` (hf2p5k7d…) → exit 0; the compositor-PATH subtest ran for omarchy-launch-files and omarchy-launch-editor
+- 7 red: `nix build '<coexist drv with the copy dropped>^*'` (b70rnfz1…, before the extraSetup fix) → exit 0, stayed green: dbus-broker kept the stand-in's own `org.example.StandinFm.FileManager1.service`; journal: `Ignoring duplicate name 'org.freedesktop.FileManager1' in service file …/org.omarchy.folio.FileManager1.service`
+- 1 red: `nix build .#checks.x86_64-linux.coexistence` with the one-provider assertion and no extraSetup → exit 1, `FAIL 3 FileManager1 providers on the system path` (org.example.StandinFm…, org.freedesktop…, org.omarchy.folio…)
+- 1: `nix build .#checks.x86_64-linux.coexistence` with extraSetup → exit 0, `file-manager-own: one FileManager1 provider on the system path`
+- 7 red: `nix build '<coexist drv with step 2's launcher swap removed>^*'` (3rz4hisn…) → exit 1, `grep -q standin-fm $(readlink -f …-nixarchy-omarchy-tree/bin/omarchy-launch-files)` failed
 
 ## Review triage
 

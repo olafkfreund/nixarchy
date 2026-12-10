@@ -728,6 +728,16 @@ let
       upstreamMenu = "${cfg.package}/share/omarchy/bin/omarchy-menu";
     in
     ''
+      # One provider only: the bus keeps whichever duplicate it reads first, and
+      # Folio's own file is org.omarchy.folio.FileManager1.service.
+      providers=$(grep -lFx 'Name=org.freedesktop.FileManager1' "${profile}"/share/dbus-1/services/*.service | wc -l)
+      if [ "$providers" = 1 ]; then
+        echo 'file-manager-own: one FileManager1 provider on the system path'
+      else
+        echo "file-manager-own: FAIL $providers FileManager1 providers on the system path:" >&2
+        grep -lFx 'Name=org.freedesktop.FileManager1' "${profile}"/share/dbus-1/services/*.service >&2
+        fail=1
+      fi
       if cmp -s "${profile}/share/dbus-1/services/org.freedesktop.FileManager1.service" \
           "${cfg.fileManager.service}/share/dbus-1/services/org.example.StandinFm.FileManager1.service"; then
         echo 'file-manager-own: profile FileManager1 service is the stand-in'

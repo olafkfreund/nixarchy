@@ -9,6 +9,8 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
+  fileManagerServiceChosen =
+    cfg.fileManager.service != null && cfg.fileManager.service != cfg.package.passthru.fileManager;
   defaultDisplayManager =
     import ../pkgs/omarchy/default-display-manager.nix lib cfg.package.version
       inputs.omarchy;
@@ -1591,6 +1593,17 @@ in
     };
 
     environment = {
+      # #2205: Folio's file is org.omarchy.folio.FileManager1.service, so the copy
+      # does not shadow it; the bus keeps whichever duplicate it reads first.
+      extraSetup = lib.mkIf fileManagerServiceChosen ''
+        for service in "$out"/share/dbus-1/services/*.service; do
+          [ "''${service##*/}" = org.freedesktop.FileManager1.service ] && continue
+          if grep -Fxq 'Name=org.freedesktop.FileManager1' "$service"; then
+            rm -f "$service"
+          fi
+        done
+      '';
+
       # The single indirection point. bin/, shell/, themes/, the Hyprland Lua
       # defaults and the menu's defaults file are all resolved relative to
       # this. It is the package's own tree unless the apps module has
@@ -1636,25 +1649,22 @@ in
           cfg.package
         ]
         ++ lib.attrValues cfg.fileManagerLaunchers
-        ++
-          lib.optional
-            (cfg.fileManager.service != null && cfg.fileManager.service != cfg.package.passthru.fileManager)
-            (
-              pkgs.runCommand "nixarchy-file-manager-service" { source = cfg.fileManager.service; } ''
-                shopt -s nullglob
-                matches=()
-                for service in "$source"/share/dbus-1/services/*.service; do
-                  if grep -Fxl -- 'Name=org.freedesktop.FileManager1' "$service" > /dev/null; then
-                    matches+=("$service")
-                  fi
-                done
-                if [ "''${#matches[@]}" -ne 1 ]; then
-                  echo "programs.nixarchy.fileManager.service: $source must provide exactly one .service file with Name=org.freedesktop.FileManager1 (found ''${#matches[@]})." >&2
-                  exit 1
-                fi
-                install -Dm644 -- "''${matches[0]}" "$out/share/dbus-1/services/org.freedesktop.FileManager1.service"
-              ''
-            )
+        ++ lib.optional fileManagerServiceChosen (
+          pkgs.runCommand "nixarchy-file-manager-service" { source = cfg.fileManager.service; } ''
+            shopt -s nullglob
+            matches=()
+            for service in "$source"/share/dbus-1/services/*.service; do
+              if grep -Fxl -- 'Name=org.freedesktop.FileManager1' "$service" > /dev/null; then
+                matches+=("$service")
+              fi
+            done
+            if [ "''${#matches[@]}" -ne 1 ]; then
+              echo "programs.nixarchy.fileManager.service: $source must provide exactly one .service file with Name=org.freedesktop.FileManager1 (found ''${#matches[@]})." >&2
+              exit 1
+            fi
+            install -Dm644 -- "''${matches[0]}" "$out/share/dbus-1/services/org.freedesktop.FileManager1.service"
+          ''
+        )
         # Why: modules/AGENTS.md#minus-hyprland-itself
         ++ map lib.lowPrio (
           builtins.filter (

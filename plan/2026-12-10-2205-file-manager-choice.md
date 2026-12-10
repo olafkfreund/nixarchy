@@ -285,7 +285,7 @@ version that ships it say so.
 
 ## Deviations
 
-None yet.
+- Step 5: `portalProbe` moved out of `tests/session.nix` into a new `tests/portal-probe.py`, which both `session.nix` and `coexist.nix` read. The step allowed "moved to a shared file"; the file was not in `files:`.
 
 ## Evidence
 

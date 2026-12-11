@@ -138,6 +138,8 @@ dotted names are refused again as before.
 - 3: `nix build /nix/store/63gz7k0cxjhad1cv5kb8f3cfkbzkavay-nixarchy-home-selection.drv^*` → exit 0
 - 3: `nix build --keep-going` of all 228 targets `generated-checks.sh generated` prints (home-selection and grep-q-pipefail among them) → exit 0; `statix check .` → 0; `deadnix --fail .` → 0; `nix fmt -- --ci` → 0
 - 3: no VM was needed; the `install` job is not run locally (CI only)
+- 3: deviation fix 3b849ef1; `checks.home-selection` → exit 0; all 228 generated targets `--keep-going` → exit 0; fmt, statix, deadnix → 0
+- 3 red: guard block deleted from `release_allowed` → `FAILED own-9a: all-digit owner was released by a getent UID lookup` (a first break that left an always-matching `case` arm was refused by shellcheck in the apply build, so it never reached the test and proved nothing)
 - O1: `checks.home-selection` → passes (accepted list, `3x0dio` owner fixture)
 - O1 red: old `valid_user` restored from merge base 03361be5 → `FAILED 11: rejected 3x0dio`, `rejected 9lives`, `rejected Alice`, `rejected first.last`, `FAILED own-7a: digit-led owner not parsed`
 - O2: `checks.home-selection` render loop → passes for all seven accepted names

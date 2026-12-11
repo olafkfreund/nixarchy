@@ -21,38 +21,8 @@ let
   agentAssets = pkgs.lib.optionals (builtins.pathExists agentAssetsDir) (
     builtins.attrNames (builtins.readDir agentAssetsDir)
   );
-  portalProbe = pkgs.writeText "portal-probe.py" ''
-    import sys
-    from gi.repository import Gio, GLib
-
-    connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-    token = "nixarchy1793"
-    sender = connection.get_unique_name()[1:].replace(".", "_")
-    request = "/org/freedesktop/portal/desktop/request/" + sender + "/" + token
-    loop = GLib.MainLoop()
-    result = []
-
-    def response(_connection, _sender, _path, _interface, _signal, parameters):
-        result.append(parameters.unpack()[0])
-        loop.quit()
-
-    connection.signal_subscribe(
-        "org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request",
-        "Response", request, None, Gio.DBusSignalFlags.NONE, response)
-    connection.call_sync(
-        "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
-        "org.freedesktop.portal.FileChooser", "OpenFile",
-        GLib.Variant("(ssa{sv})", ("", "nixarchy 1793 probe",
-                                    {"handle_token": GLib.Variant("s", token)})),
-        None, Gio.DBusCallFlags.NONE, -1, None)
-    print("requested", flush=True)
-    GLib.timeout_add_seconds(120, loop.quit)
-    loop.run()
-    if not result:
-        print("timeout", flush=True)
-        sys.exit(2)
-    print("response " + str(result[0]), flush=True)
-  '';
+  # Shared with tests/coexist.nix (#2205).
+  portalProbe = ./portal-probe.py;
   # ai-mirror's MCP requests for the #773 block at the end of the script, one
   # JSON-RPC message per line, as the server reads them.
   aimMsg =
@@ -2492,6 +2462,20 @@ pkgs.testers.runNixOSTest {
           machine.execute(f"su omarchy -c 'bash /tmp/launch-{cls}.sh'")
           reply = machine.execute(f"cat /tmp/launch-{cls}.txt")[1].strip()
           assert reply == "ok", f"hyprctl dispatch did not accept {launcher}: {reply!r}"
+          # #2205: a binding resolves the name in Hyprland's PATH, where envs.lua
+          # puts $OMARCHY_PATH/bin first; a login shell's PATH can differ.
+          machine.succeed(
+              "cat > /tmp/resolve-" + cls + ".sh <<'PROBE_EOF'\n"
+              "export XDG_RUNTIME_DIR=/run/user/1000\n"
+              "export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)\n"
+              f"hyprctl dispatch 'hl.dsp.exec_cmd(\"sh -c \\\"command -v {launcher} > /tmp/resolve-{cls}.txt\\\"\")' "
+              "</dev/null\n"
+              "PROBE_EOF")
+          machine.succeed(f"su omarchy -c 'bash /tmp/resolve-{cls}.sh'")
+          machine.wait_until_succeeds(f"test -s /tmp/resolve-{cls}.txt", timeout=30)
+          resolved = machine.succeed(f"cat /tmp/resolve-{cls}.txt").strip()
+          assert resolved == "${nodes.machine.programs.nixarchy.tree}/bin/" + launcher, (
+              f"Hyprland resolves {launcher} to {resolved!r}, not the Omarchy tree's")
           clients = (
               "su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000"
               " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)"
@@ -2746,6 +2730,10 @@ pkgs.testers.runNixOSTest {
                  # callers are the Arch Qualcomm installer and a migration that
                  # exits unless omarchy-hw-aarch64-qualcomm; x86_64 reaches neither.
                  "omarchy-update-qualcomm-device-trees",
+                 # 39d35ba. Reads /usr/lib/modules to list the NVIDIA N1x GPU modules
+                 # for Arch's installer (install/hardware/n1x.sh), its only caller;
+                 # an aarch64 board this port does not target (#2155).
+                 "omarchy-n1x-gpu-modules",
                  # quattro c6945de (#1847): the hybrid GPU switch now stages files
                  # with /usr/bin/mktemp, install and mv, and writes its sleep hook
                  # under /usr/lib/systemd/system-sleep. Both menu rows that run it

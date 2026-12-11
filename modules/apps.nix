@@ -1516,25 +1516,41 @@ let
       '';
 
   # Why: modules/AGENTS.md#the-tree-omarchy-path-points-at
-  omarchyTree = pkgs.runCommand "nixarchy-omarchy-tree" { } ''
-    src=${cfg.package}/share/omarchy
-    mkdir -p $out/default/omarchy
+  omarchyTree = pkgs.runCommand "nixarchy-omarchy-tree" { } (
+    ''
+      src=${cfg.package}/share/omarchy
+      mkdir -p $out/default/omarchy
 
-    # Everything except the one directory on the way to the file, including
-    # dotfiles -- .luarc.json and .editorconfig are part of the tree the
-    # AGENTS.md in it tells an agent to read.
-    shopt -s dotglob
-    for entry in "$src"/*; do
-      [ "$(basename "$entry")" = default ] || ln -s "$entry" $out/
-    done
-    for entry in "$src"/default/*; do
-      [ "$(basename "$entry")" = omarchy ] || ln -s "$entry" $out/default/
-    done
+      # Everything except the one directory on the way to the file, including
+      # dotfiles -- .luarc.json and .editorconfig are part of the tree the
+      # AGENTS.md in it tells an agent to read.
+      shopt -s dotglob
+      for entry in "$src"/*; do
+        [ "$(basename "$entry")" = default ] || ${
+          lib.optionalString (cfg.fileManager.command != null) ''[ "''${entry##*/}" = bin ] || ''
+        }ln -s "$entry" $out/
+      done
+      for entry in "$src"/default/*; do
+        [ "$(basename "$entry")" = omarchy ] || ln -s "$entry" $out/default/
+      done
 
-    # -r: quattro ships a directory here (sudo-no-update).
-    cp -r --no-preserve=mode "$src"/default/omarchy/* $out/default/omarchy/
-    cp --no-preserve=mode ${menuDefaults} $out/default/omarchy/omarchy-menu.jsonc
-  '';
+      # -r: quattro ships a directory here (sudo-no-update).
+      cp -r --no-preserve=mode "$src"/default/omarchy/* $out/default/omarchy/
+      cp --no-preserve=mode ${menuDefaults} $out/default/omarchy/omarchy-menu.jsonc
+    ''
+    + lib.optionalString (cfg.fileManager.command != null) ''
+      mkdir "$out/bin"
+      shopt -s nullglob
+      for entry in "$src"/bin/*; do
+        case "''${entry##*/}" in
+          omarchy-launch-files|omarchy-launch-files-cwd) continue ;;
+        esac
+        ln -s "$entry" "$out/bin/"
+      done
+      ln -s "${cfg.fileManagerLaunchers.omarchy-launch-files}/bin/omarchy-launch-files" "$out/bin/"
+      ln -s "${cfg.fileManagerLaunchers.omarchy-launch-files-cwd}/bin/omarchy-launch-files-cwd" "$out/bin/"
+    ''
+  );
 
 in
 {
@@ -4906,7 +4922,8 @@ in
                   }
 
                   valid_user() {
-                    [[ $1 =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]
+                    local LC_ALL=C
+                    [[ $1 =~ ^[a-zA-Z0-9_.][a-zA-Z0-9_.-]*$ ]]
                   }
 
                   read_owner() {
@@ -5103,6 +5120,12 @@ in
 
                   release_allowed() {
                     [ "$1" = "$2" ] && return 0
+                    # getent reads an all-digit key as a UID, so it cannot answer for such a login: fail closed.
+                    case "$1" in
+                      *[!0-9]*) ;;
+                      *) echo "nixarchy-apply: cannot tell whether $1 still has an account (getent reads an all-digit name as a UID); not releasing" >&2 || return 1
+                         return 1 ;;
+                    esac
                     local rc=0
                     account_exists "$1" || rc=$?
                     case "$rc" in

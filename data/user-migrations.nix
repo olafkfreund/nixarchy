@@ -226,6 +226,10 @@
     run = "edited";
     reason = "points Qt at qtengine; nixpkgs provides the qtengine package (#1736)";
   };
+  "1792977340" = {
+    decision = "declined";
+    reason = "installs ASUS ProArt P16 speaker firmware with pacman, then auto-enables the speaker tuning; Nixarchy keeps speaker tuning opt-in, as for 1795613633 (#2155)";
+  };
   "1793179949" = {
     edge = "only";
     decision = "ported";
@@ -728,11 +732,6 @@
     decision = "ported";
     run = "edited";
     reason = "redraws Cursor's icon as Grok Build's mark when the icon outputs are unmanaged (#1985)";
-  };
-  "1792977340" = {
-    edge = "only";
-    decision = "declined";
-    reason = "installs ASUS ProArt P16 speaker firmware with pacman, then auto-enables the speaker tuning; Nixarchy keeps speaker tuning opt-in, as for 1795613633 (#2155)";
   };
   "1796092766" = {
     edge = "only";

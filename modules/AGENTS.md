@@ -1685,6 +1685,13 @@ propagate every fallible command with `|| return 1` or explicit cleanup:
 calling a function in `if`, `&&`, `||` or `$(...)` disables `errexit` inside it,
 so `x=$(f) || exit 1` alone cannot catch an earlier failure in `f`.
 
+User names follow NixOS's own rule (#2219), so a name can be all digits, and
+`getent passwd 12345` looks up UID 12345, not the login `12345`. glibc's
+`getent` treats any all-digit key that way, with no switch to stop it, so a
+missing UID reads as a missing account. `release_allowed` therefore refuses to
+release an all-digit owner for anyone else (Codex on #2220). Any new
+name-to-account lookup needs the same guard, or a name-only lookup.
+
 `nixarchy-apply --home-plan [--json]` shares `home_decision` and
 `home_refusal_text` with apply: their definitions live above the lock, but
 apply's calls stay under it. The plan takes no lock and writes nothing beyond
@@ -2621,3 +2628,13 @@ proprietary app, and `superwhisper-off.sh` tripped it.
 
 `checks.superwhisper-off` runs the script against a copy of bash named `Hyprland` that
 waits on a fake bridge. The `superwhisperOff` options case holds the gate and the DAG edge.
+
+## file-chooser-2205
+
+Set the chooser during Home Manager activation, immediately after seeding.
+By the time post-boot hooks run, `autostart.lua` has started the shell and
+the portal may already have read its preferences. The state file records the
+last value activation wrote so a later switch can change or restore it.
+A different user value or a symlink belongs to its owner. Leave both alone.
+Screen sharing reads `default=hyprland;gtk` from the same file, so replace
+only the exact `org.freedesktop.impl.portal.FileChooser` entry.

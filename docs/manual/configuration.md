@@ -645,6 +645,42 @@ wrong, `git remote set-head origin -a` teaches it once.
 From the bar, a refusal shows as a failed rebuild, with the message in its
 log.
 
+## Use another file manager
+
+Install the file manager's binary and desktop entry, and register its portal
+backend in your configuration. These options point at those installed pieces;
+they do not install them. The change takes effect at your next login.
+
+```nix
+environment.systemPackages = [ pkgs.nautilus ];
+xdg.portal.extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+
+programs.nixarchy.fileManager = {
+  desktop = "org.gnome.Nautilus.desktop";
+  command = "nautilus";
+  service = pkgs.nautilus;
+  chooserPortal = "gtk";
+};
+```
+
+`desktop` is the real desktop file ID. A user-level
+`~/.config/mimeapps.list` association takes priority over the system default.
+`command` is used by the Omarchy menu and both file-manager keybindings; it
+must accept a directory argument for the `-cwd` keybinding. `service` may be
+any package whose `share/dbus-1/services` contains exactly one `.service` file
+with `Name=org.freedesktop.FileManager1`; Nixarchy installs it under the
+standard filename.
+
+`chooserPortal` selects the portal backend, with GTK as fallback: `"gtk"`
+writes `gtk`, while any other name writes `<name>;gtk`. Nixarchy sets this at
+Home Manager activation only while the line still has its shipped or
+Nixarchy-recorded value. It leaves a user-edited value and a symlinked file
+alone. Returning `chooserPortal` to `null` restores Folio's chooser.
+
+The Dropbox panel remains upstream's and still opens Folio
+([upstream issue #10478](https://github.com/omacom/omarchy/issues/10478)).
+The dock pin also remains Folio; change it with one click.
+
 ## Why it isn't a package list
 
 Several of these are **not packages** on NixOS, and a flat `systemPackages`

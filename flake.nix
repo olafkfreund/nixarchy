@@ -252,7 +252,7 @@
     # No flake upstream, so nothing to follow; a commit on master, bumped the
     # way that page says.
     nixarchy-herdr = {
-      url = "github:olafkfreund/nixarchy-herdr/ff1c9240e90829acad7cd6c3895aa36a6a66b553";
+      url = "github:olafkfreund/nixarchy-herdr/b2a710926f50fe47d4a713542674f53c90de03a9";
       flake = false;
     };
 
@@ -288,7 +288,7 @@
     # Why: docs/internals/flake.md#the-microvms-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-microvm = {
-      url = "github:olafkfreund/nixarchy-microvm/562b61f6017e7990cbd918ed51e97c96293af180";
+      url = "github:olafkfreund/nixarchy-microvm/d6cf20dfd0ef71896e7e71afc963ab754537db84";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -1931,6 +1931,8 @@
             "omatheme-runtime"
             # The post-boot dock repair survives a shell that rewrites shell.json (#2068).
             "dock-pins"
+            # The chooser follows activation while user values and screen sharing survive (#2205).
+            "file-chooser"
             "hardware-modules"
             # A missing Hyprland user file loads its shipped default (#1950).
             "hypr-seedless"

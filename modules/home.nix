@@ -18,6 +18,15 @@ let
   # Why: modules/AGENTS.md#what-omarchy-path-points-at-and-the-source-of-ever
   omarchyPath = osConfig.programs.nixarchy.tree or "${cfg.package}/share/omarchy";
 
+  chooserPortal = osConfig.programs.nixarchy.fileManager.chooserPortal or null;
+  chooserPreference =
+    if chooserPortal == null then
+      ""
+    else if chooserPortal == "gtk" then
+      "gtk"
+    else
+      "${chooserPortal};gtk";
+
   # The stock menu's MenuModel.js, with #1311's patch, for the apps that import it (#1314).
   menuModelSrc = pkgs.runCommandLocal "nixarchy-menu-model" { } ''
     install -Dm444 ${omarchyPath}/shell/plugins/menu/MenuModel.js "$out/shell/plugins/menu/MenuModel.js"
@@ -1294,6 +1303,12 @@ in
                   fresh_shell=1
                 fi
                 seed_dir "${omarchyPath}/config" "${config.xdg.configHome}"
+                ${lib.optionalString (osConfig.programs.nixarchy.enable or false) ''
+                  run ${pkgs.bash}/bin/bash ${./file-chooser.sh} \
+                    ${lib.escapeShellArg "${config.xdg.configHome}/xdg-desktop-portal/hyprland-portals.conf"} \
+                    ${lib.escapeShellArg "${config.home.homeDirectory}/.local/state/nixarchy/file-chooser"} \
+                    ${lib.escapeShellArg chooserPreference}
+                ''}
                 if [ -n "$fresh_shell" ] && [ -e "${config.xdg.configHome}/omarchy/shell.json" ]; then
                   migration_state="${config.home.homeDirectory}/.local/state/omarchy/migrations"
                   run mkdir -p "$migration_state"

@@ -4874,7 +4874,8 @@ in
                   }
 
                   valid_user() {
-                    [[ $1 =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]
+                    local LC_ALL=C
+                    [[ $1 =~ ^[a-zA-Z0-9_.][a-zA-Z0-9_.-]*$ ]]
                   }
 
                   read_owner() {

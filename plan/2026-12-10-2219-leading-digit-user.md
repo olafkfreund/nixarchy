@@ -133,6 +133,18 @@ None yet.
 
 ## Evidence
 
+- 1: be5bd1c8
+- 2: d75341a5
+- 3: `nix build /nix/store/63gz7k0cxjhad1cv5kb8f3cfkbzkavay-nixarchy-home-selection.drv^*` → exit 0
+- 3: `nix build --keep-going` of all 228 targets `generated-checks.sh generated` prints (home-selection and grep-q-pipefail among them) → exit 0; `statix check .` → 0; `deadnix --fail .` → 0; `nix fmt -- --ci` → 0
+- 3: no VM was needed; the `install` job is not run locally (CI only)
+- O1: `checks.home-selection` → passes (accepted list, `3x0dio` owner fixture)
+- O1 red: old `valid_user` restored from merge base 03361be5 → `FAILED 11: rejected 3x0dio`, `rejected 9lives`, `rejected Alice`, `rejected first.last`, `FAILED own-7a: digit-led owner not parsed`
+- O2: `checks.home-selection` render loop → passes for all seven accepted names
+- O2 red: `"@USER@"` unquoted in the template → `FAILED 11: render for first.last gave home-manager.users [ "first" ]`; `3x0dio` and `9lives` renders fail to evaluate
+- O3: `checks.home-selection` refused list → passes
+- O3 red: `local LC_ALL=C` removed, function run under `LC_ALL=en_US.UTF-8` with glibcLocales outside the sandbox → `é` accepted; with the line → `é` refused. Inside the sandbox (C locale) the build stays green with the line removed, as the plan predicted; the line stays for a user's UTF-8 shell
+
 ## Review triage
 
 - codex-plan r1: 5 findings
@@ -141,3 +153,5 @@ None yet.
 - codex-plan r1 F3 an unquoted `first.last` still parses, so that O2 red predicted the wrong failure => fixed (step 3 red names the evaluated failure)
 - codex-plan r1 F4 `LANG` alone does not override an inherited `LC_ALL`, so the O3 red was not reproducible => fixed (step 3 sets `LC_ALL` explicitly)
 - codex-plan r1 F5 `git checkout HEAD` may already hold step 1 => fixed (step 3 restores from the merge base)
+- agy-diff r1: not obtained (denied_actions: the run tried a command its sandbox refuses)
+- agy-diff r2: 0 findings

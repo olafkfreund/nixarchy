@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2219
 spec: spec/2026-12-10-2219-leading-digit-user.md
 coders:

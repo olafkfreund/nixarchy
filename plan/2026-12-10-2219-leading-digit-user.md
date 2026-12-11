@@ -7,7 +7,7 @@ coders:
   2: "codex — same reason; test lists, one fixture and a render loop in one file, written out below"
 tiers:
   1: "light — a three-line function in modules/apps.nix, checked by checks.home-selection"
-  2: "standard — new test logic (a render-and-parse loop) in tests/home-selection.nix, its own regression check"
+  2: "standard — new test logic (a render-and-evaluate loop) in tests/home-selection.nix, its own regression check"
   3: "standard — red proofs and the full local tier, run by the manager"
 reviewers:
   - "codex (plan): plan reviewer under agent-team mode; step 2 is standard"
@@ -49,7 +49,7 @@ Approved decisions (spec):
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 `3x0dio`, `9lives`, `Alice` and `first.last` are accepted by `--home-plan` and the apply | `checks.home-selection` case 11 and the `"3x0dio"` owner fixture; red `rejected 3x0dio` before step 1 | pre-merge |
-| O2 the rendered `home.nix` evaluates with `home-manager.users."<name>"` | step 2's render loop: `nix-instantiate --parse` plus a grep for the name | pre-merge |
+| O2 the rendered `home.nix` evaluates with `home-manager.users."<name>"` | step 2's render loop: `nix-instantiate --eval` of the rendered module's `builtins.attrNames home-manager.users`, exactly `[ "<name>" ]` | pre-merge |
 | O3 empty, space, `"`, `$`, `\`, `|`, `&` are still refused | case 11's refused list; red with `LC_ALL=C` removed, or the plan says why it cannot be shown | pre-merge |
 | O4 the #2219 thread links the fix | a comment on #2219 naming the merged PR | post-merge |
 
@@ -74,10 +74,17 @@ Approved decisions (spec):
      unless `owner` is `3x0dio`;
    - after case 11's lists, add the O2 loop, for each accepted name:
      `sed -e "s|@USER@|$name|g" -e 's|@IMPORTS@| ./nixarchy/apps.nix|g' ${homeAppsTemplate} >render.nix`
-     (the apply's own substitution, as line 241 already does), then
-     `nix-instantiate --parse render.nix >/dev/null || bad 11 "render for $name does not parse"`
-     and `grep -qF "home-manager.users.\"$name\"" render.nix || bad 11 "render for $name lost the name"`.
-     The variants `invalid` (`-bad`) and `empty` keep failing `read_owner`.
+     (the apply's own substitution, as line 241 already does), then evaluate it:
+     `got=$(nix-instantiate --eval -E 'builtins.attrNames (import ./render.nix { config = { }; options = { }; lib = { }; }).home-manager.users')`
+     and `[ "$got" = "[ \"$name\" ]" ] || bad 11 "render for $name gave home-manager.users $got"`.
+     The template is a plain function and only `home-manager.users` is forced, so the
+     `config`, `lib` and `./nixarchy/*.nix` references stay unevaluated. This is stronger than
+     the spec's parse-and-grep (Codex plan review F2): a dotted name rendered unquoted parses
+     and greps fine but evaluates to `[ "first" ]`.
+     The variants `invalid` (`-bad`) and `empty` keep failing `read_owner`;
+   - `tests/home-selection.nix:720-721` (`plan-f-caller`): `Bad.User` is now a valid NixOS
+     name, so the fixture becomes `-bad` and the expected diagnostic
+     `invalid user name: -bad`; the case still asserts exit 1.
    → verify by step 3.
    Deps: 1 (the new accepted names fail against the old function).
    Traps: no heredoc in the `''` string (§5, `printf` only); `é` must survive into the
@@ -85,14 +92,18 @@ Approved decisions (spec):
    `tests/app-selection.nix`.
 
 3. Red proofs and the local tier (manager).
-   - O1 red: step 2's test against the step-0 `valid_user` (`git checkout HEAD -- modules/apps.nix`
-     on a committed baseline, §5) fails `FAILED 11: rejected 3x0dio`; prove the break landed
-     with `grep`.
-   - O2 red: render with `home-manager.users.@USER@` unquoted in a scratch copy of the
-     template and a name `first.last`, or put `x"y` through the loop, and show the parse fails.
-   - O3 red: remove `local LC_ALL=C` and run the function under bash in a UTF-8 locale
-     (`LOCALE_ARCHIVE` from `glibcLocales`, `LANG=en_US.UTF-8`) outside the sandbox: `é` is
-     accepted. If the sandbox build stays green with the line removed (its locale is C), say
+   - O1 red: with step 2 committed, restore the pre-step-1 function from the branch base
+     (`git show "$(git merge-base origin/main HEAD)":modules/apps.nix > modules/apps.nix`,
+     not `HEAD`, which may already hold step 1), build: fails `FAILED 11: rejected 3x0dio`;
+     prove the break landed with `grep`, then `git checkout HEAD -- modules/apps.nix` (§5).
+   - O2 red: unquote `"@USER@"` in the template's `home-manager.users` line in a scratch
+     copy: the check fails `render for first.last gave home-manager.users [ "first" ]`
+     (it still parses, which is why the check evaluates). Separately, `x"y` through the same
+     render fails `nix-instantiate`.
+   - O3 red: remove `local LC_ALL=C` and run the function in
+     `env LOCALE_ARCHIVE=<glibcLocales>/lib/locale/locale-archive LC_ALL=en_US.UTF-8 bash`
+     outside the sandbox (the outer `LC_ALL` must be set: an inherited `LC_ALL=C.UTF-8` leaves
+     `é` refused, Codex plan review F4): `é` is accepted; with the line back it is refused. If the sandbox build stays green with the line removed (its locale is C), say
      so in Evidence; the line stays for a user's UTF-8 shell.
    - Tier: under `flock /mnt/data/vmtest/codex-build.lock`, build `checks.home-selection`,
      `checks.grep-q-pipefail`, every target `.github/scripts/generated-checks.sh` prints that
@@ -123,3 +134,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] `tests/home-selection.nix:720` expects `Bad.User` refused; the new rule accepts it => fixed (step 2 now changes the fixture to `-bad`)
+- codex-plan r1 F2 [blocker] O2 says evaluates, the check only parsed and grepped => fixed (step 2 evaluates `attrNames home-manager.users`)
+- codex-plan r1 F3 an unquoted `first.last` still parses, so that O2 red predicted the wrong failure => fixed (step 3 red names the evaluated failure)
+- codex-plan r1 F4 `LANG` alone does not override an inherited `LC_ALL`, so the O3 red was not reproducible => fixed (step 3 sets `LC_ALL` explicitly)
+- codex-plan r1 F5 `git checkout HEAD` may already hold step 1 => fixed (step 3 restores from the merge base)

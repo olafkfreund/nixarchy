@@ -121,7 +121,7 @@
 
     # Why: docs/internals/flake.md#declarative-secrets-adopted-for-one-concrete-reaso
     sops-nix = {
-      url = "github:Mic92/sops-nix/d5abe5e53200ad48254e8e6bd95e6cef94e66577";
+      url = "github:Mic92/sops-nix/c60841d57ffe90c58b845298e873b63cca15afdd";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

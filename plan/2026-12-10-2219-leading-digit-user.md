@@ -129,7 +129,7 @@ dotted names are refused again as before.
 
 ## Deviations
 
-None yet.
+- Codex's PR review (P1, `modules/apps.nix`) found a fourth path the spec missed: `release_allowed` asks `getent passwd "$owner"`, and glibc's `getent` reads an all-digit key as a UID. Under the new rule an owner `12345` passes `read_owner`, and with no UID 12345 another user could release their home. Fix by the manager: `release_allowed` refuses an all-digit owner for anyone else, fail closed, before calling `getent`; the owner's own release is unchanged. `tests/home-selection.nix` own-9a gains the all-digit case. The lesson goes into `modules/AGENTS.md` (a file outside `files:`), as the write-back rule asks.
 
 ## Evidence
 

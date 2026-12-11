@@ -304,6 +304,13 @@ pkgs.runCommand "nixarchy-home-selection"
     : >"$GETENT_CALLS"
     release_allowed alice alice 2>release.err
     [ "$?" -eq 0 ] && [ ! -s "$GETENT_CALLS" ] && [ ! -s release.err ] || bad own-9a 'owner release called getent or was refused'
+    # getent reads an all-digit key as a UID; stub "no such UID" so only the guard can refuse.
+    export GETENT_RC=2
+    : >"$GETENT_CALLS"
+    release_allowed 12345 bob 2>release.err
+    [ "$?" -eq 1 ] && [ ! -s "$GETENT_CALLS" ] && grep -qF 'cannot tell whether 12345 still has an account' release.err || bad own-9a 'all-digit owner was released by a getent UID lookup'
+    release_allowed 12345 12345 2>release.err
+    [ "$?" -eq 0 ] && [ ! -s release.err ] || bad own-9a 'all-digit owner could not release their own home'
 
     base=$PWD/flake
     applied=$XDG_STATE_HOME/nixarchy/applied

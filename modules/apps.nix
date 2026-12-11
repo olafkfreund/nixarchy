@@ -5072,6 +5072,12 @@ in
 
                   release_allowed() {
                     [ "$1" = "$2" ] && return 0
+                    # getent reads an all-digit key as a UID, so it cannot answer for such a login: fail closed.
+                    case "$1" in
+                      *[!0-9]*) ;;
+                      *) echo "nixarchy-apply: cannot tell whether $1 still has an account (getent reads an all-digit name as a UID); not releasing" >&2 || return 1
+                         return 1 ;;
+                    esac
                     local rc=0
                     account_exists "$1" || rc=$?
                     case "$rc" in

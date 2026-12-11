@@ -228,8 +228,13 @@ pkgs.runCommand "nixarchy-home-selection"
     # Static, because a PATH stub cannot beat apply's own coreutils: the name check
     # runs only when a user name reaches generated Nix.
     grep -qF 'if [ -n "$render_user" ] && ! valid_user "$render_user"; then' "$apply" || bad 11 'the generated user-name check is not gated on an import'
-    for name in alice bob_2; do valid_user "$name" || bad 11 "rejected $name"; done
-    for name in Alice 'a b' 'x"y' ""; do valid_user "$name" && bad 11 "accepted [$name]"; done
+    for name in alice bob_2 3x0dio 9lives Alice first.last _x; do valid_user "$name" || bad 11 "rejected $name"; done
+    for name in 'a b' 'x"y' "" 'a|b' 'a&b' 'a\b' 'a$' 'a''${b}' -a é; do valid_user "$name" && bad 11 "accepted [$name]"; done
+    for name in alice bob_2 3x0dio 9lives Alice first.last _x; do
+      sed -e "s|@USER@|$name|g" -e 's|@IMPORTS@| ./nixarchy/apps.nix|g' ${homeAppsTemplate} >render.nix
+      got=$(nix-instantiate --eval -E 'builtins.attrNames (import ./render.nix { config = { }; options = { }; lib = { }; }).home-manager.users')
+      [ "$got" = "[ \"$name\" ]" ] || bad 11 "render for $name gave home-manager.users $got"
+    done
 
     dest=$PWD/owner.fixture
     printf '%s\n' 'home-manager.users."alice".imports = [' >"$dest"
@@ -238,6 +243,9 @@ pkgs.runCommand "nixarchy-home-selection"
     printf '%s\n' '    home-manager.users."bob_2".imports = [' >"$dest"
     read_owner 2>owner.err
     [ "$?" -eq 0 ] && [ "$owner" = bob_2 ] || bad own-7a 'indented owner not parsed'
+    printf '%s\n' 'home-manager.users."3x0dio".imports = [' >"$dest"
+    read_owner 2>owner.err
+    [ "$?" -eq 0 ] && [ "$owner" = 3x0dio ] || bad own-7a 'digit-led owner not parsed'
     sed -e 's|@USER@|alice|g' -e 's|@IMPORTS@| ./nixarchy/apps.nix|g' ${homeAppsTemplate} >"$dest"
     read_owner 2>owner.err
     [ "$?" -eq 0 ] && [ "$owner" = alice ] || bad own-7a 'generated owner not parsed exactly once'
@@ -717,8 +725,8 @@ pkgs.runCommand "nixarchy-home-selection"
     classify_home "$PWD/missing-seed" 2>plan-function.err
     [ "$?" -eq 1 ] && grep -qF 'cannot compare home.nix with the seed' plan-function.err || bad plan-f-seed 'missing seed was accepted'
     owner="" home_state=absent
-    home_decision Bad.User 2>plan-function.err
-    [ "$?" -eq 1 ] && grep -qF 'invalid user name: Bad.User' plan-function.err || bad plan-f-caller 'invalid caller was accepted'
+    home_decision -bad 2>plan-function.err
+    [ "$?" -eq 1 ] && grep -qF 'invalid user name: -bad' plan-function.err || bad plan-f-caller 'invalid caller was accepted'
     dest=$PWD/owner.fixture
     printf '%s\n' 'home-manager.users."alice".imports = [' >"$dest"
     grep() { return 2; }

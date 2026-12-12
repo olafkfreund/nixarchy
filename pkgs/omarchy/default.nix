@@ -10,6 +10,8 @@
   bash,
   perl,
   coreutils,
+  # The speed test's Wi-Fi scan abort, pinned below where the source names /usr/bin/iw.
+  iw,
   diffutils,
   util-linux,
   findutils,
@@ -1351,6 +1353,21 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       printf '#!%s\nexec %s %s "$@"\n' ${bash}/bin/bash "$out/bin/omarchy-agent-account-exec" "$a" > "$out/share/omarchy/agent-dispatch/$a"
                       chmod +x "$out/share/omarchy/agent-dispatch/$a"
                     done
+
+                    # quattro a596c92 runs the SSE4.2 check for the distro's agent at /usr/bin; ours is the system profile's (#2226).
+                    # The lookup also skips agent-dispatch, as it skips account dispatchers, so a shim is never the agent.
+                    for f in omarchy-agent omarchy-install-ai-cli; do
+                      if grep -qF '"/usr/bin/$agent"' $out/share/omarchy/bin/$f; then
+                        substituteInPlace $out/share/omarchy/bin/$f \
+                          --replace-fail '== "/usr/bin/$agent"' '== "/run/current-system/sw/bin/$agent"' \
+                          --replace-fail 'grep -vFm1 /omarchy/agent-accounts/bin/' 'grep -vEm1 "/omarchy/agent-accounts/bin/|/agent-dispatch/"'
+                      fi
+                    done
+                    # The speed test's scan abort runs iw as root by path; pin it to the package (#2226).
+                    if grep -qF /usr/bin/iw $out/share/omarchy/bin/omarchy-network-speedtest; then
+                      substituteInPlace $out/share/omarchy/bin/omarchy-network-speedtest \
+                        --replace-fail '/usr/bin/iw' '${iw}/bin/iw'
+                    fi
 
                     # Every --replace-fail pattern AND replacement below is a single line
                     # on purpose. `nix fmt` re-indents multi-line strings inside this

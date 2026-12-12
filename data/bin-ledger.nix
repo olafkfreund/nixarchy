@@ -136,7 +136,12 @@
   };
   "omarchy-agent" = {
     class = "patch";
-    reason = "Three edits: the launch carries the agent dispatch directory, because the menu's `bash -c` sources no rc; a missing agent also sends a notification, because a keypress has no terminal; and an `antigravity` case is added, which upstream's launcher has no arm for.";
+    reason = "Three edits: the launch carries the agent dispatch directory, because the menu's `bash -c` sources no rc; a missing agent also sends a notification, because a keypress has no terminal; and an `antigravity` case is added, which upstream's launcher has no arm for. Where quattro runs the SSE4.2 check for the distro's agent at /usr/bin, it runs for the system profile's, which is the same Bun build, and the lookup skips agent-dispatch (#2226).";
+  };
+  "omarchy-install-ai-cli" = {
+    upstreamContains = "/usr/bin/$agent";
+    class = "patch";
+    reason = "Quattro runs the SSE4.2 check for the distro's agent at /usr/bin. Here that is the system profile's, the same Bun build, which dies with SIGILL on an older CPU; the lookup skips agent-dispatch (#2226).";
   };
   "omarchy-agent-real-path" = {
     class = "new";
@@ -568,7 +573,7 @@
   };
   "omarchy-network-speedtest" = {
     class = "patch";
-    reason = "Its default client path, /usr/lib/omarchy/speedtest from Arch's omarchy-speedtest package, is the store path of pkgs/apps/omarchy-speedtest.nix. OMARCHY_SPEEDTEST_BINARY still overrides it (#1485).";
+    reason = "Its default client path, /usr/lib/omarchy/speedtest from Arch's omarchy-speedtest package, is the store path of pkgs/apps/omarchy-speedtest.nix. OMARCHY_SPEEDTEST_BINARY still overrides it (#1485). Where quattro aborts a Wi-Fi scan with /usr/bin/iw, that is the packaged iw (#2226).";
   };
   "omarchy-openclaw-onboard" = {
     class = "vendor";

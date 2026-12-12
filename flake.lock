@@ -164,16 +164,16 @@
     "gliff": {
       "flake": false,
       "locked": {
-        "lastModified": 1796624174,
-        "narHash": "sha256-SknRXyh6rdg/EeeCskuAHd+qBNBq7efp0DGnC+E6zQM=",
+        "lastModified": 1796998223,
+        "narHash": "sha256-j4BW8qNqBx39H4c1uqcYHs/OuGeC1laMuEXWFtc8UBA=",
         "owner": "omacom",
         "repo": "gliff",
-        "rev": "64fd0fec49f22a6effcedcc799ad7420045c8506",
+        "rev": "fc8cb3bf7e940ac8820ca16efb3735c150283061",
         "type": "github"
       },
       "original": {
         "owner": "omacom",
-        "ref": "v0.5.0",
+        "ref": "v0.5.1",
         "repo": "gliff",
         "type": "github"
       }
@@ -1316,17 +1316,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795471345,
-        "narHash": "sha256-2p8/wnENYHU2Z79Ir/rpq+V1sMI9mSD6xGAlvlbVBUY=",
+        "lastModified": 1796436265,
+        "narHash": "sha256-FvrkC+tXHYwaAMUzBfKDwbQIvxBHfwhRmUEOt8Tr8gc=",
         "owner": "Mic92",
         "repo": "sops-nix",
-        "rev": "d5abe5e53200ad48254e8e6bd95e6cef94e66577",
+        "rev": "c60841d57ffe90c58b845298e873b63cca15afdd",
         "type": "github"
       },
       "original": {
         "owner": "Mic92",
         "repo": "sops-nix",
-        "rev": "d5abe5e53200ad48254e8e6bd95e6cef94e66577",
+        "rev": "c60841d57ffe90c58b845298e873b63cca15afdd",
         "type": "github"
       }
     },

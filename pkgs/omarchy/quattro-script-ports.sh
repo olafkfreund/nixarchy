@@ -23,6 +23,17 @@ if [ -f "${src:?}/etc/sudoers.d/omarchy-bluetooth" ]; then
   patch -d "$tree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < "$5"
 fi
 
+# The screensaver runs from the store, so the lock's pkill and the idle debugger match its store path, not /usr/lib (#2234).
+for f in bin/omarchy-system-lock bin/omarchy-debug-idle shell/plugins/services/idle/Service.qml; do
+  substituteInPlace "$tree/$f" --replace-fail '[/]usr/lib/omarchy-screensaver/omarchy-screensaver' "${screensaverPattern:?}"
+done
+# The idle inhibit helper imports gi, which only this python carries (#2235).
+substituteInPlace "$tree/shell/plugins/services/idle/Service.qml" --replace-fail '"/usr/bin/python3"' "\"${idleHelperPython:?}\""
+if grep -rlF -e usr/lib/omarchy-screensaver -e '"/usr/bin/python3"' "$tree/bin" "$tree/shell"; then
+  echo "the files above still find the screensaver or python by an Arch path (#2234, #2235)" >&2
+  exit 1
+fi
+
 for name in omarchy-install-gaming-xbox-controllers omarchy-remove-gaming-xbox-controllers; do
   if [ -e "$tree/bin/$name" ]; then
     delegate "$name" 'echo "Manage Xbox controller drivers with hardware.xpadneo.enable and hardware.bluetooth.enable in your NixOS configuration." >&2

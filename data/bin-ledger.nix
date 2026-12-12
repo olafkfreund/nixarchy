@@ -324,8 +324,8 @@
     pacman = "Asks pacman -Qo which package owns each launcher entry, for display only; the shim fails, its stderr goes to /dev/null, and the app grid shows no version (#1776).";
   };
   "omarchy-debug-idle" = {
-    class = "vendor";
-    reason = "Vendored unchanged. Reads `systemctl --user status omarchy-sleep-lock.service` for a diagnostic dump; nothing is started, stopped or enabled.";
+    class = "patch";
+    reason = "Looks for the screensaver by its store path, not /usr/lib (#2234). Reads `systemctl --user status omarchy-sleep-lock.service` for a diagnostic dump; nothing is started, stopped or enabled.";
     allow = "systemctl-user";
   };
   "omarchy-agent-instructions" = {
@@ -894,6 +894,10 @@
   "omarchy-system" = {
     class = "patch";
     reason = "Schedules the power action before closing windows, so a polkit refusal leaves the session intact and a timed-out dialog is reported (#1659). Current quattro also skips stopping the inactive browser prewarm service (#1985).";
+  };
+  "omarchy-system-lock" = {
+    class = "patch";
+    reason = "Ends a running screensaver by its store path, not /usr/lib, which never matched: it survived the lock and covered the lock screen (#2234).";
   };
   "omarchy-system-factory-reset" = {
     class = "replace";

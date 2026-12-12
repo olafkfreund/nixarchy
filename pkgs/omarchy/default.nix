@@ -558,6 +558,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   strictDeps = true;
 
+  # quattro-script-ports.sh reads this; as an attribute it costs the install phase nothing (#2234).
+  screensaverPattern = "^[/]${
+    lib.replaceStrings [ "." ] [ "[.]" ] (
+      lib.removePrefix "/" "${omarchy-screensaver}/lib/omarchy-screensaver/omarchy-screensaver"
+    )
+  }( |$)";
+
   # Not for linking -- this is what patchShebangs resolves against. With
   # strictDeps set it looks interpreters up in $HOST_PATH, which contains only
   # buildInputs; without bash here it finds nothing to rewrite `#!/bin/bash`

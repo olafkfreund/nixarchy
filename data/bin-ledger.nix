@@ -49,11 +49,14 @@
 # an upstream cleanup is reported rather than assumed.
 #
 # `allow`, `edge_allow` and `tag_allow` are space-separated strings of distinct
-# groups. `edge_allow` applies only to an edge pin; `tag_allow` applies only to
-# a non-edge pin. `pending_allow` permits a group without requiring it, for a
-# call one supported pin makes and an older one does not yet; move it to
-# `allow` or `edge_allow` once every pin makes it. `edge = "only"` keeps a whole row only on edge, while
-# `edge = "absent"` keeps it only off edge. Every field is checked before a row
+# groups. "Edge" here means `pkgs/omarchy/is-quattro.nix`, which is also true
+# for main's 4.6.x tag: `edge_allow` applies when it holds, `tag_allow` when it
+# does not, and `edge = "only"`/`"absent"` keep a whole row only where it does
+# or does not. So none of them separates main's tag from edge's quattro pin:
+# `upstreamFile` does, and `pending_allow` tolerates both (AGENTS.md §8, #2226).
+# `pending_allow` permits a group without requiring it, for a call one
+# supported pin makes and an older one does not yet; move it to `allow` or
+# `edge_allow` once every pin makes it. Every field is checked before a row
 # is filtered; unknown fields and non-string values are errors. `adopted` names
 # the quattro commit that ships the file unchanged: on an edge pin where it
 # derives `vendor` the row is dropped, and older pins still check it.

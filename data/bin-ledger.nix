@@ -1055,8 +1055,8 @@
   };
   "omarchy-update-firmware" = {
     class = "vendor";
-    reason = "Vendored unchanged. `install -D /usr/lib/fwupd/efi/fwupdx64.efi /boot/EFI/arch/fwupdx64.efi` stages the fwupd EFI binary from a path that does not exist on NixOS, where services.fwupd owns this.";
-    allow = "boot-write";
+    reason = "Vendored unchanged. `install -D /usr/lib/fwupd/efi/fwupdx64.efi /boot/EFI/arch/fwupdx64.efi` stages the fwupd EFI binary from a path that does not exist on NixOS, where services.fwupd owns this. Pending because quattro 050b988 replaced that copy with fwupd's Secure Boot configuration, while the v4.6.1 tag still makes it; drop the row once every pin has 050b988.";
+    pending_allow = "boot-write";
   };
   "omarchy-update-keyring" = {
     class = "vendor";

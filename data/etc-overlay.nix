@@ -372,6 +372,12 @@
     reason = "NOPASSWD for the locale generator. The generator is a stub here, and programs.nixarchy.language builds locales with the system, so nothing needs root at runtime.";
   };
 
+  "sudoers.d/omarchy-network-speedtest" = {
+    edge = "only";
+    class = "divergent";
+    reason = "NOPASSWD for `/usr/bin/iw dev <iface> scan abort`, so the speed test can stop an in-flight Wi-Fi scan. Not adopted: /usr/bin here is envfs, which resolves the name through the calling process's PATH, so a passwordless rule on that path would run whatever the user's PATH puts first as root (as sudoers.d/omarchy-dns). The speed test calls it with `sudo -n ... || true`, so it measures without the abort.";
+  };
+
   "sudoers.d/omarchy-passwd-tries" = {
     class = "native";
     reason = "`Defaults passwd_tries=10`, the sudo half of the lockout Omarchy loosens, so a mistyped password does not end the attempt at three. modules/nixos.nix carries the same line through security.sudo.extraConfig.";

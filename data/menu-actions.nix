@@ -343,8 +343,11 @@
   "trigger.toggle.crash-capture-off" =
     "session: toggles the user's crash-capture unit. Its crash handler reaches omarchy-models through omarchy-agent, which asks it only for status and overlay, never share (the branch that sets up sshd)";
   "update.config.shell" = "session: restarts the user's shell unit";
-  "update.firmware" =
-    "unreached: the /boot install runs only if /usr/lib/fwupd/efi/fwupdx64.efi exists, which it never does here (decision 11)";
+  "update.firmware" = {
+    reason = "unreached: the /boot install runs only if /usr/lib/fwupd/efi/fwupdx64.efi exists, which it never does here (decision 11)";
+    # Shipped with quattro 050b988, which removed the /boot install.
+    upstreamMissing = "test/shell.d/update-firmware-test.sh";
+  };
   "update.hardware.audio" = "session: restarts the user's audio units";
   "update.hardware.bluetooth" = "runtime: resets bluetooth for this boot; nothing a rebuild owns";
   "update.hardware.trackpad" =

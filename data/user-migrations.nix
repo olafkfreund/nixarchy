@@ -768,4 +768,14 @@
     decision = "not-needed";
     reason = "copies GTK bookmarks into ~/.config/folio/bookmarks.json; the packaged Folio 0.8.6 reads ~/.config/gtk-3.0/bookmarks itself while bookmarks.json is absent (omacom/folio#371)";
   };
+  "1796658668" = {
+    edge = "only";
+    decision = "declined";
+    reason = "installs lsp-plugins-lv2 with omarchy-pkg-add, then auto-enables the Lenovo Yoga Slim 7x 14Q8X9 speaker tuning; Nixarchy supports user-installed LSP limiter tuning and keeps activation opt-in";
+  };
+  "1796858936" = {
+    edge = "only";
+    decision = "declined";
+    reason = "requires the Arch microsoft-surface-laptop-8-support package (checked with pacman and vercmp), reloads udev with sudo, then auto-enables the Surface Laptop 8 front camera tuning; Arch hardware enablement, and the tuning stays opt-in";
+  };
 }

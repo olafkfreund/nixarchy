@@ -1328,6 +1328,11 @@
     class = "patch";
     reason = "Refuses Arch bootloader detection, which reads an Arch snapper marker; NixOS's bootloader is configured in the flake.";
   };
+  "omarchy-boot-notify" = {
+    upstreamFile = "bin/omarchy-boot-notify";
+    class = "patch";
+    reason = "New in 4.6.0, and reads Arch's Limine/Snapper boot store to offer a snapshot restore. Compares /run/booted-system with /run/current-system instead and points at reboot or nixarchy-rollback; NixOS boots immutable generations, not snapper subvolumes.";
+  };
   "omarchy-setup-security-secure-boot" = {
     edge = "only";
     class = "patch";

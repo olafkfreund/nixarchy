@@ -1333,6 +1333,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
                         --replace-fail $'\nif [[ $inline == "true" ]]; then' $'\ncommand=(env "PATH=@omarchyDispatch@:$PATH" "''${command[@]}")\nif [[ $inline == "true" ]]; then'
                     ''}
+                    # The 4.6.0 boot notifier compares NixOS generations instead of reading
+                    # Arch's boot store (#2236). New in 4.6.0, so a pin without the file
+                    # applies nothing and carries no ledger row (upstreamFile keys it).
+                    if [ -e $out/share/omarchy/bin/omarchy-boot-notify ]; then
+                      patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./nix-boot-notify.patch}
+                    fi
                     # Why: pkgs/AGENTS.md#power-actions-authorise-before-closing-windows-1659
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
                       if hasExitCover then

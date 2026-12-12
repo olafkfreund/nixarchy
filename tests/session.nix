@@ -2927,6 +2927,48 @@ pkgs.testers.runNixOSTest {
           "omarchy migrate --pending should be silent")
       print("and --pending answers the bar honestly")
 
+      # ---- the boot notifier compares NixOS generations ---------------------
+      # omarchy-boot-notify is new in Omarchy 4.6.0 and reads Arch's boot store
+      # (/var/lib/omarchy/boot) and the Limine/Snapper subvol= cmdline to offer
+      # `omarchy-snapshot restore`. NixOS boots immutable system generations:
+      # the shipped script must compare /run/booted-system with
+      # /run/current-system and point at reboot or nixarchy-rollback (#2236).
+      #
+      # Asserted on the shipped script, like the launchers above: this VM boots
+      # its current generation, so the notifier's honest answer here is
+      # silence, and a grep is the shape of the claim -- the bug is the Arch
+      # store path, and the check is that it is gone while the generation
+      # compare is in. Without the patch the shipped file is upstream's, and
+      # both greps fail.
+      script = machine.succeed(
+          "cat $(readlink -f /run/current-system/sw/bin/omarchy-boot-notify)")
+      assert "/run/booted-system" in script and "/run/current-system" in script, (
+          "omarchy-boot-notify does not compare the booted generation against "
+          "/run/current-system; it is still upstream's Arch boot-store script")
+      assert "/var/lib/omarchy/boot" not in script, (
+          "omarchy-boot-notify still reads Arch's boot store, which NixOS "
+          "machines do not have")
+      assert "omarchy-snapshot restore" not in script, (
+          "omarchy-boot-notify still offers an Arch snapshot restore")
+      # And it still runs clean at login: with booted == current it must exit 0
+      # silently, with the send shadowed so nothing can reach a daemon.
+      machine.succeed("mkdir -p /tmp/notifier-stubs")
+      machine.succeed(
+          "cat > /tmp/notifier-stubs/omarchy-notification-send <<'EOF'\n"
+          "#!/bin/bash\n"
+          "printf '%s\\n' \"$*\" >> /tmp/boot-notify-capture.log\n"
+          "EOF\n"
+          "chmod +x /tmp/notifier-stubs/omarchy-notification-send")
+      machine.succeed("rm -f /tmp/boot-notify-capture.log")
+      status, out = machine.execute(user % (
+          "PATH=/tmp/notifier-stubs:$PATH omarchy-boot-notify 2>&1; echo rc=$?"))
+      assert out.strip().endswith("rc=0"), (
+          f"omarchy-boot-notify exited non-zero: {out!r}")
+      assert not machine.succeed("cat /tmp/boot-notify-capture.log 2>/dev/null || true"), (
+          "omarchy-boot-notify raised a notification although this VM booted "
+          "its current generation")
+      print("the boot notifier compares NixOS generations and stays silent on a current one")
+
       # ---- installing a theme from a git URL --------------------------------
       # The sibling of `omarchy plugin add`, and it was the larger untested
       # surface: it clones a real repository into ~/.config/omarchy/themes at

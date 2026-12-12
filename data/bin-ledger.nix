@@ -574,6 +574,11 @@
     class = "patch";
     reason = "Preserve user and theme icons when generating or pruning local model launchers (#2085).";
   };
+  "omarchy-network-suggest-timezone" = {
+    edge = "only";
+    class = "patch";
+    reason = "Switch ran timedatectl set-timezone under sudo -n, which time.timeZone overrides and no sudoers rule allows; it notifies with the time.timeZone line instead (#1304).";
+  };
   "omarchy-network-speedtest" = {
     class = "patch";
     reason = "Its default client path, /usr/lib/omarchy/speedtest from Arch's omarchy-speedtest package, is the store path of pkgs/apps/omarchy-speedtest.nix. OMARCHY_SPEEDTEST_BINARY still overrides it (#1485). Where quattro aborts a Wi-Fi scan with /usr/bin/iw, that is the packaged iw (#2226).";

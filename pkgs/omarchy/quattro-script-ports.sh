@@ -255,3 +255,10 @@ done
 if grep -qF /usr/bin/iw "$tree/bin/omarchy-network-speedtest"; then
   substituteInPlace "$tree/bin/omarchy-network-speedtest" --replace-fail /usr/bin/iw "$7"
 fi
+# time.timeZone owns the timezone, so the suggestion's Switch says where to set it, as omarchy-menu-timezone does (#1304).
+if [ -f "$tree/bin/omarchy-network-suggest-timezone" ]; then
+  substituteInPlace "$tree/bin/omarchy-network-suggest-timezone" --replace-fail '  if sudo -n timedatectl set-timezone "$4"; then' \
+    '  omarchy-notification-send "Timezone is part of your configuration: set time.timeZone = \"$4\"; then Apply changes"
+  exit 0
+  if false; then'
+fi

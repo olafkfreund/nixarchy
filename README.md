@@ -778,7 +778,7 @@ shipped without a fix that was already merged.
 ## What it takes to keep this working
 
 Every pull request installs nixarchy onto a blank disk, boots a desktop and runs its checks, so CI is most of the
-work. These charts are drawn each night from the timings GitHub already records, for the last 30 days
+work. These charts are drawn each night from the timings GitHub already records, over up to 30 days of recorded history
 ([`ci-stats.yml`](.github/workflows/ci-stats.yml), [the numbers](https://github.com/olafkfreund/nixarchy/blob/ci-stats/summary.md)).
 Self-hosted jobs run on one workstation; hosted ones are GitHub's runners.
 

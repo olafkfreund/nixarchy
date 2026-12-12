@@ -775,6 +775,23 @@ shipped without a fix that was already merged.
    ancestor of `main`, and the next normal release cannot move it. The weekly
    issue warns when this step was missed.
 
+## What it takes to keep this working
+
+Every pull request installs nixarchy onto a blank disk, boots a desktop and runs its checks, so CI is most of the
+work. These charts are drawn each night from the timings GitHub already records, for the last 30 days
+([`ci-stats.yml`](.github/workflows/ci-stats.yml), [the numbers](https://github.com/olafkfreund/nixarchy/blob/ci-stats/summary.md)).
+Self-hosted jobs run on one workstation; hosted ones are GitHub's runners.
+
+![CI hours per day, hosted and self-hosted](https://raw.githubusercontent.com/olafkfreund/nixarchy/ci-stats/hours.svg)
+
+![The jobs that take the most CI time](https://raw.githubusercontent.com/olafkfreund/nixarchy/ci-stats/slowest.svg)
+
+![Install check: median wait for a runner, and median run, per day](https://raw.githubusercontent.com/olafkfreund/nixarchy/ci-stats/installs.svg)
+
+![Hours spent re-running jobs](https://raw.githubusercontent.com/olafkfreund/nixarchy/ci-stats/reruns.svg)
+
+Failed runs deleted by hand before the nightly reads them are not counted. Nor is a re-run of a run more than two days old, unless a backfill (`since`) reaches back to it: the API lists runs by when they were first created.
+
 ## Roadmap
 
 What is being worked on, and what is planned. The issues are the detail; this

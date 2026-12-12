@@ -142,7 +142,7 @@ pkgs.runCommand "nixarchy-schedule-watchdog"
       export STATE=$FIX/state
       mkdir -p "$FIX/runs" "$FIX/runs2" "$FIX/jobs" "$FIX/vars" "$FIX/fail" "$STATE"
       : > "$FIX/notified"
-      for f in nightly omarchy update review omarchy-edge flake-update build weekly; do
+      for f in nightly omarchy update ci-stats review omarchy-edge flake-update build weekly; do
         runs $f.yml "$(run 1 schedule main completed success "@$((NOW - 60))")"
       done
       jobs 1 propose=success stable-session=success install-stock-iso=success
@@ -293,7 +293,7 @@ pkgs.runCommand "nixarchy-schedule-watchdog"
       [ -n "$(ls -A "$STATE/schedule-watchdog" 2>/dev/null)" ] || bad "$TZ: no marker under STATE/schedule-watchdog"
       check "marker: same slot again" "" ok
       clock "2026-11-27 12:00"
-      for f in nightly omarchy update review omarchy-edge build weekly; do
+      for f in nightly omarchy update ci-stats review omarchy-edge build weekly; do
         runs $f.yml "$(run 1 schedule main completed success "@$((NOW - 60))")"
       done
       check "marker: next slot" "$FU" ok
@@ -385,8 +385,8 @@ pkgs.runCommand "nixarchy-schedule-watchdog"
 
       # ---- everything missed on a Monday: table order, one notification
       setup "2026-11-23 12:00"
-      for f in nightly omarchy update review omarchy-edge flake-update build weekly; do runs $f.yml; done
-      all=$(printf '%s\n' "$NI" "omarchy.yml --ref main" "update.yml --ref main" \
+      for f in nightly omarchy update ci-stats review omarchy-edge flake-update build weekly; do runs $f.yml; done
+      all=$(printf '%s\n' "$NI" "omarchy.yml --ref main" "update.yml --ref main" "ci-stats.yml --ref main" \
         "omarchy-edge.yml --ref main" "$FU" "$BU" "''${WK}install-stock-iso")
       check "dry run" "" ok --dry-run
       while IFS=$'\t' read -r wf cron input; do

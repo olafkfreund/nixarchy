@@ -790,7 +790,7 @@ Self-hosted jobs run on one workstation; hosted ones are GitHub's runners.
 
 ![Hours spent re-running jobs](https://raw.githubusercontent.com/olafkfreund/nixarchy/ci-stats/reruns.svg)
 
-Failed runs deleted by hand before the nightly reads them are not counted.
+Failed runs deleted by hand before the nightly reads them are not counted. Nor is a re-run of a run more than two days old, unless a backfill (`since`) reaches back to it: the API lists runs by when they were first created.
 
 ## Roadmap
 

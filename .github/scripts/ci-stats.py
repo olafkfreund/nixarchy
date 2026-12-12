@@ -146,7 +146,9 @@ def render(history, outdir, today):
 
     now_t, prev_t = totals(win), totals(r for r in rows if r["day"] in prev)
     top = sorted(now_t.items(), key=lambda kv: -kv[1])[:10]
-    items = [(k, h, f"({(h / prev_t[k] - 1) * 100:+.0f}%)" if prev_t.get(k) else "") for k, h in top]
+    # A trend needs the whole previous window on record, or day one reads as +2900%.
+    baseline = min(r["day"] for r in rows) <= min(prev)
+    items = [(k, h, f"({(h / prev_t[k] - 1) * 100:+.0f}%)" if baseline and prev_t.get(k) else "") for k, h in top]
     (out_dir / "slowest.svg").write_text(hbars(f"Most CI time, last {WINDOW} days", items))
 
     wait, run = {}, {}
@@ -210,7 +212,24 @@ def selftest():
         assert (t / "out" / "reruns.svg").read_text().count('class="bar"') == 1, "reruns.svg must have one bar"
         assert (t / "out" / "installs.svg").read_text().count('class="bar"') == 2, "installs.svg: wait and run"
         assert "| jobs | 3 |" in (t / "out" / "summary.md").read_text()
+        slowest = (t / "out" / "slowest.svg").read_text()
+        assert slowest.count('class="bar"') == 2, "slowest.svg: one bar per workflow / job"
         print("PASS ci-stats: charts have one bar per non-zero value")
+
+        def row(i, day):
+            return {"id": i, "day": day, "workflow": "build", "job": "j", "runner": HOSTED,
+                    "attempt": 1, "conclusion": "success", "queued_s": 0, "run_s": 3600}
+
+        def trend(name, extra):
+            h = t / f"{name}.jsonl"
+            h.write_text(hist.read_text() + "".join(json.dumps(r) + "\n" for r in extra))
+            render(h, t / name, date(2026, 12, 3))
+            return "%)" in (t / name / "slowest.svg").read_text()
+
+        # The previous window is 2026-10-04 to 2026-11-02.
+        assert not trend("partial", [row(8, "2026-11-02")]), "a trend against a partial baseline"
+        assert trend("full", [row(8, "2026-11-02"), row(9, "2026-10-04")]), "no trend once the baseline is complete"
+        print("PASS ci-stats: a trend needs the whole previous window")
 
         try:
             render(hist, t / "empty", date(2027, 6, 1))

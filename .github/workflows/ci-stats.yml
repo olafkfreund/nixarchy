@@ -60,7 +60,8 @@ jobs:
           mkdir -p "$raw"
           resp=$(gh api --paginate --slurp "repos/$REPO/actions/runs?created=>=$since&status=completed&per_page=100")
           total=$(jq '.[0].total_count' <<<"$resp")
-          ids=$(jq -r '.[].workflow_runs[].id' <<<"$resp")
+          # Offset pages can repeat a run that moved between requests; count each once.
+          ids=$(jq -r '[.[].workflow_runs[].id] | unique | .[]' <<<"$resp")
           fetched=$(wc -w <<<"$ids")
           if [ "$total" -gt "$fetched" ]; then
             echo "::error::$total runs since $since but only $fetched listed (the API caps a search at 1000); backfill a shorter range"

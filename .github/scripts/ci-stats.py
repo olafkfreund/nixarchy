@@ -1,7 +1,7 @@
 """What CI costs: Actions job timings in, history and README charts out (#2198).
 
   collect RAWDIR HISTORY      fold jobs-*.json (GET .../runs/<id>/jobs) into HISTORY, one row per job id
-  render HISTORY OUTDIR [--today YYYY-MM-DD]   four SVGs and summary.md over the last 30 days
+  render HISTORY OUTDIR [--today YYYY-MM-DD]   four SVGs and summary.md over up to the last 30 days on record
   selftest                    the assertions checks.ci-stats runs
 """
 
@@ -132,10 +132,14 @@ def render(history, outdir, today):
         sys.exit(f"ci-stats: no jobs between {days[0]} and {days[-1]}; refusing to draw empty charts")
     out_dir = Path(outdir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    # Name the days on record, or a first run's two days read as a month.
+    first = max(days[0], min(r["day"] for r in rows))
+    span = f"{first} to {days[-1]}"
+    shown = [d for d in days if d >= first]  # a day before the record is unknown, not zero
 
     hosted = per_day(win, "run_s", lambda r: r["runner"] == HOSTED)
     selfh = per_day(win, "run_s", lambda r: r["runner"] == SELF)
-    (out_dir / "hours.svg").write_text(bars("CI hours per day", "h", days, [(HOSTED, hosted), (SELF, selfh)]))
+    (out_dir / "hours.svg").write_text(bars("CI hours per day", "h", shown, [(HOSTED, hosted), (SELF, selfh)]))
 
     def totals(rs):
         acc = {}
@@ -149,24 +153,24 @@ def render(history, outdir, today):
     # A trend needs the whole previous window on record, or day one reads as +2900%.
     baseline = min(r["day"] for r in rows) <= min(prev)
     items = [(k, h, f"({(h / prev_t[k] - 1) * 100:+.0f}%)" if baseline and prev_t.get(k) else "") for k, h in top]
-    (out_dir / "slowest.svg").write_text(hbars(f"Most CI time, last {WINDOW} days", items))
+    (out_dir / "slowest.svg").write_text(hbars(f"Most CI time, {span}", items))
 
     wait, run = {}, {}
-    for d in days:
+    for d in shown:
         inst = [r for r in win if r["day"] == d and r["workflow"] == INSTALL_WORKFLOW
                 and r["job"] == "install" and r["runner"] == SELF]
         if inst:
             wait[d] = statistics.median(r["queued_s"] for r in inst) / 60
             run[d] = statistics.median(r["run_s"] for r in inst) / 60
     (out_dir / "installs.svg").write_text(
-        bars("Install check: median wait (incl. slot queue) and run, minutes", "min", days, [("wait", wait), ("run", run)]))
+        bars("Install check: median wait (incl. slot queue) and run, minutes", "min", shown, [("wait", wait), ("run", run)]))
 
     reruns = per_day(win, "run_s", lambda r: r["attempt"] > 1)
-    (out_dir / "reruns.svg").write_text(bars("Hours spent on re-runs", "h", days, [("rerun", reruns)]))
+    (out_dir / "reruns.svg").write_text(bars("Hours spent on re-runs", "h", shown, [("rerun", reruns)]))
 
     total = sum(r["run_s"] for r in win) / 3600
     (out_dir / "summary.md").write_text(
-        f"# CI, {days[0]} to {days[-1]}\n\n"
+        f"# CI, {span}\n\n"
         "| | |\n|---|---|\n"
         f"| jobs | {len(win)} |\n"
         f"| hours | {total:.1f} |\n"
@@ -211,8 +215,12 @@ def selftest():
         assert hours.count('class="bar"') == 3, f"hours.svg: {hours.count(chr(34) + 'bar')} bars, expected 3"
         assert (t / "out" / "reruns.svg").read_text().count('class="bar"') == 1, "reruns.svg must have one bar"
         assert (t / "out" / "installs.svg").read_text().count('class="bar"') == 2, "installs.svg: wait and run"
-        assert "| jobs | 3 |" in (t / "out" / "summary.md").read_text()
+        summary = (t / "out" / "summary.md").read_text()
+        assert "| jobs | 3 |" in summary
+        assert summary.startswith("# CI, 2026-12-01 to 2026-12-02\n"), f"summary names days not on record: {summary.splitlines()[0]}"
         slowest = (t / "out" / "slowest.svg").read_text()
+        assert "Most CI time, 2026-12-01 to 2026-12-02<" in slowest, "slowest.svg names days not on record"
+        assert ">11-03<" not in hours, "hours.svg draws days before the first record"
         assert slowest.count('class="bar"') == 2, "slowest.svg: one bar per workflow / job"
         print("PASS ci-stats: charts have one bar per non-zero value")
 

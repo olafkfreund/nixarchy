@@ -15,6 +15,10 @@ on:
         description: "Backfill from this UTC day (YYYY-MM-DD); about 160 API calls per day of runs"
         required: false
         type: string
+      until:
+        description: "With since: backfill through this UTC day, so a chunk stays under the API's 1000-run cap"
+        required: false
+        type: string
 
 permissions:
   actions: read
@@ -32,6 +36,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       SINCE: ${{ inputs.since }}
+      UNTIL: ${{ inputs.until }}
     steps:
       - uses: actions/checkout@v5
 
@@ -56,22 +61,45 @@ jobs:
         run: |
           set -euo pipefail
           since=${SINCE:-$(date -u -d '2 days ago' +%F)}
+          day='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          for d in "$since" ${UNTIL:+"$UNTIL"}; do
+            if ! [[ $d =~ $day ]] || ! date -u -d "$d" +%F >/dev/null 2>&1; then
+              echo "::error::'$d' is not a YYYY-MM-DD day"
+              exit 1
+            fi
+          done
+          # since alone always reaches today, so an old range needs an end.
+          range=">=$since"
+          if [ -n "${UNTIL:-}" ]; then
+            [ -n "${SINCE:-}" ] || { echo "::error::until needs since"; exit 1; }
+            [[ ! $UNTIL < $since ]] || { echo "::error::until $UNTIL is before since $since"; exit 1; }
+            # The charts read every day from the oldest row on as collected, so a chunk may not leave a gap.
+            oldest=$(jq -rs 'map(.day) | min // empty' stats/history.jsonl 2>/dev/null || true)
+            if [ -n "$oldest" ]; then
+              edge=$(date -u -d "$oldest - 1 day" +%F)
+              if [[ $UNTIL < $edge ]]; then
+                echo "::error::until $UNTIL leaves a gap before $oldest, the oldest day on record; end the chunk on $edge or later"
+                exit 1
+              fi
+            fi
+            range="$since..$UNTIL"
+          fi
           raw=$RUNNER_TEMP/raw
           mkdir -p "$raw"
-          resp=$(gh api --paginate --slurp "repos/$REPO/actions/runs?created=>=$since&status=completed&per_page=100")
+          resp=$(gh api --paginate --slurp "repos/$REPO/actions/runs?created=$range&status=completed&per_page=100")
           total=$(jq '.[0].total_count' <<<"$resp")
           # Offset pages can repeat a run that moved between requests; count each once.
           ids=$(jq -r '[.[].workflow_runs[].id] | unique | .[]' <<<"$resp")
           fetched=$(wc -w <<<"$ids")
           if [ "$total" -gt "$fetched" ]; then
-            echo "::error::$total runs since $since but only $fetched listed (the API caps a search at 1000); backfill a shorter range"
+            echo "::error::$total runs in $range but only $fetched listed (the API caps a search at 1000); backfill a shorter range with until"
             exit 1
           fi
           for id in $ids; do
             resp=$(gh api --paginate --slurp "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100")
             printf '%s\n' "$resp" > "$raw/jobs-$id.json"
           done
-          echo "read $fetched runs since $since"
+          echo "read $fetched runs in $range"
 
       - name: Collect and render
         run: |

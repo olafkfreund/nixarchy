@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" font-family="sans-serif" font-size="11"><rect width="100%" height="100%" fill="#1a1b26"/>
-<text x="10" y="20" fill="#c0caf5" font-size="14">Most CI time, 2026-11-30 to 2026-12-11</text>
-<text x="324" y="46" fill="#a9b1d6" text-anchor="end">build / box-vms (greetd, .#checks.x86_64-linux.greet</text><rect class="bar" x="330" y="34" width="300.0" height="16" fill="#e0af68"/><text x="636.0" y="46" fill="#c0caf5">99.7 h </text>
-<text x="324" y="68" fill="#a9b1d6" text-anchor="end">build / omarchy</text><rect class="bar" x="330" y="56" width="231.8" height="16" fill="#e0af68"/><text x="567.8" y="68" fill="#c0caf5">77.0 h </text>
-<text x="324" y="90" fill="#a9b1d6" text-anchor="end">install check / install</text><rect class="bar" x="330" y="78" width="211.4" height="16" fill="#e0af68"/><text x="547.4" y="90" fill="#c0caf5">70.2 h </text>
-<text x="324" y="112" fill="#a9b1d6" text-anchor="end">build / system-checks</text><rect class="bar" x="330" y="100" width="176.7" height="16" fill="#e0af68"/><text x="512.7" y="112" fill="#c0caf5">58.7 h </text>
-<text x="324" y="134" fill="#a9b1d6" text-anchor="end">build / system-build</text><rect class="bar" x="330" y="122" width="162.5" height="16" fill="#e0af68"/><text x="498.5" y="134" fill="#c0caf5">54.0 h </text>
-<text x="324" y="156" fill="#a9b1d6" text-anchor="end">build / box-vms (greeter, .#checks.x86_64-linux.gree</text><rect class="bar" x="330" y="144" width="145.2" height="16" fill="#e0af68"/><text x="481.2" y="156" fill="#c0caf5">48.3 h </text>
-<text x="324" y="178" fill="#a9b1d6" text-anchor="end">build / system-session</text><rect class="bar" x="330" y="166" width="136.9" height="16" fill="#e0af68"/><text x="472.9" y="178" fill="#c0caf5">45.5 h </text>
-<text x="324" y="200" fill="#a9b1d6" text-anchor="end">build / box-vms (box, .#checks.x86_64-linux.wifi-hws</text><rect class="bar" x="330" y="188" width="109.2" height="16" fill="#e0af68"/><text x="445.2" y="200" fill="#c0caf5">36.3 h </text>
-<text x="324" y="222" fill="#a9b1d6" text-anchor="end">omarchy-edge / main-pin</text><rect class="bar" x="330" y="210" width="107.5" height="16" fill="#e0af68"/><text x="443.5" y="222" fill="#c0caf5">35.7 h </text>
-<text x="324" y="244" fill="#a9b1d6" text-anchor="end">build / options (files, .#checks.x86_64-linux.option</text><rect class="bar" x="330" y="232" width="96.4" height="16" fill="#e0af68"/><text x="432.4" y="244" fill="#c0caf5">32.0 h </text>
+<text x="10" y="20" fill="#c0caf5" font-size="14">Most CI time, 2026-11-22 to 2026-12-11</text>
+<text x="324" y="46" fill="#a9b1d6" text-anchor="end">install check / install</text><rect class="bar" x="330" y="34" width="300.0" height="16" fill="#e0af68"/><text x="636.0" y="46" fill="#c0caf5">109.1 h </text>
+<text x="324" y="68" fill="#a9b1d6" text-anchor="end">build / omarchy</text><rect class="bar" x="330" y="56" width="289.0" height="16" fill="#e0af68"/><text x="625.0" y="68" fill="#c0caf5">105.1 h </text>
+<text x="324" y="90" fill="#a9b1d6" text-anchor="end">build / box-vms (greetd, .#checks.x86_64-linux.greet</text><rect class="bar" x="330" y="78" width="274.1" height="16" fill="#e0af68"/><text x="610.1" y="90" fill="#c0caf5">99.7 h </text>
+<text x="324" y="112" fill="#a9b1d6" text-anchor="end">build / system-checks</text><rect class="bar" x="330" y="100" width="241.2" height="16" fill="#e0af68"/><text x="577.2" y="112" fill="#c0caf5">87.7 h </text>
+<text x="324" y="134" fill="#a9b1d6" text-anchor="end">build / system-build</text><rect class="bar" x="330" y="122" width="207.1" height="16" fill="#e0af68"/><text x="543.1" y="134" fill="#c0caf5">75.3 h </text>
+<text x="324" y="156" fill="#a9b1d6" text-anchor="end">build / system-session</text><rect class="bar" x="330" y="144" width="157.5" height="16" fill="#e0af68"/><text x="493.5" y="156" fill="#c0caf5">57.3 h </text>
+<text x="324" y="178" fill="#a9b1d6" text-anchor="end">omarchy-edge / main-pin</text><rect class="bar" x="330" y="166" width="143.7" height="16" fill="#e0af68"/><text x="479.7" y="178" fill="#c0caf5">52.3 h </text>
+<text x="324" y="200" fill="#a9b1d6" text-anchor="end">build / box-vms (greeter, .#checks.x86_64-linux.gree</text><rect class="bar" x="330" y="188" width="137.0" height="16" fill="#e0af68"/><text x="473.0" y="200" fill="#c0caf5">49.8 h </text>
+<text x="324" y="222" fill="#a9b1d6" text-anchor="end">build / options (files, .#checks.x86_64-linux.option</text><rect class="bar" x="330" y="210" width="120.8" height="16" fill="#e0af68"/><text x="456.8" y="222" fill="#c0caf5">44.0 h </text>
+<text x="324" y="244" fill="#a9b1d6" text-anchor="end">build / box-vms (box, .#checks.x86_64-linux.wifi-hws</text><rect class="bar" x="330" y="232" width="105.4" height="16" fill="#e0af68"/><text x="441.4" y="244" fill="#c0caf5">38.3 h </text>
 </svg>

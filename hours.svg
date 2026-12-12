@@ -1,32 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="220" font-family="sans-serif" font-size="11"><rect width="100%" height="100%" fill="#1a1b26"/>
 <text x="44" y="20" fill="#c0caf5" font-size="14">CI hours per day</text>
 <text x="750" y="20" fill="#565f89" text-anchor="end">peak 157.4 h</text>
-<rect class="bar" x="45.0" y="152.6" width="56.8" height="39.4" fill="#7aa2f7"><title>2026-11-30 hosted: 39.3 h</title></rect>
-<rect class="bar" x="45.0" y="144.3" width="56.8" height="8.3" fill="#e0af68"><title>2026-11-30 self-hosted: 8.3 h</title></rect>
-<text x="44.0" y="210" fill="#565f89">11-30</text>
-<rect class="bar" x="103.8" y="138.5" width="56.8" height="53.5" fill="#7aa2f7"><title>2026-12-01 hosted: 53.3 h</title></rect>
-<rect class="bar" x="103.8" y="126.7" width="56.8" height="11.8" fill="#e0af68"><title>2026-12-01 self-hosted: 11.7 h</title></rect>
-<rect class="bar" x="162.7" y="157.3" width="56.8" height="34.7" fill="#7aa2f7"><title>2026-12-02 hosted: 34.6 h</title></rect>
-<rect class="bar" x="162.7" y="150.1" width="56.8" height="7.2" fill="#e0af68"><title>2026-12-02 self-hosted: 7.2 h</title></rect>
-<rect class="bar" x="221.5" y="63.3" width="56.8" height="128.7" fill="#7aa2f7"><title>2026-12-03 hosted: 128.2 h</title></rect>
-<rect class="bar" x="221.5" y="34.0" width="56.8" height="29.3" fill="#e0af68"><title>2026-12-03 self-hosted: 29.2 h</title></rect>
-<rect class="bar" x="280.3" y="64.7" width="56.8" height="127.3" fill="#7aa2f7"><title>2026-12-04 hosted: 126.8 h</title></rect>
-<rect class="bar" x="280.3" y="41.8" width="56.8" height="22.9" fill="#e0af68"><title>2026-12-04 self-hosted: 22.8 h</title></rect>
-<rect class="bar" x="339.2" y="168.8" width="56.8" height="23.2" fill="#7aa2f7"><title>2026-12-05 hosted: 23.1 h</title></rect>
-<rect class="bar" x="339.2" y="163.2" width="56.8" height="5.7" fill="#e0af68"><title>2026-12-05 self-hosted: 5.6 h</title></rect>
-<rect class="bar" x="398.0" y="180.0" width="56.8" height="12.0" fill="#7aa2f7"><title>2026-12-06 hosted: 12.0 h</title></rect>
-<rect class="bar" x="398.0" y="173.7" width="56.8" height="6.3" fill="#e0af68"><title>2026-12-06 self-hosted: 6.2 h</title></rect>
-<rect class="bar" x="456.8" y="163.9" width="56.8" height="28.1" fill="#7aa2f7"><title>2026-12-07 hosted: 28.0 h</title></rect>
-<rect class="bar" x="456.8" y="157.6" width="56.8" height="6.2" fill="#e0af68"><title>2026-12-07 self-hosted: 6.2 h</title></rect>
-<text x="455.8" y="210" fill="#565f89">12-07</text>
-<rect class="bar" x="515.7" y="126.2" width="56.8" height="65.8" fill="#7aa2f7"><title>2026-12-08 hosted: 65.6 h</title></rect>
-<rect class="bar" x="515.7" y="115.9" width="56.8" height="10.2" fill="#e0af68"><title>2026-12-08 self-hosted: 10.2 h</title></rect>
-<rect class="bar" x="574.5" y="154.0" width="56.8" height="38.0" fill="#7aa2f7"><title>2026-12-09 hosted: 37.9 h</title></rect>
-<rect class="bar" x="574.5" y="143.9" width="56.8" height="10.1" fill="#e0af68"><title>2026-12-09 self-hosted: 10.0 h</title></rect>
-<rect class="bar" x="633.3" y="149.7" width="56.8" height="42.3" fill="#7aa2f7"><title>2026-12-10 hosted: 42.2 h</title></rect>
-<rect class="bar" x="633.3" y="141.4" width="56.8" height="8.3" fill="#e0af68"><title>2026-12-10 self-hosted: 8.3 h</title></rect>
-<rect class="bar" x="692.2" y="181.6" width="56.8" height="10.4" fill="#7aa2f7"><title>2026-12-11 hosted: 10.3 h</title></rect>
-<rect class="bar" x="692.2" y="177.9" width="56.8" height="3.8" fill="#e0af68"><title>2026-12-11 self-hosted: 3.7 h</title></rect>
+<rect class="bar" x="45.0" y="172.6" width="33.3" height="19.4" fill="#7aa2f7"><title>2026-11-22 hosted: 19.4 h</title></rect>
+<rect class="bar" x="45.0" y="164.2" width="33.3" height="8.3" fill="#e0af68"><title>2026-11-22 self-hosted: 8.3 h</title></rect>
+<text x="44.0" y="210" fill="#565f89">11-22</text>
+<rect class="bar" x="80.3" y="169.3" width="33.3" height="22.7" fill="#7aa2f7"><title>2026-11-23 hosted: 22.6 h</title></rect>
+<rect class="bar" x="80.3" y="164.4" width="33.3" height="4.9" fill="#e0af68"><title>2026-11-23 self-hosted: 4.9 h</title></rect>
+<rect class="bar" x="115.6" y="169.9" width="33.3" height="22.1" fill="#7aa2f7"><title>2026-11-24 hosted: 22.0 h</title></rect>
+<rect class="bar" x="115.6" y="162.5" width="33.3" height="7.5" fill="#e0af68"><title>2026-11-24 self-hosted: 7.4 h</title></rect>
+<rect class="bar" x="150.9" y="181.7" width="33.3" height="10.3" fill="#7aa2f7"><title>2026-11-25 hosted: 10.3 h</title></rect>
+<rect class="bar" x="150.9" y="178.8" width="33.3" height="2.9" fill="#e0af68"><title>2026-11-25 self-hosted: 2.9 h</title></rect>
+<rect class="bar" x="186.2" y="155.3" width="33.3" height="36.7" fill="#7aa2f7"><title>2026-11-26 hosted: 36.6 h</title></rect>
+<rect class="bar" x="186.2" y="146.2" width="33.3" height="9.1" fill="#e0af68"><title>2026-11-26 self-hosted: 9.1 h</title></rect>
+<rect class="bar" x="221.5" y="167.6" width="33.3" height="24.4" fill="#7aa2f7"><title>2026-11-27 hosted: 24.3 h</title></rect>
+<rect class="bar" x="221.5" y="160.3" width="33.3" height="7.3" fill="#e0af68"><title>2026-11-27 self-hosted: 7.2 h</title></rect>
+<rect class="bar" x="256.8" y="160.6" width="33.3" height="31.4" fill="#7aa2f7"><title>2026-11-28 hosted: 31.3 h</title></rect>
+<rect class="bar" x="256.8" y="152.7" width="33.3" height="7.8" fill="#e0af68"><title>2026-11-28 self-hosted: 7.8 h</title></rect>
+<rect class="bar" x="292.1" y="182.5" width="33.3" height="9.5" fill="#7aa2f7"><title>2026-11-29 hosted: 9.4 h</title></rect>
+<rect class="bar" x="292.1" y="176.0" width="33.3" height="6.6" fill="#e0af68"><title>2026-11-29 self-hosted: 6.6 h</title></rect>
+<text x="291.1" y="210" fill="#565f89">11-29</text>
+<rect class="bar" x="327.4" y="152.6" width="33.3" height="39.4" fill="#7aa2f7"><title>2026-11-30 hosted: 39.3 h</title></rect>
+<rect class="bar" x="327.4" y="144.3" width="33.3" height="8.3" fill="#e0af68"><title>2026-11-30 self-hosted: 8.3 h</title></rect>
+<rect class="bar" x="362.7" y="138.5" width="33.3" height="53.5" fill="#7aa2f7"><title>2026-12-01 hosted: 53.3 h</title></rect>
+<rect class="bar" x="362.7" y="126.7" width="33.3" height="11.8" fill="#e0af68"><title>2026-12-01 self-hosted: 11.7 h</title></rect>
+<rect class="bar" x="398.0" y="157.3" width="33.3" height="34.7" fill="#7aa2f7"><title>2026-12-02 hosted: 34.6 h</title></rect>
+<rect class="bar" x="398.0" y="150.1" width="33.3" height="7.2" fill="#e0af68"><title>2026-12-02 self-hosted: 7.2 h</title></rect>
+<rect class="bar" x="433.3" y="63.3" width="33.3" height="128.7" fill="#7aa2f7"><title>2026-12-03 hosted: 128.2 h</title></rect>
+<rect class="bar" x="433.3" y="34.0" width="33.3" height="29.3" fill="#e0af68"><title>2026-12-03 self-hosted: 29.2 h</title></rect>
+<rect class="bar" x="468.6" y="64.7" width="33.3" height="127.3" fill="#7aa2f7"><title>2026-12-04 hosted: 126.8 h</title></rect>
+<rect class="bar" x="468.6" y="41.8" width="33.3" height="22.9" fill="#e0af68"><title>2026-12-04 self-hosted: 22.8 h</title></rect>
+<rect class="bar" x="503.9" y="168.8" width="33.3" height="23.2" fill="#7aa2f7"><title>2026-12-05 hosted: 23.1 h</title></rect>
+<rect class="bar" x="503.9" y="163.2" width="33.3" height="5.7" fill="#e0af68"><title>2026-12-05 self-hosted: 5.6 h</title></rect>
+<rect class="bar" x="539.2" y="180.0" width="33.3" height="12.0" fill="#7aa2f7"><title>2026-12-06 hosted: 12.0 h</title></rect>
+<rect class="bar" x="539.2" y="173.7" width="33.3" height="6.3" fill="#e0af68"><title>2026-12-06 self-hosted: 6.2 h</title></rect>
+<text x="538.2" y="210" fill="#565f89">12-06</text>
+<rect class="bar" x="574.5" y="163.9" width="33.3" height="28.1" fill="#7aa2f7"><title>2026-12-07 hosted: 28.0 h</title></rect>
+<rect class="bar" x="574.5" y="157.6" width="33.3" height="6.2" fill="#e0af68"><title>2026-12-07 self-hosted: 6.2 h</title></rect>
+<rect class="bar" x="609.8" y="126.2" width="33.3" height="65.8" fill="#7aa2f7"><title>2026-12-08 hosted: 65.6 h</title></rect>
+<rect class="bar" x="609.8" y="115.9" width="33.3" height="10.2" fill="#e0af68"><title>2026-12-08 self-hosted: 10.2 h</title></rect>
+<rect class="bar" x="645.1" y="154.0" width="33.3" height="38.0" fill="#7aa2f7"><title>2026-12-09 hosted: 37.9 h</title></rect>
+<rect class="bar" x="645.1" y="143.9" width="33.3" height="10.1" fill="#e0af68"><title>2026-12-09 self-hosted: 10.0 h</title></rect>
+<rect class="bar" x="680.4" y="149.7" width="33.3" height="42.3" fill="#7aa2f7"><title>2026-12-10 hosted: 42.2 h</title></rect>
+<rect class="bar" x="680.4" y="141.4" width="33.3" height="8.3" fill="#e0af68"><title>2026-12-10 self-hosted: 8.3 h</title></rect>
+<rect class="bar" x="715.7" y="181.6" width="33.3" height="10.4" fill="#7aa2f7"><title>2026-12-11 hosted: 10.3 h</title></rect>
+<rect class="bar" x="715.7" y="177.9" width="33.3" height="3.8" fill="#e0af68"><title>2026-12-11 self-hosted: 3.7 h</title></rect>
 <rect x="44" y="212" width="8" height="8" fill="#7aa2f7"/><text x="56" y="220" fill="#a9b1d6">hosted</text>
 <rect x="154" y="212" width="8" height="8" fill="#e0af68"/><text x="166" y="220" fill="#a9b1d6">self-hosted</text>
 </svg>

@@ -31,7 +31,12 @@ attempt() {
 
   # A GC already running can take a path between the archive and its root, and
   # the root then dangles with status 0, so check what the daemon sees.
-  roots=$(nix-store --gc --print-roots) || die "nix-store --gc --print-roots failed"
+  # The daemon can fail this listing while it races a collector's temp roots
+  # ("not an absolute path"), so that failure is retried like a lost root.
+  if ! roots=$(nix-store --gc --print-roots); then
+    echo "nix-store --gc --print-roots failed" >"$dir.bad"
+    return 1
+  fi
   n=0
   for p in "${paths[@]}"; do
     n=$((n + 1))

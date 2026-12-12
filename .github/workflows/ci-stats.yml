@@ -61,10 +61,27 @@ jobs:
         run: |
           set -euo pipefail
           since=${SINCE:-$(date -u -d '2 days ago' +%F)}
+          day='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          for d in "$since" ${UNTIL:+"$UNTIL"}; do
+            if ! [[ $d =~ $day ]] || ! date -u -d "$d" +%F >/dev/null 2>&1; then
+              echo "::error::'$d' is not a YYYY-MM-DD day"
+              exit 1
+            fi
+          done
           # since alone always reaches today, so an old range needs an end.
           range=">=$since"
           if [ -n "${UNTIL:-}" ]; then
             [ -n "${SINCE:-}" ] || { echo "::error::until needs since"; exit 1; }
+            [[ ! $UNTIL < $since ]] || { echo "::error::until $UNTIL is before since $since"; exit 1; }
+            # The charts read every day from the oldest row on as collected, so a chunk may not leave a gap.
+            oldest=$(jq -rs 'map(.day) | min // empty' stats/history.jsonl 2>/dev/null || true)
+            if [ -n "$oldest" ]; then
+              edge=$(date -u -d "$oldest - 1 day" +%F)
+              if [[ $UNTIL < $edge ]]; then
+                echo "::error::until $UNTIL leaves a gap before $oldest, the oldest day on record; end the chunk on $edge or later"
+                exit 1
+              fi
+            fi
             range="$since..$UNTIL"
           fi
           raw=$RUNNER_TEMP/raw

@@ -1,5 +1,5 @@
 # Sourced from omarchy's installPhase: $1 fingerprint guidance, $2 upstream
-# agent-local `use` block, $3 our preflight, $4 hostname guidance, $5 Bluetooth patch, $6 coreutils true. Each patch knows every text a pin
+# agent-local `use` block, $3 our preflight, $4 hostname guidance, $5 Bluetooth patch, $6 coreutils true, $7 iw. Each patch knows every text a pin
 # can carry (the tag, older edge pins, the current one) and fails loudly on any
 # other, because a skipped patch reads as a working script.
 # Why: pkgs/AGENTS.md#quattro-script-ports
@@ -228,4 +228,19 @@ if [ -e "$enroll" ]; then
       'if ! command -v fprintd-enroll >/dev/null 2>&1; then' \
     --replace-fail 'pacman -S --needed --noconfirm --ask 4 -- "${packages[@]}" </dev/null >&2 || fail packages' \
       'echo "Enable the reader first: services.fprintd.enable = true; then rebuild and run this again." >&2; fail packages'
+fi
+
+# quattro a596c92 runs the SSE4.2 check for the distro's agent at /usr/bin; ours
+# is the system profile's, the same Bun build. The lookup also skips agent-dispatch,
+# as it skips account dispatchers, so a shim is never taken for the agent (#2226).
+for f in omarchy-agent omarchy-install-ai-cli; do
+  if grep -qF '"/usr/bin/$agent"' "$tree/bin/$f"; then
+    substituteInPlace "$tree/bin/$f" \
+      --replace-fail '== "/usr/bin/$agent"' '== "/run/current-system/sw/bin/$agent"' \
+      --replace-fail 'grep -vFm1 /omarchy/agent-accounts/bin/' 'grep -vEm1 "/omarchy/agent-accounts/bin/|/agent-dispatch/"'
+  fi
+done
+# The speed test's root branch runs iw by path to abort a Wi-Fi scan (#2226).
+if grep -qF /usr/bin/iw "$tree/bin/omarchy-network-speedtest"; then
+  substituteInPlace "$tree/bin/omarchy-network-speedtest" --replace-fail /usr/bin/iw "$7"
 fi

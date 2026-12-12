@@ -10,6 +10,7 @@
 #   - an archive with no source path, or with no inputs, is refused;
 #   - a path the GC takes between the archive and its root (invalid, or not in
 #     --print-roots) is retried, and fails by name if it never sticks;
+#   - a --print-roots the daemon fails (it races a collector) is retried too;
 #   - every job that can land on a self-hosted runner runs the step right after
 #     its checkout. A hand-kept list of those jobs would fail open (CLAUDE.md §4).
 let
@@ -63,6 +64,10 @@ let
         echo "$4" ;;
       --gc)
         [ "$2" = --print-roots ] || exit 9
+        case "$MODE" in
+          roots-fail-always) echo 'error: not an absolute path: "dnix/store/x"' >&2; exit 1 ;;
+          roots-fail-once) seen roots || { echo 'error: not an absolute path: "dnix/store/x"' >&2; exit 1; } ;;
+        esac
         touch "$STATE/roots"
         while read -r link target; do
           if [ "$target" = "$BAD" ]; then
@@ -176,6 +181,12 @@ pkgs.runCommand "nixarchy-root-flake"
     run unlisted-always "$treePath" MODE=unlisted-always BAD=/nix/store/ccc-source &&
       bad "a root the daemon never lists fails the step" unlisted-always
     grep -q 'ccc-source' out-unlisted-always || bad "the failure names the unrooted path" unlisted-always
+
+    run roots-fail-once "$treePath" MODE=roots-fail-once ||
+      bad "a --print-roots that fails once is retried and passes" roots-fail-once
+    run roots-fail-always "$treePath" MODE=roots-fail-always &&
+      bad "a --print-roots that always fails fails the step" roots-fail-always
+    grep -q 'print-roots failed' out-roots-fail-always || bad "the failure names --print-roots" roots-fail-always
 
     ${coverage} "$workflows" || fail=1
 

@@ -19,8 +19,7 @@
 # --pending answers honestly rather than refusing: nothing IS pending, because
 # nothing here will ever run them. omarchy-bar and omarchy-migrate-notify both
 # ask that way, and an error where they expect a list would be a worse answer
-# than the true one. A bare run is a person, and gets told why -- and exits 0,
-# because being told why is the answer, not a failure of it.
+# than the true one. A bare run is a person, and gets told why.
 set -euo pipefail
 
 case "${1-}" in

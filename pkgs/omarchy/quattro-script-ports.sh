@@ -27,8 +27,10 @@ fi
 for f in bin/omarchy-system-lock bin/omarchy-debug-idle shell/plugins/services/idle/Service.qml; do
   substituteInPlace "$tree/$f" --replace-fail '[/]usr/lib/omarchy-screensaver/omarchy-screensaver' "${screensaverPattern:?}"
 done
-if grep -rlF -e usr/lib/omarchy-screensaver "$tree/bin" "$tree/shell"; then
-  echo "the files above still find the screensaver by an Arch path (#2234)" >&2
+# The idle inhibit helper imports gi, which only this python carries (#2235).
+substituteInPlace "$tree/shell/plugins/services/idle/Service.qml" --replace-fail '"/usr/bin/python3"' "\"${idleHelperPython:?}\""
+if grep -rlF -e usr/lib/omarchy-screensaver -e '"/usr/bin/python3"' "$tree/bin" "$tree/shell"; then
+  echo "the files above still find the screensaver or python by an Arch path (#2234, #2235)" >&2
   exit 1
 fi
 

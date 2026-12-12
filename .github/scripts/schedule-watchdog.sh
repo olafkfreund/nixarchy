@@ -4,6 +4,7 @@ set -euo pipefail
 table='nightly.yml|0 3 * * *|-||
 omarchy.yml|0 4 * * *|-||
 update.yml|0 5 * * *|-||
+ci-stats.yml|30 5 * * *|-||
 review.yml|0 6 * * *|-||nightly.yml,omarchy.yml,update.yml
 omarchy-edge.yml|0 6 * * *|-||
 flake-update.yml|0 7 * * *|-||

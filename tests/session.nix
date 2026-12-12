@@ -2927,6 +2927,37 @@ pkgs.testers.runNixOSTest {
           "omarchy migrate --pending should be silent")
       print("and --pending answers the bar honestly")
 
+      # ---- the migration notifier reports flake status, not migrations ------
+      # omarchy-migrate-notify runs at every login from its user service.
+      # Upstream counts whatever `omarchy-migrate --pending` prints; nixarchy's
+      # shim answers that nothing is pending, so the count was 0 and the
+      # critical "click to run 0 pending migrations" toast fired at every
+      # login (#2236). The rewrite reports flake status against the running
+      # generation, and Arch migrations have no NixOS meaning here.
+      #
+      # The toast is captured by shadowing omarchy-notification-send on PATH:
+      # the assertion must see what the script tries to raise, not whether a
+      # notification daemon happened to answer. Without the patch the capture
+      # holds upstream's critical migration toast, so both asserts fail.
+      machine.succeed("mkdir -p /tmp/notifier-stubs")
+      machine.succeed(
+          "cat > /tmp/notifier-stubs/omarchy-notification-send <<'EOF'\n"
+          "#!/bin/bash\n"
+          "printf '%s\\n' \"$*\" >> /tmp/migrate-notify-capture.log\n"
+          "EOF\n"
+          "chmod +x /tmp/notifier-stubs/omarchy-notification-send")
+      machine.succeed("rm -f /tmp/migrate-notify-capture.log")
+      status, out = machine.execute(user % (
+          "PATH=/tmp/notifier-stubs:$PATH omarchy-migrate-notify 2>&1; echo rc=$?"))
+      assert out.strip().endswith("rc=0"), (
+          f"omarchy-migrate-notify exited non-zero: {out!r}")
+      capture = machine.succeed("cat /tmp/migrate-notify-capture.log")
+      assert "NixOS" in capture, (
+          f"omarchy-migrate-notify raised no NixOS flake status: {capture!r}")
+      assert "critical" not in capture, (
+          f"omarchy-migrate-notify still raises the critical migration toast: {capture!r}")
+      print("the migration notifier reports flake status, never a critical migration toast")
+
       # ---- installing a theme from a git URL --------------------------------
       # The sibling of `omarchy plugin add`, and it was the larger untested
       # surface: it clones a real repository into ~/.config/omarchy/themes at

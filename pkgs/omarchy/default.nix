@@ -1333,6 +1333,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
                         --replace-fail $'\nif [[ $inline == "true" ]]; then' $'\ncommand=(env "PATH=@omarchyDispatch@:$PATH" "''${command[@]}")\nif [[ $inline == "true" ]]; then'
                     ''}
+                    # The 4.6.0 login notifier reports flake status instead of a critical
+                    # zero-migrations toast (#2236).
+                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./nix-migrate-notify.patch}
                     # Why: pkgs/AGENTS.md#power-actions-authorise-before-closing-windows-1659
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
                       if hasExitCover then

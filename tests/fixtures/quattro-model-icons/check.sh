@@ -228,9 +228,10 @@ new_case() {
 }
 
 # Unset these in the process being tested so its default expressions really run.
+# 60 s, not 10: a loaded hosted runner took longer than 10 on edge run 48996277173.
 launch() (
   if [[ $layout == defaults ]]; then unset XDG_DATA_HOME XDG_STATE_HOME; fi
-  timeout "${1:-10}" "$helper"
+  timeout "${1:-60}" "$helper"
 )
 
 one_model() {
@@ -411,7 +412,7 @@ protected_cases() {
         fakeroot bash -euc '
           chown 4242 "$1"
           [[ ! -O $1 && $(stat -c %u "$1") == 4242 ]]
-          timeout 10 "$2"
+          timeout 60 "$2"
           [[ $(stat -c %u "$1") == 4242 ]]
         ' _ "$location" "$helper"
       else

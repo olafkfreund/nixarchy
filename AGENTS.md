@@ -126,6 +126,13 @@ Two mechanical traps that produced fake green results here, live:
   Both packages said `THROWS` the moment the variable was stripped, which was
   the answer that mattered: the unconditional agent list it licensed would have
   broken every machine with unfree turned off, `checks.options` included.
+- **A break that goes red may have broken something else.** Deleting the one
+  line inside a `for … do … done` leaves an empty loop body, a bash syntax
+  error, so the build failed (exit 2) before it reached the guard being
+  proved (#2234). Read *why* it failed: the check's own message, not just a
+  non-zero status. The same day, a decoy process started with `exec -a` under
+  coreutils' multicall `sleep` exited at once (`unknown program`), and a
+  "pkill killed it" result proved nothing until `bash` stood in.
 - **A break that stays green may be a property provided twice.** Removing a new
   `NIXARCHY_FLAKE` export left its check green, because `modules/nixos.nix`
   had exported the same variable for months -- and the review that asked for

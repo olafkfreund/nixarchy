@@ -354,9 +354,10 @@ pkgs.testers.runNixOSTest {
     machine.succeed("runuser -u omarchy -- git -C /etc/nixos -c user.name=Test -c user.email=test@example.invalid commit -m initial")
     machine.succeed("mkdir -p /test-control/fake-bin")
     machine.succeed("printf '#!/bin/sh\\ntouch /tmp/factory-reset-fake-gum\\nexit 1\\n' > /test-control/fake-bin/gum && chmod +x /test-control/fake-bin/gum")
-    # Real gum waits for ever with no terminal, so the wait is bounded: 124 is that wait ending.
+    # Real gum waits for ever with no terminal, so the wait is bounded: 124 is that wait ending,
+    # and 137 the same wait on a starved runner, where TERM outlived the 5 s grace (#2238).
     status, output = machine.execute("timeout -k 5 20 runuser -u omarchy -- sh -c 'PATH=/test-control/fake-bin:/run/wrappers/bin:/run/current-system/sw/bin omarchy-system-factory-reset' </dev/null 2>&1", timeout=60)
-    assert status == 124 and "Factory reset" in output and "/etc/nixos's first commit is the configuration" in output, (status, output)
+    assert status in (124, 137) and "Factory reset" in output and "/etc/nixos's first commit is the configuration" in output, (status, output)
     assert "there is no first commit" not in output, output
     machine.fail("test -e /var/lib/nixarchy/factory-reset.request")
     machine.fail("test -e /tmp/factory-reset-fake-gum")

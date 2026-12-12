@@ -4,7 +4,7 @@
 # including migrations calling a `follow = true` command in data/user-migration-commands.nix (#1763).
 # Why: pkgs/AGENTS.md#user-file-migrations-1610
 let
-  # Edge pins carry an `edge-` version; rows may be marked edge = "only" or "absent".
+  # is-quattro.nix, true for edge's `edge-` pins and main's 4.6.x tag alike; rows may be marked edge = "only" or "absent".
   isEdge =
     if import ../pkgs/omarchy/is-quattro.nix pkgs.lib pkgs.omarchy.version then "true" else "false";
   ledger = pkgs.writeText "user-migrations.json" (

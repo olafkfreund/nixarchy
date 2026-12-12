@@ -1083,6 +1083,22 @@ failed every tag-pin `session` run unseen until #1896 ran one by hand. Guard
 such a subtest on the pin, and run `session` in the main-pin tree before
 pushing.
 
+**`edge = "only"`/`"absent"` cannot tell `main`'s tag from edge's pin.** The
+ledger checks pass `--edge` when `pkgs/omarchy/is-quattro.nix` holds, and it
+holds for `main`'s 4.6.x tag as well as for an `edge-` version. #2226's carry
+marked `omarchy-update-firmware`'s boot write `edge = "absent"`, because
+quattro had dropped it. Every check passed under quattro, and the main-pin run
+failed `bin-ledger` and `menu-actions`, because the v4.6.1 tag still writes
+`/boot` and the row was filtered out there too. `edge_allow`, `tag_allow` and
+`edge =` split by `is-quattro`, not by branch. A row that differs between the
+two pins needs a test of the source itself: `upstreamFile` in
+`data/bin-ledger.nix`; on edge, `upstreamFile`/`upstreamMissing` in
+`data/menu-actions.nix` (#2155); on `main`, which lacks those keys there,
+`lib.optionalAttrs (builtins.pathExists "${omarchy}/…")` around the rows.
+`pending_allow` is the fallback when no file tells the sources apart: it
+permits the group on both pins and so cannot require it on either. Only a
+main-pin run sees the difference.
+
 **A `main` change to a derived count conflicts edge's next merge of `main`.**
 Packaging two apps on `main` changed the app counts in the README and four
 manual pages. Edge words them for quattro, so `prepare` stopped with

@@ -1,12 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="220" font-family="sans-serif" font-size="11"><rect width="100%" height="100%" fill="#1a1b26"/>
 <text x="44" y="20" fill="#c0caf5" font-size="14">Hours spent on re-runs</text>
-<text x="750" y="20" fill="#565f89" text-anchor="end">peak 6.7 h</text>
-<text x="44.0" y="210" fill="#565f89">12-05</text>
-<rect class="bar" x="145.9" y="138.6" width="98.9" height="53.4" fill="#bb9af7"><title>2026-12-06 rerun: 2.3 h</title></rect>
-<rect class="bar" x="246.7" y="136.8" width="98.9" height="55.2" fill="#bb9af7"><title>2026-12-07 rerun: 2.3 h</title></rect>
-<rect class="bar" x="347.6" y="34.0" width="98.9" height="158.0" fill="#bb9af7"><title>2026-12-08 rerun: 6.7 h</title></rect>
-<rect class="bar" x="448.4" y="187.1" width="98.9" height="4.9" fill="#bb9af7"><title>2026-12-09 rerun: 0.2 h</title></rect>
-<rect class="bar" x="549.3" y="191.2" width="98.9" height="0.8" fill="#bb9af7"><title>2026-12-10 rerun: 0.0 h</title></rect>
-<rect class="bar" x="650.1" y="90.5" width="98.9" height="101.5" fill="#bb9af7"><title>2026-12-11 rerun: 4.3 h</title></rect>
+<text x="750" y="20" fill="#565f89" text-anchor="end">peak 24.1 h</text>
+<text x="44.0" y="210" fill="#565f89">11-30</text>
+<rect class="bar" x="103.8" y="187.7" width="56.8" height="4.3" fill="#bb9af7"><title>2026-12-01 rerun: 0.7 h</title></rect>
+<rect class="bar" x="162.7" y="174.6" width="56.8" height="17.4" fill="#bb9af7"><title>2026-12-02 rerun: 2.7 h</title></rect>
+<rect class="bar" x="221.5" y="115.8" width="56.8" height="76.2" fill="#bb9af7"><title>2026-12-03 rerun: 11.6 h</title></rect>
+<rect class="bar" x="280.3" y="34.0" width="56.8" height="158.0" fill="#bb9af7"><title>2026-12-04 rerun: 24.1 h</title></rect>
+<rect class="bar" x="398.0" y="177.1" width="56.8" height="14.9" fill="#bb9af7"><title>2026-12-06 rerun: 2.3 h</title></rect>
+<rect class="bar" x="456.8" y="176.6" width="56.8" height="15.4" fill="#bb9af7"><title>2026-12-07 rerun: 2.3 h</title></rect>
+<text x="455.8" y="210" fill="#565f89">12-07</text>
+<rect class="bar" x="515.7" y="147.9" width="56.8" height="44.1" fill="#bb9af7"><title>2026-12-08 rerun: 6.7 h</title></rect>
+<rect class="bar" x="574.5" y="190.6" width="56.8" height="1.4" fill="#bb9af7"><title>2026-12-09 rerun: 0.2 h</title></rect>
+<rect class="bar" x="633.3" y="191.8" width="56.8" height="0.2" fill="#bb9af7"><title>2026-12-10 rerun: 0.0 h</title></rect>
+<rect class="bar" x="692.2" y="163.7" width="56.8" height="28.3" fill="#bb9af7"><title>2026-12-11 rerun: 4.3 h</title></rect>
 <rect x="44" y="212" width="8" height="8" fill="#bb9af7"/><text x="56" y="220" fill="#a9b1d6">rerun</text>
 </svg>

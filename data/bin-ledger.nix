@@ -535,7 +535,7 @@
   };
   "omarchy-migrate" = {
     class = "replace";
-    reason = "Upstream's migration scripts use sudo, write under /usr and call pacman, and with no state directory every one counts as pending. --pending reports nothing to do; a bare run is told why. The user-file ones are decided in data/user-migrations.nix, and those that apply are ported into omarchy-migrate-user (#1610).";
+    reason = "Upstream's migration scripts use sudo, write under /usr and call pacman, and with no state directory every one counts as pending. --pending reports nothing to do; a bare run is told why and exits 0, because the explanation is the answer and a non-zero status shows it as a failure. The user-file ones are decided in data/user-migrations.nix, and those that apply are ported into omarchy-migrate-user (#1610).";
     pacman = "Ours, in pkgs/omarchy/nix-bin. The pacman line is heredoc prose or upstream code left dead after an early exit -- neither of which comment-stripping can see.";
   };
   "omarchy-migrate-user" = {

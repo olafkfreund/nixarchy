@@ -2492,6 +2492,15 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     substituteInPlace "$out/share/omarchy/default/splash/ui/Splash.qml" \
       --replace-fail 'file:///usr/share/fonts/noto/NotoSansMono-Regular.ttf' \
       "file://${dejavu_fonts}/share/fonts/truetype/DejaVuSansMono.ttf"
+    # The dots under the password field are counted with a spread in an array
+    # literal, `[...text].length`. QML's own JS engine has no spread, so that
+    # binding raises and the Repeater falls back to zero dots: a password typed
+    # at boot showed nothing at all while the field itself kept working, which
+    # reads as the keyboard being dead. `.length` counts the same characters for
+    # a password, and carries no engine dependency.
+    substituteInPlace "$out/share/omarchy/default/splash/ui/Splash.qml" \
+      --replace-fail '[...window.password.text].length' \
+      'window.password.text.length'
     install -d "$out/libexec"
     ${lib.optionalString (!hasSddm) ''
       install -Dm644 ${sddmSrc}/default/sddm/hyprland.lua "$out/share/omarchy/default/sddm/hyprland.lua"

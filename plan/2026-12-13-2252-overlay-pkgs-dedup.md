@@ -5,14 +5,16 @@ spec: spec/2026-12-13-2252-overlay-pkgs-dedup.md
 tiers:
   1: "standard — changes how every caller's package set is built, with regression entries in step 2"
   2: "light — two entries in an existing proof that three checks force"
-  3: "light — documentation only"
-  4: "light — internal notes and a measurement"
+  3: "standard — a new check that the opt-in changes no built derivation"
+  4: "light — documentation only"
+  5: "light — internal notes and a measurement"
 reviewers:
   - codex (plan): agent-team plan review, since not every step is light
   - codex (diff): agent-team diff review, by a provider other than the implementer
 files:
   - flake.nix
   - tests/overlay-semantics.nix
+  - tests/overlay-opt-in.nix
   - docs/manual/configuration.md
   - modules/AGENTS.md
   - plan/2026-12-13-2252-overlay-pkgs-dedup.md
@@ -37,6 +39,7 @@ Decisions carried over from the spec (revised after the Codex plan review, with 
 | #2014's consumer-overlay cases unchanged | the same checks (the existing entries) | pre-merge |
 | Mode A unchanged | `checks.options-files` | pre-merge |
 | With the opt-in, one fixpoint for NixOS and four Home Manager users | `NIX_SHOW_STATS` before and after, numbers in the PR | pre-merge |
+| The opt-in changes no built derivation: the system `toplevel` and a Home Manager user's activation package are identical with and without the overlay in `nixpkgs.overlays`, and the overlay replaces no nixpkgs attribute | `checks.overlay-opt-in` | pre-merge |
 | A user can find the opt-in, understand when it helps, apply it and confirm it worked | the manual section from step 3, linked from the Home Manager section and checked by the docs checks | pre-merge |
 
 ## Steps
@@ -49,19 +52,28 @@ Decisions carried over from the spec (revised after the Codex plan review, with 
    Deps: 1
    Traps: §1, read the mismatch line, not just the exit status; §5, restore with `git checkout HEAD --`.
    Skills: none
-3. `docs/manual/configuration.md`: a new section, **"Faster evaluation with several Home Manager users"**, placed beside the Home Manager setup and linked from it. It must say, in this order:
+3. New `tests/overlay-opt-in.nix`, wired in `flake.nix` beside `stable-eval` (line 2418) as `checks.overlay-opt-in`. It takes the reference configuration with one Home Manager user (`home-manager.useGlobalPkgs = true`, `programs.nixarchy.enable = true`), and the same configuration extended with `nixpkgs.overlays = [ inputs.self.overlays.default ]`. It asserts three things, each with a message naming what differs:
+   - the two `system.build.toplevel.drvPath` are equal;
+   - the user's `home.activationPackage.drvPath` is equal in both;
+   - `builtins.filter (n: pkgs ? ${n}) (builtins.attrNames (overlays.default pkgs pkgs))` is empty, so the overlay replaces nothing nixpkgs has. That held when this plan was written (`[]`). The first two can only hold while it does, and when they fail this one says why.
+   This is the guarantee the manual gives users, and the reason the opt-in is safe. → verify with `nix build .#checks.x86_64-linux.overlay-opt-in`. Break proof: add `hello = prev.hello.overrideAttrs { NIXARCHY_BREAK = 1; };` to the overlay, and watch the check fail naming `hello`; restore with `git checkout HEAD --`.
+   Deps: 1
+   Traps: §5, `git add` the new file before evaluating (a flake sees only tracked files), and compare drvPaths within one tree, never across commits; §4, a new `checks.<name>` is built by the generated step with no workflow edit; §6, two `toplevel` evaluations are the options tier in memory, so the runners must be idle.
+   Skills: nix-language
+4. `docs/manual/configuration.md`: a new section, **"Faster evaluation with several Home Manager users"**, placed beside the Home Manager setup and linked from it. It must say, in this order:
    - **Who it is for:** a NixOS configuration with Home Manager under `home-manager.useGlobalPkgs = true`, especially with several users or many hosts. Standalone Home Manager and `useGlobalPkgs = false` gain nothing.
    - **What it costs today:** nixarchy builds its package set on top of your `pkgs` once for the system and once more for every Home Manager user, which is a full nixpkgs evaluation each time. Give the PR's measured numbers.
    - **The opt-in**, as a copyable block: `nixpkgs.overlays = [ inputs.nixarchy.overlays.default ];` in the NixOS configuration.
    - **What changes:** NixOS and every `useGlobalPkgs` user then share one evaluation. The packages are identical, so nothing on the machine changes.
    - **What it does not change:** a Home Manager `pkgs` you set yourself (`home-manager.extraSpecialArgs.pkgs` or a per-user `_module.args.pkgs`) is still used, and still gets its own evaluation. Your overlays listed after nixarchy's still override nixarchy's packages.
-   - **How to check it worked:** a command that times `nix eval` of the system's `toplevel.drvPath` before and after.
+   - **How to check nothing changed:** the `toplevel.drvPath` before and after must be identical, and nixarchy's own `checks.overlay-opt-in` asserts the same on every pull request. Give the command as a copyable block. An identical drvPath means nothing will be rebuilt or changed on the machine.
+   - **How to check it helped:** time the same `nix eval` before and after.
    - **Why it is not automatic:** nixarchy cannot tell from inside a module that your Home Manager `pkgs` is the system's, so it does not assume it.
    → verify with the docs checks `generated-checks.sh` prints (links, spelling and the manual's lists), and read the rendered page once with `nix run .#docs-serve` or the docs build.
-   Deps: 1, 2
+   Deps: 1, 2, 3
    Traps: §4, a hand-maintained list fails open, so a new *page* would need every index; a section in an existing page needs none. The docs house style is in `docs/AGENTS.md`.
    Skills: none
-4. `modules/AGENTS.md`, at the anchor `flake.nix:1804` points to: the marker, why it is keyed to `self.outPath`, and why sharing is opt-in (the Home Manager `pkgs` override, Codex plan review F1). Then take the measurement: the reference configuration extended with users `a`–`d` (Home Manager, `programs.nixarchy.enable = true`, `useGlobalPkgs = true`) and `nixpkgs.overlays = [ overlays.default ]`; `NIX_SHOW_STATS=1 nix eval --no-eval-cache` of a list holding the system's and the four users' `programs.nixarchy.package.drvPath`; on the parent commit and on this one; compare `cpuTime` and `nrThunks`. The numbers go in the PR and in step 3's section. → verify with `checks.why-pointers`.
+5. `modules/AGENTS.md`, at the anchor `flake.nix:1804` points to: the marker, why it is keyed to `self.outPath`, and why sharing is opt-in (the Home Manager `pkgs` override, Codex plan review F1). Then take the measurement: the reference configuration extended with users `a`–`d` (Home Manager, `programs.nixarchy.enable = true`, `useGlobalPkgs = true`) and `nixpkgs.overlays = [ overlays.default ]`; `NIX_SHOW_STATS=1 nix eval --no-eval-cache` of a list holding the system's and the four users' `programs.nixarchy.package.drvPath`; on the parent commit and on this one; compare `cpuTime` and `nrThunks`. The numbers go in the PR and in step 3's section. → verify with `checks.why-pointers`.
    Deps: 1, 2
    Traps: §6, the measurement is evaluation, so it runs one at a time under the flock; it is for the PR, not a check.
    Skills: none
@@ -72,7 +84,7 @@ Decisions carried over from the spec (revised after the Codex plan review, with 
 
 ## Tests
 
-- `checks.options-system`, `options-home`, `options-files`, `stable-eval`, `why-pointers` → exit 0, on main's pin and edge's.
+- `checks.options-system`, `options-home`, `options-files`, `stable-eval`, `overlay-opt-in`, `why-pointers` → exit 0, on main's pin and edge's.
 - The generated cheap tier on main's pin → exit 0.
 
 ## Rollback

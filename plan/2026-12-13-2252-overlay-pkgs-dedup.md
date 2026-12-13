@@ -78,3 +78,11 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 6 findings
+- codex-plan r1 F1 [blocker] `useGlobalPkgs = true` does not prove a Home Manager user's `pkgs` is the system's: `extraSpecialArgs.pkgs` or a per-user `_module.args.pkgs` overrides Home Manager's `mkDefault`, and step 2 would ignore that override for nixarchy's packages => deferred: spec reopened, sharing design back to the owner
+- codex-plan r1 F2 [blocker] `overlay-semantics` is a fixture, not a check; its proofs are forced by `options-system`, `options-home` and `stable-eval`, and Mode A's closure comparison is in `options-files` => open, carried into the revised plan
+- codex-plan r1 F3 [blocker] The sharing assertion cannot fail as written: `_module` is stripped from the exported config, the fixture has one user, and reverting `home.nix` alone stays green => open, carried into the revised plan
+- codex-plan r1 F4 Step 2 named `nixos.nix:370`, a comment; the `cfg.enable` block starts at line 1149, and `home.nix` has no existing `_module.args` read to copy => open, carried into the revised plan
+- codex-plan r1 F5 A boolean marker accepts another nixarchy revision's overlay and would keep its recipes => open: key the marker to the flake revision
+- codex-plan r1 F6 The performance measurement names no fixture, projection or statistic => open, carried into the revised plan

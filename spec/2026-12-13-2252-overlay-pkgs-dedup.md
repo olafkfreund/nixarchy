@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2252
 intent: intent/2026-12-13-2252-overlay-pkgs-dedup.md
 ---

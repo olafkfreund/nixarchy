@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2254
 spec: spec/2026-12-13-2254-shell-session-transient.md
 tiers:

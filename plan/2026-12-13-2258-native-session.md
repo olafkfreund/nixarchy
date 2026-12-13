@@ -182,8 +182,8 @@ None yet.
 
 - codex-plan r1: 6 findings
 - codex-plan r1 F1 [blocker] isEdge is true for main's 4.6.1 tag and edge's previous pin, so keying uwsm on it breaks main and the workflow fallback => fixed (1056b1b9)
-- codex-plan r1 F2 [blocker] copying all of etc/systemd/user installs policies the ledger declines (app-models.slice, session.slice.d) => fixed (explicit manifest in spec and step 3; commit after this triage)
-- codex-plan r1 F3 the drop-in needs an empty ExecStart and enableDefaultPath = false; the /bin/bash check would match store bash => fixed (step 4, step 3)
-- codex-plan r1 F4 O2 tests skip the menu, file manager and web app, miss the generated gliff row, and OMARCHY_PATH cannot prove the fallback ran; O4 must check variables before logout => fixed (step 2, step 5)
-- codex-plan r1 F5 stale-scripts breaks in step 2 before step 5 fixes it; step 6 omits coexist and coexistence and the self.rev commit => fixed (steps 2 and 6)
-- codex-plan r1 F6 tailscale-receive is deliberately absent; default ledger rows would be rejected => fixed (spec and step 2)
+- codex-plan r1 F2 [blocker] copying all of etc/systemd/user installs policies the ledger declines (app-models.slice, session.slice.d) => fixed (2922ec2c)
+- codex-plan r1 F3 the drop-in needs an empty ExecStart and enableDefaultPath = false; the /bin/bash check would match store bash => fixed (2922ec2c)
+- codex-plan r1 F4 O2 tests skip the menu, file manager and web app, miss the generated gliff row, and OMARCHY_PATH cannot prove the fallback ran; O4 must check variables before logout => fixed (2922ec2c)
+- codex-plan r1 F5 stale-scripts breaks in step 2 before step 5 fixes it; step 6 omits coexist and coexistence and the self.rev commit => fixed (2922ec2c)
+- codex-plan r1 F6 tailscale-receive is deliberately absent; default ledger rows would be rejected => fixed (2922ec2c)

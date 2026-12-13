@@ -31,7 +31,12 @@ pkgs.runCommand "nixarchy-osaka-jade-theme"
     fi
 
     mkdir -p "$PWD/empty-home/.config/omarchy/themes"
-    HOME="$PWD/empty-home" OMARCHY_PATH="$tree" ${pkgs.bash}/bin/bash "$tree/bin/omarchy-theme-list" > theme-list.txt
+    # The theme list calls its siblings (omarchy-theme-available) by name, as a session would.
+    HOME="$PWD/empty-home" OMARCHY_PATH="$tree" PATH="$tree/bin:$PATH" ${pkgs.bash}/bin/bash "$tree/bin/omarchy-theme-list" > theme-list.txt 2> theme-list.err
+    if grep -F 'command not found' theme-list.err >&2; then
+      echo "FAIL: omarchy-theme-list called a command it could not find" >&2
+      exit 1
+    fi
     if grep -Fxq 'Osaka Jade' theme-list.txt; then
       :
     else

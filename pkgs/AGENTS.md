@@ -1783,3 +1783,59 @@ tag moves with upstream (v19 on the tag pin, v22 on quattro 9b695d7). The
 build fails with "cache tag moved" when no listed version matched, so a new
 tag has to be added to the loop rather than silently missed.
 
+<a id="theme-set-copies-from-the-store-writable"></a>
+## omarchy-theme-set copies from the store writable
+
+`$OMARCHY_THEMES_PATH` is a store path, and `cp -r` preserves its modes,
+including `r-xr-xr-x` on directories. Upstream copies the chosen theme into
+`~/.local/state/omarchy/current/theme`, so on NixOS that staging directory
+landed read-only and the next theme switch could not clean it up:
+
+    rm: cannot remove '.../current/theme/backgrounds/0-winding-road.jpg':
+    Permission denied
+
+On Arch the source lives in `/usr/share` with writable modes, so upstream
+never has to think about it. Both of `omarchy-theme-set`'s copies from the
+store (the theme, and the packaged stills below) carry `--no-preserve=mode`.
+This text was a comment in the install phase until the edge pin pushed that
+phase over its budget (`checks.install-phase-budget`).
+
+<a id="the-stock-themes-stills-are-their-own-package"></a>
+## The stock themes' stills are their own package
+
+Omarchy 4.6 moved the built-in themes' stills out of its tree into
+`omacom/omarchy-themes-backgrounds`. Arch installs them with the
+`omarchy-themes-backgrounds` package, a hard `depends` of `omarchy` in
+`omacom/omarchy-pkgs` and in no `install/*.packages` list. `omarchy-theme-set`
+copies them in from `OMARCHY_PACKAGED_THEMES_PATH`, which defaults to
+`/usr/share/omarchy/themes`. Nothing is there on NixOS, so every stock theme
+fell back to `omarchy-theme-bg-generate`'s `omarchy.png`: the mark in the
+theme's accent on its background colour (#2246).
+
+`pkgs/omarchy-themes-backgrounds` installs them as the PKGBUILD does, and the
+`omarchy` package bakes its path into the default of both readers
+(`omarchy-theme-set`, and `omarchy-theme-bg-boot-intro` through
+`quattro-boot-refuse.sh`), through the `packagedThemes` attribute.
+
+- **A substituted default, not a session variable.** `omarchy-theme-set` runs
+  from Home Manager's first-run seeding with its own `env`, from migrations,
+  keybindings and the menu. A default in the script reaches all of them, and
+  `OMARCHY_PACKAGED_BIN_DIR` is already handled that way in `default.nix`. Setting
+  the variable still overrides it, as upstream's own `test/cli` does.
+- **`--no-preserve=mode` on the packaged copy too.** The copy is
+  `cp -r --update=none`, and from the store it stages every still `0444`.
+  A flat directory still lets the next switch's `rm -rf` through, but a user
+  theme's overlay of the same name fails to replace one (silently: its
+  `cp` runs with `2>/dev/null`), and the intros and loops
+  (`backgrounds/intros/`, `backgrounds/loops/`) would arrive as `0555`
+  directories that wedge the next switch, as the theme copy above them once did.
+- **Refresh the pin by hand**, like Osaka Jade's: the nightly reviews
+  `flake.lock`, not `fetchFromGitHub` tags. Upstream tags by date
+  (`vYYYY.MM.DD`), and the `omarchy` PKGBUILD names the minimum it needs
+  (`>=2026.11.25` for 4.6.1).
+- **Not packaged:** `omarchy-themes-intros` and `omarchy-themes-loops`
+  (#1847). A theme switch copies them only when their directory exists.
+
+`checks.theme-backgrounds` runs the shipped `omarchy-theme-set` headless
+through two switches, and the session check's `/usr` scan no longer lists
+`omarchy-theme-set` as an exception.

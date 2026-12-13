@@ -73,6 +73,21 @@ is mounted read-only and the write fails. It also moves on every Omarchy or
 nixpkgs bump, so never write the resolved path into anything — always go
 through `$OMARCHY_PATH`.
 
+The stock themes' background pictures are not in that folder. Since Omarchy
+4.6 they ship separately, as the `omarchy-themes-backgrounds` package, and
+applying a stock theme copies them in from there (#2246). So a fork, below,
+starts with no pictures and gets one drawn from its colours. To keep the
+stock pictures, apply the stock theme, make the fork, then copy them in from
+the theme that is applied:
+
+```sh
+cp -r --no-preserve=mode ~/.local/state/omarchy/current/theme/backgrounds \
+   ~/.config/omarchy/themes/catppuccin-custom/
+```
+
+To add your own picture to any theme, stock or not, put it in
+`~/.config/omarchy/backgrounds/<theme>/`.
+
 Your own themes go where they always did, `~/.config/omarchy/themes/`, and
 anything in that folder shows up in the theme picker. Two workflows, both
 starting from the store copy:

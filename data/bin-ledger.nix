@@ -997,7 +997,7 @@
   };
   "omarchy-theme-set" = {
     class = "patch";
-    reason = "Three edits: `cp -r` from $OMARCHY_THEMES_PATH preserves the store's read-only directory modes, so the next switch cannot clean up; omarchy-theme-set-zed is appended, which upstream has no equivalent of; and the #1153 video-backgrounds backport (omacom/omarchy #6792, #12429) adds is_video_path and the staged-background lookups it needs, carried as a patch and deleted by the quattro bump with the rest of it.";
+    reason = "Four edits: `cp -r` from $OMARCHY_THEMES_PATH and from the packaged stills preserves the store's read-only modes, so the next switch cannot clean up; OMARCHY_PACKAGED_THEMES_PATH defaults to the omarchy-themes-backgrounds package instead of Arch's /usr/share/omarchy/themes; omarchy-theme-set-zed is appended, which upstream has no equivalent of; and the #1153 video-backgrounds backport (omacom/omarchy #6792, #12429) adds is_video_path and the staged-background lookups it needs, carried as a patch and deleted by the quattro bump with the rest of it.";
   };
   "omarchy-remove-service-microsoft" = {
     class = "patch";
@@ -1440,7 +1440,7 @@
   "omarchy-theme-bg-boot-intro" = {
     edge = "only";
     class = "patch";
-    reason = "Reads packaged themes from the Omarchy store tree instead of Arch's /usr/share/omarchy/themes fallback.";
+    reason = "Reads the stock themes' stills from the omarchy-themes-backgrounds package instead of Arch's /usr/share/omarchy/themes fallback.";
   };
   "omarchy-update-qualcomm-device-trees" = {
     edge = "only";

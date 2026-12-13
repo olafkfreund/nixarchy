@@ -135,6 +135,8 @@
   # `nixos-rebuild`, which every NixOS machine already has on PATH, nh is not
   # guaranteed to be installed, so it has to be carried here.
   nh,
+  # The stock themes' stills, a hard dependency of Arch's omarchy package too.
+  omarchy-themes-backgrounds,
   callPackage,
   symlinkJoin,
 }:
@@ -570,6 +572,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     )
   }( |$)";
   idleHelperPython = "${python3.withPackages (p: [ p.pygobject3 ])}/bin/python3";
+  # Why: pkgs/AGENTS.md#the-stock-themes-stills-are-their-own-package
+  packagedThemes = "${omarchy-themes-backgrounds}/share/omarchy/themes";
 
   # Not for linking -- this is what patchShebangs resolves against. With
   # strictDeps set it looks interpreters up in $HOST_PATH, which contains only
@@ -669,20 +673,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     install -Dm644 default/fonts/omarchy/omarchy.ttf \
                       $out/share/fonts/truetype/omarchy.ttf
 
-                    # $OMARCHY_THEMES_PATH is a store path, and `cp -r` preserves its modes --
-                    # including r-xr-xr-x on directories. Upstream copies the chosen theme
-                    # into ~/.local/state/omarchy/current/theme, so on NixOS that staging
-                    # directory lands read-only and the NEXT theme switch cannot clean it up:
-                    #
-                    #   rm: cannot remove '.../current/theme/backgrounds/0-winding-road.jpg':
-                    #   Permission denied
-                    #
-                    # On Arch the source lives in /usr/share with writable modes, so upstream
-                    # never has to think about it.
+                    # Why: pkgs/AGENTS.md#theme-set-copies-from-the-store-writable
                     substituteInPlace $out/share/omarchy/bin/omarchy-theme-set \
                       --replace-fail \
                         'cp -r "$OMARCHY_THEMES_PATH/$THEME_NAME/"* "$NEXT_THEME_PATH/"' \
-                        'cp -r --no-preserve=mode "$OMARCHY_THEMES_PATH/$THEME_NAME/"* "$NEXT_THEME_PATH/"'
+                        'cp -r --no-preserve=mode "$OMARCHY_THEMES_PATH/$THEME_NAME/"* "$NEXT_THEME_PATH/"' \
+                      --replace-fail ':-/usr/share/omarchy/themes}' ":-$packagedThemes}" \
+                      --replace-fail 'cp -r --update=none' 'cp -r --no-preserve=mode --update=none'
 
                     # CARRIED (#1368): an AppImage here runs through appimage-run (binfmt), which
                     # passes --appimage-extract to the app instead of extracting. Quattro only.

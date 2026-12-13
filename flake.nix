@@ -1323,6 +1323,9 @@
 
         gliff = final.callPackage ./pkgs/gliff { src = inputs.gliff; };
 
+        # The stock themes' stills, which omarchy-theme-set reads from here.
+        omarchy-themes-backgrounds = final.callPackage ./pkgs/omarchy-themes-backgrounds { };
+
         omarchy = final.callPackage ./pkgs/omarchy {
           src = omarchy;
           version = import ./pkgs/omarchy/version-label.nix {
@@ -2528,6 +2531,12 @@
           osaka-jade-theme = import ./tests/osaka-jade-theme.nix {
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;
+          };
+
+          theme-backgrounds = import ./tests/theme-backgrounds.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
+            backgrounds = pkgsFor.${system}.omarchy-themes-backgrounds;
           };
 
           cjk-fontconfig = import ./tests/cjk-fontconfig.nix {

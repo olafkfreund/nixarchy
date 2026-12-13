@@ -2909,15 +2909,15 @@ pkgs.testers.runNixOSTest {
       # every one of them counts as pending. `omarchy migrate` on a machine
       # installed today would have run all 86 as root.
       #
-      # Asserted on the command refusing, not on a pending count: the count is
-      # answered by the same replacement being tested, so it would agree with
-      # itself no matter what. What has to hold is that a person running this
-      # gets an explanation and a non-zero exit.
+      # Asserted on the explanation and a ZERO exit: the explanation IS the
+      # answer, and a non-zero exit made Omarchy print "Failed (exit code 1)"
+      # underneath it, which contradicts the text a person just read.
       status, out = machine.execute(user % "omarchy migrate 2>&1")
-      assert status != 0, "omarchy migrate did not refuse to run"
+      assert status == 0, (
+          f"omarchy migrate exited {status}: being told why is the answer, not a failure")
       assert "not how a NixOS install moves forward" in out, (
           f"omarchy migrate ran or said something unexpected: {out!r}")
-      print("omarchy migrate refuses and says why")
+      print("omarchy migrate explains and exits 0")
 
       # --pending still answers the way the bar asks, because nothing is pending
       # -- a refusal where a caller expects a list would be a worse answer than

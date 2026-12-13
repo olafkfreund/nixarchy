@@ -2733,10 +2733,6 @@ pkgs.testers.runNixOSTest {
                  # under /usr/lib/systemd/system-sleep. Both menu rows that run it
                  # are dimmed to `true` (modules/apps.nix), so nothing reaches it.
                  "omarchy-device-gpu-hybrid",
-                 # quattro 2eb7eb3 (#1847): OMARCHY_PACKAGED_THEMES_PATH defaults to
-                 # /usr/share/omarchy/themes, read only behind a -d test for the theme
-                 # video packages, which this port skips (data/omarchy-packages.nix).
-                 "omarchy-theme-set",
                  # Quattro's camera relay unit is not installed on NixOS (#1610).
                  # Its /usr/bin/v4l2-relayd fallback is unreachable without that unit.
                  "omarchy-camera-relay",

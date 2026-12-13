@@ -19,6 +19,9 @@
 #   skip    a one-line reason it is knowingly absent. When unsure, say so here:
 #           an honest skip is reviewed, a guess is trusted.
 # `retired = true` records a name removed during quattro that an older pin still lists.
+# `pkgbuild = true` records a name no install list has, because Arch's `omarchy`
+# package pulls it in as a hard `depends` (omacom/omarchy-pkgs); the tree carries
+# no PKGBUILD, so the check cannot hold such a row to a list.
 #
 # tests/omarchy-package-ledger.nix fails in three ways and names every offender
 # in one pass: a name in the lists with no row (unclassified), a row for a name
@@ -1073,6 +1076,11 @@
   "omarchy-themes-intros" = {
     edge = "only";
     skip = "intro videos for the stock themes; omarchy-theme-set copies them only when the packaged directory exists, so themes switch without them. Not packaged yet (#1847)";
+  };
+  # The stock themes' stills; omarchy-theme-set reads them from this package (#2246).
+  "omarchy-themes-backgrounds" = {
+    pkgbuild = true;
+    nix = "omarchy-themes-backgrounds";
   };
   "omarchy-themes-loops" = {
     edge = "only";

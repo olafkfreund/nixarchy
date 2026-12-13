@@ -3,59 +3,67 @@ status: draft
 issue: 2252
 spec: spec/2026-12-13-2252-overlay-pkgs-dedup.md
 tiers:
-  1: "standard — changes how every caller's package set is built, with a regression case in step 3"
-  2: "standard — shares the system set with Home Manager users, with a regression case in step 3"
-  3: "light — two cases in the existing overlay-semantics check"
-  4: "light — documentation only"
+  1: "standard — changes how every caller's package set is built, with regression entries in step 2"
+  2: "light — two entries in an existing proof that three checks force"
+  3: "light — documentation only"
+  4: "light — internal notes and a measurement"
 reviewers:
   - codex (plan): agent-team plan review, since not every step is light
   - codex (diff): agent-team diff review, by a provider other than the implementer
 files:
   - flake.nix
-  - modules/nixos.nix
-  - modules/home.nix
-  - modules/AGENTS.md
   - tests/overlay-semantics.nix
+  - docs/manual/configuration.md
+  - modules/AGENTS.md
   - plan/2026-12-13-2252-overlay-pkgs-dedup.md
 dependencies: []
 ---
 
 # Plan: Avoid redundant Nixpkgs overlay fixpoint evaluations in Nixarchy modules
 
-Decisions carried over from the approved spec:
-- `overlays.default` adds `nixarchyOverlay = true` to the set it builds.
-- `lib.overlayPkgs` returns its argument unchanged when the argument has that attribute, and otherwise extends it as today. That keeps #2014's `pkgs.extend` semantics, and it keeps the overrides of a consumer overlay listed after ours.
-- With `home-manager.useGlobalPkgs = true`, `modules/nixos.nix` hands its own `nixarchyPkgs` to every Home Manager user through a shared module's `_module.args.nixarchySharedPkgs`.
-- `modules/home.nix` reads it through `config._module.args.nixarchySharedPkgs or …`, because a module argument cannot have a `?` default (§5).
-- With `useGlobalPkgs = false`, or in standalone Home Manager, nothing is shared.
-- Mode A is unchanged: the shared module is added only under `cfg.enable`.
+Decisions carried over from the spec (revised after the Codex plan review, with the owner's choice of 2026-12-13):
+- `overlays.default` adds `nixarchyOverlay = self.outPath`.
+- `lib.overlayPkgs` returns a set unchanged when its marker equals this revision's `self.outPath`, and otherwise extends it as today. That covers sets with no marker and sets marked by another revision, and it keeps #2014's semantics.
+- There is no automatic sharing with Home Manager. A configuration that lists `nixarchy.overlays.default` in `nixpkgs.overlays` gets one fixpoint for NixOS and every `useGlobalPkgs` user, because `modules/nixos.nix:423` and `modules/home.nix:16` already call `overlayPkgs` on the `pkgs` they receive.
+- `modules/nixos.nix` and `modules/home.nix` do not change, so a user's own Home Manager `pkgs` keeps winning.
+- This narrows the intent's outcome to an opt-in, by the owner's decision; the PR says so.
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
-| `lib.overlayPkgs` on a set that already has the overlay returns it unchanged, keeping later overrides | `checks.overlay-semantics` (case "already applied") | pre-merge |
-| Under NixOS with `useGlobalPkgs = true`, Home Manager users reuse the system's set; with `false` they do not | `checks.overlay-semantics` (case "shared with Home Manager") | pre-merge |
-| Mode A and the existing #2014 cases unchanged | `checks.options-system`, `checks.options-home`, `checks.overlay-semantics` | pre-merge |
-| Evaluation cost falls on a four-user fixture | `NIX_SHOW_STATS` before and after, numbers in the PR | pre-merge |
+| `overlayPkgs` on a set with this revision's overlay returns it unchanged, keeping a later consumer override | `checks.options-system`, `checks.options-home`, `checks.stable-eval` (entry `laterOverride` in `overlay-semantics.nix`'s `systemProof`) | pre-merge |
+| A set marked by another revision is extended again with this revision's overlay | the same checks (entry `otherRevision`) | pre-merge |
+| #2014's consumer-overlay cases unchanged | the same checks (the existing entries) | pre-merge |
+| Mode A unchanged | `checks.options-files` | pre-merge |
+| With the opt-in, one fixpoint for NixOS and four Home Manager users | `NIX_SHOW_STATS` before and after, numbers in the PR | pre-merge |
+| A user can find the opt-in, understand when it helps, apply it and confirm it worked | the manual section from step 3, linked from the Home Manager section and checked by the docs checks | pre-merge |
 
 ## Steps
 
-1. `flake.nix:1414`, `overlays.default`: compose one more extension that adds `nixarchyOverlay = true;`. `flake.nix:1805`: `overlayPkgs = pkgs: if pkgs ? nixarchyOverlay then pkgs else pkgs.extend self.overlays.default;`. → verify with `nix build .#checks.x86_64-linux.overlay-semantics`.
+1. `flake.nix:1414`, `overlays.default`: compose one more extension `(_: _: { nixarchyOverlay = self.outPath; })`. `flake.nix:1805`: `overlayPkgs = pkgs: if (pkgs.nixarchyOverlay or null) == self.outPath then pkgs else pkgs.extend self.overlays.default;`. → verify with `nix build .#checks.x86_64-linux.options-system .#checks.x86_64-linux.options-home .#checks.x86_64-linux.stable-eval`, which force the existing #2014 proofs.
    Deps: none
-   Traps: §5, run `nix fmt`, read `git diff --stat`, and `git add` before evaluating; §12, grep for every reader of `overlays.default` (`installer/`, `tests/`) before changing what it builds.
+   Traps: §5, run `nix fmt`, read `git diff --stat`, and `git add` before evaluating; §12, grep every reader of `overlays.default` and `overlayPkgs` (`installer/`, `tests/`, `modules/`) first; §6, the options shards are the VM tier, so the runners must be idle, and `stable-eval` runs one at a time under the flock.
    Skills: nix-language
-2. `modules/nixos.nix`: beside the existing `home-manager.sharedModules` under `cfg.enable` (around line 370), add `lib.optional config.home-manager.useGlobalPkgs { _module.args.nixarchySharedPkgs = nixarchyPkgs; }`. `modules/home.nix:16`: `nixarchyPkgs = config._module.args.nixarchySharedPkgs or (inputs.self.lib.overlayPkgs pkgs);`. → verify with `checks.overlay-semantics`, `checks.options-home` and `checks.coexistence`. The coexistence fixtures `home-pkgs-other-conflict` and `home-extra-special-args` cover Home Manager's own `pkgs`.
+2. `tests/overlay-semantics.nix`, `systemProof` (line 113): add `laterOverride`, built from `extend` (line 4) applied to `nixos.pkgs` and then a consumer overlay `(final: prev: { omarchy = prev.omarchy.overrideAttrs { NIXARCHY_LATER = "kept"; }; })`, reading `(inputs.self.lib.overlayPkgs p).omarchy.NIXARCHY_LATER`, expected `"kept"`. Add `otherRevision`, built from `nixos.pkgs.extend (_: _: { nixarchyOverlay = "another revision"; })`, reading `(inputs.self.lib.overlayPkgs p).nixarchyOverlay == inputs.self.outPath` as a string, expected `"true"`. Both go into the `compare` that already fails with a named mismatch. → verify with the three checks above. Break proofs: undo step 1's `overlayPkgs` change and watch `laterOverride` fail by name; make the condition ignore the revision (`pkgs ? nixarchyOverlay`) and watch `otherRevision` fail. Restore each time with `git checkout HEAD --`.
    Deps: 1
-   Traps: §5, a module argument cannot have a `?` default; §7, plain assignment on the list. If reading `config._module.args` inside `home.nix`'s `let` recurses, read it the way `home.nix` already reads its other `_module.args`, and record that under Deviations.
-   Skills: nix-language, home-manager
-3. `tests/overlay-semantics.nix`: case "already applied": `pkgs` with `nixarchy.overlays.default` and then a consumer overlay setting `omarchy = prev.omarchy.overrideAttrs { NIXARCHY_LATER = "kept"; }`; assert `(lib.overlayPkgs p).omarchy.NIXARCHY_LATER == "kept"`. Case "shared with Home Manager": the existing NixOS fixture with two users and `useGlobalPkgs = true` asserts each user's `config._module.args ? nixarchySharedPkgs`, and a `useGlobalPkgs = false` copy asserts that neither has it. → verify with `nix build .#checks.x86_64-linux.overlay-semantics`; break proof for each case: undo step 1 or step 2, watch the case fail by name, restore with `git checkout HEAD --`.
-   Deps: 1, 2
-   Traps: §1, both directions, and read why it failed; §5, restore with `git checkout HEAD --`.
+   Traps: §1, read the mismatch line, not just the exit status; §5, restore with `git checkout HEAD --`.
    Skills: none
-4. `modules/AGENTS.md`, at the anchor `flake.nix:1804` points to: one paragraph on the marker and the sharing, and why a set without the marker is still extended. Measure `NIX_SHOW_STATS=1 nix eval` of a four-user `useGlobalPkgs` fixture before and after, for the PR rather than for a check. → verify with `checks.why-pointers`.
+3. `docs/manual/configuration.md`: a new section, **"Faster evaluation with several Home Manager users"**, placed beside the Home Manager setup and linked from it. It must say, in this order:
+   - **Who it is for:** a NixOS configuration with Home Manager under `home-manager.useGlobalPkgs = true`, especially with several users or many hosts. Standalone Home Manager and `useGlobalPkgs = false` gain nothing.
+   - **What it costs today:** nixarchy builds its package set on top of your `pkgs` once for the system and once more for every Home Manager user, which is a full nixpkgs evaluation each time. Give the PR's measured numbers.
+   - **The opt-in**, as a copyable block: `nixpkgs.overlays = [ inputs.nixarchy.overlays.default ];` in the NixOS configuration.
+   - **What changes:** NixOS and every `useGlobalPkgs` user then share one evaluation. The packages are identical, so nothing on the machine changes.
+   - **What it does not change:** a Home Manager `pkgs` you set yourself (`home-manager.extraSpecialArgs.pkgs` or a per-user `_module.args.pkgs`) is still used, and still gets its own evaluation. Your overlays listed after nixarchy's still override nixarchy's packages.
+   - **How to check it worked:** a command that times `nix eval` of the system's `toplevel.drvPath` before and after.
+   - **Why it is not automatic:** nixarchy cannot tell from inside a module that your Home Manager `pkgs` is the system's, so it does not assume it.
+   → verify with the docs checks `generated-checks.sh` prints (links, spelling and the manual's lists), and read the rendered page once with `nix run .#docs-serve` or the docs build.
    Deps: 1, 2
-   Traps: §6, the measurement is evaluation, so it runs one at a time under the flock.
+   Traps: §4, a hand-maintained list fails open, so a new *page* would need every index; a section in an existing page needs none. The docs house style is in `docs/AGENTS.md`.
+   Skills: none
+4. `modules/AGENTS.md`, at the anchor `flake.nix:1804` points to: the marker, why it is keyed to `self.outPath`, and why sharing is opt-in (the Home Manager `pkgs` override, Codex plan review F1). Then take the measurement: the reference configuration extended with users `a`–`d` (Home Manager, `programs.nixarchy.enable = true`, `useGlobalPkgs = true`) and `nixpkgs.overlays = [ overlays.default ]`; `NIX_SHOW_STATS=1 nix eval --no-eval-cache` of a list holding the system's and the four users' `programs.nixarchy.package.drvPath`; on the parent commit and on this one; compare `cpuTime` and `nrThunks`. The numbers go in the PR and in step 3's section. → verify with `checks.why-pointers`.
+   Deps: 1, 2
+   Traps: §6, the measurement is evaluation, so it runs one at a time under the flock; it is for the PR, not a check.
    Skills: none
 
 ## Post-merge
@@ -64,7 +72,7 @@ Decisions carried over from the approved spec:
 
 ## Tests
 
-- `checks.overlay-semantics`, `options-system`, `options-home`, `coexistence`, `why-pointers` → exit 0, on main's pin and edge's.
+- `checks.options-system`, `options-home`, `options-files`, `stable-eval`, `why-pointers` → exit 0, on main's pin and edge's.
 - The generated cheap tier on main's pin → exit 0.
 
 ## Rollback
@@ -80,9 +88,9 @@ None yet.
 ## Review triage
 
 - codex-plan r1: 6 findings
-- codex-plan r1 F1 [blocker] `useGlobalPkgs = true` does not prove a Home Manager user's `pkgs` is the system's: `extraSpecialArgs.pkgs` or a per-user `_module.args.pkgs` overrides Home Manager's `mkDefault`, and step 2 would ignore that override for nixarchy's packages => deferred: spec reopened, sharing design back to the owner
-- codex-plan r1 F2 [blocker] `overlay-semantics` is a fixture, not a check; its proofs are forced by `options-system`, `options-home` and `stable-eval`, and Mode A's closure comparison is in `options-files` => open, carried into the revised plan
-- codex-plan r1 F3 [blocker] The sharing assertion cannot fail as written: `_module` is stripped from the exported config, the fixture has one user, and reverting `home.nix` alone stays green => open, carried into the revised plan
-- codex-plan r1 F4 Step 2 named `nixos.nix:370`, a comment; the `cfg.enable` block starts at line 1149, and `home.nix` has no existing `_module.args` read to copy => open, carried into the revised plan
-- codex-plan r1 F5 A boolean marker accepts another nixarchy revision's overlay and would keep its recipes => open: key the marker to the flake revision
-- codex-plan r1 F6 The performance measurement names no fixture, projection or statistic => open, carried into the revised plan
+- codex-plan r1 F1 [blocker] `useGlobalPkgs = true` does not prove a Home Manager user's `pkgs` is the system's: `extraSpecialArgs.pkgs` or a per-user `_module.args.pkgs` overrides Home Manager's `mkDefault`, and automatic sharing would ignore that override => fixed (spec revised: no automatic sharing, an opt-in instead; owner's decision, 2026-12-13)
+- codex-plan r1 F2 [blocker] `overlay-semantics` is a fixture, not a check; its proofs are forced by `options-system`, `options-home` and `stable-eval`, and Mode A's comparison is in `options-files` => fixed (Done-when and steps name those checks)
+- codex-plan r1 F3 [blocker] The sharing assertion could not fail as written => fixed (sharing removed; the new entries go into `systemProof`'s `compare`, with a break proof each)
+- codex-plan r1 F4 Step 2 named `nixos.nix:370`, a comment, outside the `cfg.enable` block => fixed (`nixos.nix` and `home.nix` no longer change)
+- codex-plan r1 F5 A boolean marker accepts another revision's overlay => fixed (marker is `self.outPath`, with an `otherRevision` entry)
+- codex-plan r1 F6 The measurement named no fixture, projection or statistic => fixed (step 3 names all three)

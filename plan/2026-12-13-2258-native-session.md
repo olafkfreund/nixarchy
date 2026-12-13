@@ -174,9 +174,21 @@ artifacts live on `fix/2258-native-session` against `main`. The main PR says
 
 ## Deviations
 
-None yet.
+- Step 1: pinned quattro `02e7623` (18 commits past `6d7e7ea`), the newest when the carry was cut, as the step allows.
+- Step 4: `withUWSM = !nativeSession` keeps the plain assignment it had, not `mkDefault`. A user setting `withUWSM = false` on a uwsm pin should still conflict, not silently break the session.
+- Spec item 8 (hibernation): `omarchy-hibernation-setup` and `-remove` stay vendored unchanged, as their ledger rows already decided; quattro added a `systemctl enable` of a unit that is not installed here, so only their `allow` grows (`systemctl-system`). No refusal was added.
+- Step 2, found by `checks.mise-free`: `patch` leaves a `.orig` backup for every hunk applied at an offset. Five shipped on this pin, four of them already on edge's `6d7e7ea` build. `postFixup` now deletes them; the install phase is untouched.
+- Step 2, found by the generated checks: ports beyond the session that this range needed, namely `app.slice`'s `ManagedOOMSwap=kill`, now read from the pinned file; `mise-free`'s ssh PATH order; the `1797182527` migration row; `menu-actions` rows for `omarchy-system-session`; and etc-overlay rows, with `removedByNativeSession` for the keep-shell drop-in.
 
 ## Evidence
+
+- 1: `jq -r .nodes.omarchy.locked.rev flake.lock` → `02e76235e87652723ee6de22df2f17e2787d2ae7`; `nix eval --raw .#packages.x86_64-linux.omarchy.version` → `edge-20261213-02e7623`; `nix build .#checks.x86_64-linux.review-pins` → exit 0
+- 2: `nix build .#omarchy` → exit 0; bin-ledger, omarchy-package-ledger, stale-scripts, install-phase-budget, quattro-boot-refusals, etc-overlay, menu-actions, mise-free, user-migrations-ledger, launch-browser-self-call, webapp-browser, omarchy-system → exit 0
+- 2 red: `nix build .#omarchy` on the new pin before the port → `ERROR: pattern uwsm-app\ --\ /usr/bin/spotify doesn't match anything in file …/omarchy-launch-spotify`
+- 3: `nix build .#checks.x86_64-linux.session-units` → exit 0 (`session units: 7 files, the manifest exactly`)
+- 3 red: `nix build .#checks.x86_64-linux.session-units` with the /usr rewrite removed → `FAIL: a session unit still names /usr`; with a whole-directory copy → `FAIL: the installed user units are not the manifest` (+app-models.slice, +session.slice.d/10-omarchy.conf, +omarchy-agent-local-model-.service.d/10-omarchy.conf, +xdg-document-portal.service.d/10-omarchy.conf)
+- 4: `nix eval .#nixosConfigurations.reference.config.programs.hyprland.withUWSM` → `false` on edge, `true` with `--override-input omarchy github:basecamp/omarchy/v4.6.1`; options-system, options-home, why-pointers, statix, deadnix → exit 0
+- 4 red: `pkgs/omarchy/is-quattro.nix` for `4.6.1`, `edge-…-6d7e7ea`, `edge-…-3f28435` → `[ true true true ]` (Codex plan review), so `!isEdge` gives `false` on main's tag
 
 ## Review triage
 

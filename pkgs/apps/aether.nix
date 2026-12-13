@@ -17,13 +17,13 @@
 }:
 let
   pname = "aether";
-  version = "4.33.0";
+  version = "5.0.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "aether";
     tag = "v${version}";
-    hash = "sha256-L72Zlxjer5b52+QCIoE5GSRadBEeBFFXw4estcHDZaQ=";
+    hash = "sha256-3js3tA130stHol/QlPWKeGFCb2b+NmUYop2spwDhabM=";
   };
 
   # The Svelte frontend, built on its own and handed to the Go build finished.
@@ -136,6 +136,19 @@ buildGoModule {
   # because it is a test-only dependency, so they could not run here regardless.
   doCheck = false;
 
+  # Aether 5 gates on `omarchy version` parsing as an Arch version. nixarchy's
+  # edge prints edge-<date>-<sha>, which always tracks the newest upstream, so
+  # it is accepted too; without this the app opens on "needs Omarchy 4.5".
+  postPatch = ''
+        substituteInPlace internal/omarchy/support.go \
+          --replace-fail '	output = strings.TrimSpace(output)
+    	minimum' '	output = strings.TrimSpace(output)
+    	if regexp.MustCompile(`^edge-[0-9]{8}-[0-9a-f]+$`).MatchString(output) {
+    		return SupportSupported
+    	}
+    	minimum'
+  '';
+
   installPhase = ''
     runHook preInstall
     install -Dm755 build/bin/${pname} $out/bin/${pname}
@@ -166,6 +179,24 @@ buildGoModule {
       echo "ERROR: the frontend was not embedded; the window would be blank"
       exit 1
     }
+
+    # Both version strings nixarchy prints must pass the Omarchy 4.5 gate.
+    export HOME=$TMPDIR/home
+    mkdir -p $HOME/.local/state/omarchy/current/theme $TMPDIR/stub
+    printf 'background = "#000000"\n' > $HOME/.local/state/omarchy/current/theme/colors.toml
+    for v in 4.6.1 edge-20261213-6d7e7ea; do
+      printf '#!${stdenv.shell}\necho %s\n' "$v" > $TMPDIR/stub/omarchy
+      chmod +x $TMPDIR/stub/omarchy
+      out_text=$(PATH=$TMPDIR/stub:$PATH $out/bin/${pname} --current-theme 2>&1) || true
+      case $out_text in
+        "Current theme"*) ;;
+        *)
+          echo "ERROR: aether --current-theme with omarchy version '$v' printed:"
+          echo "$out_text"
+          exit 1
+          ;;
+      esac
+    done
     runHook postInstallCheck
   '';
 

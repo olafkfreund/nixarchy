@@ -11,5 +11,6 @@ done
 [ ! -e "$bin/omarchy-rollcall" ] || substituteInPlace "$bin/omarchy-rollcall" \
   --replace-fail '[[ $fragment == /usr/lib/systemd/system/* ]]' '[[ $fragment == /nix/store/* ]]'
 if grep -qs /usr/share/omarchy/themes "$bin/omarchy-theme-bg-boot-intro"; then
-  substituteInPlace "$bin/omarchy-theme-bg-boot-intro" --replace-fail '/usr/share/omarchy/themes' "$out/share/omarchy/themes"
+  # $packagedThemes is the derivation attribute omarchy-theme-set's default also gets.
+  substituteInPlace "$bin/omarchy-theme-bg-boot-intro" --replace-fail '/usr/share/omarchy/themes' "$packagedThemes"
 fi

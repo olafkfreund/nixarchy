@@ -2605,3 +2605,21 @@ The fixture's parent has to outlive the action under test (`wait $b; …; wait`)
 guard is the only thing standing between the action and a negative control. More
 generally: a negative control has to stay inside the guard it is meant to test, for the
 whole time the code acts. Otherwise a second guard answers for the one you broke.
+
+## theme-backgrounds: a flat directory hides the mode bug from `rm -rf`
+
+`checks.theme-backgrounds` runs the shipped `omarchy-theme-set` headless with
+`OMARCHY_PACKAGED_THEMES_PATH` unset, through Tokyo Night then Catppuccin, and
+asserts each background is a packaged still (compared with `cmp`), never the
+generated `omarchy.png`.
+
+Stills copied from the store land `0444`, and the second switch still passes,
+because `rm -rf` removes read-only files from a writable directory. Only a
+`0555` subdirectory (intros, loops) wedges it. So "the next switch works" cannot
+fail on today's flat package, and the check asserts the property instead: no
+staged file is without `u+w`.
+
+**What it cannot see:** the shell drawing the still (WebP decoding is the
+session check's #1284 probe), `omarchy-theme-bg-boot-intro` resolving an intro
+(none is packaged, #1847), and a pin that has fallen behind the minimum the
+`omarchy` PKGBUILD asks for.

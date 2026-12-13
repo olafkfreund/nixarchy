@@ -25,9 +25,10 @@ let
   wellFormed =
     r:
     let
-      ks = lib.filter (k: k != "edge" && k != "retired") (lib.attrNames r);
+      ks = lib.filter (k: k != "edge" && k != "retired" && k != "pkgbuild") (lib.attrNames r);
     in
-    (
+    (!(r ? pkgbuild) || r.pkgbuild == true)
+    && (
       !(r ? edge)
       || lib.elem r.edge [
         "only"
@@ -56,10 +57,13 @@ pkgs.runCommand "nixarchy-omarchy-package-ledger"
   {
     nativeBuildInputs = [ pkgs.jq ];
     ledgerNames = builtins.toJSON (lib.attrNames ledger);
-    # An older quattro pin may predate an addition or still list a retired package.
+    # An older quattro pin may predate an addition or still list a retired package,
+    # and a PKGBUILD dependency is in no list at all.
     optionalNames = builtins.toJSON (
       lib.attrNames (
-        lib.filterAttrs (_: r: r.edge or "" == "only" || (isEdge && r.retired or false)) ledger
+        lib.filterAttrs (
+          _: r: r.edge or "" == "only" || (isEdge && r.retired or false) || r.pkgbuild or false
+        ) ledger
       )
     );
     resolvedJson = builtins.toJSON resolved;
@@ -84,7 +88,7 @@ pkgs.runCommand "nixarchy-omarchy-package-ledger"
     comm -12 stale-all optional > pending
     comm -23 stale-all optional > stale
     if [ -s pending ]; then
-      echo "edge-only or retired rows this pin does not list: $(tr '\n' ' ' < pending)"
+      echo "edge-only, retired or PKGBUILD-dependency rows this pin does not list: $(tr '\n' ' ' < pending)"
     fi
 
     fail=0

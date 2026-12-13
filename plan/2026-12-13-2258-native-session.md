@@ -52,7 +52,7 @@ Approved decisions (spec):
 - **The store entry point.** A Nix drop-in on `omarchy-hyprland.service`
   resets `ExecStart` to
   `${programs.hyprland.package}/bin/start-hyprland -- --config ${cfg.package}/share/omarchy/config/hypr/hyprland.lua`.
-- **uwsm on main only:** `withUWSM = !isEdge`, the `wayland-wm@` overrides,
+- **uwsm on main only:** `withUWSM = !nativeSession`, the `wayland-wm@` overrides,
   and the `uwsm` runtime input.
 - **Units nixarchy declares itself** take upstream's new ordering on edge.
 - **Substitutions** that match `uwsm-app -- …` become pin-aware
@@ -60,6 +60,12 @@ Approved decisions (spec):
 - **The 16 other commits** are ported as the build reports; system-state
   changes NixOS owns (TPM2 unlock, hibernation swapfile) get refusals or
   guidance messages.
+- **The switch is `nativeSession`, not `isEdge`.** `pkgs/omarchy/is-quattro.nix`
+  is true for main's 4.6.x tag as well (AGENTS.md §8, #2226), so keying uwsm
+  on it would remove uwsm from main. The module uses
+  `nativeSession = builtins.pathExists "${cfg.package.src or inputs.omarchy}/bin/omarchy-system-session"`
+  (the same `pathExists` pattern `modules/nixos.nix` already uses at about
+  line 1873), and the package's shell ports test for that file.
 - **Recovery** is the previous boot generation. p620 is switched only after
   edge's `verify` passes.
 
@@ -85,7 +91,7 @@ artifacts live on `fix/2258-native-session` against `main`. The main PR says
    Traps: §8, a carry that classifies a new quattro commit pins it in both copies plus the lock; §5, flake sees only tracked files (`git add`).
    Skills: none
 
-2. `pkgs/omarchy/default.nix`, `pkgs/omarchy/quattro-script-ports.sh`, `data/*.nix`: build `.#omarchy` on the edge pin and fix each failure in turn. Each `uwsm-app` substitution becomes pin-aware (`isEdge`, or a `grep -q` guard in the sourced file, as the browser-quoting port does). Add `omarchy-system-session` and `omarchy-launch-app` rows (`edge = "only"`) to `data/bin-ledger.nix`, plus rows for any other new or changed scripts. Add runtime inputs the new scripts call (`hyprctl`, `jq`, `systemd-run`, `dbus-update-activation-environment` are checked against the tree's list). The TPM2 and hibernation scripts get refusals in the existing style. `uwsm` stays a runtime input only when `!isEdge` → verify by `nix build .#omarchy` exiting 0 on the edge pin, then `checks.bin-ledger`, `checks.install-phase-budget`, `checks.stale-scripts`, `checks.omarchy-package-ledger` and `checks.quattro-boot-refusals` passing.
+2. `pkgs/omarchy/default.nix`, `pkgs/omarchy/quattro-script-ports.sh`, `data/*.nix`: build `.#omarchy` on the edge pin and fix each failure in turn. Each `uwsm-app` substitution becomes pin-aware (a `[ -f "$tree/bin/omarchy-system-session" ]` or `grep -q` guard in the sourced file, as the browser-quoting port does). Add `omarchy-system-session` and `omarchy-launch-app` rows (`edge = "only"`) to `data/bin-ledger.nix`, plus rows for any other new or changed scripts. Add runtime inputs the new scripts call (`hyprctl`, `jq`, `systemd-run`, `dbus-update-activation-environment` are checked against the tree's list). The TPM2 and hibernation scripts get refusals in the existing style. `uwsm` stays a runtime input only when `!nativeSession` → verify by `nix build .#omarchy` exiting 0 on the edge pin, then `checks.bin-ledger`, `checks.install-phase-budget`, `checks.stale-scripts`, `checks.omarchy-package-ledger` and `checks.quattro-boot-refusals` passing.
    Deps: 1
    Traps: §6, the package tier needs `vm-host-free.sh` to print free for both sides and no p620 system build running; the install phase has about 500 bytes of headroom on edge, so new code goes in the sourced file; `--replace-fail` only, never `--replace-quiet`; §1, each new substitution is proven to have applied (grep the output).
    Skills: none
@@ -96,15 +102,17 @@ artifacts live on `fix/2258-native-session` against `main`. The main PR says
    Skills: none
 
 4. `modules/nixos.nix` (`omarchySessionLauncher` at about line 216; `programs.hyprland` at about line 1391; `systemd.user.services` at about line 2367; the user units at about line 2387) and `modules/AGENTS.md`:
+   In this step, "on edge" means `nativeSession`, never `isEdge`.
+   - add `nativeSession` next to `isEdge` (about line 125);
    - on edge, the launcher execs `omarchy-system-session start`;
-   - `systemd.packages = lib.optional isEdge cfg.package`;
+   - `systemd.packages = lib.optional nativeSession cfg.package`;
    - an `omarchy-hyprland` drop-in (`overrideStrategy = "asDropin"`) resets `ExecStart` to the store `--config` form;
-   - `withUWSM = !isEdge`;
-   - the `wayland-wm@` override applies only when `!isEdge`;
+   - `withUWSM = !nativeSession`;
+   - the `wayland-wm@` override applies only when `!nativeSession`;
    - `omarchy-sleep-lock` gets `after = [ "omarchy-hyprland.service" ]` on edge;
    - the other self-declared units match upstream's new `After=`/`PartOf=` on edge;
    - the file-manager launchers use `omarchy-launch-app` on edge.
-   Then update the AGENTS section on the session launcher → verify by `checks.options-system`, `checks.options-home`, `checks.why-pointers` and `nix eval` of `vm-toplevel` passing under the edge pin.
+   Then update the AGENTS section on the session launcher → verify by `nix eval` of `programs.hyprland.withUWSM` on main's tag pin printing `true` (red: `!isEdge` prints `false` there), and by `checks.options-system`, `checks.options-home`, `checks.why-pointers` and `nix eval` of `vm-toplevel` passing under the edge pin.
    Deps: 3
    Traps: §7, priorities (plain assignment on lists, `mkDefault` on scalars); Mode A, nothing outside `cfg.enable`; §14, `withUWSM` is an option users set, so use `mkDefault`.
    Skills: nixos-standards

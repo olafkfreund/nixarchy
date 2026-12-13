@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2252
 spec: spec/2026-12-13-2252-overlay-pkgs-dedup.md
 tiers:

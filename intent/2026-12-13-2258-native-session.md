@@ -84,6 +84,5 @@ archives) may also need porting. That is unknown until the tree builds.
 - Should the session launcher follow upstream's `omarchy-system-session`
   exactly on edge, or keep nixarchy's own launcher, rewritten for the native
   session? (Spec compares both.)
-- Should the other 16 upstream commits land in this carry, or in separate
-  carries? The first failures will show how much they need. Recommendation:
-  one carry, so that edge moves once.
+- Decided by the owner (2026-12-13): the other 16 upstream commits land in
+  this same carry, so that edge moves once.

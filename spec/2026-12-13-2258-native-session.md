@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2258
 intent: intent/2026-12-13-2258-native-session.md
 ---
@@ -32,7 +32,14 @@ patch mismatches and ledger rows require.
 - `default/hypr/autostart.lua` calls `omarchy-system-session finalize` in
   place of `dbus-update-activation-environment --systemd --all`.
 
-### What nixarchy does on edge (`isEdge`, from `pkgs/omarchy/is-quattro.nix`)
+### What nixarchy does on edge (`nativeSession`)
+
+"On edge" below means `nativeSession`, which is true when the pinned tree ships
+`bin/omarchy-system-session`. It is not `isEdge`: `pkgs/omarchy/is-quattro.nix`
+is true for main's 4.6.1 tag and for edge's previous pin `6d7e7ea` too
+(evaluated: `[ true true true ]`), and the edge workflow's fallback builds
+that previous pin. `nativeSession` gives `[ false false true ]` for main,
+`6d7e7ea` and `3f28435`.
 
 1. **Session entry point.** `omarchySessionLauncher` (`modules/nixos.nix`,
    used by the `wayland-sessions` entry and by `greetd.nix`) stays the single
@@ -40,17 +47,23 @@ patch mismatches and ledger rows require.
    `${cfg.package}/bin/omarchy-system-session start`. On main it is unchanged
    (`uwsm start … start-hyprland -- --config …`).
 
-2. **User units come from the package, verbatim.** The omarchy package
-   installs the tree's `etc/systemd/user/*` (units and drop-ins) under
-   `$out/lib/systemd/user`, with `/usr/bin/` and `/bin/bash` rewritten to store
+2. **User units come from the package, verbatim, from an explicit manifest.**
+   The omarchy package installs only the session files #22226 added (named in
+   the plan, each checked against upstream at the pinned SHA) under
+   `$out/lib/systemd/user`. It does not copy the whole `etc/systemd/user/`:
+   main's tree already holds `app-models.slice`, `session.slice.d` and other
+   policies that `data/etc-overlay.nix` declines, and NixOS applies every
+   drop-in directory a package ships. The files are installed with `/usr/bin/` and `/bin/bash` rewritten to store
    paths in the sourced `pkgs/omarchy/quattro-script-ports.sh` (the install
    phase has 513 bytes of budget; a sourced file costs nothing). The module
    adds the package to `systemd.packages` on edge, so the units carry
    upstream's text and follow it on every bump.
 
 3. **nixarchy's store entry point survives.** A Nix drop-in on
-   `omarchy-hyprland.service` (`overrideStrategy = "asDropin"`) resets
-   `ExecStart` to
+   `omarchy-hyprland.service` (`overrideStrategy = "asDropin"`,
+   `enableDefaultPath = false`, as the `wayland-wm@` override already has,
+   because a generated PATH hid Hyprland at login) resets `ExecStart` with an
+   empty entry and then
    `${hyprland}/bin/start-hyprland -- --config ${cfg.package}/share/omarchy/config/hypr/hyprland.lua`,
    which is what the uwsm launcher passes today
    (modules/AGENTS.md#omarchys-session-launched-from-its-own-hyprland-lu).
@@ -62,8 +75,10 @@ patch mismatches and ledger rows require.
    (`lib.optional (!isEdge)`).
 
 5. **Units nixarchy declares itself follow upstream's edits**
-   (`omarchy-sleep-lock`, `omarchy-crash-watch`, fcitx5, tailscale-receive,
-   `app.slice` oomd): on edge they take upstream's new `After=`/`PartOf=` lines
+   (`omarchy-sleep-lock`, `omarchy-crash-watch`, fcitx5 and the `app.slice`
+   oomd policy, whichever of these the module actually declares;
+   `omarchy-tailscale-receive` and `omarchy-migrate-notify` are deliberately
+   absent, see modules/AGENTS.md): on edge they take upstream's new `After=`/`PartOf=` lines
    and the `omarchy-sleep-lock` `After=omarchy-hyprland.service` ordering.
 
 6. **The environment.** `omarchy-system-session` reads `SYS_ENV_DIR`
@@ -77,9 +92,11 @@ patch mismatches and ledger rows require.
    `uwsm-app -- …` gets a pin-aware form that matches
    `omarchy-launch-app -- …` on edge. That includes the spotify/signal
    `/usr/bin/$binary` rewrite, the browser quoting fix and the file-manager
-   launchers in `modules/nixos.nix`. Ledger rows (`data/bin-ledger.nix`) are
-   added for `omarchy-system-session` and `omarchy-launch-app` with
-   `edge = "only"`.
+   launchers in `modules/nixos.nix`. Generated text counts too: the gliff
+   menu row in `pkgs/omarchy/default.nix` writes `uwsm-app -- gliff`, and no
+   failing substitution will point at it. Ledger rows are derived from what
+   the shipped scripts actually need (diff and allowances), not added by
+   default; an unchanged upstream script needs no row.
 
 8. **The other 16 commits.** Port each patch mismatch, missing runtime input
    and ledger row the build reports, under the existing rules. Anything that
@@ -116,14 +133,15 @@ edge, and p620 is switched only after edge's `verify` passes.
 - **Login fails on edge machines (p620).** Caught by `checks.session` on the
   edge pin. Recovered by booting the previous generation.
 - **The main pin regresses**, because a pin-aware substitution takes the wrong
-  branch. Caught by edge's `main-pin` job (cheap checks), and by running
+  branch. The plan's first guard is that `withUWSM` evaluates `true` under
+  main's tag. Caught by edge's `main-pin` job (cheap checks), and by running
   `checks.session` in a main-pin scratch tree before the push (§8: main-pin
   does not boot VMs).
-- **`systemd.packages` also installs units nixarchy declares itself**
-  (`omarchy-sleep-lock`, `omarchy-crash-watch`, …). The package's
-  `lib/systemd/user` gets only `etc/systemd/user/*`, not
-  `default/systemd/user/*`, which nixarchy declares itself, so the two sets do
-  not overlap. The plan has a check that asserts the overlap is empty.
+- **`systemd.packages` could install policies nixarchy declines.** The
+  manifest keeps them out, and a check asserts the installed set equals the
+  manifest exactly. A drop-in for a unit the module declares (the sleep-lock
+  ordering) is intended; a second base unit for one is not, and the check
+  tells the two apart.
 - **A switch while logged into the old session.** A running uwsm session
   keeps its units. Logout from the new tree calls
   `omarchy-system-session stop`, which stops `wayland-wm@*` as well, upstream's
@@ -142,9 +160,13 @@ edge, and p620 is switched only after edge's `verify` passes.
 - **O2:** `checks.session` on the edge pin asserts:
   - `omarchy-hyprland.service` and `graphical-session.target` are active;
   - no `uwsm` process is running;
-  - `systemctl --user show-environment` has `WAYLAND_DISPLAY` and `OMARCHY_PATH`;
-  - a terminal and a browser launched through `omarchy-launch-app` run in
-    `app-graphical.slice`;
+  - `systemctl --user show-environment` has `WAYLAND_DISPLAY`, a value that
+    only the `default/uwsm/env.d/10-omarchy` fallback sets, and a value from a
+    `~/.config/uwsm/env` file the test writes (`OMARCHY_PATH` alone proves
+    nothing, because the module exports it independently);
+  - a terminal, a browser, the file manager and a web app launched the way the
+    menu and keybindings launch them run in `app-graphical.slice`, and the
+    generated gliff action names `omarchy-launch-app`;
   - the Hyprland process's command line carries the store
     `--config …/hyprland.lua`.
   Before the fix, the same assertions fail: the package does not build on
@@ -152,8 +174,9 @@ edge, and p620 is switched only after edge's `verify` passes.
 - **O3:** `checks.session`, `checks.greetd` and the generated cheap checks
   are run in a main-pin scratch tree (main's `flake.nix` pin copies,
   `nix flake update omarchy`), and the uwsm session assertions still hold.
-- **O4:** in `checks.session` on edge, `omarchy-system logout`, then with the
-  user manager lingering: `omarchy-hyprland.service` is inactive, and
+- **O4:** in `checks.session` on edge, first assert both variables are set
+  in the user manager, then `omarchy-system logout`, then, querying the same
+  lingering user manager: `omarchy-hyprland.service` is inactive, and
   `show-environment` lacks `WAYLAND_DISPLAY` and `HYPRLAND_INSTANCE_SIGNATURE`.
 - **O5:** post-merge, on p620: after the switch and before a reboot, Logout
   from the menu ends the uwsm-started session, and the next login is native

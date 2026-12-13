@@ -1778,6 +1778,23 @@ tag moves with upstream (v19 on the tag pin, v22 on quattro 9b695d7). The
 build fails with "cache tag moved" when no listed version matched, so a new
 tag has to be added to the loop rather than silently missed.
 
+<a id="theme-set-copies-from-the-store-writable"></a>
+## omarchy-theme-set copies from the store writable
+
+`$OMARCHY_THEMES_PATH` is a store path, and `cp -r` preserves its modes,
+including `r-xr-xr-x` on directories. Upstream copies the chosen theme into
+`~/.local/state/omarchy/current/theme`, so on NixOS that staging directory
+landed read-only and the next theme switch could not clean it up:
+
+    rm: cannot remove '.../current/theme/backgrounds/0-winding-road.jpg':
+    Permission denied
+
+On Arch the source lives in `/usr/share` with writable modes, so upstream
+never has to think about it. Both of `omarchy-theme-set`'s copies from the
+store (the theme, and the packaged stills below) carry `--no-preserve=mode`.
+This text was a comment in the install phase until the edge pin pushed that
+phase over its budget (`checks.install-phase-budget`).
+
 <a id="the-stock-themes-stills-are-their-own-package"></a>
 ## The stock themes' stills are their own package
 

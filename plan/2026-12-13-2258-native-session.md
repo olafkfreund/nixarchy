@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2258
 spec: spec/2026-12-13-2258-native-session.md
 tiers:

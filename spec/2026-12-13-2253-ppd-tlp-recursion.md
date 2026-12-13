@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2253
 intent: intent/2026-12-13-2253-ppd-tlp-recursion.md
 ---
@@ -22,7 +22,7 @@ power-profiles-daemon.enable = lib.mkDefault (
 );
 ```
 
-The open question gets this answer: **nixarchy prefers power-profiles-daemon over nixos-hardware's default TLP**, and defers to TLP only when the user chose it. Omarchy's power menu and `omarchy-powerprofiles-set` drive power-profiles-daemon, so a laptop profile's `mkDefault` should not switch them off unasked. The NixOS laptop module computes `tlp.enable = mkDefault (!ppd.enable && !tuned.enable)`, so with ppd on, TLP comes out false and the nixpkgs assertion holds.
+The open question gets this answer: **nixarchy prefers power-profiles-daemon over nixos-hardware's default TLP**, and defers to TLP only when the user chose it. Omarchy's power menu and `omarchy-powerprofiles-set` drive power-profiles-daemon, so a laptop profile's `mkDefault` should not switch them off unasked. nixos-hardware's laptop module (at the locked input) computes `tlp.enable = mkDefault (!config.services.power-profiles-daemon.enable)`, so with ppd on, TLP comes out false and the nixpkgs assertion holds.
 
 `highestPrio` is read from the definitions' priorities, so it never forces the nixos-hardware expression that reads ppd. That is what breaks the cycle. A one-line comment at the line points at `modules/AGENTS.md`, where the reasoning goes.
 
@@ -42,10 +42,11 @@ Probed on the reference configuration plus `nixos-hardware.nixosModules.common-p
 
 ## Risks
 
-- A user who writes `services.tlp.enable = lib.mkDefault true` is indistinguishable from the laptop profile, so ppd stays on and nixpkgs' assertion names the conflict. That was already a conflict with the laptop profile's own `mkDefault`; the fix is plain `true`. The manual's power section says so.
+- A user who writes `services.tlp.enable = lib.mkDefault true` beside the laptop profile gets `conflicting definition values` for `services.tlp.enable`, because both are `mkDefault`. That is between the user and the profile, with or without nixarchy; the fix is plain `true`. The manual's TLP row says so.
 - Mode A: the line sits under `cfg.enable`, so with nixarchy off nothing changes. `checks.options-*` assert both states.
 
 ## Verification
 
-- A fixture `nixos-hardware-laptop` in `tests/coexistence/fixtures.nix` imports the real `inputs.nixos-hardware.nixosModules.common-pc-laptop`, and `checks.coexistence` asserts ppd on and TLP off. A second fixture adds `services.tlp.enable = true` and asserts ppd off and TLP on, with no assertion failure. The first fails today with infinite recursion (§1 break proof in the PR).
-- `checks.options-system` passes; the cheap tier passes on main's pin and edge's.
+- Three fixtures in `tests/coexistence/fixtures.nix` import the real `inputs.nixos-hardware.nixosModules.common-pc-laptop` (through the reference's `specialArgs.inputs`). `checks.coexistence` asserts: the profile alone gives ppd on and TLP off; plus `services.tlp.enable = true` gives ppd off and TLP on; plus `services.power-profiles-daemon.enable = false` gives ppd off and TLP on. The last two also assert every `config.assertions` holds. The first fails today with infinite recursion (§1 break proof in the PR).
+- The stable nixpkgs pin: `checks.stable-eval` extends its `stableVm` with the laptop profile and asserts ppd on and TLP off.
+- Mode A: `checks.options-files` (the disabled-versus-unimported closure comparison) passes; the cheap tier passes on main's pin and edge's. `coexistence` is excluded from the generated set, so it is built by name.

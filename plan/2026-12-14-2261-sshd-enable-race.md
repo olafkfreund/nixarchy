@@ -67,6 +67,7 @@ Revert the commit. Case 25 returns to its two sleeps and its race.
 ## Deviations
 
 - Step 1: the lock id comes from the holder's own record, `/proc/$holder/fdinfo/*`'s `lock:` line (`holder_locked`), not from `stat -c '%Hd %Ld %i'`. On a Btrfs subvolume `stat` reports the subvolume's device and `/proc/locks` the filesystem's, so the planned lookup would never match on a nixarchy install (`/` and `/nix` are Btrfs subvolumes, `installer/disk-config.nix`). The kernel prints both the fdinfo line and `/proc/locks` with the same function, so the ids are equal by construction. `held` becomes "the holder's fdinfo has a lock", `waiting` becomes "`/proc/locks` has a `->` line with that id"; the helpers are `holder_locked`, `worker_queued` and `await`. Found by the Codex diff review (r1 F1).
+- Outside the plan's `files:`: `tests/AGENTS.md` gains "Order processes on a lock by the kernel's table, not by sleeps (#2261)", with the two general traps this step hit (a holder that is not the locking process, and Btrfs device numbers). The repository's rule puts a general lesson in the same PR as the fix (AGENTS.md, "Write back what cost you an hour"); `tests/AGENTS.md` is where somebody writing a check looks.
 
 ## Evidence
 

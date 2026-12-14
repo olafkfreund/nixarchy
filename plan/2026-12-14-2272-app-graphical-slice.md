@@ -48,7 +48,13 @@ The approved decisions, carried from the spec:
   (`environment.etc."systemd/user".source`), the same way it already names
   `system.path`. It asserts the layout for the `hyprland-own-uwsm` fixture
   and for the reference config. The assertions are guarded on the native
-  session, so main's tag pin asserts only that no slice is shipped (§8).
+  session. Under main's tag pin nixarchy turns uwsm on itself
+  (`modules/nixos.nix:1411`), so there both configurations carry uwsm's
+  slice and no omarchy drop-in, and the check asserts that (§8).
+  `coexistence` is not among the generated checks (the `system` job claims
+  it), so it is built by name on both pins.
+- Before the carry is pushed, the p620 and razer system toplevels build with
+  the `nixarchy` input overridden to the branch (O1, spec Verification).
 - The ledger row and `checks.session-units` follow the move.
   `tests/AGENTS.md` gets the lesson.
 
@@ -71,10 +77,10 @@ every change sits behind `nativeSession`.
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 A configuration that enables uwsm beside the native session builds its system, user-units included | `checks.coexistence` builds the hyprland-own-uwsm fixture's user units: red on today's edge, green with the fix | pre-merge |
-| O2 On such a host, app-graphical.slice stops at logout from either session | coexistence asserts the drop-in names omarchy-session-shutdown.target beside uwsm's slice; on p620, `systemctl --user show app-graphical.slice -p Conflicts -p Before` lists both shutdown targets | post-merge |
+| O1 A configuration that enables uwsm beside the native session builds its system, user-units included | `checks.coexistence` builds the hyprland-own-uwsm fixture's user units (red on today's edge, green with the fix); the p620 and razer toplevels build with nixarchy overridden to the branch | pre-merge |
+| O2 On such a host, app-graphical.slice stops at logout from either session | coexistence asserts the drop-in names omarchy-session-shutdown.target beside uwsm's slice; on p620, `systemctl --user show app-graphical.slice -p Conflicts -p Before` shows both shutdown targets in each of Conflicts and Before | post-merge |
 | O3 A configuration without uwsm keeps today's slice | coexistence asserts the reference's app-graphical.slice is upstream's file with no drop-in directory; session-units and session pass | pre-merge |
-| O4 checks.coexistence builds the hyprland-own-uwsm user units and fails when the slices collide | the red proofs of steps 1 and 2 | pre-merge |
+| O4 checks.coexistence builds the hyprland-own-uwsm user units and fails when the slices collide | the red proofs of steps 1 and 3 | pre-merge |
 | O5 p620 and razer deploy on the fixed edge | `just update-commit-deploy p620 nixarchy` and `just update-commit-deploy razer nixarchy` exit 0 after edge publishes | post-merge |
 
 ## Steps
@@ -89,16 +95,15 @@ every change sits behind `nativeSession`.
    - Write `userUnitsScript`. Interpolating
      `${c.environment.etc."systemd/user".source}` makes each directory a
      build input, so a collision fails this check's build. Native pin:
+     Let `up` be `${refHost.programs.nixarchy.package}/share/omarchy/etc/systemd/user/app-graphical.slice`.
      - **uwsm host:** `app-graphical.slice` must resolve (`readlink -f`)
        into a `-uwsm-` store path. `app-graphical.slice.d/10-omarchy.conf`
-       must exist and contain both
-       `Conflicts=omarchy-session-shutdown.target` and
-       `Before=omarchy-session-shutdown.target`.
-     - **reference:** `app-graphical.slice` must contain
-       `Conflicts=omarchy-session-shutdown.target`, and
-       `app-graphical.slice.d` must be absent.
+       must be a link (`-L`) and `cmp`-equal to `up`.
+     - **reference:** `app-graphical.slice` must be a link, `cmp`-equal to
+       `up`, and `app-graphical.slice.d` must be absent.
 
-     Tag pin: the reference must have no `app-graphical.slice`. Each
+     Tag pin, for both configurations: `app-graphical.slice` resolves into
+     a `-uwsm-` store path, and `app-graphical.slice.d` is absent. Each
      failure prints `user-units-<case>: FAIL <why>` and sets `fail=1`, as
      the neighbouring scripts do.
    - Add `${userUnitsScript}` to the runCommand body after `${voiceScript}`.
@@ -128,12 +133,8 @@ every change sits behind `nativeSession`.
      unrewritten.
 
    → verify: `checks.session-units` exits 0.
-   Red proofs:
-   - Put the slice back in the install loop only, and `session-units`
-     fails on the manifest diff.
-   - With step 2 applied and step 3 not yet, `checks.coexistence` fails on
-     the reference case, "no app-graphical.slice". That shows step 3 is
-     what supplies the slice.
+   Red proof: put the slice back in the install loop only, and
+   `session-units` fails on the manifest diff.
    Deps: 1.
    Traps:
    - Edge's `omarchy` package rebuild is package-tier: wait for the §6 gate.
@@ -147,8 +148,9 @@ every change sits behind `nativeSession`.
 
      ```nix
      pkgs.runCommand "nixarchy-app-graphical-slice" { } ''
-       install -Dm444 ${cfg.package}/share/omarchy/etc/systemd/user/app-graphical.slice \
-         $out/lib/systemd/user/${if config.programs.uwsm.enable then "app-graphical.slice.d/10-omarchy.conf" else "app-graphical.slice"}
+       dest=$out/lib/systemd/user/${if config.programs.uwsm.enable then "app-graphical.slice.d/10-omarchy.conf" else "app-graphical.slice"}
+       mkdir -p "$(dirname "$dest")"
+       ln -s ${cfg.package}/share/omarchy/etc/systemd/user/app-graphical.slice "$dest"
      ''
      ```
 
@@ -157,8 +159,14 @@ every change sits behind `nativeSession`.
      `# The native session's user units; the slice yields to a host's uwsm (#2272).`
 
    → verify: `checks.coexistence` exits 0 and prints the two `user-units`
-   ok lines. Then build the `session` VM check (its native subtest asserts
-   apps land in `app-graphical.slice` and that logout clears it).
+   ok lines. Then build the `session` VM check. Its native subtest asserts
+   that apps land in `app-graphical.slice`, then checks the compositor's
+   shutdown and the environment cleanup. It does not inspect the slice
+   after logout; O2's logout half is proven on p620.
+   Red proof (O4): with this step applied, put the slice back in the
+   package's install loop only, and `checks.coexistence` fails again with
+   the `ln: … app-graphical.slice: File exists` collision. Record it as
+   `3 red`, then restore with `git checkout HEAD --`.
    Deps: 2.
    Traps:
    - §7: plain assignment on the list. No mkDefault on a merging type.
@@ -186,19 +194,27 @@ every change sits behind `nativeSession`.
 
 ## Post-merge
 
-1. Before pushing the carry, run the generated tier and `session` on the
-   edge tree. Then run the generated tier again in a scratch tree set to
-   main's pin (§8: copy both pin copies from `origin/main`'s `flake.nix`,
-   then `nix flake update omarchy`). Both must exit 0.
+1. Before pushing the carry:
+   - On the edge tree, run the generated tier, `coexistence` and `session`.
+   - In a scratch tree set to main's pin (§8: copy both pin copies from
+     `origin/main`'s `flake.nix`, then `nix flake update omarchy`), run the
+     generated tier and `coexistence` again.
+   - Build the p620 and razer system toplevels from the host flake, with
+     `--override-input nixarchy path:/mnt/data/vmtest/wt-2272` and
+     `--no-link`, one at a time, under the §6 package gate. That is a p620
+     system build, so nothing else package-tier runs beside it.
+
+   Every one must exit 0 (O1).
 2. Check `gh run list -w omarchy-edge.yml -L 1` is not in flight (§8).
    Fast-forward push the branch to `edge-candidate`, then dispatch with
    `from_candidate=true`. Wait for every job to pass.
 3. Check the runner queue and announce on the bus. Then run
    `just update-commit-deploy p620 nixarchy`, then the same for razer (O5).
 4. On p620, run
-   `systemctl --user show app-graphical.slice -p Conflicts -p Before`. It
-   must list both `omarchy-session-shutdown.target` and
-   `wayland-session-shutdown.target` (O2). Tick both on #2272, and close it.
+   `systemctl --user show app-graphical.slice -p Conflicts -p Before`.
+   `Conflicts` and `Before` must each contain both
+   `omarchy-session-shutdown.target` and `wayland-session-shutdown.target`
+   (O2). Tick both on #2272, and close it.
 
 ## Tests
 
@@ -223,3 +239,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] the tag-pin case expects no slice, but nixarchy turns uwsm on under the tag, and coexistence is not a generated check => fixed (spec and plan: both configurations carry uwsm's slice and no drop-in on the tag pin; coexistence is built by name on both pins)
+- codex-plan r1 F2 [blocker] O1 promises a system build but the pre-merge check builds only user-units => fixed (p620 and razer toplevels built with nixarchy overridden to the branch before the push)
+- codex-plan r1 F3 O3's assertion is weaker than its criterion, and install copies where the plan says link => fixed (cmp against upstream's slice, -L, and the derivation symlinks)
+- codex-plan r1 F4 the second O4 red proof exercises the wrong check => fixed (step 3 restores the package's duplicate and sees coexistence fail on the collision)
+- codex-plan r1 F5 the session VM's logout coverage is overstated, and O2 must hold for each property => fixed (step 3 credits only what the VM asserts; O2 requires both targets in each of Conflicts and Before)

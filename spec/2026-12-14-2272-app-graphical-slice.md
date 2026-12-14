@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2272
 intent: intent/2026-12-14-2272-app-graphical-slice.md
 ---
@@ -55,14 +55,17 @@ goes, depending on whether the host's own configuration runs uwsm.
      its existing pattern of naming `system.path` as an input, so the
      collision now fails the check's build. The shell then asserts on both:
      - **with uwsm:** `app-graphical.slice` is uwsm's file, and
-       `app-graphical.slice.d/10-omarchy.conf` exists and names
-       `omarchy-session-shutdown.target`;
-     - **reference:** `app-graphical.slice` names
-       `omarchy-session-shutdown.target`, and no `app-graphical.slice.d` exists.
+       `app-graphical.slice.d/10-omarchy.conf` is a link to upstream's slice,
+       byte for byte;
+     - **reference:** `app-graphical.slice` is a link to upstream's slice,
+       byte for byte, and no `app-graphical.slice.d` exists.
 
      Both assertions run only when `nativeSession` holds. Under main's tag
-     pin neither file exists, so the check asserts that `app-graphical.slice`
-     is absent from the reference and stops there (§8).
+     pin nixarchy turns uwsm on itself (`withUWSM = true`,
+     `modules/nixos.nix:1411`). So both configurations carry uwsm's slice
+     and no omarchy drop-in, and the check asserts exactly that (§8).
+     `generated-checks.sh` leaves `coexistence` out, because the `system` job
+     claims it. So it is built by name on the main-pin tree too.
 
 4. **AGENTS.md.** One line goes in `tests/AGENTS.md`, under the coexistence
    check: a fixture that only evaluates cannot see two packages shipping one
@@ -103,18 +106,20 @@ goes, depending on whether the host's own configuration runs uwsm.
 
 - O1: `checks.coexistence` builds the `hyprland-own-uwsm` fixture's
   user-unit directory, so it fails with `ln: … File exists` on today's edge
-  (red proof) and passes with the fix. The p620 and razer system builds
-  (`nh os build`) succeed.
+  (red proof) and passes with the fix. Before the carry is pushed, the
+  p620 and razer system toplevels build with the `nixarchy` input
+  overridden to the branch.
 - O2:
   - Statically, `checks.coexistence` asserts the drop-in names
     `omarchy-session-shutdown.target` beside uwsm's slice.
   - At runtime on p620 after deploy:
     `systemctl --user show app-graphical.slice -p Conflicts -p Before`
-    lists both `omarchy-session-shutdown.target` and
-    `wayland-session-shutdown.target`.
+    shows both `omarchy-session-shutdown.target` and
+    `wayland-session-shutdown.target` in `Conflicts` and in `Before`.
 - O3:
   - `checks.coexistence` asserts the reference config's
-    `app-graphical.slice` is omarchy's, with no drop-in directory.
+    `app-graphical.slice` is upstream's file byte for byte (`cmp`), with
+    no drop-in directory.
   - `checks.session-units` passes.
   - The generated tier on both pins.
 - O4: the red proof for O1. A second red proof: install the slice back into

@@ -9,11 +9,13 @@ let
   eval = inputs.self.nixosConfigurations.reference.extendModules {
     modules = [
       {
-        programs.nixarchy.services.boxes.enable = true;
-        programs.nixarchy.services.devenv.enable = true;
+        programs.nixarchy = {
+          services.boxes.enable = true;
+          services.devenv.enable = true;
+          menu.extraEntries."system.lock".label = "My lock";
+        };
         virtualisation.podman.enable = true;
         services.snapper.configs.home.SUBVOLUME = "/home";
-        programs.nixarchy.menu.extraEntries."system.lock".label = "My lock";
       }
     ];
   };

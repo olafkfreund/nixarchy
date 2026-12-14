@@ -193,6 +193,9 @@ artifacts live on `fix/2258-native-session` against `main`. The main PR says
 - 3 red: `nix build .#checks.x86_64-linux.session-units` with the /usr rewrite removed → `FAIL: a session unit still names /usr`; with a whole-directory copy → `FAIL: the installed user units are not the manifest` (+app-models.slice, +session.slice.d/10-omarchy.conf, +omarchy-agent-local-model-.service.d/10-omarchy.conf, +xdg-document-portal.service.d/10-omarchy.conf)
 - 4: `nix eval .#nixosConfigurations.reference.config.programs.hyprland.withUWSM` → `false` on edge, `true` with `--override-input omarchy github:basecamp/omarchy/v4.6.1`; options-system, options-home, why-pointers, statix, deadnix → exit 0
 - 4 red: `pkgs/omarchy/is-quattro.nix` for `4.6.1`, `edge-…-6d7e7ea`, `edge-…-3f28435` → `[ true true true ]` (Codex plan review), so `!isEdge` gives `false` on main's tag
+- 5: `tests/session.nix` and the pin-aware checks, in the squashed carry ee3c3b71 (rebased onto edge f90fd988 as 157c409f, same 23 files); before the rebase, on edge's pin, `nix build .#checks.x86_64-linux.session` → exit 0, printing "#2258: native session up without uwsm; apps in app-graphical.slice; logout cleared it"; `greetd`, `coexist` and `coexistence` → exit 0
+- 5: on main's pin (scratch tree, v4.6.1), `session` → exit 0; `greetd`, `coexist` and `coexistence` derivations unchanged by the carry and already passed
+- 5 red: step 4's launcher change reverted (`if nativeSession then` → `if false then`, so quattro is launched through uwsm), `nix build .#checks.x86_64-linux.session` on edge's pin → exit 1, timed out at 170 s in the notification-history subtest (`test -s …/notifications/history.json && jq …`). It fails before reaching the native-session subtest, so this proves the session check goes red without the launcher change, not that the native subtest alone would
 
 ## Review triage
 

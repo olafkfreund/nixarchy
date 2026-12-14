@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2272
 spec: spec/2026-12-14-2272-app-graphical-slice.md
 tiers:

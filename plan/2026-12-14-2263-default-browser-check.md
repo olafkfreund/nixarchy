@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2263
 spec: spec/2026-12-14-2263-default-browser-check.md
 tiers:

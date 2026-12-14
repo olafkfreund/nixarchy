@@ -49,4 +49,9 @@ None yet.
 
 ## Evidence
 
+- 1: e22453b6
+- 1: `nix build .#checks.x86_64-linux.shell-session` → exit 0
+- 1 red: `--transient` removed from the `deliver` call, same build → `FAIL: a different tree did not offer a restart into it`, exit 1
+- 1: `.github/scripts/generated-checks.sh` targets on main's pin, built locally → 230 checks, exit 0 except `sshd-enable` case 25, a timing race that also exists on `main` (#2261); the same derivation then passed on a plain rebuild
+
 ## Review triage

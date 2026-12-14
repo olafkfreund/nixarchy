@@ -2644,3 +2644,24 @@ Two traps sit in reading that table:
   never match on a contributor's machine. Read the id from the holder's own
   record, the `lock:` line of `/proc/$holder/fdinfo/*`, which the kernel prints
   with the same function as `/proc/locks`.
+
+## Shell IPC in a VM check goes through a helper with a budget (#2264)
+
+`omarchy-shell` gives an IPC call 2 seconds (`OMARCHY_SHELL_IPC_TIMEOUT`),
+which suits a person at a keyboard. In a VM beside another VM, the guest's
+shell can answer later than that, and `checks.session` failed twice at a menu
+summon that passed when it ran alone. That is §6's guest-side timeout in a new
+place: the host's load decides the result.
+
+`tests/session.nix` now sets `OMARCHY_SHELL_IPC_TIMEOUT=10s` in the helpers that
+run commands as the desktop user (`on_desktop`, `as_user`, `aim`,
+`desktop_user`, `seed220_user`), so every call made through them gets it. A new
+check that talks to the shell should do the same, in its helper rather than on
+each call: a call added later starts on 2s otherwise. `tests/plugin.nix`
+exports 30s for the same reason. Two rules come with it:
+
+- **Raise the budget; do not retry.** `dismiss`, `dismissAll`, `delegate` and
+  `activateKey` change state, so sending one twice is not a no-op. A read like
+  `lock status` inside `wait_until_succeeds` is the exception, and needs no
+  budget.
+- **Keep it finite.** A shell that never answers must still fail the call.

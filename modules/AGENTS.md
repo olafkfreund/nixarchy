@@ -156,6 +156,25 @@ and per-user package sets. Global `nixpkgs.overlays` remains consumer-owned.
 `options-system`, `options-home`, and `stable-eval` check consumer overlay
 behavior against `pkgs.extend`.
 
+`lib.overlayPkgs` is idempotent for its own revision (#2252). `overlays.default`
+adds `nixarchyOverlay = self.outPath`, and a set whose marker equals this
+revision's `self.outPath` is returned as it is. That keeps a consumer overlay
+listed after ours, and it saves a second nixpkgs fixpoint. A set marked by
+another nixarchy revision is extended again, so it gets this revision's recipes
+and its pinned Omarchy; a boolean marker would have kept the other revision's.
+
+Sharing the system's set with Home Manager users is opt-in (the consumer adds
+the overlay to `nixpkgs.overlays`) rather than automatic. Under
+`useGlobalPkgs = true`, Home Manager only *defaults* a user's `pkgs` to the
+system's: `extraSpecialArgs.pkgs` or a per-user `_module.args.pkgs` replaces it,
+and nothing inside a module can tell the two apart, short of reading Home
+Manager's internal definitions. Automatic sharing would have handed those users
+the system's packages anyway (Codex plan review on #2252, F1).
+`checks.overlay-opt-in` holds the opt-in to its promise: identical `toplevel`
+and activation-package derivations, and an overlay that replaces nothing
+nixpkgs has. The cargo carry in `overlays.default` is the one part that could
+replace a nixpkgs package on some pin, and that check names it if it does.
+
 <a id="most-of-what-the-install-menu-offers-is-unfree"></a>
 
 ### Most of what the Install menu offers is unfree

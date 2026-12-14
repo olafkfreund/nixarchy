@@ -1,0 +1,114 @@
+---
+status: draft
+issue: 2264
+spec: spec/2026-12-14-2264-session-ipc-budget.md
+tiers:
+  1: "light — one variable added to four helper prefixes in one file, checked by checks.session and a break proof"
+  2: "light — documentation, a short section in tests/AGENTS.md, checked by why-pointers"
+reviewers:
+  - codex (diff): agent-team diff review, by a provider other than the implementer; no plan review, since both steps are light with a check
+files:
+  - tests/session.nix
+  - tests/AGENTS.md
+  - plan/2026-12-14-2264-session-ipc-budget.md
+dependencies: []
+---
+
+# Plan: checks.session's shell IPC allows a busy shell
+
+Decisions carried over from the approved spec:
+
+- The budget goes in the helpers, not on each call. `tests/session.nix` reaches
+  the shell through `on_desktop` (line 928), `as_user` (1171), `aim` (3174) and
+  `desktop_user` (3893), and between them they carry 77 bare `omarchy-shell` or
+  `omarchy-menu` calls. Each helper gets `OMARCHY_SHELL_IPC_TIMEOUT=10s`.
+- `omarchy-menu` execs `omarchy-shell`, which reads
+  `${OMARCHY_SHELL_IPC_TIMEOUT:-2s}`, so one variable covers both commands.
+- A call that already sets its own budget keeps it: its assignment comes after
+  the helper's. Those are lines 1085, 1119, 3187, 3455, 3508 and 3631.
+- The budget stays finite (10s), so a shell that never answers still fails. A
+  retry was rejected because `dismiss`, `dismissAll`, `delegate` and
+  `activateKey` change state. A per-call budget was rejected because the next
+  call added would start on 2s again, and the product default stays upstream's.
+- Nothing ships; the change is test-only.
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 The calls at tests/session.nix:1156-1157 allow a busy shell | `checks.session` passes alone, with on_desktop setting the budget | pre-merge |
+| O2 Every other bare shell IPC call has the allowance, or is recorded as not needing it | the grep in step 1 for calls outside the four helpers prints nothing, or each line is recorded | pre-merge |
+| O3 checks.session passes with a second VM check running beside it | `checks.session` built beside `checks.greetd`, two VMs at once | pre-merge |
+
+## Steps
+
+1. `tests/session.nix`: add `OMARCHY_SHELL_IPC_TIMEOUT=10s` to each helper's
+   prefix:
+   - `on_desktop` (928) and `as_user` (1171) use assignments before the
+     command, so add `" OMARCHY_SHELL_IPC_TIMEOUT=10s"` to the assignment list;
+   - `aim` (3174) and `desktop_user` (3893) use `export …;`, so add it to the
+     export list.
+
+   Add one comment line above `on_desktop` saying why: a loaded host answers
+   late, and a call that changes state cannot be retried.
+
+   Then verify:
+   - O2: `grep -nE '(omarchy-shell|omarchy-menu) [a-z]' tests/session.nix`.
+     Check that each hit sits inside a call to one of the four helpers, in a
+     string passed to one, or in a comment or message. Record any hit that does
+     not.
+   - Break (§1): set the helpers' value to `0.01s`. `checks.session` must fail
+     at its first IPC call with "omarchy-shell is not responding". Restore with
+     `git checkout HEAD -- tests/session.nix`, then `git diff` to confirm the
+     restore.
+   - O1: `checks.session` alone exits 0.
+   - O3: `checks.session` and `checks.greetd` built together
+     (`--max-jobs 2`). For contrast, `main`'s `session` beside `greetd` too;
+     record its result whatever it is.
+
+   Deps: none
+   Traps:
+   - §5: evaluate the drvPath, check it, then build `'<drv>^*'`.
+   - §6: VM runs need no busy self-hosted runner and no p620 system build, at
+     most two VMs at once. O3 is exactly two.
+   - §1: read *why* the break fails, not only that it does.
+   - The helpers are inside a Nix `''` string, where only `${` interpolates.
+
+   Skills: none
+2. `tests/AGENTS.md`: append a short section saying a shell IPC call in a VM
+   check goes through a helper that sets `OMARCHY_SHELL_IPC_TIMEOUT`. A
+   guest-side timeout is a load limit (§6), and a state-changing call cannot be
+   retried. Name #2264. Verify with `checks.why-pointers` and `nix fmt -- --ci`.
+
+   Deps: 1
+   Traps: append the section, never insert one in the middle (the numbering
+   rule in CLAUDE.md applies to that file's references too).
+   Skills: none
+
+## Post-merge
+
+1. None. The next PR or edge run that builds `checks.session` beside another VM
+   is the field test.
+
+## Tests
+
+- `checks.session` alone → exit 0.
+- `checks.session` with `checks.greetd` beside it → exit 0.
+- `checks.session` with the budget at `0.01s` → exit 1, "omarchy-shell is not
+  responding".
+- `checks.why-pointers`, `nix fmt -- --ci`, statix, deadnix → clean.
+- Every target `generated-checks.sh generated` prints, on main's pin, before
+  the push.
+
+## Rollback
+
+Revert the commit. The helpers go back to the 2s default and nothing else
+changes.
+
+## Deviations
+
+None yet.
+
+## Evidence
+
+## Review triage

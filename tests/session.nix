@@ -706,8 +706,9 @@ pkgs.testers.runNixOSTest {
       # Before any block that sends notifications. By key, not by position: rows
       # that arrived since login may sit above the seeded ones. as_user is defined
       # further down, so this block has its own.
+      # Shell IPC gets 10s, as in on_desktop below (#2264).
       def seed220_user(cmd):
-          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000"
+          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
                   " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus " + cmd + "'")
       seed220_hfile = seed220_dir + "/history.json"
       seed220_lfile = seed220_dir + "/live.json"
@@ -925,8 +926,10 @@ pkgs.testers.runNixOSTest {
       pkexec_probe(launch_systemd_run_pkexec, "unit", "/tmp/unit-pkexec-ok")
       print("pkexec from a user unit reaches the Omarchy polkit dialog")
 
+      # Shell IPC gets 10s, not upstream's 2s: a loaded host answers late, and a
+      # call that changes state cannot be retried (#2264). Same in seed220_user above and the helpers below.
       def on_desktop(cmd):
-          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000"
+          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
                   " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1) "
                   + cmd + "'")
 
@@ -1169,7 +1172,7 @@ pkgs.testers.runNixOSTest {
       # detach at a missing flake still proves the unit, its kept result and its
       # journal; a real unit of the same name proves the refusal.
       def as_user(cmd):
-          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000"
+          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
                   " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus " + cmd + "'")
       machine.succeed(as_user("NIXARCHY_FLAKE=/nonexistent nixarchy-apply --detach --yes"))
       machine.wait_until_succeeds(
@@ -3173,7 +3176,7 @@ pkgs.testers.runNixOSTest {
       # below uses exactly that as its setup.
       def aim(cmd):
           return machine.succeed(
-              "su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000"
+              "su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
               " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
               " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1); "
               + cmd + "'")
@@ -3891,7 +3894,7 @@ pkgs.testers.runNixOSTest {
       # export, not a prefix: a prefix reaches neither $(...), nor && and |, nor
       # the command's own $OMARCHY_PATH.
       def desktop_user(cmd):
-          return ("su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000"
+          return ("su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
                   " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)"
                   " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
                   " OMARCHY_PATH=" + omarchy_path +

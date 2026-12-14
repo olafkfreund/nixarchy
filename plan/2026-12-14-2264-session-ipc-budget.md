@@ -107,7 +107,8 @@ changes.
 
 ## Deviations
 
-None yet.
+- Step 1: a fifth helper, `seed220_user` (line 709), runs `omarchy-shell notifications dismissKey`, which changes state, so it gets the same budget. The spec named four helpers.
+- Step 1, O2: two calls stay off the helpers, both at lines 3575 and 3607: `omarchy-shell lock status` inlined in `wait_until_succeeds`. They only read, and the wait retries them for 20s, so a late answer costs a retry, not the check.
 
 ## Evidence
 

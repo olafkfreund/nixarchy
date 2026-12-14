@@ -3,6 +3,13 @@
 # (#2263): name the browser by the program the entry runs, else print the id.
 set -u
 id=$1
+# nixpkgs' reverse-DNS ids; kept here, not in the reader, for the install phase budget.
+case $id in
+com.google.Chrome.desktop) echo chrome && exit ;;
+com.brave.Browser.desktop) echo brave && exit ;;
+com.brave.Origin.desktop) echo brave-origin && exit ;;
+com.microsoft.Edge.desktop) echo edge && exit ;;
+esac
 IFS=: read -ra data_dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 cmd=""
 for dir in "${data_dirs[@]}"; do

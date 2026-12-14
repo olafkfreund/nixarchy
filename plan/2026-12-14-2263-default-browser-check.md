@@ -204,6 +204,12 @@ changes.
 - Step 2: the reporter's id is `userapp-Firefox-Y7Q5V3.desktop`, a GLib
   userapp entry (their comment on #2263), so the AppMan case uses that id in
   place of `firefox-appman.desktop`, as the plan allows.
+- Step 1: the four reverse-DNS ids are matched in `default-browser-name.sh`,
+  ahead of its Exec= lookup, not added to the reader's own case. The four
+  extra `--replace-fail` lines took the omarchy install phase to 123401
+  bytes on edge, over `checks.install-phase-budget`'s 123000. The reader
+  still names those ids the same browsers, because its `*)` branch hands
+  every id it does not know to the script.
 
 ## Evidence
 
@@ -217,9 +223,15 @@ changes.
 - 2 red: nixpkgs assertion misspelt → exit 1, "FAILED pkgs/by-name/go/google-chrome/package.nix no longer says com.google.Chrom.desktop"
 - 2: this branch merged into origin/edge (cea081dc) `checks.menu-conditions` → exit 0
 - 2: every generated check (232 targets) → exit 0; `session` alone → exit 0
+- 2: 5009e460
+- 2: `bash pkgs/omarchy/default-browser-name.sh ''` → exit 0, prints nothing
+- 2 red: the fallback's guard back to `-r` only → exit 1, "FAILED the fallback exited non-zero for an empty id: … read: 0: read error: Is a directory"
+- 2 red: a copy of nixpkgs' google-chrome/package.nix with `appname = "chrome"` renamed → exit 1, "no longer says appname=chrome"
+- 2 red: a copy of nixpkgs' brave-origin package with `fileStem = "brave-origin"` renamed → exit 1, "no longer says fileStem = \"brave-origin\""
+- 2: at 5009e460 on main's pin, `checks.menu-conditions` → exit 0; every generated check (232 targets) → exit 0; `session` → exit 0
 - O1: `nix build .#checks.x86_64-linux.menu-conditions` → exit 0 on main's pin and on the edge merge
 - O2: the misspelt-id and dropped-id break proofs above → exit 1 each
-- O3: laishulu's resolver output on #2263 → "userapp-Firefox-Y7Q5V3.desktop"; the fixture uses that id
+- O3: laishulu's resolver output on #2263 → "userapp-Firefox-Y7Q5V3.desktop"; the fixture uses that id. Pending: the file's `Exec=` line, asked of the reporter on #2263; until it is in the fixture, O3 is proven for the id only, and the PR stays draft
 
 ## Review triage
 
@@ -227,5 +239,5 @@ changes.
 - codex r1 F1 [blocker] no check sees a package renaming a desktop id, and the per-row fallback cases are missing => fixed (step 2 asserts each mapped id in the nixpkgs package text, and loops over every program-table row)
 - codex r1 F2 removing the Chrome id leaves its case green, because its Exec= also maps through the fallback => fixed (vendor-id fixtures run a program the table does not know)
 - codex r1 F3 the resolver drops a fixture whose Exec= does not resolve, and a shared stub breaks the missing-Firefox test => fixed (executables at the exact path, per-case PATH, the resolver asserted first, the unknown case checks every row)
-- codex r1 F4 the reporter's id alone cannot settle O3 => fixed (Evidence records the resolver output and the file's Exec= line)
+- codex r1 F4 the reporter's id alone cannot settle O3 => deferred: #2263 (the resolver output is recorded; the file's Exec= line is asked of the reporter, and the PR stays draft until the fixture runs it)
 - codex r1 F5 a script holding only a function definition prints nothing => fixed (top-level script on $1; the change from the spec's spliced function is stated)

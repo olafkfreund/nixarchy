@@ -96,6 +96,9 @@ None yet.
 - 1 red: the old line `lib.mkDefault (!config.services.tlp.enable)` restored, `nix eval .#checks.x86_64-linux.{coexistence,stable-eval}.drvPath` → `infinite recursion encountered`, both
 - 2: `nix build .#checks.x86_64-linux.coexistence` → exit 0 (fixtures `nixos-hardware-laptop`, `-tlp`, `-noppd`)
 - 3: `docs/manual/configuration.md`; `modules/AGENTS.md`; `nix build .#checks.x86_64-linux.why-pointers` → exit 0
+- 4: `tests/coexistence/fixtures.nix` (`tlp-mkdefault`); `nix build .#checks.x86_64-linux.coexistence` → exit 0
+- 4 red: fixture changed to plain `true`, `nix build .#checks.x86_64-linux.coexistence` → exit 1, `tlp-mkdefault: FAIL ppd/tlp/assertions is false/true/true, want true/true/false` and `tlp-mkdefault: FAIL want exactly one failing assertion, naming power-profiles-daemon and tlp`
+- 4 red: old module line `lib.mkDefault (!config.services.tlp.enable)` restored, `nix eval` of the fixture's ppd/TLP → `false/true` (new line: `true/true`)
 
 ## Review triage
 

@@ -22,6 +22,12 @@ in
     imports = [ laptopProfile ];
     services.power-profiles-daemon.enable = false;
   };
+  # No profile: a TLP mkDefault is no longer read as the user's choice, so NixOS's conflict assertion fails (#2253).
+  tlp-mkdefault =
+    { lib, ... }:
+    {
+      services.tlp.enable = lib.mkDefault true;
+    };
 
   boot-and-btop =
     {

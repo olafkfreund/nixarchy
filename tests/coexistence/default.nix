@@ -165,7 +165,7 @@ let
   keyboardImperative = configOf fixtures.keyboard-imperative;
   keyboardKwinGreeter = configOf fixtures.keyboard-kwin-greeter;
 
-  # ppd/tlp/assertions-hold, for the nixos-hardware laptop fixtures (#2253).
+  # ppd/tlp/assertions-hold, for the nixos-hardware laptop fixtures and the mkDefault trade-off (#2253).
   laptopPower =
     name:
     let
@@ -186,7 +186,18 @@ let
         nixos-hardware-laptop = "true/false/true";
         nixos-hardware-laptop-tlp = "false/true/true";
         nixos-hardware-laptop-noppd = "false/true/true";
+        tlp-mkdefault = "true/true/false";
       };
+  # The one failing assertion in tlp-mkdefault is NixOS's daemon conflict, not something unrelated.
+  tlpMkdefaultConflict =
+    let
+      failing = map (a: a.message) (
+        builtins.filter (a: !a.assertion) (configOf fixtures.tlp-mkdefault).assertions
+      );
+    in
+    builtins.length failing == 1
+    && lib.hasInfix "power-profiles-daemon" (builtins.head failing)
+    && lib.hasInfix "tlp" (builtins.head failing);
 
   vconsoleOf = c: c.environment.etc."vconsole.conf".source;
   # The command ends in `-c <ini>`. Not appendContext: it requires the .drv already in the store,
@@ -973,6 +984,10 @@ pkgs.runCommand "nixarchy-coexistence"
     ${lib.concatStrings keyboardScripts}
     ${lib.concatStrings sddmScripts}
     ${lib.concatStrings laptopScripts}
+    ${lib.optionalString (!tlpMkdefaultConflict) ''
+      echo 'tlp-mkdefault: FAIL want exactly one failing assertion, naming power-profiles-daemon and tlp' >&2
+      fail=1
+    ''}
     if [ "$fail" = 1 ]; then
       exit 1
     fi

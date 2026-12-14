@@ -55,3 +55,4 @@ None yet.
 - 1: `.github/scripts/generated-checks.sh` targets on main's pin, built locally → 230 checks, exit 0 except `sshd-enable` case 25, a timing race that also exists on `main` (#2261); the same derivation then passed on a plain rebuild
 
 ## Review triage
+- codex-diff r1: 0 findings (READY; model not reported)

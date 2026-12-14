@@ -196,6 +196,9 @@ artifacts live on `fix/2258-native-session` against `main`. The main PR says
 - 5: `tests/session.nix` and the pin-aware checks, in the squashed carry ee3c3b71 (rebased onto edge f90fd988 as 157c409f, same 23 files); before the rebase, on edge's pin, `nix build .#checks.x86_64-linux.session` → exit 0, printing "#2258: native session up without uwsm; apps in app-graphical.slice; logout cleared it"; `greetd`, `coexist` and `coexistence` → exit 0
 - 5: on main's pin (scratch tree, v4.6.1), `session` → exit 0; `greetd`, `coexist` and `coexistence` derivations unchanged by the carry and already passed
 - 5 red: step 4's launcher change reverted (`if nativeSession then` → `if false then`, so quattro is launched through uwsm), `nix build .#checks.x86_64-linux.session` on edge's pin → exit 1, timed out at 170 s in the notification-history subtest (`test -s …/notifications/history.json && jq …`). It fails before reaching the native-session subtest, so this proves the session check goes red without the launcher change, not that the native subtest alone would
+- 6: carry 157c409f on edge's pin: every `generated-checks.sh generated` target plus `coexistence`, `session`, `greetd` and `coexist` → 237 targets, all exit 0 except `session`; `session` (541j451c…) then run alone → exit 0
+- 6: main-pin scratch tree da9e7050 (157c409f with v4.6.1 restored): the same set → 237 targets, all exit 0 except `session`; `session` (50vbvnyn…) alone → exit 0
+- 6: both `session` failures were at `omarchy-menu summon install` ("omarchy-shell is not responding"), with a second VM check building beside it. That call runs under upstream's 2 s IPC budget right after the menu module switch; it predates this carry and is #2264
 
 ## Review triage
 

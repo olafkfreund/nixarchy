@@ -1468,10 +1468,18 @@ let
       '';
 
   # Why: modules/AGENTS.md#the-tree-omarchy-path-points-at
-  omarchyTree = pkgs.runCommand "nixarchy-omarchy-tree" { } (
+  # Ids the user retitles through menu.extraEntries: no catalog may translate
+  # them back (#2260).
+  menuUserIds = builtins.toJSON (
+    builtins.attrNames (
+      lib.filterAttrs (_: e: e ? label || e ? title || e ? description) cfg.menu.extraEntries
+    )
+  );
+
+  omarchyTree = pkgs.runCommand "nixarchy-omarchy-tree" { nativeBuildInputs = [ pkgs.jq ]; } (
     ''
       src=${cfg.package}/share/omarchy
-      mkdir -p $out/default/omarchy
+      mkdir -p $out/default/omarchy $out/default/i18n
 
       # Everything except the one directory on the way to the file, including
       # dotfiles -- .luarc.json and .editorconfig are part of the tree the
@@ -1483,7 +1491,29 @@ let
         }ln -s "$entry" $out/
       done
       for entry in "$src"/default/*; do
-        [ "$(basename "$entry")" = omarchy ] || ln -s "$entry" $out/default/
+        case "$(basename "$entry")" in
+          omarchy | i18n) ;;
+          *) ln -s "$entry" $out/default/ ;;
+        esac
+      done
+
+      # Why: modules/AGENTS.md#menu-translations-are-merged-into-the-tree
+      for dir in "$src"/default/i18n/*; do
+        if [ ! -d "$dir" ]; then
+          ln -s "$dir" $out/default/i18n/
+          continue
+        fi
+        code=$(basename "$dir")
+        mkdir -p $out/default/i18n/$code
+        for f in "$dir"/*; do
+          [ "$(basename "$f")" = menu.json ] || ln -s "$f" $out/default/i18n/$code/
+        done
+        [ -e "$dir/menu.json" ] || continue
+        ours=${../pkgs/omarchy/i18n}/$code.json
+        [ -e "$ours" ] || ours=/dev/null
+        jq -s --argjson ids ${lib.escapeShellArg menuUserIds} \
+          '(.[0] * (.[1] // {})) | del(.[$ids[]])' "$dir/menu.json" "$ours" \
+          > $out/default/i18n/$code/menu.json
       done
 
       # -r: quattro ships a directory here (sudo-no-update).

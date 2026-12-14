@@ -1,1 +1,23 @@
-{}
+{
+  "install.gaming.tools": {
+    "description": "Declare MangoHud and Gamescope as packages, and enable programs.gamemode in your NixOS configuration"
+  },
+  "install.package": {
+    "label": "Edit app selection"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr keybindings"
+  },
+  "remove.package": {
+    "label": "App / package"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Not available on NixOS — Omarchy's switch writes /usr/lib/systemd/system-sleep. Use services.supergfxd in your configuration"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Not available on NixOS — Omarchy's switch writes /usr/lib/systemd/system-sleep. Use services.supergfxd in your configuration"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

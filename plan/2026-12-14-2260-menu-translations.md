@@ -287,6 +287,9 @@ menu is English for nixarchy's rows again, and no user state changes.
 
 - 1: tests/menu-translations.nix
 - 1 red: `nix build .#checks.x86_64-linux.menu-translations` → exit 1: "67 new, 7 retitled, 1 user-retitled, 49 locales", FAILED for each of the 49 missing locale files, the 7 retitled ids missing from en.json, and the zh-CN/en examples (system.recovery not translated, update.omarchy reads 'Omarchy', install.package reads 'Package')
+- 2: modules/apps.nix
+- 2: pkgs/omarchy/i18n/en.json
+- 2: `nix build .#checks.x86_64-linux.menu-translations` → exit 1 with no en failure and no user-retitle failure: only the 49 missing locale files and the zh-CN examples remain
 
 ## Review triage
 

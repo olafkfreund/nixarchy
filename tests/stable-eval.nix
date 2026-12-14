@@ -76,7 +76,15 @@ let
   homes = builtins.attrValues cfg.home-manager.users;
   herdrInstalled =
     homes != [ ] && lib.all (home: lib.any (p: lib.getName p == "herdr") home.home.packages) homes;
+
+  # #2253 on the stable pin: nixos-hardware's laptop profile beside nixarchy keeps ppd and evaluates.
+  laptop =
+    (stableVm.extendModules { modules = [ inputs.nixos-hardware.nixosModules.common-pc-laptop ]; })
+    .config.services;
 in
+assert lib.assertMsg (
+  laptop.power-profiles-daemon.enable && !laptop.tlp.enable
+) "stable pin: nixos-hardware's laptop profile should leave ppd on and TLP off (#2253)";
 assert overlaySemantics.systemProof;
 assert overlaySemantics.homeProof;
 pkgs.runCommand "nixarchy-stable-eval"

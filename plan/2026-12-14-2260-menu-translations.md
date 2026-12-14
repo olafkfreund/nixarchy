@@ -288,6 +288,18 @@ menu is English for nixarchy's rows again, and no user state changes.
   stay green. `system.lock` is in upstream's catalogs. `install.search` is
   then an ordinary new row; its label in each locale is upstream's own
   `common.search` from that locale's `shell.json`, without the trailing dots.
+- Step 6: the edge-pin run is this branch merged into `origin/edge`, not a
+  pin swap. Main's tree under quattro fails to build the omarchy package
+  (`omarchy-remove-security-fingerprint does not exist`), because edge's
+  patches are carries. On that merge, the check names two rows only edge
+  retitles: `setup.security.ssh.sshd` and `setup.security.ssh.stop-logins`.
+  Edge-only code in `modules/apps.nix` moves them there (quattro d10a208,
+  #2184), and quattro's catalogs translate their descriptions. Main names
+  neither id, so their entries cannot live on main: main's stale rule would
+  rightly reject them. They go to edge as a carry after this merges, as
+  AGENTS.md §8 does for edge-only rows: both descriptions in all 49 locale
+  files on `edge-candidate`, checked by `checks.menu-translations` on the edge
+  tree.
 
 ## Evidence
 
@@ -309,6 +321,12 @@ menu is English for nixarchy's rows again, and no user state changes.
 - O2: stale key setup.nixarchy-gone in zh-CN → exit 1 "FAILED zh-CN: setup.nixarchy-gone is stale: not a row here, and no nixarchy source names it"
 - O2: new row setup.nixarchy-test in overrideSpec → exit 1 "FAILED ar: setup.nixarchy-test has no entry" (every locale)
 - O3: remove `| del(.[$ids[]])` from the tree merge → exit 1 "FAILED ar: the tree's merged catalog still translates system.lock, which the user retitled"; restored, exit 0
+- 6: 16af92b2
+- 6: c8c643a5
+- 6 red: `checks.menu-model-merge` with the user row translated too → exit 1 "FAIL a user retitle lost to the catalog: Herunterfahren"; restored, exit 0 "PASS a user retitle wins over the catalog"
+- 6: `nix build .#checks.x86_64-linux.why-pointers` → exit 0, "226 pointers into 6 documents, 0 failures"
+- 6: edge merge (9bd414ba, origin/edge + this branch) `checks.menu-translations` → exit 1 naming only setup.security.ssh.sshd and setup.security.ssh.stop-logins (see Deviations)
+- 6: edge collision proof → no key of ours is an unchanged upstream row on edge, and every key is emitted there
 
 ## Review triage
 

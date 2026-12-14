@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2260
 spec: spec/2026-12-14-2260-menu-translations.md
 coders:

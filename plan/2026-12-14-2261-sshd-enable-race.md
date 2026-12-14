@@ -66,11 +66,20 @@ Revert the commit. Case 25 returns to its two sleeps and its race.
 
 ## Deviations
 
-None yet.
+- Step 1: the lock id comes from the holder's own record, `/proc/$holder/fdinfo/*`'s `lock:` line (`holder_locked`), not from `stat -c '%Hd %Ld %i'`. On a Btrfs subvolume `stat` reports the subvolume's device and `/proc/locks` the filesystem's, so the planned lookup would never match on a nixarchy install (`/` and `/nix` are Btrfs subvolumes, `installer/disk-config.nix`). The kernel prints both the fdinfo line and `/proc/locks` with the same function, so the ids are equal by construction. `held` becomes "the holder's fdinfo has a lock", `waiting` becomes "`/proc/locks` has a `->` line with that id"; the helpers are `holder_locked`, `worker_queued` and `await`. Found by the Codex diff review (r1 F1).
 
 ## Evidence
 
+- 1: `tests/sshd-enable.nix` (`holder_locked`, `worker_queued`, `await`, the `flock -F` holder); `nix build .#checks.x86_64-linux.sshd-enable` → exit 0, `case 25: ok`; no `sleep 1` left in `case25`. Proofs below rerun on the fdinfo version, same results. Not run on a Btrfs build directory: none writable here.
+- O1: `nix build .#checks.x86_64-linux.sshd-enable` → exit 0, `case 25: ok`
+- 1 red: O2, refusal at `modules/apps.nix:2153` replaced by `:` → exit 1, `case 25: FAIL (exit 0)`, "enabled openssh in …/services.nix": the worker committed
+- O2: refusal removed → `case 25: FAIL (exit 0)`
+- O3: exported `grep() { sleep 3; command grep "$@"; }` for the worker only → new case exit 0 (`case 25: ok`); the same on `origin/main`'s case (f1c5100c) → exit 1, `case 25: FAIL (exit 1)`, "sshd needs a key from you first." (#2261's output)
+
 ## Review triage
+
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 On a Btrfs subvolume, `stat`'s device differs from the one `/proc/locks` prints, so the lookup reads `free` and case 25 fails => fixed (id read from the holder's fdinfo; see Deviations)
 
 - codex-plan r1: 3 findings
 - codex-plan r1 F1 [blocker] The kept holder takes the lock in a `flock` subprocess that exits, so a pid-namespaced `/proc/locks` can omit it and the `held` poll times out => fixed (holder becomes `flock -F "$lock" sleep 30 &`)

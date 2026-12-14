@@ -2174,7 +2174,8 @@ omarchyTree = pkgs.runCommand "nixarchy-omarchy-tree" { } ''
 ```
 
 The tree OMARCHY_PATH points at: the package's own share/omarchy, with
-exactly one file replaced.
+the menu file replaced, and each locale's menu catalog merged with ours
+(below).
 
 Built here rather than in pkgs/omarchy because the rewrites depend on the
 machine's app selection, which is per-configuration, not per-package. The
@@ -2188,6 +2189,33 @@ migrations, omarchy-plugin-clone), and a symlink FARM would hand them
 links into a read-only store path where they expect files. Symlinking whole
 directories instead keeps everything inside them a real file, which is what
 `cp -r $OMARCHY_PATH/config/.` copies.
+
+<a id="menu-translations-are-merged-into-the-tree"></a>
+### Menu translations are merged into the tree (#2260)
+
+Upstream translates its menu by row id at runtime: `Menu.qml` reads
+`default/i18n/<code>/menu.json` and `applyTranslations` replaces a default
+row's `label`, `title` or `description` with the catalog's, before the user's
+extension file merges on top. Every row nixarchy generates is a default row,
+so each one is translated or left in English purely by whether the catalog
+holds its id.
+
+That produced two bugs. nixarchy's own rows had no entries, so they read in
+English in every language. Rows where nixarchy changes an upstream label got
+upstream's catalog entry back: `update.omarchy` read "Omarchy" in Chinese, and
+in English too once a user had picked English, because `en/menu.json` has the
+same entries.
+
+So `pkgs/omarchy/i18n/<code>.json` holds our entries, and `omarchyTree`
+writes each locale's `menu.json` as upstream's with ours merged over it
+(`jq '.[0] * .[1]'`). The other catalog files stay links. Ids the user
+retitles through `programs.nixarchy.menu.extraEntries` are then deleted from
+every merged catalog. Those rows are generated into the default file too, so
+without the deletion a translation would replace the user's own words. The
+extension file needs nothing: it merges after translation.
+
+`checks.menu-translations` holds all of this; see
+tests/AGENTS.md#menu-translations.
 
 <a id="the-doctor-and-verify-which-until-now-were-flake-a"></a>
 

@@ -208,7 +208,9 @@ artifacts live on `fix/2258-native-session` against `main`. The main PR says
 - 6: `checks.session` alone on edge's pin (4rp3axbw…) → exit 0, with one line per launch: terminal and files in `app-graphical.slice`, the browser and web app in Chromium's own scope; on main's pin → exit 0
 - 6 red: each r1 fix broken in turn and its check built → `bin-ledger` exit 1 ("the row says `replace` and the build produces `vendor`", then `etc-write`, `initrd-boot`, `systemctl-system` not allowed); `coexistence` eval error ("`programs.hyprland.withUWSM' has conflicting definition values"); `coexistence` eval error ("greetd-own: nixarchy set the default session on a display manager it does not run"); `session-units` exit 1 ("a session hook does not run a store bash"); `session-units` exit 1 ("omarchy-hyprland.service is shipped as a base unit and also declared by the module"); `session-units` exit 1 ("omarchy-sleep-lock is PartOf graphical-session.target; upstream's unit says graphical-session-pre.target")
 - 6: the ownership guard's first version stayed green when broken, because the declared names lacked `.service`; fixed before the run above, and the break then failed as recorded
-- 7: `gh workflow run omarchy-edge.yml -f from_candidate=true` → run 49302787550, from edge-candidate 2b18a162
+- 7: `gh workflow run omarchy-edge.yml -f from_candidate=true` → run 49302787550, from edge-candidate 2b18a162 — stopped in prepare: merge-conflict in tests/AGENTS.md with #2265 on main
+- 7: f32fe697 merges origin/main into the carry, keeping both tests/AGENTS.md sections; generated tier 237 targets exit 0 and session exit 0 on edge's pin and on main's pin
+- 7: `gh workflow run omarchy-edge.yml -f from_candidate=true` → run 49323261866, from edge-candidate f32fe697
 
 ## Review triage
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run by tests/menu-conditions.nix (#1303). Env: menu menuNoSnapper bin hxBinary zenBinary nixpkgsSrc.
+# Run by tests/menu-conditions.nix (#1303). Env: menu menuNoSnapper bin hxBinary zenBinary nixpkgsSrc browserName.
 set -euo pipefail
 fail=0
 sect=0
@@ -136,16 +136,21 @@ done
 [ -n "$browser_rows" ] || bad "fixture: the menu has no setup.default.browser rows"
 rm -f "$XDG_CONFIG_HOME/mimeapps.list"
 
+# No default resolves: the reader passes an empty id, which prints nothing.
+got=$(bash "$browserName" '' 2>&1) || bad "the fallback exited non-zero for an empty id: $got"
+[ -z "$got" ] || bad "the fallback printed '$got' for an empty id"
+
 # The ids above are nixpkgs' own; a rename there fails here, naming the file.
 has() { grep -qF -- "$2" "$nixpkgsSrc/$1" || bad "$1 no longer says $2"; }
 has pkgs/by-name/go/google-chrome/package.nix com.google.Chrome.desktop
 has pkgs/by-name/go/google-chrome/package.nix 'google-$appname.desktop'
+has pkgs/by-name/go/google-chrome/package.nix 'appname=chrome'
 has pkgs/by-name/mi/microsoft-edge/package.nix com.microsoft.Edge.desktop
 has pkgs/by-name/mi/microsoft-edge/package.nix microsoft-edge.desktop
 has pkgs/applications/networking/browsers/brave/default.nix 'appIdStem = "com.brave.Browser"'
 has pkgs/applications/networking/browsers/brave/default.nix 'fileStem = "brave-browser"'
-has pkgs/applications/networking/browsers/brave/default.nix '"com.brave.Origin"'
-has pkgs/applications/networking/browsers/brave/default.nix '"brave-origin"'
+has pkgs/applications/networking/browsers/brave/default.nix 'appIdStem = "com.brave.Origin"'
+has pkgs/applications/networking/browsers/brave/default.nix 'fileStem = "brave-origin"'
 ok "the default browser is named by nixpkgs' ids and by its program"
 
 # --- Default setters: missing picks route to nixarchy-default-install (#1623) -

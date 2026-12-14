@@ -7,7 +7,8 @@ IFS=: read -ra data_dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIR
 cmd=""
 for dir in "${data_dirs[@]}"; do
   file=$dir/applications/$id
-  [[ -r $file ]] || continue
+  # -f: an empty id names the applications directory itself.
+  [[ -f $file && -r $file ]] || continue
   while IFS= read -r line || [[ -n $line ]]; do
     line=${line%$'\r'}
     if [[ $line == Exec=* ]]; then

@@ -53,13 +53,23 @@ dependencies: []
   every locale we have a file for, it writes
   `jq -s '.[0] * .[1]' upstream ours > menu.json`, so ours wins on a shared
   id. Other catalog files and other locales are unchanged.
-- **User rows** (`programs.nixarchy.menu.extraEntries`, the extension file)
-  are not translated, and the check never fails a user's build.
+- **User rows.** The extension file merges after translation and already
+  wins. `programs.nixarchy.menu.extraEntries` is generated into the default
+  file, so `omarchyTree` deletes from every merged `menu.json` each id whose
+  `extraEntries` entry sets `label`, `title` or `description`. The check never
+  fails a user's build.
+- **The baseline** is the raw `inputs.omarchy` menu, not the package's: the
+  package already adds the 14 `trigger.ask*`, `setup.local-ai` and
+  `setup.remote*` rows (`pkgs/omarchy/default.nix` ~328).
+- **Stale keys.** A key is allowed if it is required on this pin, or if its
+  quoted id appears in `modules/apps.nix`, `pkgs/omarchy/default.nix` or
+  `data/*.nix`. That rule is pin-independent.
 - **The check**, `checks.menu-translations`:
   - it builds the menu and the tree for `reference` plus an all-rows fixture;
   - it computes the new and retitled ids;
   - it requires each in every locale file, and the retitled ones in `en.json`;
-  - it refuses extra keys, over the union of both pins;
+  - it refuses stale keys by the source rule above;
+  - it refuses blank strings;
   - it asserts the merged tree's catalogs carry our labels;
   - every failure names the id and the locale.
 
@@ -73,41 +83,60 @@ dependencies: []
 
 ## Steps
 
-1. tests/menu-translations.nix, tests/menu-translations.py, flake.nix: the check.
-   - Build the fixture as `tests/menu-actions.nix` does:
-     `inputs.self.nixosConfigurations.reference.extendModules`, with every
-     condition of `overrideSpec` on. Those are:
+1. tests/menu-translations.nix, tests/menu-translations.py, flake.nix, pkgs/omarchy/i18n/en.json (`{}`): the check.
+   - **The fixture.** Build it as `tests/menu-actions.nix` does, with
+     `inputs.self.nixosConfigurations.reference.extendModules`, turning on
+     every condition of `overrideSpec`:
      - `services.boxes.enable` and `services.devenv.enable`;
      - `virtualisation.podman.enable`;
      - `services.snapper.configs.home` (with a `SUBVOLUME`);
      - `defaultPlugins.menu`, which defaults to on;
-     - `flatpakCatalogue` is a constant, so it needs nothing.
+     - `flatpakCatalogue` is a constant, so it needs nothing;
+     - `menu.extraEntries."install.search".label = "My search"`, for O3.
 
-     `isEdge` comes from the pin, so the union over pins is how step 6 runs the
-     check, not the fixture.
-   - Inputs:
+     The `!isEdge` branches are not reached on either current pin, because
+     both are quattro. They set `setup.direct-boot` fields without a label, so
+     nothing is lost.
+   - **Inputs:**
      - `menu = eval.config.environment.etc."nixarchy/omarchy-menu.jsonc".source`;
      - `tree = eval.config.programs.nixarchy.tree`;
-     - `upstreamMenu = ${shipped}/share/omarchy/default/omarchy/omarchy-menu.jsonc`;
-     - `ours = ../pkgs/omarchy/i18n`.
-   - The Python script (strip JSONC the way `menuDefaults` does) computes:
-     - `new` = ids in menu, not upstream;
-     - `retitled` = shared ids whose `label` differs.
-
-     It then fails on:
+     - `upstreamMenu = ${inputs.omarchy}/default/omarchy/omarchy-menu.jsonc`,
+       the raw input, not the package;
+     - `ours = ../pkgs/omarchy/i18n`;
+     - `sources`: `modules/apps.nix`, `pkgs/omarchy/default.nix` and
+       `data/*.nix`, for the stale rule.
+   - **The script** strips JSONC as `menuDefaults` does. Before anything else,
+     it asserts that the fixture produced these rows, so a dropped fixture
+     setting cannot shrink the set silently: `apps.distrobox`,
+     `trigger.devenv`, `trigger.podman`, `system.recovery.home-backup`,
+     `setup.local-ai` and `trigger.ask.logs`.
+   - It computes:
+     - `new` = ids in menu, not in upstream;
+     - `retitled` = shared ids whose `label`, `title` or `description`
+       differs;
+     - `user` = the ids `extraEntries` retitles, read from a `userIds` input
+       derived in Nix.
+   - It fails, naming id and locale, on:
      - a non-`en` locale in the tree's `default/i18n` without a file;
-     - a locale file missing any id of `new ∪ retitled`;
-     - `en.json` missing a retitled id, or holding any other id;
-     - an entry lacking `label`;
-     - a merged `tree/default/i18n/<code>/menu.json` whose label for an id
-       differs from ours.
-
-     Extra keys are reported as a failure only under `--strict`. Step 6 runs it
-     strict once under each pin and compares the union by hand, because a
-     single build sees one pin's ids.
+     - a locale file missing an id of `(new ∪ retitled) − user`;
+     - a required field that is missing or blank: `label` always, and
+       `title` or `description` where the generated row has a differing one;
+     - `en.json` missing a retitled id;
+     - a key in any file that is neither required here nor quoted in
+       `sources` (stale);
+     - a merged `tree/default/i18n/<code>/menu.json` whose value differs from
+       ours for an id outside `user`;
+     - a merged file still holding an id in `user`;
+     - the spec's examples:
+       - zh-CN `system.recovery` and `setup.local-ai` labels that equal the
+         English label;
+       - `update.omarchy` not reading `Nixarchy` in the merged zh-CN and `en`
+         catalogs;
+       - `en` `install.package` not reading `Edit app selection`.
    - Add `"menu-translations"` beside `"menu-actions"` in flake.nix's list.
    → verify by `nix build .#checks.x86_64-linux.menu-translations`. It fails
-   before step 2, naming missing files; record that as the red line.
+   before step 2, naming the 49 missing locale files; record that as the red
+   line.
    Deps: none
    Traps:
    - §5 `git add` before evaluating;
@@ -118,21 +147,24 @@ dependencies: []
    Skills: none
 
 2. modules/apps.nix ~1485 (`omarchyTree`), pkgs/omarchy/i18n/en.json: the merge.
-   - Stop linking `"$src"/default/i18n`. Instead:
-     `[ "$(basename "$entry")" = omarchy ] || [ "$(basename "$entry")" = i18n ] || ln -s …`,
-     then `cp -r --no-preserve=mode "$src"/default/i18n $out/default/i18n`.
-   - For each `${../pkgs/omarchy/i18n}/*.json`, if
-     `$out/default/i18n/<code>/menu.json` exists, run
-     `jq -s '.[0] * .[1]' that ours > tmp && mv tmp …`.
+   - Stop linking `"$src"/default/i18n` whole. Make a real directory per
+     locale, and link every file in it except `menu.json`. The other catalogs
+     stay links, as the spec says.
+   - Write each `menu.json` as
+     `jq -s --argjson ids '<user ids>' '(.[0] * .[1]) | del(.[$ids[]])' upstream ours`.
+     For a locale with no file of ours, use `{}` as ours.
+   - `<user ids>` is
+     `builtins.toJSON (builtins.attrNames (lib.filterAttrs (_: e: e ? label || e ? title || e ? description) cfg.menu.extraEntries))`.
    - Add `jq` to the runCommand's `nativeBuildInputs`.
-   - Write `en.json` with the four retitled ids and our English labels, read
-     from the generated menu. Do not type them by hand.
+   - Fill `en.json` with the retitled ids and our English fields, read from
+     the generated menu. Do not type them by hand.
    → verify:
      - the check's remaining failures are only the 49 missing locale files;
      - `jq '."update.omarchy"' $tree/default/i18n/en/menu.json` reads
        `Nixarchy`;
-     - `nix build .#checks.x86_64-linux.menu-guidance` still passes, because
-       it reads the tree.
+     - `checks.session` is not needed for this step: the new check reads the
+       tree the shell reads (`programs.nixarchy.tree`), and `menu-guidance`
+       reads the package, not the tree (Codex r1).
    Deps: 1
    Traps:
    - the tree is package tier: check the §6 gates first (no install or edge
@@ -171,13 +203,20 @@ dependencies: []
    Skills: none
 
 6. tests/menu-model-merge.js, tests/AGENTS.md, modules/AGENTS.md: O3, the pins, and the docs.
-   - **O3:** add a case to `menu-model-merge.js`. Apply `applyTranslations`
-     with a catalog that translates `system.recovery`, then merge a user row
-     that retitles `system.recovery`. The user's label shows.
-   - **Both pins:** run `checks.menu-translations --strict` under edge's pin
-     and in a main-pin scratch tree (§8: copy both pin copies from
-     `origin/main`, then `nix flake update omarchy`). Merge the two extra-key
-     lists. Remove keys neither pin emits. Keep keys that only one pin emits.
+   - **O3, extension file:** add a case to `menu-model-merge.js`. Apply
+     `applyTranslations` with a catalog that translates `system.recovery`,
+     then merge an extension row that retitles it. The user's label shows.
+     The `extraEntries` half is step 1's fixture.
+   - **Both pins:** run `checks.menu-translations` in this tree (main's pin,
+     `9cf54d39`) and in an edge-pin scratch tree. Build that tree with
+     `git worktree add --detach`, copy both pin copies from `origin/edge`'s
+     `flake.nix`, then `nix flake update omarchy`. Both must pass.
+   - **Collision proof:** a key that is legitimate on one pin must not
+     overwrite an unrelated upstream row on the other. For each catalog key
+     that is not required on a pin, confirm the raw upstream menu on that pin
+     has no such id. Record the list in Evidence.
+   - **Stale-rule proof:** add a key `"setup.nixarchy-gone"` to `zh-CN.json`:
+     the check fails. Restore it.
    - **Docs:**
      - a `tests/AGENTS.md` section on what the check sees: generated rows for
        one pin at a time; user rows never;
@@ -195,6 +234,15 @@ dependencies: []
    - `git checkout HEAD --` to restore (§5).
    Skills: none
 
+## Decisions recorded
+
+- **The session IPC probe** in the spec's O1 is not done. The check reads the
+  same merged file `Menu.qml` reads (`default/i18n/<code>/menu.json` under
+  `programs.nixarchy.tree`), and `applyTranslations` is upstream's code,
+  unchanged.
+- **The PR body** says the translations are machine-written, and invites
+  native speakers to correct them.
+
 ## Post-merge
 
 1. After edge publishes and p620 is redeployed, set the language to zh-CN in
@@ -211,6 +259,8 @@ dependencies: []
 - Break proofs for O2:
   - delete `system.recovery` from `zh-CN.json`: fails, naming
     `system.recovery` and `zh-CN`;
+  - delete `setup.local-ai` from `zh-CN.json`: fails, naming it;
+  - set a zh-CN label to `""`: fails as blank;
   - add a row `"setup.nixarchy-test"` to `overrideSpec`: fails, naming it in
     all 49 locales;
   - restore both, and it passes.
@@ -227,3 +277,11 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex r1: 6 findings
+- codex r1 F1 [blocker] the baseline is the package menu, which already holds the 14 trigger.ask, setup.local-ai and setup.remote rows => fixed (plan step 1 uses inputs.omarchy; a setup.local-ai break proof is added)
+- codex r1 F2 [blocker] an extraEntries retitle is overwritten by translation, so O3's "no change" is false => fixed (spec reopened: omarchyTree drops those ids from the merged catalogs; fixture case in step 1)
+- codex r1 F3 stale keys are checked only under an uninvoked --strict, and the two-pin procedure assumed the tree was on edge => fixed (pin-independent source rule; step 6 runs main here and edge in a scratch tree, plus a collision proof)
+- codex r1 F4 an empty label or a missing title or description passes => fixed (step 1 rejects blank required fields and checks the spec's zh-CN examples)
+- codex r1 F5 the fixture's conditional rows are not asserted, and the red proof needs the i18n directory => fixed (step 1 asserts six representative rows and creates en.json as {})
+- codex r1 F6 other catalogs are copied, not linked; no PR disclosure; no decision on the IPC probe => fixed (step 2 links the other files; Decisions recorded section)

@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2260
 intent: intent/2026-12-14-2260-menu-translations.md
 ---
@@ -56,9 +56,20 @@ a third problem.
   wins on a shared id, which fixes the retitled rows. A locale we have no file
   for is copied unchanged. The other catalogs (`cli.json`, `shell.json`,
   `keybindings.json`) are linked as before.
-- **The user's own rows** (`programs.nixarchy.menu.extraEntries`, and the
-  extension file) are not ours to translate. They merge after translation as
-  upstream designs, so O3 holds with no change.
+- **The user's own rows.** These come in two kinds, and they reach the menu
+  differently (Codex plan review r1, F2):
+  - **The extension file** (`~/.config/omarchy/extensions/omarchy-menu.jsonc`)
+    merges after translation, as upstream designs, so it already wins.
+  - **`programs.nixarchy.menu.extraEntries`** is generated into the default
+    file (`modules/apps.nix` about line 1244), so translation runs over it. A
+    user who sets `label`, `title` or `description` on an id there would see
+    our catalog's, or upstream's, translation instead.
+
+  So `omarchyTree` deletes from every merged `menu.json` the ids whose
+  `extraEntries` entry sets `label`, `title` or `description`, with
+  `jq 'del(.[$ids[]])'`. Those rows then read exactly as the user wrote them,
+  in every language. This also fixes the same problem today for a user retitle
+  of an upstream id.
 
 **Names are not translated:** Nixi, Nixarchy, Omarchy, Git, GitHub, GitLab,
 Herdr, gliff, Podman, Distrobox, Flatpak, Waydroid, Syncthing, Open WebUI,
@@ -83,6 +94,23 @@ direction (ar, fa, he, ur) and punctuation follow that locale's upstream file.
    missing and no extra keys. A row renamed in `apps.nix` therefore fails,
    instead of leaving a stale entry behind.
 4. A failure names the id and the locale.
+
+The baseline is the raw Omarchy input's menu (`inputs.omarchy`), not the
+package's: the package already adds `trigger.ask*`, `setup.local-ai` and
+`setup.remote*` to its own menu (`pkgs/omarchy/default.nix` about line 328),
+so comparing against it would hide exactly those 14 rows (Codex plan review r1,
+F1).
+
+**Stale keys, under two pins.** A single build sees one pin's menu, so "no
+extra keys" cannot be computed from the menu alone. A catalog key is allowed
+when either:
+
+- it is a required id on this pin; or
+- its quoted string (`"<id>"`) appears in nixarchy's own sources:
+  `modules/apps.nix`, `pkgs/omarchy/default.nix` or `data/*.nix`.
+
+A row renamed or deleted in those sources stops matching and fails. The rule
+needs no second pin.
 
 The check reads files we ship, not upstream's catalogs. So an Omarchy bump
 that adds or renames upstream ids does not fail it, unless one of the bump's
@@ -137,6 +165,10 @@ ids collides with ours, which is what the check should catch.
   - add a new row in `apps.nix` with no entries: the check fails naming it in
     every locale;
   - restore both, and the check passes.
-- O3: the existing `menu-model-merge` check, which covers a user's override
-  winning, still passes. One more case sets a user retitle of a translated id
-  and asserts the user's label shows.
+- O3: two cases.
+  - **Extension file:** a `menu-model-merge` case applies a catalog that
+    translates `system.recovery`, then merges an extension row retitling it.
+    The user's label shows.
+  - **`extraEntries`:** the check's fixture sets
+    `menu.extraEntries."install.search".label = "My search"`. The merged
+    tree's catalogs hold no `install.search` entry in any locale.

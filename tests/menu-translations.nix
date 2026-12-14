@@ -12,7 +12,12 @@ let
         programs.nixarchy = {
           services.boxes.enable = true;
           services.devenv.enable = true;
-          menu.extraEntries."system.lock".label = "My lock";
+          # A label, a renamed AI id, and a description alone (#2260).
+          menu.extraEntries = {
+            "system.lock".label = "My lock";
+            "install.ai.amp".label = "My Amp";
+            "system.shutdown".description = "My power off";
+          };
         };
         virtualisation.podman.enable = true;
         services.snapper.configs.home.SUBVOLUME = "/home";
@@ -20,9 +25,14 @@ let
     ];
   };
   cfg = eval.config.programs.nixarchy;
-  userIds = builtins.attrNames (
-    lib.filterAttrs (_: e: e ? label || e ? title || e ? description) cfg.menu.extraEntries
-  );
+  # What the fixture above sets, under the ids the menu emits: install.ai.amp
+  # is install.ai.desktop.amp on a quattro pin. Written out, not derived, so a
+  # wrong rename in modules/apps.nix cannot agree with itself.
+  userFields = {
+    "system.lock" = [ "label" ];
+    "install.ai.desktop.amp" = [ "label" ];
+    "system.shutdown" = [ "description" ];
+  };
 in
 pkgs.runCommand "nixarchy-menu-translations"
   {
@@ -34,7 +44,7 @@ pkgs.runCommand "nixarchy-menu-translations"
     upstreamMenu = "${inputs.omarchy}/default/omarchy/omarchy-menu.jsonc";
     upstreamI18n = "${inputs.omarchy}/default/i18n";
     ours = ../pkgs/omarchy/i18n;
-    userIds = builtins.toJSON userIds;
+    userFields = builtins.toJSON userFields;
     sources = [
       ../modules/apps.nix
       ../pkgs/omarchy/default.nix

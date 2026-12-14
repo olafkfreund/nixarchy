@@ -21,7 +21,8 @@ def load_jsonc(path):
 
 menu = load_jsonc(env["menu"])
 upstream = load_jsonc(env["upstreamMenu"])
-user = set(json.loads(env["userIds"]))
+user_fields = json.loads(env["userFields"])
+user = set(user_fields)
 ours_dir = env["ours"]
 tree_i18n = os.path.join(env["tree"], "default", "i18n")
 
@@ -65,8 +66,13 @@ for src in env["sources"].split():
     for p in paths:
         source_text += open(p, encoding="utf-8").read()
 
-locales = sorted(d for d in os.listdir(tree_i18n)
-                 if os.path.isdir(os.path.join(tree_i18n, d)) and d != "en")
+# From the upstream input, not the tree under test: a locale the tree build
+# dropped must fail here, not shrink the expected set.
+locales = sorted(d for d in os.listdir(env["upstreamI18n"])
+                 if os.path.isfile(os.path.join(env["upstreamI18n"], d, "menu.json")) and d != "en")
+for code in locales + ["en"]:
+    if not os.path.isfile(os.path.join(tree_i18n, code, "menu.json")):
+        fail(f"{code}: the tree ships no default/i18n/{code}/menu.json")
 
 
 def read_ours(code):
@@ -97,15 +103,16 @@ for code in locales + ["en"]:
     merged_path = os.path.join(tree_i18n, code, "menu.json")
     merged = json.load(open(merged_path, encoding="utf-8")) if os.path.exists(merged_path) else {}
     for rid, entry in ours.items():
-        if rid in user:
-            continue
         for f, v in entry.items():
+            if f in user_fields.get(rid, ()):
+                continue
             if merged.get(rid, {}).get(f) != v:
                 fail(f"{code}: the tree's merged catalog has {rid}.{f} = "
                      f"{merged.get(rid, {}).get(f)!r}, ours is {v!r}")
-    for rid in sorted(user):
-        if rid in merged:
-            fail(f"{code}: the tree's merged catalog still translates {rid}, which the user retitled")
+    for rid, fields in sorted(user_fields.items()):
+        for f in fields:
+            if f in merged.get(rid, {}):
+                fail(f"{code}: the tree's merged catalog still translates {rid}.{f}, which the user set")
 
 
 def merged_label(code, rid):
@@ -114,6 +121,15 @@ def merged_label(code, rid):
         return None
     return json.load(open(path, encoding="utf-8")).get(rid, {}).get("label")
 
+
+# A field the user did not set keeps its translation (Codex diff r1, F2).
+up_zh = json.load(open(os.path.join(env["upstreamI18n"], "zh-CN", "menu.json"), encoding="utf-8"))
+want = up_zh.get("system.shutdown", {}).get("label")
+if not want or merged_label("zh-CN", "system.shutdown") != want:
+    fail(f"zh-CN: system.shutdown's label is {merged_label('zh-CN', 'system.shutdown')!r} in the tree, "
+         f"upstream's is {want!r}; only its description was the user's")
+if "install.ai.desktop.amp" not in menu:
+    fail("fixture: the generated menu has no install.ai.desktop.amp; the AI rename no longer applies")
 
 # The spec's examples (#2260): rows that read in English, or in upstream's meaning.
 for rid in ("system.recovery", "setup.local-ai"):

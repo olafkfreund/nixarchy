@@ -636,6 +636,7 @@
   };
 
   "systemd/user/wayland-wm@hyprland.desktop.service.d/10-keep-shell.conf" = {
+    removedByNativeSession = true;
     class = "native";
     reason = "KillMode=mixed, so the compositor stops before its shell clients. modules/nixos.nix sets it on the wayland-wm@ template through systemd.user.services, because uwsm names the instance start\\x2dhyprland here and upstream's instance name would never match.";
   };
@@ -762,6 +763,41 @@
     edge = "only";
     class = "divergent";
     reason = "Calls the Arch powersave helper when wireless devices appear. The NixOS profile supplies its existing declarative default.";
+  };
+  "systemd/user/app-@autostart.service.d/10-omarchy.conf" = {
+    edge = "only";
+    class = "native";
+    reason = "Installed through systemd.packages from the omarchy package's session manifest, with /usr paths rewritten (#2258). Puts XDG autostart apps in app-graphical.slice and ties them to the autostart target.";
+  };
+  "systemd/user/app-flatpak-.scope.d/10-omarchy.conf" = {
+    edge = "only";
+    class = "native";
+    reason = "Installed through systemd.packages from the omarchy package's session manifest, with /usr paths rewritten (#2258). Puts Flatpak app scopes in app-graphical.slice and ties them to the graphical session.";
+  };
+  "systemd/user/app-graphical.slice" = {
+    edge = "only";
+    class = "native";
+    reason = "Installed through systemd.packages from the omarchy package's session manifest, with /usr paths rewritten (#2258). The slice omarchy-launch-app starts every app scope in, stopped with the session.";
+  };
+  "systemd/user/omarchy-hyprland.service" = {
+    edge = "only";
+    class = "native";
+    reason = "Installed through systemd.packages from the omarchy package's session manifest, with /usr paths rewritten (#2258). The native session's compositor. A drop-in in modules/nixos.nix resets ExecStart to start-hyprland with the store hyprland.lua.";
+  };
+  "systemd/user/omarchy-session-shutdown.target" = {
+    edge = "only";
+    class = "native";
+    reason = "Installed through systemd.packages from the omarchy package's session manifest, with /usr paths rewritten (#2258). Stops the native session's units together at logout or when the compositor exits.";
+  };
+  "systemd/user/omarchy-session.target" = {
+    edge = "only";
+    class = "native";
+    reason = "Installed through systemd.packages from the omarchy package's session manifest, with /usr paths rewritten (#2258). Binds graphical-session.target to the native session's compositor.";
+  };
+  "systemd/user/omarchy-sleep-lock.service.d/10-omarchy-session.conf" = {
+    edge = "only";
+    class = "native";
+    reason = "Installed through systemd.packages from the omarchy package's session manifest, with /usr paths rewritten (#2258). Orders the sleep lock after the compositor; modules/nixos.nix also sets that After= on the unit it declares.";
   };
   "systemd/user/xdg-document-portal.service.d/10-omarchy.conf" = {
     edge = "only";

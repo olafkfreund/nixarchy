@@ -367,6 +367,34 @@
     reason = "unreached: omarchy-apply-lock and omarchy-lifecycle-dispatch are setup's; the row runs omarchy-security-fingerprint --disable, whose remove_fingerprint() only deletes the invoking account's saved prints (checks.remove-fingerprint)";
     upstreamFile = "bin/omarchy-security-fingerprint";
   };
+  "system.logout" = {
+    reason = "session: stops the user's session units through omarchy-system-session, as uwsm stop did before quattro's native session (#2258)";
+    upstreamFile = "bin/omarchy-system-session";
+  };
+  "system.suspend" = {
+    reason = "unreached: omarchy-system runs omarchy-system-session (a stop of the user's session units) only in its logout branch; this row takes the suspend branch (#2258)";
+    upstreamFile = "bin/omarchy-system-session";
+  };
+  "system.hibernate" = {
+    reason = "unreached: omarchy-system runs omarchy-system-session (a stop of the user's session units) only in its logout branch; this row takes the hibernate branch (#2258)";
+    upstreamFile = "bin/omarchy-system-session";
+  };
+  "system.reboot" = {
+    reason = "unreached: omarchy-system runs omarchy-system-session (a stop of the user's session units) only in its logout branch; this row takes the reboot branch (#2258)";
+    upstreamFile = "bin/omarchy-system-session";
+  };
+  "system.firmware" = {
+    reason = "unreached: omarchy-system runs omarchy-system-session (a stop of the user's session units) only in its logout branch; this row takes the firmware branch (#2258)";
+    upstreamFile = "bin/omarchy-system-session";
+  };
+  "system.shutdown" = {
+    reason = "unreached: omarchy-system runs omarchy-system-session (a stop of the user's session units) only in its logout branch; this row takes the shutdown branch (#2258)";
+    upstreamFile = "bin/omarchy-system-session";
+  };
+  "system.lock" = {
+    reason = "unreached: omarchy-system-lock reaches omarchy-system, which runs omarchy-system-session only in its logout branch (#2258)";
+    upstreamFile = "bin/omarchy-system-session";
+  };
 }
 // lib.optionalAttrs (builtins.pathExists "${omarchy}/bin/omarchy-region-set") {
   "learn.omarchy" =

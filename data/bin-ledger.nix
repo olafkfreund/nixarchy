@@ -177,6 +177,12 @@
     reason = "Vendored unchanged. Sends logins over ssh -T to a receiver command omarchy-agent-account-transfer generates naming /bin/bash and /usr/bin/python3, which must resolve on the far end, with OMARCHY_PATH set there. On nixarchy that takes envfs; checks.session runs it over a real sshd, and checks.account-copy pins the failures (#1616).";
     allow = "remote-exec";
   };
+  "omarchy-system-session" = {
+    edge = "only";
+    class = "vendor";
+    reason = "Vendored unchanged. Quattro's session entry point (#2258): it imports the session environment into the user manager and starts omarchy-hyprland.service, so `systemctl --user` is the whole job. nixarchy's session launcher execs it on a native-session pin.";
+    allow = "systemctl-user";
+  };
   "omarchy-agent-local" = {
     edge = "only";
     class = "patch";
@@ -402,13 +408,15 @@
   };
   "omarchy-hibernation-remove" = {
     class = "vendor";
-    reason = "Vendored unchanged. Removes the swap file, edits /etc/fstab in place and reruns limine-mkinitcpio. /etc/fstab is generated from fileSystems here and there is no mkinitcpio, so it has nothing correct to undo.";
+    reason = "Vendored unchanged. Removes the swap file, edits /etc/fstab in place and reruns limine-mkinitcpio. Quattro also enables an omarchy-hibernate-swap.service that is not installed here (#2258). /etc/fstab is generated from fileSystems here and there is no mkinitcpio, so it has nothing correct to undo.";
     allow = "etc-write initrd-boot";
+    pending_allow = "systemctl-system";
   };
   "omarchy-hibernation-setup" = {
     class = "vendor";
-    reason = "Vendored unchanged. Creates a swap file and writes /etc/mkinitcpio.conf.d and /etc/limine-entry-tool.d drop-ins before regenerating the initramfs. The initrd is built from the configuration here, so hibernation is a swapDevices plus boot.resumeDevice change rather than this.";
+    reason = "Vendored unchanged. Creates a swap file and writes /etc/mkinitcpio.conf.d and /etc/limine-entry-tool.d drop-ins before regenerating the initramfs. Quattro also enables an omarchy-hibernate-swap.service that is not installed here (#2258). The initrd is built from the configuration here, so hibernation is a swapDevices plus boot.resumeDevice change rather than this.";
     allow = "etc-write initrd-boot";
+    pending_allow = "systemctl-system";
   };
   "omarchy-hw-vulkan" = {
     class = "patch";

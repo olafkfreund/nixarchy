@@ -40,6 +40,7 @@ pkgs.runCommand "nixarchy-webapp-browser"
     done
     printf '%s\n' '#!${pkgs.bash}/bin/bash' 'exec "$@"' > "$root/bin/setsid"
     printf '%s\n' '#!${pkgs.bash}/bin/bash' 'printf "%s\\n" "$@" > "$LAUNCH_LOG"' > "$root/bin/uwsm-app"
+    cp "$root/bin/uwsm-app" "$root/bin/omarchy-launch-app" # quattro's native session (#2258)
     printf '%s\n' '#!${pkgs.bash}/bin/bash' 'echo "sudo was called" >> "$SUDO_LOG"; exit 1' > "$root/bin/sudo"
     chmod +x "$root/bin/"*
 

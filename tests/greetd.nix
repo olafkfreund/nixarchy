@@ -3,6 +3,12 @@
   pkgs,
 }:
 let
+  # Quattro's native session stops through its own helper, not uwsm (#2258).
+  stopSession =
+    if builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-session" then
+      "omarchy-system-session stop"
+    else
+      "uwsm stop";
   resolution = {
     x = 1280;
     y = 1024;
@@ -233,7 +239,7 @@ pkgs.testers.runNixOSTest {
           raise AssertionError("the greeter never accepted the password in 12 tries")
 
       def logout_session(node):
-          rc, _ = node.execute(session_cmd("uwsm stop"))
+          rc, _ = node.execute(session_cmd("${stopSession}"))
           if rc != 0:
               node.succeed("loginctl terminate-user omarchy")
           node.wait_until_succeeds(

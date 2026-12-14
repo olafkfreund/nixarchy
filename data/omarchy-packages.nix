@@ -385,6 +385,8 @@
   };
   "uwsm" = {
     nix = "uwsm";
+    # Quattro replaced uwsm with its own systemd user session (#2258); main's tag still lists it.
+    retired = true;
   };
   "wl-clipboard" = {
     nix = "wl-clipboard";

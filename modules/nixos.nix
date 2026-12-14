@@ -123,6 +123,13 @@ let
 
   # The rows of upstream's /etc overlay that are installed as themselves.
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib cfg.package.version;
+  # Not isEdge, which main's 4.6.x tag satisfies too: the tree decides (#2258).
+  nativeSession = builtins.pathExists "${
+    cfg.package.src or inputs.omarchy
+  }/bin/omarchy-system-session";
+  appLauncher = if nativeSession then "omarchy-launch-app" else "uwsm-app";
+  # Hyprland from the store entry point, as both session starts pass it.
+  hyprlandStart = "${config.programs.hyprland.package}/bin/start-hyprland -- --config ${cfg.package}/share/omarchy/config/hypr/hyprland.lua";
   installedEtc = lib.attrNames (
     lib.filterAttrs (
       _: row:
@@ -213,12 +220,23 @@ let
   safeDirInclude = "/var/lib/nixarchy/gitconfig-flake";
 
   # Why: modules/AGENTS.md#omarchys-session-launched-from-its-own-hyprland-lu
-  omarchySessionLauncher = pkgs.writeShellScript "omarchy-session" ''
-    export OMARCHY_PATH=${cfg.tree}
-    exec ${pkgs.uwsm}/bin/uwsm start -N Omarchy -D Hyprland -- \
-      ${config.programs.hyprland.package}/bin/start-hyprland -- \
-      --config ${cfg.package}/share/omarchy/config/hypr/hyprland.lua
-  '';
+  omarchySessionLauncher = pkgs.writeShellScript "omarchy-session" (
+    ''
+      export OMARCHY_PATH=${cfg.tree}
+    ''
+    + (
+      if nativeSession then
+        ''
+          # Omarchy's scripts are unwrapped; a display manager may start this with no system PATH (#2258).
+          export PATH="/run/wrappers/bin:/run/current-system/sw/bin''${PATH:+:$PATH}"
+          exec ${cfg.package}/bin/omarchy-system-session start
+        ''
+      else
+        ''
+          exec ${pkgs.uwsm}/bin/uwsm start -N Omarchy -D Hyprland -- ${hyprlandStart}
+        ''
+    )
+  );
 
   # Whether fcitx5 is the input method actually in force, which is both what
   # the unit below can start and what the environment variables would be true
@@ -1263,10 +1281,10 @@ in
 
       fileManagerLaunchers = lib.optionalAttrs (cfg.fileManager.command != null) {
         omarchy-launch-files = pkgs.writeShellScriptBin "omarchy-launch-files" ''
-          exec setsid uwsm-app -- ${cfg.fileManager.command}
+          exec setsid ${appLauncher} -- ${cfg.fileManager.command}
         '';
         omarchy-launch-files-cwd = pkgs.writeShellScriptBin "omarchy-launch-files-cwd" ''
-          exec setsid uwsm-app -- ${cfg.fileManager.command} "$(omarchy-cmd-terminal-cwd)"
+          exec setsid ${appLauncher} -- ${cfg.fileManager.command} "$(omarchy-cmd-terminal-cwd)"
         '';
       };
     };
@@ -1388,8 +1406,9 @@ in
         package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
         portalPackage =
           inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
-        # Omarchy's session and its user units are started through uwsm.
-        withUWSM = true;
+        # Omarchy's session and its user units are started through uwsm,
+        # until the tree ships its own native session (#2258).
+        withUWSM = !nativeSession;
       };
 
       # Why: modules/AGENTS.md#nix-ld-stays-for-downloaded-binaries
@@ -1637,6 +1656,8 @@ in
       ]
       # workspace-modes.lua loads the plugin from /run/current-system/sw/lib (#1572).
       ++ lib.optional cfg.session "/lib/omarchy-hyprland-titlebars"
+      # Greeters and the doctor read sessions here; uwsm used to link it, and the native session has none (#2258).
+      ++ lib.optional cfg.session "/share/wayland-sessions"
       # omarchy-theme-set-fcitx5 links the stock theme's glyphs through the system profile.
       # Themes only: all of share/fcitx5 would put addon files on XDG_DATA_DIRS.
       ++ lib.optional usingFcitx5 "/share/fcitx5/themes";
@@ -1980,6 +2001,10 @@ in
     # not bind for any other name, which silently breaks ScreenCast and
     # Screenshot inside the session.
     services.displayManager.sessionPackages = lib.mkIf cfg.session [ omarchySession ];
+    # Without uwsm's hyprland-uwsm.desktop, SDDM's first session is the bare hyprland.desktop (#2258).
+    services.displayManager.defaultSession = lib.mkIf (cfg.session && nativeSession) (
+      lib.mkDefault "omarchy"
+    );
 
     environment.etc =
       # The anchor ~/.XCompose includes. That file is written once at first
@@ -2195,6 +2220,9 @@ in
         "DefaultLimitNOFILE=65536:524288" + lib.optionalString isEdge "\nDefaultTimeoutStopSec=2s";
 
     systemd = {
+      # The native session's user units, from the package's manifest (#2258).
+      packages = lib.optional nativeSession cfg.package;
+
       # systemd/system.conf.d/20-mount-events.conf: PID 1's mount-event burst.
       managerEnvironment.SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST = "30";
 
@@ -2371,9 +2399,20 @@ in
         # enableDefaultPath: declaring the unit otherwise writes a coreutils-only
         # PATH that hides Hyprland from start-hyprland. Unstable's uwsm module
         # sets it; 26.05's does not, and the session died at login there.
-        "wayland-wm@" = {
+        "wayland-wm@" = lib.mkIf (!nativeSession) {
           serviceConfig.KillMode = "mixed";
           enableDefaultPath = false;
+        };
+
+        # The native session's compositor (#2258), started from the store
+        # entry point. enableDefaultPath for the reason given above.
+        omarchy-hyprland = lib.mkIf nativeSession {
+          overrideStrategy = "asDropin";
+          enableDefaultPath = false;
+          serviceConfig.ExecStart = [
+            ""
+            hyprlandStart
+          ];
         };
 
         # Not only "!root": the display manager's user has no subuid range, so
@@ -2388,7 +2427,7 @@ in
           description = "Lock Omarchy before suspend";
           after = [
             "dbus.socket"
-            "wayland-session-waitenv.service"
+            (if nativeSession then "omarchy-hyprland.service" else "wayland-session-waitenv.service")
           ];
           requires = [ "dbus.socket" ];
           partOf = [ "graphical-session.target" ];
@@ -2493,8 +2532,9 @@ in
         text = ''
           [Slice]
           ManagedOOMMemoryPressure=kill
-          ManagedOOMSwap=kill
-        '';
+        ''
+        # Quattro dropped the swap kill: it took the idle browser, not the app using memory.
+        + lib.optionalString (lib.hasInfix "ManagedOOMSwap=kill" (builtins.readFile "${cfg.package.src or inputs.omarchy}/default/systemd/user/app.slice.d/10-oomd.conf")) "ManagedOOMSwap=kill\n";
       };
     };
 

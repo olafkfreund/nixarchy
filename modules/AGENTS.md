@@ -93,6 +93,17 @@ passed through to Hyprland, so --config still arrives where it was going.
 The VM never complained because a warning is not a failure -- it took
 somebody reading the journal on a machine that had actually logged in.
 
+Quattro replaced uwsm with its own systemd user session (#2258):
+omarchy-system-session imports the session environment and starts
+omarchy-hyprland.service, and apps launch through omarchy-launch-app into
+app-graphical.slice. When the pinned tree ships that helper (`nativeSession`,
+never `isEdge`, which main's 4.6.x tag satisfies too), the launcher execs it,
+the package's manifest of session units reaches the user manager through
+systemd.packages, and a drop-in resets the unit's ExecStart to the same
+start-hyprland --config line as above. enableDefaultPath stays off there for
+the reason the wayland-wm@ override gives. uwsm, withUWSM and that override
+stay for a pin without the helper.
+
 <a id="nixarchy-wrote-this-machine-as-a-property-of-the-c"></a>
 
 ### "Nixarchy wrote this machine", as a property of the configuration rather

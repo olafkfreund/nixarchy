@@ -2623,3 +2623,14 @@ staged file is without `u+w`.
 session check's #1284 probe), `omarchy-theme-bg-boot-intro` resolving an intro
 (none is packaged, #1847), and a pin that has fallen behind the minimum the
 `omarchy` PKGBUILD asks for.
+
+## A tmpfiles rule under a home directory takes `~/.config` from the user
+
+`systemd.tmpfiles.rules = [ "d /home/omarchy/.config/uwsm ..." ]` reads as a
+way to seed one file into a test user's home before login. tmpfiles creates
+every missing parent as root, so `~/.config` came out root-owned and nothing
+the user ran could write there. On #2258 the session check then waited the full
+900 s for `~/.config/nixarchy/apps.nix`, on both pins, before any subtest ran;
+the timeout names a file the fixture never mentions. Seed a user's files
+through Home Manager (`home-manager.users.<name>.xdg.configFile`), which the
+nodes here already import and which writes as the user.

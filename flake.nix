@@ -69,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/6d7e7ea3cf1aca2d37cd6c5001098e9235a8366f";
+      url = "github:basecamp/omarchy/02e76235e87652723ee6de22df2f17e2787d2ae7";
       flake = false;
     };
 
@@ -425,7 +425,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "edge-20261214-6d7e7ea";
+      omarchyVersion = "edge-20261213-02e7623";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).
@@ -2194,6 +2194,11 @@
           preview = import ./tests/preview.nix {
             pkgs = pkgsFor.${system};
             previewScript = ./pkgs/omarchy/nix-bin/nixarchy-preview;
+          };
+
+          session-units = import ./tests/session-units.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
           };
 
           stale-scripts = import ./tests/stale-scripts.nix {

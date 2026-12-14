@@ -778,4 +778,9 @@
     decision = "declined";
     reason = "requires the Arch microsoft-surface-laptop-8-support package (checked with pacman and vercmp), reloads udev with sudo, then auto-enables the Surface Laptop 8 front camera tuning; Arch hardware enablement, and the tuning stays opt-in";
   };
+  "1797182527" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "rewrites the PATH DEFAULT line Omarchy's Arch installer wrote into /etc/security/pam_env.conf; NixOS generates that file and nixarchy never writes the line, so there is nothing to move";
+  };
 }

@@ -30,10 +30,13 @@ let
   # string: edge's carries the run's date, so one would go stale the next day (#1940).
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib (pkgs.nixarchy-omarchy or pkgs.omarchy).version;
   upstreamGreetd = builtins.pathExists "${inputs.omarchy}/default/splash/ui/greeter.qml";
+  # Quattro's native session dropped uwsm's keep-shell drop-in (#2258).
+  upstreamNativeSession = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-session";
   manifest = lib.filterAttrs (
     _: r:
     !(r.edge or "" == "only" && !isEdge || r.edge or "" == "absent" && isEdge)
     && !(r.removedByGreetd or false && upstreamGreetd)
+    && !(r.removedByNativeSession or false && upstreamNativeSession)
   ) allRows;
 
   classes = [

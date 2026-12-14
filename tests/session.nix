@@ -7,6 +7,8 @@
 }:
 let
   omarchyPkg = (inputs.self.lib.overlayPkgs pkgs).omarchy;
+  # Quattro's native systemd user session in place of uwsm (#2258).
+  nativeSession = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-session";
   greetdDefault =
     inputs.self.nixosConfigurations.vm.config.programs.nixarchy.displayManagerBackend == "greetd";
   # The agents panel tries icon candidates in turn and logs each it cannot open.
@@ -287,6 +289,8 @@ pkgs.testers.runNixOSTest {
       users.omarchy = {
         programs.nixarchy.enable = true;
         home.stateVersion = "25.05";
+        # A user override the native session must read before the compositor starts (#2258).
+        xdg.configFile."uwsm/env".text = "export NIXARCHY_SESSION_PROBE=user-env\n";
       };
     };
 
@@ -2618,6 +2622,10 @@ pkgs.testers.runNixOSTest {
                  # loop moves on; the store path it finds instead is root-owned
                  # and mode 555, which is exactly what its own check demands.
                  "omarchy-windows-vm",
+                 # Sources /usr/share/uwsm/env.d when it exists, else
+                 # $OMARCHY_PATH/default/uwsm/env.d/10-omarchy, which is the
+                 # branch here; the native-session subtest proves it ran (#2258).
+                 "omarchy-system-session",
                  "omarchy-remove-service-1password",
                  "omarchy-remove-launcher-entry", "omarchy-remove-dev-env",
                  "omarchy-chromium-copy-url-host", "omarchy-chromium-ytdlp-host",
@@ -3104,8 +3112,10 @@ pkgs.testers.runNixOSTest {
       # with a message nobody sees.
       launcher = machine.succeed(
           f"sed -n 's/^Exec=//p' {session_file}").strip().split()[0]
+      # The native session starts Hyprland from the omarchy-hyprland drop-in, not the launcher (#2258).
+      cfg_src = "${pkgs.lib.optionalString nativeSession "/etc/systemd/user/omarchy-hyprland.service.d"}" or launcher
       cfg = machine.succeed(
-          f"grep -oE '[^ ]+/config/hypr/hyprland.lua' {launcher} | head -1").strip()
+          f"grep -RhoE '[^ ]+/config/hypr/hyprland.lua' {cfg_src} | head -1").strip()
       machine.succeed(f"test -f {cfg}")
       print(f"omarchy session -> {cfg}")
 
@@ -4254,6 +4264,54 @@ pkgs.testers.runNixOSTest {
       assert not qml_errors, (
           "the shell logged QML type errors this boot:\n" + "\n".join(qml_errors[:40]))
       quickshell_crashed("at the end of the session")
+      ${pkgs.lib.optionalString nativeSession ''
+        # Last, because it logs out (#2258).
+        with subtest("quattro's native session runs without uwsm, and logout clears it (#2258)"):
+            sess = ("su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000"
+                    " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
+                    " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1); ")
+            machine.succeed(sess + "systemctl --user is-active omarchy-hyprland.service graphical-session.target'")
+            machine.fail("pgrep -f '/bin/uwsm( |$)'")
+            # Where greeters list sessions; uwsm used to be what linked it.
+            machine.succeed("test -e /run/current-system/sw/share/wayland-sessions/omarchy.desktop")
+            env = machine.succeed(sess + "systemctl --user show-environment'")
+            for want in ["WAYLAND_DISPLAY=", "MESA_SHADER_CACHE_MAX_SIZE=4G", "NIXARCHY_SESSION_PROBE=user-env"]:
+                assert want in env, f"the user manager lacks {want}:\n{env}"
+            unit = machine.succeed(sess + "systemctl --user cat omarchy-hyprland.service'")
+            assert "\nExecStart=\n" in unit and "start-hyprland -- --config /nix/store/" in unit, unit
+            # By the unit's cgroup, not by name: start-hyprland and the compositor both live there.
+            cgroup = machine.succeed(sess + "systemctl --user show -p ControlGroup --value omarchy-hyprland.service'").strip()
+            cmdlines = machine.succeed(
+                f"for p in $(cat /sys/fs/cgroup{cgroup}/cgroup.procs); do tr '\\0' ' ' < /proc/$p/cmdline; echo; done")
+            assert "--config /nix/store/" in cmdlines and "hyprland.lua" in cmdlines, cmdlines
+            machine.succeed("grep -rqF 'omarchy-launch-app -- gliff' ${nodes.machine.programs.nixarchy.tree}/default/omarchy/")
+
+            slice_dir = ("/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service"
+                         "/app.slice/app-graphical.slice")
+            count = "ls -d " + slice_dir + "/app-*.scope 2>/dev/null | wc -l"
+            before = int(machine.succeed(count).strip())
+            for launch in ["omarchy-launch-terminal", "omarchy-launch-browser",
+                           "omarchy-launch-files", "omarchy-launch-webapp https://example.invalid"]:
+                machine.succeed(sess + "hyprctl dispatch \"hl.dsp.exec_cmd(\\\"" + launch + "\\\")\"'")
+            machine.wait_until_succeeds(f"[ $({count}) -ge {before + 4} ]", timeout=90)
+            print(machine.succeed("ls " + slice_dir))
+
+            machine.succeed("loginctl enable-linger omarchy")
+            manager = machine.succeed("systemctl show -p MainPID --value user@1000.service").strip()
+            env = machine.succeed(sess + "systemctl --user show-environment'")
+            assert "WAYLAND_DISPLAY=" in env and "HYPRLAND_INSTANCE_SIGNATURE=" in env, env
+            machine.execute(sess + "omarchy-system logout' >/dev/null 2>&1 &")
+            # Not is-active: it fails while deactivating, before ExecStopPost's cleanup-env has run.
+            machine.wait_until_succeeds(
+                sess + "case $(systemctl --user show -p ActiveState --value omarchy-hyprland.service) in inactive|failed) ;; *) false ;; esac'",
+                timeout=90)
+            assert machine.succeed("systemctl show -p MainPID --value user@1000.service").strip() == manager, \
+                "the lingering user manager was replaced"
+            env = machine.succeed(sess + "systemctl --user show-environment'")
+            for gone in ["WAYLAND_DISPLAY=", "HYPRLAND_INSTANCE_SIGNATURE="]:
+                assert gone not in env, f"logout left {gone} in the user manager:\n{env}"
+            print("#2258: native session up without uwsm; apps in app-graphical.slice; logout cleared it")
+      ''}
 
     '';
 }

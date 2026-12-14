@@ -9,6 +9,7 @@ let
   inherit (pkgs) lib;
   pkg = inputs.self.nixosConfigurations.reference.config.programs.nixarchy.package;
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib pkg.version;
+  nativeSession = builtins.pathExists "${pkg.src}/bin/omarchy-system-session";
   hasBrowserPrewarm = builtins.pathExists "${inputs.omarchy}/default/systemd/user/omarchy-browser-prewarm.service";
   hasClaudeExtensionGrant = builtins.pathExists "${inputs.omarchy}/etc/sudoers.d/omarchy-chromium-claude";
   hasRegionSwitch = builtins.pathExists "${inputs.omarchy}/bin/omarchy-region-set";
@@ -36,7 +37,7 @@ pkgs.runCommand "nixarchy-omarchy-system"
     calls=$TMPDIR/calls
     mkdir -p "$stubs"
     for n in systemctl omarchy-hyprland-window-close-all omarchy-osd omarchy-shell omarchy-state \
-      uwsm omarchy-notification-send omarchy-install-chromium-copy-url omarchy-install-chromium-ytdlp \
+      uwsm omarchy-system-session omarchy-notification-send omarchy-install-chromium-copy-url omarchy-install-chromium-ytdlp \
       omarchy-theme-set-browser pgrep; do
       printf '#!%s\necho "%s $*" >> "%s"\n' "${pkgs.bash}/bin/bash" "$n" "$calls" > "$stubs/$n"
     done
@@ -73,7 +74,9 @@ pkgs.runCommand "nixarchy-omarchy-system"
     done
 
     run logout
-    if before omarchy-hyprland-window-close-all "uwsm stop"; then pass "logout closes windows, then stops the session"
+    if before omarchy-hyprland-window-close-all "${
+      if nativeSession then "omarchy-system-session stop" else "uwsm stop"
+    }"; then pass "logout closes windows, then stops the session"
     else fail "logout closes windows, then stops the session" "$(paste -sd'|' "$calls")"; fi
 
     systemStubs=$stubs
@@ -125,7 +128,7 @@ pkgs.runCommand "nixarchy-omarchy-system"
         fail "direct browser restart leaves browser processes and services alone" "rc=$rc $output $(paste -sd'|' "$calls")"
       fi
 
-      for n in omarchy-restart-browser uwsm-app; do
+      for n in omarchy-restart-browser uwsm-app omarchy-launch-app; do
         printf '#!%s\necho "%s $*" >> "%s"\n' "${pkgs.bash}/bin/bash" "$n" "$calls" > "$stubs/$n"
         chmod +x "$stubs/$n"
       done

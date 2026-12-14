@@ -726,6 +726,12 @@ let
       inherit (cfg) tree;
       profile = ownFileManager.system.path;
       upstreamMenu = "${cfg.package}/share/omarchy/bin/omarchy-menu";
+      # Quattro's native session launches through omarchy-launch-app (#2258).
+      launcher =
+        if builtins.pathExists "${cfg.package.src}/bin/omarchy-system-session" then
+          "omarchy-launch-app"
+        else
+          "uwsm-app";
     in
     ''
       # One provider only: the bus keeps whichever duplicate it reads first, and
@@ -745,8 +751,8 @@ let
         echo 'file-manager-own: FAIL profile FileManager1 service differs from the stand-in' >&2
         fail=1
       fi
-      if grep -Fxq 'exec setsid uwsm-app -- standin-fm' "${tree}/bin/omarchy-launch-files" &&
-         grep -Fxq 'exec setsid uwsm-app -- standin-fm "$(omarchy-cmd-terminal-cwd)"' "${tree}/bin/omarchy-launch-files-cwd" &&
+      if grep -Fxq 'exec setsid ${launcher} -- standin-fm' "${tree}/bin/omarchy-launch-files" &&
+         grep -Fxq 'exec setsid ${launcher} -- standin-fm "$(omarchy-cmd-terminal-cwd)"' "${tree}/bin/omarchy-launch-files-cwd" &&
          [ -x "${tree}/bin/omarchy-menu" ] &&
          [ "$(readlink -f "${tree}/bin/omarchy-menu")" = "$(readlink -f "${upstreamMenu}")" ] &&
          [ "$(readlink -f "${profile}/bin/omarchy-launch-files")" = "$(readlink -f "${tree}/bin/omarchy-launch-files")" ]; then

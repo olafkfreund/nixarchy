@@ -228,6 +228,9 @@ let
   hasVoice = builtins.pathExists "${src}/default/voice/omarchy_voice/audio.py";
   hasSddm = builtins.pathExists "${src}/default/sddm/omarchy";
   hasSddmRecover = builtins.pathExists "${src}/bin/omarchy-system-sddm-recover";
+  # Upstream's own session replaced uwsm (#2258); its launcher replaced uwsm-app.
+  nativeSession = builtins.pathExists "${src}/bin/omarchy-system-session";
+  appLauncher = if nativeSession then "omarchy-launch-app" else "uwsm-app";
 
   greeterFallbackSrc = fetchFromGitHub {
     owner = "omacom";
@@ -353,7 +356,7 @@ let
   # is how the branding one was found (U+E900, tofu in the bar).
   remoteMenuRows = builtins.toFile "remote-menu-rows.jsonc" ''
     "setup.remote": {"icon":"󰛳","label":"Remote desktop","aliases":["remote","screen share"]},
-    "setup.remote.gliff": {"icon":"󰐲","label":"Connect with gliff","aliases":["gliff","remote","connect","omarchy","hyprland"],"when":"command -v gliff >/dev/null","action":"uwsm-app -- gliff"},
+    "setup.remote.gliff": {"icon":"󰐲","label":"Connect with gliff","aliases":["gliff","remote","connect","omarchy","hyprland"],"when":"command -v gliff >/dev/null","action":"${appLauncher} -- gliff"},
     "setup.remote.gliff-manager": {"icon":"󰛳","label":"Manage gliff machines","aliases":["gliff","machines","remote","manager"],"when":"nixarchy-plugin --enabled nixarchy.gliff-manager","action":"nixarchy-plugin nixarchy.gliff-manager"},
   '';
 
@@ -444,7 +447,9 @@ let
     # are supported by upstream's theming but not installed by it; add them
     # through environment.systemPackages if you want one of those instead.
     xdg-terminal-exec
-    uwsm
+  ]
+  ++ lib.optional (!nativeSession) uwsm
+  ++ [
     foot
     chromium-flags
     (if hasFiles then folio else nautilus)
@@ -1208,8 +1213,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                   substituteInPlace $out/share/omarchy/bin/omarchy-launch-$app \
                     --replace-fail "[[ -x /usr/bin/$binary ]]" \
                     "command -v $binary >/dev/null 2>&1" \
-                    --replace-fail "uwsm-app -- /usr/bin/$binary" \
-                    "uwsm-app -- $binary"
+                    --replace-fail "${appLauncher} -- /usr/bin/$binary" \
+                    "${appLauncher} -- $binary"
                 done
 
                 for entry in ${
@@ -1217,7 +1222,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                 }'service-signal signal-desktop' 'ai-chatgpt chatgpt'; do
                   read -r script binary <<< "$entry"
                   substituteInPlace "$out/share/omarchy/bin/omarchy-install-$script" \
-                    --replace-fail "uwsm-app -- /usr/bin/$binary" "uwsm-app -- $binary"
+                    --replace-fail "${appLauncher} -- /usr/bin/$binary" "${appLauncher} -- $binary"
                 done
 
                 # The App Library's Remove, for an app that came from the store.
@@ -2617,6 +2622,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   # Upstream ships `#!/bin/bash`, which does not exist on NixOS.
   postFixup = ''
+    # patch backs up every file a hunk lands at an offset; upstream ships no .orig (#2258).
+    find $out/share/omarchy -name '*.orig' -type f -delete
     patchShebangs $out/share/omarchy/bin
     ${lib.optionalString hasPluginScanner ''
       # PluginRegistry.qml executes it directly; /usr/bin/perl does not exist here.

@@ -197,12 +197,14 @@ else
 fi
 
 f=$out/share/omarchy/bin/omarchy-launch-webapp
-if grep -Fq 'exec setsid uwsm-app -- $browser_exec' "$f"; then
+launcher=uwsm-app
+[ -e "$src/bin/omarchy-system-session" ] && launcher=omarchy-launch-app
+if grep -Fq "exec setsid $launcher -- \$browser_exec" "$f"; then
   substituteInPlace "$f" \
-    --replace-fail 'exec setsid uwsm-app -- $browser_exec' \
-    'exec setsid uwsm-app -- "$browser_exec"'
+    --replace-fail "exec setsid $launcher -- \$browser_exec" \
+    "exec setsid $launcher -- \"\$browser_exec\""
 else
-  grep -Fq 'exec setsid uwsm-app -- "$browser_exec"' "$f" || {
+  grep -Fq "exec setsid $launcher -- \"\$browser_exec\"" "$f" || {
     echo 'omarchy-launch-webapp browser exec changed' >&2
     exit 1
   }
@@ -261,4 +263,15 @@ if [ -f "$tree/bin/omarchy-network-suggest-timezone" ]; then
     '  omarchy-notification-send "Timezone is part of your configuration: set time.timeZone = \"$4\"; then Apply changes"
   exit 0
   if false; then'
+fi
+# The native session's user units (#2258). A manifest, not the whole etc/systemd/user:
+# that directory also holds policies data/etc-overlay.nix declines (app-models.slice, session.slice.d).
+if [ -e "$src/bin/omarchy-system-session" ]; then
+  for unit in omarchy-hyprland.service omarchy-session.target omarchy-session-shutdown.target app-graphical.slice \
+    omarchy-sleep-lock.service.d/10-omarchy-session.conf app-@autostart.service.d/10-omarchy.conf app-flatpak-.scope.d/10-omarchy.conf; do
+    install -Dm444 "$src/etc/systemd/user/$unit" "$out/lib/systemd/user/$unit"
+  done
+  sed -i -e "s|/usr/share/omarchy|$out/share/omarchy|g" -e 's|/usr/bin/|/run/current-system/sw/bin/|g' \
+    -e 's|=/bin/bash |=/run/current-system/sw/bin/bash |g' -e 's|=-/bin/bash |=-/run/current-system/sw/bin/bash |g' \
+    $(find "$out/lib/systemd/user" -type f)
 fi

@@ -234,12 +234,35 @@ p620 and razer stay on their current generation until a fixed edge exists.
 
 ## Deviations
 
-None yet.
+- Step 1: `refHost` is `reference.config`, not `configOf { }`. Both are the
+  reference machine; extending it with an empty module only evaluated it
+  twice.
+- Step 1: the uwsm-slice test reads `readlink -f` through a `case`, not a
+  pipe into `grep -q`, which `checks.grep-q-pipefail` rejects.
 
 ## Evidence
 
+- 1: fa1f2cd2
+- 1 red: `nix build .#checks.x86_64-linux.coexistence` on the unfixed tree (bf1964d7) → exit 1, "user-units> ln: failed to create symbolic link '…-user-units/app-graphical.slice': File exists"
+- 1: tests/coexistence/default.nix
+- 2: fa1f2cd2
+- 2: `nix build .#checks.x86_64-linux.session-units` → exit 0, "session units: 6 files, the manifest exactly"
+- 2 red: the slice put back in the package's install loop → `checks.session-units` exit 1, "FAIL: the installed user units are not the manifest"
+- 3: fa1f2cd2
+- 3: `nix build .#checks.x86_64-linux.coexistence` on edge → exit 0, "user-units-reference: ok, app-graphical.slice is upstream's slice", "user-units-uwsm: ok, 10-omarchy.conf is upstream's slice"
+- 3 red: the slice put back in the package's install loop → `checks.coexistence` exit 1, "ln: failed to create symbolic link '…-user-units/app-graphical.slice': File exists"
+- 3: `checks.session` on edge (ac9bb2dc) → exit 0
+- 4: fa1f2cd2
+- 4: every generated check plus coexistence and session-units on edge (236 targets, ac9bb2dc) → exit 1 on `grep-q-pipefail` only, the pipe in step 1; after the rewrite (95986d9e) `grep-q-pipefail` → exit 0 and `coexistence` → exit 0
+- 4: main's pin (scratch tree a4c3215c, 95986d9e with main's two pin copies and `nix flake update omarchy`): `grep-q-pipefail` → exit 0; `coexistence` → exit 0, "user-units: ok, uwsm's slice and no omarchy drop-in on the tag pin"; the generated tier at 75b69998 failed `grep-q-pipefail` only, the same pipe
+- 4: `nix fmt -- --ci`, `statix check .`, `deadnix --fail .` → exit 0
+- O1: the p620 and razer toplevels from the host flake with `--override-input nixarchy git+file://` this branch → exit 0 each; `checks.coexistence` → exit 0 on both pins
+- O3: `checks.coexistence` reference case → "app-graphical.slice is upstream's slice" (link, `cmp`), no drop-in directory; `checks.session-units` and `checks.session` → exit 0
+- O4: the 1 red and 3 red lines above
+
 ## Review triage
 
+- codex-diff r1: not obtained (codex now runs through agent-as, which has no nixarchy clone: "Codex MCP server discovery failed", three attempts; the owner chose to skip it)
 - codex-plan r1: 5 findings
 - codex-plan r1 F1 [blocker] the tag-pin case expects no slice, but nixarchy turns uwsm on under the tag, and coexistence is not a generated check => fixed (spec and plan: both configurations carry uwsm's slice and no drop-in on the tag pin; coexistence is built by name on both pins)
 - codex-plan r1 F2 [blocker] O1 promises a system build but the pre-merge check builds only user-units => fixed (p620 and razer toplevels built with nixarchy overridden to the branch before the push)

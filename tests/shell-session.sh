@@ -82,7 +82,7 @@ bash "$helper" sync --current "$new"
 echo 'PASS: a switch that keeps the live tree says nothing'
 bash "$helper" sync --current "$old"
 notices --arg exec "$old/bin/omarchy-restart-shell" '
-  length == 1 and (.[0] | index("-r") != null and .[index("--exec") + 1] == $exec and .[index("-r") + 1] == "0")
+  length == 1 and (.[0] | index("-r") != null and index("--transient") != null and .[index("--exec") + 1] == $exec and .[index("-r") + 1] == "0")
 ' || { echo 'FAIL: a different tree did not offer a restart into it'; exit 1; }
 echo 'PASS: a different tree offers one restart into the new tree'
 bash "$helper" sync --current "$old"

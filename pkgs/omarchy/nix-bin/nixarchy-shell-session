@@ -11,7 +11,7 @@ run() { LC_ALL=C.UTF-8 timeout --kill-after=1s 2s "$@"; }
 
 # Internal: sync hands this to a user unit. No shell text, because systemd expands $ in a unit's argv.
 if [[ ${1:-} == deliver ]]; then
-  notice_new=$(LC_ALL=C.UTF-8 timeout --kill-after=1s 60s "$2" -u normal -r "$3" -p \
+  notice_new=$(LC_ALL=C.UTF-8 timeout --kill-after=1s 60s "$2" -u normal -r "$3" -p --transient \
     'Restart the shell to finish this update' \
     'The menu and its commands are from the generation you logged in with. Windows already open keep the old commands until reopened.' \
     --exec "$4/bin/omarchy-restart-shell") || exit 1

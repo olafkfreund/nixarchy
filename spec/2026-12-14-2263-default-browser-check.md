@@ -6,84 +6,116 @@ intent: intent/2026-12-14-2263-default-browser-check.md
 
 # Spec: the default browser shows its ✓ whichever desktop id holds it
 
+## What the reporter's answer changed
+
+The first draft added four known ids (Chrome, Edge and Brave's reverse-DNS
+names). The reporter has since answered on #2263: their Firefox was installed
+with **AppMan**, so its program is in `~/.local/bin` and its desktop file is in
+`~/.local/share/applications`. AppMan's desktop file is not `firefox.desktop`,
+so it is one more id the table does not know.
+
+The same is true of Flatpak (`org.mozilla.firefox.desktop`), of an AppImage
+integrator, and of any desktop file a user writes. A fixed table of ids cannot
+cover installs that nixarchy does not make. The exact AppMan id is still to be
+confirmed by the reporter's output (follow-up asked on #2263); the design does
+not depend on it.
+
 ## Design
 
-**The reader learns each browser's second desktop id.** `omarchy-default-browser`,
-called with no arguments, maps the desktop id holding `x-scheme-handler/http` to
-a browser name, and every row's `checked` compares against that name.
-`pkgs/omarchy/default.nix` (about line 1561) already rewrites two of the
-mapping's ids for nixpkgs. One more `substituteInPlace` extends four case
-patterns, so each also accepts the id its nixpkgs package installs beside it:
+**When the id is unknown, the reader asks what the desktop file runs.**
+`omarchy-default-browser`, called with no arguments, maps the desktop id
+holding `x-scheme-handler/http` to a browser name, and every row's `checked`
+compares against that name. Its `*)` branch prints the raw id today.
+nixarchy's patch replaces that branch with a fallback that:
 
-| Name | Already mapped | Added |
-|---|---|---|
-| `chrome` | `google-chrome.desktop` | `com.google.Chrome.desktop` |
-| `edge` | `microsoft-edge.desktop` | `com.microsoft.Edge.desktop` |
-| `brave` | `brave-browser.desktop` | `com.brave.Browser.desktop` |
-| `brave-origin` | `brave-origin.desktop` | `com.brave.Origin.desktop` |
+1. finds the desktop file in the XDG data dirs, in the order
+   `omarchy-cmd-default-browser` searches them: `$XDG_DATA_HOME`, then
+   `$XDG_DATA_DIRS`;
+2. reads its first `Exec=` line and takes the basename of the first word, so
+   `/home/u/.local/bin/firefox %u` becomes `firefox`;
+3. maps that program to a row's name:
 
-The ids come from the pinned nixpkgs:
+   | Program | Name |
+   |---|---|
+   | `firefox` | `firefox` |
+   | `chromium`, `chromium-browser` | `chromium` |
+   | `google-chrome`, `google-chrome-stable` | `chrome` |
+   | `brave`, `brave-browser` | `brave` |
+   | `brave-origin` | `brave-origin` |
+   | `microsoft-edge`, `microsoft-edge-stable` | `edge` |
+   | `zen`, `zen-beta`, `zen-browser` | `zen` |
+   | `ladybird`, `Ladybird` | `ladybird` |
 
-- `pkgs/by-name/go/google-chrome/package.nix:252-254`;
-- `pkgs/by-name/mi/microsoft-edge/package.nix:237-239`;
-- `pkgs/applications/networking/browsers/brave/default.nix:7-17` (`fileStem`,
-  `appIdStem`).
+4. falls back to printing the raw id, as today, when nothing matches.
 
-Each rewrite matches the `<id>)` case label, as in
-`google-chrome.desktop) echo "chrome"`. That pattern appears once, in the
-reader; the setter's `desktop_id="…"` assignments do not end in `)` and stay as
-they are. So a pick made through the menu still writes the legacy id. The
-upstream text is the same on both pins (checked against v4.6.1 and quattro),
-and `--replace-fail` turns any future drift into a build failure.
+The fallback is a function in a new file, `pkgs/omarchy/default-browser-name.sh`,
+spliced into the reader by `substituteInPlace --replace-fail` on the
+`*) echo "$current_browser" ;;` line. That line is the same on both pins.
 
-**The check is `tests/menu-conditions.sh`, extended the way the Zen block
-already works.** For each of the four pairs, the check:
+**The existing id table stays first,** with the four reverse-DNS ids added, so
+nixpkgs' own installs never depend on parsing `Exec=`:
 
-1. stubs `xdg-settings get` to answer the reverse-DNS id;
-2. writes a desktop file under that id whose `Exec=` resolves, because the
-   resolver reports only installed entries (quattro 1381fa0);
-3. asserts the reader prints the name and the row's `checked` succeeds.
+- `com.google.Chrome.desktop` → `chrome`
+- `com.microsoft.Edge.desktop` → `edge`
+- `com.brave.Browser.desktop` → `brave`
+- `com.brave.Origin.desktop` → `brave-origin`
 
-The ledger row for `omarchy-default-browser` gains a sentence naming the four
-ids. Its class stays `patch`.
+These come from the pinned nixpkgs: `google-chrome/package.nix:252-254`,
+`microsoft-edge/package.nix:237-239`, and `brave/default.nix:7-17`.
 
-**O3** is evidence, not code. The reporter's answer on #2263 (which browser,
-and what `omarchy-cmd-default-browser` prints) goes in the plan's Evidence. If
-it names an id this table lacks, the plan adds it before the PR leaves draft.
+The setter is unchanged, so a pick through the menu writes the same id as now.
+Flatpak's `Exec=` is `flatpak run … org.mozilla.firefox`, whose first word is
+`flatpak`, so it stays unmatched. That is a stated limit, not handled now (see
+Risks).
+
+**The check is `tests/menu-conditions.sh`,** extended beside the Zen block. In
+its stub `$XDG_DATA_HOME/applications` it adds:
+
+- `firefox-appman.desktop` with `Exec=$HOME/.local/bin/firefox %u` (a stub
+  `firefox` on PATH): the reader prints `firefox`, and the Firefox row is
+  checked;
+- `com.google.Chrome.desktop`: the reader prints `chrome`;
+- an unknown `foo.desktop` with `Exec=foo`: the reader prints `foo.desktop`
+  unchanged, and no row is checked.
+
+The ledger row for `omarchy-default-browser` gains a sentence. Its class stays
+`patch`.
 
 ## Alternatives rejected
 
-- **Match on the desktop file's `Exec=` command rather than its id.** It needs
-  no list, but `Exec=` is a nixpkgs wrapper path that differs per package and
-  per version, and a new parser of `.desktop` files is more code to get wrong
-  than four case labels.
-- **Make the setter write the reverse-DNS id too.** It changes what the menu
-  writes for every user to fix a reader. The reader is what fails.
-- **Rewrite the user's `mimeapps.list` to the legacy id.** It edits user state
-  behind the browser's back, and the browser would write its own id again.
+- **A fixed table of every id** (the first draft alone). It cannot know the
+  names of installs nixarchy does not make, which is the reporter's case.
+- **Match on the `Name=` field.** It is translated (`Name[zh_CN]=`) and
+  free-form ("Firefox Web Browser", "Mozilla Firefox").
+- **Rewrite the user's `mimeapps.list` to `firefox.desktop`.** That edits user
+  state, and it would point at nixpkgs' Firefox, not the one they installed.
+- **Make the setter write the AppMan id.** The setter does not know about the
+  AppMan install, and the reporter may have set it from elsewhere.
 
 ## Risks
 
-- **The table is hand-maintained (AGENTS.md §4: a hand list fails open).** A
-  check that builds the browsers and lists their real desktop ids would close
-  that, but Chrome, Edge and Brave are unfree vendor downloads, which CI does not
-  fetch and the public cache must not hold. That hole is written into
-  `tests/AGENTS.md` as a known limit (§3: say so when no layer can reach it). A
-  rename in nixpkgs still fails loudly in one case: the reverse-DNS id string
-  stops existing in the package expression. The plan's grep step catches that
-  at the next bump, not CI.
-- **`omarchy-remove-browser`** names desktop ids too. If it compares the current
-  default against the legacy id, removing a browser that holds the reverse-DNS
-  id would leave the default pointing at nothing. The plan checks that script,
-  and a mismatch is fixed in the same change or filed.
-- **Hosts:** none. The change is a string substitution in the tree.
+- **A wrong match.** A desktop file whose program is named `firefox` but is
+  something else would tick the Firefox row. That is the same trust the
+  launcher already places in `Exec=`.
+- **Flatpak and wrapper launchers** (`flatpak run`, `env … firefox`) are not
+  matched. Handling `env` takes one more word; `flatpak run`'s app id would
+  need its own table. Both are left out until someone reports them, and
+  `tests/AGENTS.md` says so.
+- **Hand-written program table** (AGENTS.md §4: a hand list fails open). The
+  check covers each row of the table with a stub, but a browser renaming its
+  binary is caught only by the existing `zenBinary`-style assertions where
+  they exist.
+- **Hosts:** none. A script change in the tree.
 
 ## Verification
 
-- O1: the four new `menu-conditions` cases pass, and the existing Zen and
-  legacy-id cases still pass, on main's pin and on edge's.
-- O2: break proof (§1). Drop one added id from the substitution: its case fails
-  with `reader printed com.google.Chrome.desktop, expected chrome`. Restore it
-  and the check passes.
-- O3: the reporter's output, recorded in Evidence; the fix covers the id it
-  names, or the plan adds it.
+- O1: the new `menu-conditions` cases pass on main's pin and on edge's, and the
+  existing legacy-id and Zen cases still pass.
+- O2: break proofs (§1):
+  - remove the fallback: the AppMan case fails with
+    `reader printed firefox-appman.desktop, expected firefox`;
+  - remove the Chrome id: its case fails;
+  - restore both, and the check passes.
+- O3: the reporter's `omarchy-cmd-default-browser` output, recorded in the
+  plan's Evidence. If its desktop file's `Exec=` does not reduce to `firefox`,
+  the plan adds what it needs before the PR leaves draft.

@@ -97,6 +97,16 @@ None yet.
 
 ## Evidence
 
+- 1: `flake.nix` (`overlays.default` carries `nixarchyOverlay = self.outPath`; `lib.overlayPkgs` returns a set carrying this revision's marker unchanged)
+- 2: `nix build .#checks.x86_64-linux.stable-eval` → exit 0
+- 2 red: `overlayPkgs = pkgs: pkgs.extend self.overlays.default` (idempotence removed), `nix eval .#checks.x86_64-linux.{stable-eval,options-system}.drvPath` → `laterOverride: got lost, expected kept`, both
+- 2 red: `if pkgs ? nixarchyOverlay then pkgs else …` (any revision's marker accepted), same evals → `otherRevision: got false, expected true`, both
+- 3: `nix build .#checks.x86_64-linux.overlay-opt-in` → exit 0
+- 3 red: overlay also overrides `hello`, `nix eval .#checks.x86_64-linux.overlay-opt-in.drvPath` → `nixarchy.overlays.default replaces nixpkgs attributes, so the opt-in changes them too: hello`
+- 4: `docs/manual/configuration.md` ("Faster evaluation with several Home Manager users", linked from the Home Manager setup); `nix build .#checks.x86_64-linux.docs-lists` → exit 0
+- 5: `modules/AGENTS.md`; `nix build .#checks.x86_64-linux.why-pointers` → exit 0
+- 5: measurement, reference configuration plus four Home Manager users with the opt-in, `NIX_SHOW_STATS=1 nix eval --impure --no-eval-cache`, all five package drvPaths identical within each tree → before (c7fe0ee3): cpuTime 8.68 s, nrThunks 6,019,109, GC heap 604 MB; after: cpuTime 3.64 s, nrThunks 2,826,618, GC heap 403 MB
+
 ## Review triage
 
 - codex-plan r1: 6 findings

@@ -94,6 +94,13 @@ let
     }).config;
   homeReference = extend homePkgs;
 
+  # #2252: a set already carrying this revision's overlay comes back as is, keeping a later override;
+  # one marked by another revision is extended again.
+  laterApplied = (extend nixos.pkgs).extend (
+    _: prev: { omarchy = prev.omarchy.overrideAttrs { NIXARCHY_LATER = "kept"; }; }
+  );
+  otherRevision = nixos.pkgs.extend (_: _: { nixarchyOverlay = "another revision"; });
+
   compare =
     actual: expected:
     let
@@ -117,6 +124,10 @@ in
         // {
           newScopeGliff = scopedGliff (inputs.self.lib.overlayPkgs nixos.pkgs);
           packageOverride = overridden.config.programs.nixarchy.package.drvPath;
+          laterOverride = (inputs.self.lib.overlayPkgs laterApplied).omarchy.NIXARCHY_LATER or "lost";
+          otherRevision = lib.boolToString (
+            (inputs.self.lib.overlayPkgs otherRevision).nixarchyOverlay == inputs.self.outPath
+          );
         }
       )
       {
@@ -126,6 +137,8 @@ in
         localAgent = systemReference.nixarchy-apps.omarchy-local-ai.drvPath;
         newScopeGliff = scopedGliff systemReference;
         packageOverride = nixos.pkgs.hello.drvPath;
+        laterOverride = "kept";
+        otherRevision = "true";
       };
   homeProof =
     compare

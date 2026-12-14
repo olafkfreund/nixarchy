@@ -20,6 +20,8 @@
 # - systempkg-own-vi, neovim-vialias: a user's vi wins; otherwise nixarchy's
 #   wrapper reaches nvim from PATH.
 # - systemd-once: the profile holds one systemd, NixOS's own (#1937).
+# - hyprland-own-uwsm, user units: omarchy's app-graphical.slice yields to
+#   the host's uwsm as a drop-in, and never collides with it (#2272).
 let
   inherit (pkgs) lib;
 
@@ -907,6 +909,55 @@ let
         echo ${shQuote "nm-connectivity-own: FAIL the user's connectivity setting lost: ${builtins.toJSON nmConnectivity}"} >&2
         fail=1
       '';
+
+  # #2272: interpolating the merged user-unit directory makes it a build input,
+  # so two packages shipping one unit name fail this check's build.
+  uwsmHost = configOf fixtures.hyprland-own-uwsm;
+  refHost = reference.config;
+  nativeSession = builtins.pathExists "${refHost.programs.nixarchy.package.src}/bin/omarchy-system-session";
+  upSlice = "${refHost.programs.nixarchy.package}/share/omarchy/etc/systemd/user/app-graphical.slice";
+  userUnitsOf = c: c.environment.etc."systemd/user".source;
+  sliceIsUwsm = name: dir: ''
+    case $(readlink -f ${dir}/app-graphical.slice) in
+      *-uwsm-*) ;;
+      *)
+        echo "user-units-${name}: FAIL app-graphical.slice is not uwsm's: $(readlink -f ${dir}/app-graphical.slice)" >&2
+        fail=1
+        ;;
+    esac
+  '';
+  noDropin = name: dir: ''
+    if [ -e ${dir}/app-graphical.slice.d ]; then
+      echo "user-units-${name}: FAIL app-graphical.slice.d exists" >&2
+      fail=1
+    fi
+  '';
+  isUpstream = name: f: ''
+    if [ -L ${f} ] && cmp -s ${f} ${upSlice}; then
+      echo "user-units-${name}: ok, ${baseNameOf f} is upstream's slice"
+    else
+      echo "user-units-${name}: FAIL ${f} is not a link to upstream's slice" >&2
+      fail=1
+    fi
+  '';
+  userUnitsScript =
+    let
+      u = userUnitsOf uwsmHost;
+      r = userUnitsOf refHost;
+    in
+    if nativeSession then
+      sliceIsUwsm "uwsm" u
+      + isUpstream "uwsm" "${u}/app-graphical.slice.d/10-omarchy.conf"
+      + isUpstream "reference" "${r}/app-graphical.slice"
+      + noDropin "reference" r
+    else
+      sliceIsUwsm "uwsm" u
+      + noDropin "uwsm" u
+      + sliceIsUwsm "reference" r
+      + noDropin "reference" r
+      + ''
+        echo "user-units: ok, uwsm's slice and no omarchy drop-in on the tag pin"
+      '';
 in
 assert lib.assertMsg bootChoicesSurvive
   "boot-and-btop: bootloader, kernel, driver or btop source changed";
@@ -942,6 +993,7 @@ pkgs.runCommand "nixarchy-coexistence"
     ${nmScript}
     ${qtScript}
     ${voiceScript}
+    ${userUnitsScript}
     ${
       if homeConflictCheck then
         ''

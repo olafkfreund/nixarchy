@@ -777,7 +777,7 @@
   "systemd/user/app-graphical.slice" = {
     edge = "only";
     class = "native";
-    reason = "Installed through systemd.packages from the omarchy package's session manifest, with /usr paths rewritten (#2258). The slice omarchy-launch-app starts every app scope in, stopped with the session.";
+    reason = "Linked by modules/nixos.nix from upstream's tree, which needs no rewrite (#2258, #2272). The slice omarchy-launch-app starts every app scope in, stopped with the session. With programs.uwsm.enable it is a drop-in on uwsm's own slice, adding the omarchy session's shutdown target; uwsm added to systemd.packages without that option still collides.";
   };
   "systemd/user/omarchy-hyprland.service" = {
     edge = "only";

@@ -266,8 +266,9 @@ if [ -f "$tree/bin/omarchy-network-suggest-timezone" ]; then
 fi
 # The native session's user units (#2258). A manifest, not the whole etc/systemd/user:
 # that directory also holds policies data/etc-overlay.nix declines (app-models.slice, session.slice.d).
+# app-graphical.slice is linked by modules/nixos.nix, because uwsm ships one too (#2272).
 if [ -e "$src/bin/omarchy-system-session" ]; then
-  for unit in omarchy-hyprland.service omarchy-session.target omarchy-session-shutdown.target app-graphical.slice \
+  for unit in omarchy-hyprland.service omarchy-session.target omarchy-session-shutdown.target \
     omarchy-sleep-lock.service.d/10-omarchy-session.conf app-@autostart.service.d/10-omarchy.conf app-flatpak-.scope.d/10-omarchy.conf; do
     install -Dm444 "$src/etc/systemd/user/$unit" "$out/lib/systemd/user/$unit"
   done

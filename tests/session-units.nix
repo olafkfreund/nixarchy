@@ -10,7 +10,6 @@ let
   manifest = [
     "app-@autostart.service.d/10-omarchy.conf"
     "app-flatpak-.scope.d/10-omarchy.conf"
-    "app-graphical.slice"
     "omarchy-hyprland.service"
     "omarchy-session-shutdown.target"
     "omarchy-session.target"
@@ -48,6 +47,13 @@ pkgs.runCommand "nixarchy-session-units"
         printf '%s\n' ${pkgs.lib.escapeShellArgs manifest} | LC_ALL=C sort > wanted
         if ! diff -u wanted installed >&2; then
           echo "FAIL: the installed user units are not the manifest" >&2
+          exit 1
+        fi
+        # modules/nixos.nix links upstream's slice unrewritten (#2272).
+        slice=${omarchy}/share/omarchy/etc/systemd/user/app-graphical.slice
+        [ -f "$slice" ] || { echo "FAIL: $slice is missing" >&2; exit 1; }
+        if grep -nE '/usr/|/bin/bash' "$slice" >&2; then
+          echo "FAIL: upstream's app-graphical.slice needs a rewrite now; link a rewritten copy" >&2
           exit 1
         fi
         if grep -rn '/usr/' "$units" >&2; then

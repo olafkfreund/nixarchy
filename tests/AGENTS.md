@@ -56,7 +56,9 @@ manually to cover that path.
 `checks.coexistence` (`tests/coexistence/`, AGENTS.md §14) proves nixarchy's
 own fixtures still build and don't get silently shadowed — it cannot see
 fonts (no known failing case) or a real host config, only what a fixture
-names.
+names. A fixture that only evaluates cannot see two packages shipping one
+unit name either, so `hyprland-own-uwsm` builds its
+`environment.etc."systemd/user".source` (#2272).
 
 `checks.menu-guidance` uses recording stubs to verify that the packaged
 Bluetooth start and stop commands refuse service changes and that status is

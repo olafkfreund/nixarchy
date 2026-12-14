@@ -128,6 +128,17 @@ let
     cfg.package.src or inputs.omarchy
   }/bin/omarchy-system-session";
   appLauncher = if nativeSession then "omarchy-launch-app" else "uwsm-app";
+  # uwsm ships app-graphical.slice too; beside it, upstream's becomes a drop-in (#2272).
+  appGraphicalSlice = pkgs.runCommand "nixarchy-app-graphical-slice" { } ''
+    dest=$out/lib/systemd/user/${
+      if config.programs.uwsm.enable then
+        "app-graphical.slice.d/10-omarchy.conf"
+      else
+        "app-graphical.slice"
+    }
+    mkdir -p "$(dirname "$dest")"
+    ln -s ${cfg.package}/share/omarchy/etc/systemd/user/app-graphical.slice "$dest"
+  '';
   # Hyprland from the store entry point, as both session starts pass it.
   hyprlandStart = "${config.programs.hyprland.package}/bin/start-hyprland -- --config ${cfg.package}/share/omarchy/config/hypr/hyprland.lua";
   installedEtc = lib.attrNames (
@@ -2225,8 +2236,11 @@ in
         "DefaultLimitNOFILE=65536:524288" + lib.optionalString isEdge "\nDefaultTimeoutStopSec=2s";
 
     systemd = {
-      # The native session's user units, from the package's manifest (#2258).
-      packages = lib.optional nativeSession cfg.package;
+      # The native session's user units; the slice yields to a host's uwsm (#2272).
+      packages = lib.optionals nativeSession [
+        cfg.package
+        appGraphicalSlice
+      ];
 
       # systemd/system.conf.d/20-mount-events.conf: PID 1's mount-event burst.
       managerEnvironment.SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST = "30";

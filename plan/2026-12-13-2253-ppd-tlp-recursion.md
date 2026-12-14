@@ -45,6 +45,7 @@ Probed before writing: the reference config plus `common-pc-laptop` gives `infin
 | Mode A unchanged | `checks.options-files` (disabled-versus-unimported closure) | pre-merge |
 | Without a laptop profile, `services.tlp.enable = lib.mkDefault true` gives ppd on, TLP on and NixOS's power-daemon conflict assertion failing, recorded rather than hidden | `checks.coexistence` (fixture `tlp-mkdefault`) | pre-merge |
 | The manual's TLP row and `modules/AGENTS.md` state the trade-off and the plain-`true` fix, and the table's before cells are the measured ones | `docs/manual/configuration.md`, `modules/AGENTS.md`, `checks.why-pointers` | pre-merge |
+| The merge subject names the trade-off, so the release notes carry it | the armed auto-merge subject (`gh pr view 2256 --json autoMergeRequest`) names `lib.mkDefault true` and plain `true` | pre-merge |
 | The release's Discussions post carries the migration line | the post, after the next release | post-merge |
 
 ## Steps
@@ -61,7 +62,7 @@ Probed before writing: the reference config plus `common-pc-laptop` gives `infin
    Deps: 1
    Traps: none
    Skills: none
-4. `tests/coexistence/fixtures.nix`: add `tlp-mkdefault = { lib, ... }: { services.tlp.enable = lib.mkDefault true; };`, with no laptop profile. `tests/coexistence/default.nix:186`, the `laptopPower` table: add `tlp-mkdefault = "true/true/false";`, and beside it assert that the failing assertions' messages are exactly one and name both `power-profiles-daemon` and `tlp`, failing with the fixture's name. The table's comment at line 168 gains "and the `mkDefault` trade-off". → verify with `nix build .#checks.x86_64-linux.coexistence`. Break proof: put the old line `lib.mkDefault (!config.services.tlp.enable)` back, watch `tlp-mkdefault` fail with `ppd/tlp/assertions is false/true/true, want true/true/false`, then restore with `git checkout HEAD -- modules/nixos.nix`.
+4. `tests/coexistence/fixtures.nix`: add `tlp-mkdefault = { lib, ... }: { services.tlp.enable = lib.mkDefault true; };`, with no laptop profile. `tests/coexistence/default.nix:186`, the `laptopPower` table: add `tlp-mkdefault = "true/true/false";`, and beside it assert that the failing assertions' messages are exactly one and name both `power-profiles-daemon` and `tlp`, failing with the fixture's name. The table's comment at line 168 gains "and the `mkDefault` trade-off". → verify with `nix build .#checks.x86_64-linux.coexistence`. Break proof: the old module line cannot serve, because the profile-only fixture then recurses during evaluation, before the script prints any fixture's message (every `laptopPower` result is interpolated into one builder script). So the red run keeps step 1 and changes only the new fixture to plain `true` (what `main` gave a `mkDefault`): watch `tlp-mkdefault` fail with `ppd/tlp/assertions is false/true/true, want true/true/false`, then restore with `git checkout HEAD -- tests/coexistence/fixtures.nix`. Separately, with the old module line, `nix eval` of the fixture's own `services.{power-profiles-daemon,tlp}.enable` gives `false`/`true`, so the fixture tells the two module lines apart.
    Deps: 1
    Traps: §1, read why it failed (the fixture's own message, not a recursion: this fixture has no laptop profile); §5, `git add` the fixture before evaluating, restore with `git checkout HEAD --`; §6, cheap tier under the flock.
    Skills: none
@@ -104,6 +105,9 @@ None yet.
 - codex-plan r1 F3 The fixture had no stated way to reach `inputs` => fixed (module function taking `inputs` from the reference's `specialArgs`)
 - codex-plan r1 F4 There is no power section; the guidance is the TLP row at `configuration.md:849` => fixed (step 3 names the row)
 - codex-plan r1 claims: the laptop module reads only ppd (not `tuned`), and a user's `mkDefault true` is a definition conflict => spec corrected, back to draft
+- codex-plan r2: 2 findings
+- codex-plan r2 F1 [blocker] Step 4's break proof restores the old module line, which makes the profile-only fixture recurse during evaluation before any fixture message prints => fixed (red run mutates only the new fixture to plain `true`; a separate `nix eval` shows the fixture tells the module lines apart)
+- codex-plan r2 F2 The merge-subject announcement had no verification => fixed (pre-merge Done-when row checks the armed auto-merge subject)
 - codex-diff r1: 4 findings
 - codex-diff r1 F1 [blocker] Without the laptop profile, `services.tlp.enable = lib.mkDefault true` gave ppd off on main and gives both daemons on here, so NixOS's conflict assertion fails => open (confirmed by probe; owner chose to keep the design and announce it, 2026-12-14; spec revision faccec19 awaits approval)
 - codex-diff r1 F2 `modules/AGENTS.md`'s table claims recursion before the fix for the two explicit overrides, which already evaluated => open (measured on main: ppd off, TLP on, both; fixed with the plan revision)

@@ -93,7 +93,9 @@ Revert the merge commit. Without the marker, `overlayPkgs` extends every set aga
 
 ## Deviations
 
-None yet.
+- Step 4: the manual no longer promises that the opt-in rebuilds nothing on every machine. It holds for the reference machine (`checks.overlay-opt-in`). An overlay of the consumer's own, listed after nixarchy's, that changes a nixarchy package now takes effect, where before nixarchy's second extension discarded it. That is `laterOverride`'s own case, and it changes the derivation. The section says so and gives the `drvPath` comparison as the consumer's check (Codex diff review F1).
+- Step 4: the snippet uses the manual's own flake binding (`nixarchy.overlays.default`, in the inline module), not `inputs`, which that example never passes; the timed command adds `--no-eval-cache` (F2, F3).
+- Done when: `options-home` forces only `homeProof`, so the new `systemProof` entries are reached by `options-system` and `stable-eval`, not by `options-home`, which still guards the existing Home Manager entries.
 
 ## Evidence
 
@@ -116,3 +118,9 @@ None yet.
 - codex-plan r1 F4 Step 2 named `nixos.nix:370`, a comment, outside the `cfg.enable` block => fixed (`nixos.nix` and `home.nix` no longer change)
 - codex-plan r1 F5 A boolean marker accepts another revision's overlay => fixed (marker is `self.outPath`, with an `otherRevision` entry)
 - codex-plan r1 F6 The measurement named no fixture, projection or statistic => fixed (step 3 names all three)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 [blocker] The manual promises that the opt-in rebuilds nothing, and an overlay of the consumer's own, listed after nixarchy's, that overrides `omarchy` is a counterexample => fixed (the promise is scoped and the case is described; Deviations)
+- codex-diff r1 F2 The snippet takes `inputs`, which the manual's flake example never passes => fixed (it uses `nixarchy.overlays.default` in the example's own module)
+- codex-diff r1 F3 The timed `nix eval` can hit the evaluation cache => fixed (`--no-eval-cache`)
+- codex-diff r1 F4 [blocker] No results recorded for options-files, options-system, options-home, or on edge's pin => open (VM-tier runs are queued; Evidence follows)
+- codex-diff r1 F5 `overlay-opt-in` is declared beside `coexistence` and splits its comment from it => fixed (moved beside `stable-eval`)

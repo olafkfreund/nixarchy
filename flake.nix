@@ -2422,6 +2422,11 @@
             vm = self.nixosConfigurations.vm;
           };
 
+          overlay-opt-in = import ./tests/overlay-opt-in.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+            reference = inputs.self.nixosConfigurations.reference;
+          };
           stable-eval = import ./tests/stable-eval.nix {
             inherit inputs stableInputs stableVm;
             pkgs = pkgsFor.${system};
@@ -3047,11 +3052,6 @@
           # AGENTS.md#14. Claimed by the `system` job (build.yml), after the
           # installed-machine closure: it needs the reference toplevel's
           # closure warm.
-          overlay-opt-in = import ./tests/overlay-opt-in.nix {
-            inherit inputs;
-            pkgs = pkgsFor.${system};
-            reference = inputs.self.nixosConfigurations.reference;
-          };
           coexistence = import ./tests/coexistence/default.nix {
             pkgs = pkgsFor.${system};
             reference = inputs.self.nixosConfigurations.reference;

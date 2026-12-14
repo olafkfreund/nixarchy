@@ -62,30 +62,37 @@ with four Home Manager users, sharing one evaluation took the CPU time from
 8.7 to 3.6 seconds and the thunks Nix allocated from 6.0 to 2.8 million
 (`NIX_SHOW_STATS=1`, `--no-eval-cache`).
 
-**The opt-in.** Add nixarchy's overlay to your own package set, in the NixOS
-configuration:
+**The opt-in.** Add nixarchy's overlay to your own package set. In the flake
+above, that is one more line in the inline module, where `nixarchy` is in
+scope:
 
 ```nix
-{ inputs, ... }:
 {
-  nixpkgs.overlays = [ inputs.nixarchy.overlays.default ];
+  programs.nixarchy.enable = true;
+  nixpkgs.overlays = [ nixarchy.overlays.default ];
 }
 ```
 
 **What changes:** the system and every `useGlobalPkgs` user now share one
-evaluation of nixarchy's packages. The packages themselves are identical, so
-nothing on the machine changes and nothing is rebuilt.
+evaluation of nixarchy's packages. On nixarchy's reference machine the
+packages are identical, so nothing is rebuilt; check your own machine as
+below.
+
+One case does change what is built: an overlay of yours, listed after
+nixarchy's, that changes one of nixarchy's packages such as `omarchy`.
+Without the opt-in, nixarchy applied its overlay again on top of yours and
+your change was lost. With it, your change takes effect.
 
 **What does not change:**
 
 - If you set a Home Manager `pkgs` yourself, through
   `home-manager.extraSpecialArgs.pkgs` or a user's `_module.args.pkgs`, that
   user keeps it, and keeps its own evaluation.
-- Overlays you list *after* nixarchy's still override nixarchy's packages.
 - nixarchy's overlay replaces nothing nixpkgs already has; it only adds.
 
-**Check that nothing changed.** The system's derivation is the same before and
-after, so this prints the same path both times:
+**Check that nothing changed.** Unless the case above applies to you, the
+system's derivation is the same before and after, so this prints the same path
+both times:
 
 ```sh
 nix eval --raw .#nixosConfigurations.mymachine.config.system.build.toplevel.drvPath
@@ -99,7 +106,7 @@ replacing a nixpkgs package.
 **Check that it helped.** Time the same command before and after:
 
 ```sh
-time nix eval --raw .#nixosConfigurations.mymachine.config.system.build.toplevel.drvPath
+time nix eval --no-eval-cache --raw .#nixosConfigurations.mymachine.config.system.build.toplevel.drvPath
 ```
 
 **Why it is not automatic.** nixarchy cannot tell from inside a module that

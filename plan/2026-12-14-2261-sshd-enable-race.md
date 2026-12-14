@@ -76,6 +76,8 @@ Revert the commit. Case 25 returns to its two sleeps and its race.
 - 1 red: O2, refusal at `modules/apps.nix:2153` replaced by `:` → exit 1, `case 25: FAIL (exit 0)`, "enabled openssh in …/services.nix": the worker committed
 - O2: refusal removed → `case 25: FAIL (exit 0)`
 - O3: exported `grep() { sleep 3; command grep "$@"; }` for the worker only → new case exit 0 (`case 25: ok`); the same on `origin/main`'s case (f1c5100c) → exit 1, `case 25: FAIL (exit 1)`, "sshd needs a key from you first." (#2261's output)
+- 1: at 9aec5f27 (merged with main 3ddf8a0e), `nix build --keep-going` of every `generated-checks.sh generated` target → exit 0, 231 targets; `grep-q-pipefail` and `why-pointers` → exit 0
+- 1: edge trial merge c3c9c32b (9aec5f27 into edge f90fd988), the same set → exit 0, 233 targets
 
 ## Review triage
 

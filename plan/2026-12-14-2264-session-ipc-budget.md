@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2264
 spec: spec/2026-12-14-2264-session-ipc-budget.md
 tiers:

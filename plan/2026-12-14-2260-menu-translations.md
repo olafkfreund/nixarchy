@@ -300,6 +300,16 @@ menu is English for nixarchy's rows again, and no user state changes.
   AGENTS.md §8 does for edge-only rows: both descriptions in all 49 locale
   files on `edge-candidate`, checked by `checks.menu-translations` on the edge
   tree.
+- Codex diff r1: the tree merge drops only the fields a user set through
+  `menu.extraEntries`, not the whole id, so a row whose description alone is
+  the user's keeps its translated label. A renamed AI id (quattro's
+  `install.ai.desktop.*`) is listed under both names; the rename table moved
+  from `menuDefaults`' Python into a Nix binding, `aiRenames`, that both read.
+  The check takes the user's fields as a written-out map, and its locale list
+  from upstream's `default/i18n`, not from the tree under test.
+- Codex diff r1 F3: nixarchy-menu's provider never translates, so O1 covers
+  Omarchy's stock menu, the default. The provider is a separate flake input
+  and outside this spec, so it is #2270.
 
 ## Evidence
 
@@ -327,6 +337,12 @@ menu is English for nixarchy's rows again, and no user state changes.
 - 6: `nix build .#checks.x86_64-linux.why-pointers` → exit 0, "226 pointers into 6 documents, 0 failures"
 - 6: edge merge (9bd414ba, origin/edge + this branch) `checks.menu-translations` → exit 1 naming only setup.security.ssh.sshd and setup.security.ssh.stop-logins (see Deviations)
 - 6: edge collision proof → no key of ours is an unchanged upstream row on edge, and every key is emitted there
+- 6: 63de4be4
+- 6: `nix build .#checks.x86_64-linux.menu-translations` → exit 0, "67 new, 9 retitled, 3 user-retitled, 49 locales"
+- 6 red: renamed id dropped from the user fields → exit 1, "FAILED ar: the tree's merged catalog still translates install.ai.desktop.amp.label, which the user set"
+- 6 red: whole entry dropped → exit 1, "FAILED zh-CN: system.shutdown's label is None in the tree, upstream's is '关机'; only its description was the user's"
+- 6 red: tree skips fr → exit 1, "FAILED fr: the tree ships no default/i18n/fr/menu.json"
+- 6: edge merge plus the edge carry (en and 49 locales for setup.security.ssh.sshd and setup.security.ssh.stop-logins) `checks.menu-translations` → exit 0, "67 new, 11 retitled, 3 user-retitled, 49 locales"
 
 ## Review triage
 
@@ -337,3 +353,9 @@ menu is English for nixarchy's rows again, and no user state changes.
 - codex r1 F4 an empty label or a missing title or description passes => fixed (step 1 rejects blank required fields and checks the spec's zh-CN examples)
 - codex r1 F5 the fixture's conditional rows are not asserted, and the red proof needs the i18n directory => fixed (step 1 asserts six representative rows and creates en.json as {})
 - codex r1 F6 other catalogs are copied, not linked; no PR disclosure; no decision on the IPC probe => fixed (step 2 links the other files; Decisions recorded section)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 a menu.extraEntries retitle of a renamed AI id is translated, because the drop used the pre-rename id => fixed (63de4be4)
+- codex-diff r1 F2 dropping the whole entry loses the translated label when the user set only a description => fixed (63de4be4)
+- codex-diff r1 F3 nixarchy-menu's provider never calls applyTranslations, so the new test does not cover it => deferred: #2270
+- codex-diff r1 F4 locales were listed from the tree under test, so a dropped locale shrank the expected set => fixed (63de4be4)
+- codex-diff r1 F5 the edge carry was not proven => fixed (the carry passes checks.menu-translations on the edge merge; see Evidence)

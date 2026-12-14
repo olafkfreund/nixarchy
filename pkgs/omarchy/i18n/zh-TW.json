@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "新增密鑰"
   },
+  "setup.security.ssh.sshd": {
+    "description": "加入你的金鑰並在關閉密碼登入的情況下開啟 SSH，然後套用變更"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "從你的服務中移除，然後套用變更"
+  },
   "system.recovery": {
     "label": "備份與復原"
   },

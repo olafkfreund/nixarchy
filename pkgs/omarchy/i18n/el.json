@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Νέο μυστικό"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Προσθέστε το κλειδί σας και ενεργοποιήστε το SSH χωρίς κωδικούς, μετά εφαρμόστε τις αλλαγές"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Αφαιρέστε το από τις υπηρεσίες σας, μετά εφαρμόστε τις αλλαγές"
+  },
   "system.recovery": {
     "label": "Αντίγραφα ασφαλείας και ανάκτηση"
   },

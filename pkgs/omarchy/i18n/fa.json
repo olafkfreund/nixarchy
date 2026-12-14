@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "راز جدید"
   },
+  "setup.security.ssh.sshd": {
+    "description": "کلید خود را اضافه کنید و SSH را بدون گذرواژه روشن کنید، سپس تغییرات را اعمال کنید"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "از سرویس‌های خود حذف کنید، سپس تغییرات را اعمال کنید"
+  },
   "system.recovery": {
     "label": "پشتیبان‌گیری و بازیابی"
   },

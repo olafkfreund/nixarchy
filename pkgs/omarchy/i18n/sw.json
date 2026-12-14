@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Siri mpya"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Ongeza ufunguo wako na uwashe SSH bila nenosiri, kisha tekeleza mabadiliko"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Ondoa kwenye huduma zako, kisha tekeleza mabadiliko"
+  },
   "system.recovery": {
     "label": "Hifadhi nakala na urejeshaji"
   },

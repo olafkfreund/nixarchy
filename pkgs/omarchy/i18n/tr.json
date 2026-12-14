@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Yeni gizli bilgi"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Anahtarını ekle ve SSH'yi parolalar kapalı olarak aç, ardından değişiklikleri uygula"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Hizmetlerinden kaldır, ardından değişiklikleri uygula"
+  },
   "system.recovery": {
     "label": "Yedekleme ve kurtarma"
   },

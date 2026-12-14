@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "ข้อมูลลับใหม่"
   },
+  "setup.security.ssh.sshd": {
+    "description": "เพิ่มคีย์ของคุณและเปิด SSH โดยปิดรหัสผ่าน แล้วนำการเปลี่ยนแปลงไปใช้"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "นำออกจากบริการของคุณ แล้วนำการเปลี่ยนแปลงไปใช้"
+  },
   "system.recovery": {
     "label": "สำรองและกู้คืน"
   },

@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Nauja paslaptis"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Pridėkite savo raktą ir įjunkite SSH be slaptažodžių, tada pritaikykite pakeitimus"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Pašalinkite iš savo paslaugų, tada pritaikykite pakeitimus"
+  },
   "system.recovery": {
     "label": "Atsarginės kopijos ir atkūrimas"
   },

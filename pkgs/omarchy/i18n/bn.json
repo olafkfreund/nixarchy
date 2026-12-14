@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "নতুন সিক্রেট"
   },
+  "setup.security.ssh.sshd": {
+    "description": "আপনার কী যোগ করুন এবং পাসওয়ার্ড বন্ধ রেখে SSH চালু করুন, তারপর পরিবর্তন প্রয়োগ করুন"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "আপনার সার্ভিস থেকে সরান, তারপর পরিবর্তন প্রয়োগ করুন"
+  },
   "system.recovery": {
     "label": "ব্যাকআপ ও রিকভারি"
   },

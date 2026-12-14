@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Нова тайна"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Добавете ключа си и включете SSH без пароли, след това приложете промените"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Премахнете го от услугите си, след това приложете промените"
+  },
   "system.recovery": {
     "label": "Архивиране и възстановяване"
   },

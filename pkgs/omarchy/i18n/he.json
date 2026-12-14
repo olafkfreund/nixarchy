@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "סוד חדש"
   },
+  "setup.security.ssh.sshd": {
+    "description": "הוסיפו את המפתח שלכם והפעילו SSH ללא סיסמאות, ואז החילו את השינויים"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "הסירו מהשירותים שלכם, ואז החילו את השינויים"
+  },
   "system.recovery": {
     "label": "גיבוי ושחזור"
   },

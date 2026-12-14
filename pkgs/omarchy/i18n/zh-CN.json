@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "新建密钥"
   },
+  "setup.security.ssh.sshd": {
+    "description": "添加你的密钥并在关闭密码登录的情况下开启 SSH，然后应用更改"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "从你的服务中移除，然后应用更改"
+  },
   "system.recovery": {
     "label": "备份与恢复"
   },

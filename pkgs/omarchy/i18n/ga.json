@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Rún nua"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Cuir d'eochair leis agus cuir SSH ar siúl gan pasfhocail, ansin cuir na hathruithe i bhfeidhm"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Bain de do sheirbhísí é, ansin cuir na hathruithe i bhfeidhm"
+  },
   "system.recovery": {
     "label": "Cúltaca agus athshlánú"
   },

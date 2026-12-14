@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Jauns noslēpums"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Pievienojiet savu atslēgu un ieslēdziet SSH bez parolēm, pēc tam lietojiet izmaiņas"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Noņemiet no saviem pakalpojumiem, pēc tam lietojiet izmaiņas"
+  },
   "system.recovery": {
     "label": "Dublēšana un atkopšana"
   },

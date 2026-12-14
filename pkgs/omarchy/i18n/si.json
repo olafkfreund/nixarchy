@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "නව රහසක්"
   },
+  "setup.security.ssh.sshd": {
+    "description": "ඔබේ යතුර එක් කර මුරපද නොමැතිව SSH සක්‍රිය කරන්න, ඉන්පසු වෙනස්කම් යොදන්න"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "ඔබේ සේවාවලින් ඉවත් කරන්න, ඉන්පසු වෙනස්කම් යොදන්න"
+  },
   "system.recovery": {
     "label": "උපස්ථ සහ ප්‍රතිසාධනය"
   },

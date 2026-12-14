@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "سر جديد"
   },
+  "setup.security.ssh.sshd": {
+    "description": "أضف مفتاحك وشغّل SSH مع إيقاف كلمات المرور، ثم طبّق التغييرات"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "أزله من خدماتك، ثم طبّق التغييرات"
+  },
   "system.recovery": {
     "label": "النسخ الاحتياطي والاستعادة"
   },

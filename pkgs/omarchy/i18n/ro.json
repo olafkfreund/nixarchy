@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Secret nou"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Adaugă cheia ta și pornește SSH fără parole, apoi aplică modificările"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Elimină din serviciile tale, apoi aplică modificările"
+  },
   "system.recovery": {
     "label": "Backup și recuperare"
   },

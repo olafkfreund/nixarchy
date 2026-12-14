@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Новый секрет"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Добавьте свой ключ и включите SSH без паролей, затем примените изменения"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Удалите из своих служб, затем примените изменения"
+  },
   "system.recovery": {
     "label": "Резервное копирование и восстановление"
   },

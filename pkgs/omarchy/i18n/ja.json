@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "新しいシークレット"
   },
+  "setup.security.ssh.sshd": {
+    "description": "鍵を追加し、パスワードを無効にして SSH を有効にしてから、変更を適用します"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "サービスから削除してから、変更を適用します"
+  },
   "system.recovery": {
     "label": "バックアップと復旧"
   },

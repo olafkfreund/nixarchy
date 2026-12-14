@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Rahsia Baharu"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Tambah kunci anda dan hidupkan SSH tanpa kata laluan, kemudian gunakan perubahan"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Buang daripada perkhidmatan anda, kemudian gunakan perubahan"
+  },
   "system.recovery": {
     "label": "Sandaran dan Pemulihan"
   },

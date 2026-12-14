@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "새 비밀"
   },
+  "setup.security.ssh.sshd": {
+    "description": "키를 추가하고 비밀번호 없이 SSH를 켠 다음 변경 사항을 적용합니다"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "서비스에서 제거한 다음 변경 사항을 적용합니다"
+  },
   "system.recovery": {
     "label": "백업 및 복구"
   },

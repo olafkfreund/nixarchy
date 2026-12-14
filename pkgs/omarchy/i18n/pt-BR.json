@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Novo segredo"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Adicione sua chave e ative o SSH sem senhas, depois aplique as alterações"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Remova dos seus serviços, depois aplique as alterações"
+  },
   "system.recovery": {
     "label": "Backup e recuperação"
   },

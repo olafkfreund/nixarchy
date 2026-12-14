@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Uus saladus"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Lisa oma võti ja lülita SSH sisse ilma paroolideta, seejärel rakenda muudatused"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Eemalda oma teenustest, seejärel rakenda muudatused"
+  },
   "system.recovery": {
     "label": "Varundamine ja taaste"
   },

@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Bagong sikreto"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Idagdag ang iyong key at i-on ang SSH nang walang password, saka ilapat ang mga pagbabago"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Alisin sa iyong mga serbisyo, saka ilapat ang mga pagbabago"
+  },
   "system.recovery": {
     "label": "Backup at pag-recover"
   },

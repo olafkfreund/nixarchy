@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Nieuw geheim"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Voeg je sleutel toe en zet SSH aan zonder wachtwoorden, pas daarna de wijzigingen toe"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Verwijder uit je services, pas daarna de wijzigingen toe"
+  },
   "system.recovery": {
     "label": "Back-up en herstel"
   },

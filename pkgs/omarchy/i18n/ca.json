@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Secret nou"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Afegiu la vostra clau i activeu SSH sense contrasenyes; després apliqueu els canvis"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Traieu-lo dels vostres serveis; després apliqueu els canvis"
+  },
   "system.recovery": {
     "label": "Còpia de seguretat i recuperació"
   },

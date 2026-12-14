@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Neues Geheimnis"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Schlüssel hinzufügen und SSH ohne Passwörter einschalten, dann Änderungen anwenden"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Aus deinen Diensten entfernen, dann Änderungen anwenden"
+  },
   "system.recovery": {
     "label": "Sicherung und Wiederherstellung"
   },

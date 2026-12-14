@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Nova tajna"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Dodajte svoj ključ i uključite SSH bez lozinki, zatim primijenite promjene"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Uklonite iz svojih usluga, zatim primijenite promjene"
+  },
   "system.recovery": {
     "label": "Sigurnosna kopija i oporavak"
   },

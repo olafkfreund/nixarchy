@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Uusi salaisuus"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Lisää avaimesi ja ota SSH käyttöön ilman salasanoja, ja ota sitten muutokset käyttöön"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Poista palveluistasi, ja ota sitten muutokset käyttöön"
+  },
   "system.recovery": {
     "label": "Varmuuskopiointi ja palautus"
   },

@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Nouveau secret"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Ajoutez votre clé et activez SSH sans mots de passe, puis appliquez les changements"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Retirez-le de vos services, puis appliquez les changements"
+  },
   "system.recovery": {
     "label": "Sauvegarde et récupération"
   },

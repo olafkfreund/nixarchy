@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Bí mật mới"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Thêm khóa của bạn và bật SSH không dùng mật khẩu, rồi áp dụng thay đổi"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Gỡ khỏi các dịch vụ của bạn, rồi áp dụng thay đổi"
+  },
   "system.recovery": {
     "label": "Sao lưu và khôi phục"
   },

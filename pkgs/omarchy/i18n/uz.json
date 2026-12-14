@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Yangi maxfiy maʼlumot"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Kalitingizni qo'shing va SSH ni parollarsiz yoqing, so'ng o'zgarishlarni qo'llang"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Xizmatlaringizdan olib tashlang, so'ng o'zgarishlarni qo'llang"
+  },
   "system.recovery": {
     "label": "Zaxira va tiklash"
   },

@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Nýtt leyndarmál"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Bættu lyklinum þínum við og kveiktu á SSH án lykilorða, notaðu svo breytingarnar"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Fjarlægðu úr þjónustunum þínum, notaðu svo breytingarnar"
+  },
   "system.recovery": {
     "label": "Öryggisafrit og endurheimt"
   },

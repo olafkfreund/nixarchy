@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Nové tajomstvo"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Pridajte svoj kľúč a zapnite SSH bez hesiel, potom použite zmeny"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Odstráňte zo svojich služieb, potom použite zmeny"
+  },
   "system.recovery": {
     "label": "Zálohovanie a obnova"
   },

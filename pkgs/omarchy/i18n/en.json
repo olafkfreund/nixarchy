@@ -11,6 +11,12 @@
   "remove.package": {
     "label": "App / package"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Add your key and turn on SSH with passwords off, then Apply changes"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Remove from your services, then Apply changes"
+  },
   "trigger.hardware.hybrid-gpu-off": {
     "description": "Not available on NixOS — Omarchy's switch writes /usr/lib/systemd/system-sleep. Use services.supergfxd in your configuration"
   },

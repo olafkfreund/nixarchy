@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Ny hemmelighed"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Tilføj din nøgle, og slå SSH til uden adgangskoder, og anvend derefter ændringerne"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Fjern fra dine tjenester, og anvend derefter ændringerne"
+  },
   "system.recovery": {
     "label": "Sikkerhedskopi og gendannelse"
   },

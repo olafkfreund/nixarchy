@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "Új titok"
   },
+  "setup.security.ssh.sshd": {
+    "description": "Add hozzá a kulcsodat, és kapcsold be az SSH-t jelszavak nélkül, majd alkalmazd a módosításokat"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "Távolítsd el a szolgáltatásaid közül, majd alkalmazd a módosításokat"
+  },
   "system.recovery": {
     "label": "Biztonsági mentés és helyreállítás"
   },

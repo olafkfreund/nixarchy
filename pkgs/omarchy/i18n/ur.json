@@ -126,6 +126,12 @@
   "setup.secret.new": {
     "label": "نئی خفیہ معلومات"
   },
+  "setup.security.ssh.sshd": {
+    "description": "اپنی کلید شامل کریں اور پاس ورڈ کے بغیر SSH آن کریں، پھر تبدیلیاں لاگو کریں"
+  },
+  "setup.security.ssh.stop-logins": {
+    "description": "اپنی سروسز سے ہٹائیں، پھر تبدیلیاں لاگو کریں"
+  },
   "system.recovery": {
     "label": "بیک اپ اور بحالی"
   },

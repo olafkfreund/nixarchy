@@ -272,9 +272,21 @@ menu is English for nixarchy's rows again, and no user state changes.
 
 ## Deviations
 
-None yet.
+- Step 1: `retitled` counts a field only where some upstream catalog
+  translates that field for the id, because only those are replaced at
+  runtime (`applyTranslations` sets a field the catalog has). Comparing every
+  field gave 132 rows, almost all description edits that no catalog
+  overwrites; the narrow rule gives 7. New rows need `label`, plus `title`
+  where shown, matching upstream's own practice (16 descriptions translated of
+  504 rows). The check reads the raw catalogs via a new `upstreamI18n` input.
+- Step 1: the fixture guard names `trigger.box`, not `apps.distrobox`. p620's
+  older edge build named the Distrobox row `apps.distrobox`; on main it is
+  `trigger.box`.
 
 ## Evidence
+
+- 1: tests/menu-translations.nix
+- 1 red: `nix build .#checks.x86_64-linux.menu-translations` → exit 1: "67 new, 7 retitled, 1 user-retitled, 49 locales", FAILED for each of the 49 missing locale files, the 7 retitled ids missing from en.json, and the zh-CN/en examples (system.recovery not translated, update.omarchy reads 'Omarchy', install.package reads 'Package')
 
 ## Review triage
 

@@ -109,6 +109,7 @@
   libretro-core-info,
   localsend,
   runCommand,
+  writeShellScript,
   writeShellScriptBin,
   writeText,
   fontconfig,
@@ -1577,6 +1578,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail 'if omarchy-cmd-missing "$editor"; then' 'if omarchy-cmd-missing "$([[ $editor == helix ]] && echo hx || echo "$editor")"; then'
                     substituteInPlace $out/share/omarchy/bin/omarchy-default-browser \
                       --replace-fail 'command="zen-browser"' 'command="zen-beta"'
+
+                    # #2263: nixpkgs' reverse-DNS ids, then the entry's program for any other id.
+                    substituteInPlace $out/share/omarchy/bin/omarchy-default-browser \
+                      --replace-fail 'google-chrome.desktop) echo "chrome"' 'google-chrome.desktop | com.google.Chrome.desktop) echo "chrome"' \
+                      --replace-fail 'brave-browser.desktop) echo "brave"' 'brave-browser.desktop | com.brave.Browser.desktop) echo "brave"' \
+                      --replace-fail 'brave-origin.desktop) echo "brave-origin"' 'brave-origin.desktop | com.brave.Origin.desktop) echo "brave-origin"' \
+                      --replace-fail 'microsoft-edge.desktop) echo "edge"' 'microsoft-edge.desktop | com.microsoft.Edge.desktop) echo "edge"' \
+                      --replace-fail '*) echo "$current_browser" ;;' '*) ${writeShellScript "nixarchy-default-browser-name" (builtins.readFile ./default-browser-name.sh)} "$current_browser" ;;'
 
                     # #1623: missing defaults are enabled declaratively, then set after rebuild.
                     substituteInPlace $out/share/omarchy/bin/omarchy-default-browser \

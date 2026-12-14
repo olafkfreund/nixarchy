@@ -195,7 +195,15 @@ changes.
 
 ## Deviations
 
-None yet.
+- Step 1: `pkgs/omarchy/default.nix` is a callPackage file with no `pkgs` in
+  scope, so the store script is built with `writeShellScript` taken as an
+  argument, the same function the plan named as `pkgs.writeShellScript`.
+- Step 2: nixpkgs writes Chrome's legacy file as `google-$appname.desktop`
+  (with `appname = "chrome"`), so the text `google-chrome.desktop` is not in
+  `google-chrome/package.nix`. The check asserts `google-$appname.desktop`.
+- Step 2: the reporter's id is `userapp-Firefox-Y7Q5V3.desktop`, a GLib
+  userapp entry (their comment on #2263), so the AppMan case uses that id in
+  place of `firefox-appman.desktop`, as the plan allows.
 
 ## Evidence
 

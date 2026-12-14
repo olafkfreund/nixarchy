@@ -21,6 +21,7 @@ pkgs.runCommand "nixarchy-menu-conditions"
     bin = "${reference.config.programs.nixarchy.package}/share/omarchy/bin";
     hxBinary = pkgs.helix.meta.mainProgram;
     zenBinary = inputs.self.packages.${system}.zen-browser.meta.mainProgram;
+    nixpkgsSrc = pkgs.path;
     FONTCONFIG_FILE = pkgs.makeFontsConf {
       fontDirectories = [
         pkgs.font-cursor-misc

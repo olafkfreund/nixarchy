@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run by tests/menu-conditions.nix (#1303). Env: menu menuNoSnapper bin hxBinary zenBinary.
+# Run by tests/menu-conditions.nix (#1303). Env: menu menuNoSnapper bin hxBinary zenBinary nixpkgsSrc.
 set -euo pipefail
 fail=0
 sect=0
@@ -73,6 +73,80 @@ checked=$(field "$menu" setup.default.browser.zen checked)
 remove=$(cat "$bin/omarchy-remove-browser")
 if grep -q 'zen\.desktop' <<<"$remove"; then bad "omarchy-remove-browser still names zen.desktop"; fi
 ok "Zen shows while missing, and sets and reads $zenBinary.desktop"
+
+# --- Default browser: ids the table does not name still get the tick (#2263) -
+# Each case sets the http default in mimeapps.list and installs an entry whose
+# Exec= resolves, as omarchy-cmd-default-browser requires on both pins.
+apps=$XDG_DATA_HOME/applications
+# default_is <id> <exec-path>: make <id> the installed default browser
+default_is() {
+  mkdir -p "$apps" "$XDG_CONFIG_HOME" "$(dirname "$2")"
+  printf '#!%s\n:\n' "$BASH" >"$2"
+  chmod +x "$2"
+  printf '%s\n' '[Desktop Entry]' "Exec=$2 %u" >"$apps/$1"
+  printf '%s\n' '[Default Applications]' "x-scheme-handler/http=$1" >"$XDG_CONFIG_HOME/mimeapps.list"
+  local got
+  got=$(PATH=$stubbed omarchy-cmd-default-browser) || got=nothing
+  [ "$got" = "$1" ] || bad "fixture: the resolver printed $got, expected $1, so this case proves nothing"
+}
+# reads_as <id> <name>: the reader names <id> as <name>
+reads_as() {
+  local got
+  got=$(PATH=$stubbed omarchy-default-browser) || got=nothing
+  [ "$got" = "$2" ] || bad "reader printed $got, expected $2 (default $1)"
+}
+browser_rows=$(python3 - "$menu" <<'PY'
+import json, re, sys
+raw = open(sys.argv[1]).read()
+raw = re.sub(r"^\s*//[^\n]*(\n|$)", "", raw, flags=re.M)
+raw = re.sub(r",(\s*[}\]])", r"\1", raw)
+print("\n".join(k for k in json.loads(raw) if k.startswith("setup.default.browser.")))
+PY
+)
+
+# The reporter's: a GLib userapp entry for a Firefox installed by AppMan.
+default_is userapp-Firefox-Y7Q5V3.desktop "$HOME/.local/bin/firefox"
+reads_as userapp-Firefox-Y7Q5V3.desktop firefox
+checked=$(field "$menu" setup.default.browser.firefox checked)
+[ "$(status "$stubbed" "$checked")" = 0 ] || bad "setup.default.browser.firefox: not ticked for userapp-Firefox-Y7Q5V3.desktop"
+
+# nixpkgs' reverse-DNS ids, with a launcher only the id table can name.
+for pair in com.google.Chrome.desktop:chrome com.microsoft.Edge.desktop:edge \
+  com.brave.Browser.desktop:brave com.brave.Origin.desktop:brave-origin; do
+  default_is "${pair%%:*}" "$HOME/bin/vendor-launcher"
+  reads_as "${pair%%:*}" "${pair#*:}"
+done
+
+# Every program the fallback knows.
+for pair in firefox:firefox chromium:chromium chromium-browser:chromium \
+  google-chrome:chrome google-chrome-stable:chrome brave:brave brave-browser:brave \
+  brave-origin:brave-origin microsoft-edge:edge microsoft-edge-stable:edge \
+  zen:zen zen-beta:zen zen-browser:zen ladybird:ladybird Ladybird:ladybird; do
+  default_is x.desktop "$HOME/bin/${pair%%:*}"
+  reads_as "x.desktop (${pair%%:*})" "${pair#*:}"
+done
+
+# An unknown program ticks nothing.
+default_is foo.desktop "$HOME/bin/foo"
+reads_as foo.desktop foo.desktop
+for row in $browser_rows; do
+  checked=$(field "$menu" "$row" checked)
+  [ -z "$checked" ] || [ "$(status "$stubbed" "$checked")" = 1 ] || bad "$row: ticked for foo.desktop"
+done
+[ -n "$browser_rows" ] || bad "fixture: the menu has no setup.default.browser rows"
+rm -f "$XDG_CONFIG_HOME/mimeapps.list"
+
+# The ids above are nixpkgs' own; a rename there fails here, naming the file.
+has() { grep -qF -- "$2" "$nixpkgsSrc/$1" || bad "$1 no longer says $2"; }
+has pkgs/by-name/go/google-chrome/package.nix com.google.Chrome.desktop
+has pkgs/by-name/go/google-chrome/package.nix 'google-$appname.desktop'
+has pkgs/by-name/mi/microsoft-edge/package.nix com.microsoft.Edge.desktop
+has pkgs/by-name/mi/microsoft-edge/package.nix microsoft-edge.desktop
+has pkgs/applications/networking/browsers/brave/default.nix 'appIdStem = "com.brave.Browser"'
+has pkgs/applications/networking/browsers/brave/default.nix 'fileStem = "brave-browser"'
+has pkgs/applications/networking/browsers/brave/default.nix '"com.brave.Origin"'
+has pkgs/applications/networking/browsers/brave/default.nix '"brave-origin"'
+ok "the default browser is named by nixpkgs' ids and by its program"
 
 # --- Default setters: missing picks route to nixarchy-default-install (#1623) -
 stub nixarchy-default-install 'echo "$*" >>"$HOME/default-install"'

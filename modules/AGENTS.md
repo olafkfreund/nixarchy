@@ -2657,3 +2657,40 @@ last value activation wrote so a later switch can change or restore it.
 A different user value or a symlink belongs to its owner. Leave both alone.
 Screen sharing reads `default=hyprland;gtk` from the same file, so replace
 only the exact `org.freedesktop.impl.portal.FileChooser` entry.
+
+<a id="a-laptop-profiles-tlp-default-does-not-turn-off-po"></a>
+
+## A laptop profile's TLP default does not turn off power-profiles-daemon (#2253)
+
+`services.power-profiles-daemon.enable` defaults to the opposite of
+`services.tlp.enable`, because NixOS asserts the two are never both on. The
+nixos-hardware laptop profile (`common/pc/laptop`) defaults TLP to the opposite
+of ppd, at the same `mkDefault`. Each default read the other's value, so a
+laptop importing both failed with `infinite recursion encountered` (#2253).
+
+nixarchy now reads TLP's value only when `options.services.tlp.enable.highestPrio`
+is below 1000, meaning somebody set it above `mkDefault`. The priority comes from
+the definitions alone, so the profile's expression is never forced, and the
+cycle cannot form. With the profile alone, ppd stays on and TLP comes out off:
+Omarchy's power menu drives ppd, so a profile default should not switch it off
+unasked. With `services.tlp.enable = true`, ppd is off and TLP on.
+
+| configuration | before | after |
+|---|---|---|
+| reference + `common-pc-laptop` | `infinite recursion encountered` | ppd on, TLP off |
+| plus `services.tlp.enable = true` | ppd off, TLP on | ppd off, TLP on |
+| plus `services.power-profiles-daemon.enable = false` | ppd off, TLP on | ppd off, TLP on |
+| no laptop profile, `services.tlp.enable = lib.mkDefault true` | ppd off, TLP on | ppd on, TLP on: NixOS's conflict assertion fails |
+
+Either explicit override already broke the cycle before the change. The last
+row is the trade-off, accepted by the owner on 2026-12-14: a `mkDefault` is no
+longer read as the user's choice of TLP, because the profile's own `mkDefault`
+cannot be told apart from it without the recursion. No nixos-hardware profile
+writes `mkDefault true` itself, so this reaches a user's own configuration or a
+third-party module. The fix is plain `services.tlp.enable = true`.
+
+Beside the profile, a user's `lib.mkDefault true` is a `conflicting definition
+values` error between the two `mkDefault`s. That comes from nixarchy's preference
+for ppd: without nixarchy, ppd is off, the profile computes `true` and the two
+merge. Write `true` there too. `checks.coexistence` (three `nixos-hardware-laptop*`
+fixtures and `tlp-mkdefault`) and `checks.stable-eval` hold this.

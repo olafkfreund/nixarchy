@@ -13,7 +13,7 @@ let
         programs.nixarchy.services.devenv.enable = true;
         virtualisation.podman.enable = true;
         services.snapper.configs.home.SUBVOLUME = "/home";
-        programs.nixarchy.menu.extraEntries."install.search".label = "My search";
+        programs.nixarchy.menu.extraEntries."system.lock".label = "My lock";
       }
     ];
   };

@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Virkja breytingar"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Skilgreina MangoHud og Gamescope sem pakka og virkja programs.gamemode í NixOS-stillingunum þínum"
+  },
+  "install.package": {
+    "label": "Breyta forritavali"
+  },
+  "install.packages": {
+    "label": "Pakkar"
+  },
+  "install.preview": {
+    "label": "Forskoða breytingar"
+  },
+  "install.search": {
+    "label": "Leita"
+  },
+  "install.service.agent-local": {
+    "label": "Staðbundin AI-umboðslíkön (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-bita grafík"
+  },
+  "install.service.microvm": {
+    "label": "Sandkassar (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (staðbundið spjall)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH-þjónn"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android-forrit)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Flýtilyklar GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Flýtilyklar GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Flýtilyklar Herdr"
+  },
+  "learn.nix-options": {
+    "label": "NixOS-valkostir"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Forrit / pakki"
+  },
+  "setup.default.menu": {
+    "label": "Valmynd",
+    "title": "Sjálfgefin valmynd"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Staðbundin AI"
+  },
+  "setup.location": {
+    "label": "Staðsetning"
+  },
+  "setup.plugin.add-url": {
+    "label": "Bæta við viðbót frá URL"
+  },
+  "setup.remote": {
+    "label": "Fjartengt skjáborð"
+  },
+  "setup.remote.gliff": {
+    "label": "Tengjast með gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Sýsla með gliff-vélar"
+  },
+  "setup.secret": {
+    "label": "Leyndarmál"
+  },
+  "setup.secret.copy": {
+    "label": "Afrita leyndarmál"
+  },
+  "setup.secret.edit": {
+    "label": "Breyta leyndarmálum"
+  },
+  "setup.secret.list": {
+    "label": "Hvaða leyndarmál eru til"
+  },
+  "setup.secret.new": {
+    "label": "Nýtt leyndarmál"
+  },
+  "system.recovery": {
+    "label": "Öryggisafrit og endurheimt"
+  },
+  "system.recovery.backup": {
+    "label": "Öryggisafrita stillingar"
+  },
+  "system.recovery.home-backup": {
+    "label": "Öryggisafrita skjáborðsstillingar"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Endurheimta skjáborðsstillingar"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Búa til enduruppsetningarmynd"
+  },
+  "system.recovery.rollback": {
+    "label": "Spóla til baka"
+  },
+  "system.recovery.snapshot": {
+    "label": "Skyndimynd af heimamöppu"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Endurheimta úr skyndimynd"
+  },
+  "trigger.ask": {
+    "label": "Spyrja"
+  },
+  "trigger.ask.anything": {
+    "label": "Spyrja um hvað sem er"
+  },
+  "trigger.ask.backup": {
+    "label": "Öryggisafrita stillingarnar mínar"
+  },
+  "trigger.ask.disk": {
+    "label": "Diskurinn er fullur"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU virkar ekki"
+  },
+  "trigger.ask.install": {
+    "label": "Setja eitthvað upp"
+  },
+  "trigger.ask.logs": {
+    "label": "Hvað er að?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Gera það hraðvirkara"
+  },
+  "trigger.ask.security": {
+    "label": "Er ég berskjaldaður?"
+  },
+  "trigger.ask.update": {
+    "label": "Hvað breyttist?"
+  },
+  "trigger.box": {
+    "label": "Box"
+  },
+  "trigger.devenv": {
+    "label": "Þróunarumhverfi"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Ekki í boði á NixOS — rofi Omarchy skrifar í /usr/lib/systemd/system-sleep. Notaðu services.supergfxd í stillingunum þínum"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Ekki í boði á NixOS — rofi Omarchy skrifar í /usr/lib/systemd/system-sleep. Notaðu services.supergfxd í stillingunum þínum"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandkassi"
+  },
+  "trigger.vm-list": {
+    "label": "Sandkassi"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stöðugt"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Óstöðugt"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

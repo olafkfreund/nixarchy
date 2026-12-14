@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Anvend ændringer"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Deklarer MangoHud og Gamescope som pakker, og aktivér programs.gamemode i din NixOS-konfiguration"
+  },
+  "install.package": {
+    "label": "Rediger appvalg"
+  },
+  "install.packages": {
+    "label": "Pakker"
+  },
+  "install.preview": {
+    "label": "Forhåndsvis ændringer"
+  },
+  "install.search": {
+    "label": "Søg"
+  },
+  "install.service.agent-local": {
+    "label": "Lokale AI-agentmodeller (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-bit grafik"
+  },
+  "install.service.microvm": {
+    "label": "Sandkasser (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (lokal chat)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH-server"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android-apps)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Tastaturgenveje til GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Tastaturgenveje til GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Tastaturgenveje til Herdr"
+  },
+  "learn.nix-options": {
+    "label": "NixOS-indstillinger"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "App / pakke"
+  },
+  "setup.default.menu": {
+    "label": "Menu",
+    "title": "Standardmenu"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Lokal AI"
+  },
+  "setup.location": {
+    "label": "Placering"
+  },
+  "setup.plugin.add-url": {
+    "label": "Tilføj plugin fra URL"
+  },
+  "setup.remote": {
+    "label": "Fjernskrivebord"
+  },
+  "setup.remote.gliff": {
+    "label": "Forbind med gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Administrer gliff-maskiner"
+  },
+  "setup.secret": {
+    "label": "Hemmeligheder"
+  },
+  "setup.secret.copy": {
+    "label": "Kopiér en hemmelighed"
+  },
+  "setup.secret.edit": {
+    "label": "Rediger hemmeligheder"
+  },
+  "setup.secret.list": {
+    "label": "Hvilke hemmeligheder findes"
+  },
+  "setup.secret.new": {
+    "label": "Ny hemmelighed"
+  },
+  "system.recovery": {
+    "label": "Sikkerhedskopi og gendannelse"
+  },
+  "system.recovery.backup": {
+    "label": "Sikkerhedskopiér konfiguration"
+  },
+  "system.recovery.home-backup": {
+    "label": "Sikkerhedskopiér skrivebordsopsætning"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Gendan skrivebordsopsætning"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Byg geninstallationsbillede"
+  },
+  "system.recovery.rollback": {
+    "label": "Rul tilbage"
+  },
+  "system.recovery.snapshot": {
+    "label": "Snapshot af hjemmemappen"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Gendan fra snapshot"
+  },
+  "trigger.ask": {
+    "label": "Spørg"
+  },
+  "trigger.ask.anything": {
+    "label": "Spørg om hvad som helst"
+  },
+  "trigger.ask.backup": {
+    "label": "Sikkerhedskopiér min konfiguration"
+  },
+  "trigger.ask.disk": {
+    "label": "Disken er fuld"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU virker ikke"
+  },
+  "trigger.ask.install": {
+    "label": "Installer noget"
+  },
+  "trigger.ask.logs": {
+    "label": "Hvad er der galt?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Gør det hurtigere"
+  },
+  "trigger.ask.security": {
+    "label": "Er jeg udsat?"
+  },
+  "trigger.ask.update": {
+    "label": "Hvad er ændret?"
+  },
+  "trigger.box": {
+    "label": "Bokse"
+  },
+  "trigger.devenv": {
+    "label": "Udviklingsmiljøer"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Ikke tilgængelig på NixOS — Omarchys kontakt skriver til /usr/lib/systemd/system-sleep. Brug services.supergfxd i din konfiguration"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Ikke tilgængelig på NixOS — Omarchys kontakt skriver til /usr/lib/systemd/system-sleep. Brug services.supergfxd i din konfiguration"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandkasse"
+  },
+  "trigger.vm-list": {
+    "label": "Sandkasse"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabil"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Ustabil"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

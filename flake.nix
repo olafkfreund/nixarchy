@@ -2023,6 +2023,8 @@
             "install-font-terminal"
             # Every visible menu row's action, followed into its scripts (#1304).
             "menu-actions"
+            # Every row nixarchy adds or retitles is translated in every locale (#2260).
+            "menu-translations"
             # The other half of that: a declared machine actually boots, on the
             # -tcg runner, and the ro-store mount is asserted from inside the
             # running guest. See tests/microvm-boot.nix for why the KVM runner --

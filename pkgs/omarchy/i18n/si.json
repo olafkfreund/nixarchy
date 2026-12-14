@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "වෙනස්කම් යොදන්න"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "MangoHud සහ Gamescope පැකේජ ලෙස ප්‍රකාශ කර, ඔබේ NixOS වින්‍යාසයේ programs.gamemode සබල කරන්න"
+  },
+  "install.package": {
+    "label": "යෙදුම් තේරීම සංස්කරණය"
+  },
+  "install.packages": {
+    "label": "පැකේජ"
+  },
+  "install.preview": {
+    "label": "වෙනස්කම් පෙරදසුන"
+  },
+  "install.search": {
+    "label": "සොයන්න"
+  },
+  "install.service.agent-local": {
+    "label": "දේශීය AI නියෝජිත ආකෘති (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-බිට් ග්‍රැෆික්ස්"
+  },
+  "install.service.microvm": {
+    "label": "Sandbox (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (දේශීය කතාබස්)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH සේවාදායකය"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android යෙදුම්)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions යතුරු බන්ධන"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines යතුරු බන්ධන"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr යතුරු බන්ධන"
+  },
+  "learn.nix-options": {
+    "label": "NixOS විකල්ප"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "යෙදුම / පැකේජය"
+  },
+  "setup.default.menu": {
+    "label": "මෙනුව",
+    "title": "පෙරනිමි මෙනුව"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "දේශීය AI"
+  },
+  "setup.location": {
+    "label": "ස්ථානය"
+  },
+  "setup.plugin.add-url": {
+    "label": "URL වෙතින් ප්ලගීනයක් එක් කරන්න"
+  },
+  "setup.remote": {
+    "label": "දුරස්ථ ඩෙස්ක්ටොප්"
+  },
+  "setup.remote.gliff": {
+    "label": "gliff සමඟ සම්බන්ධ වන්න"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "gliff යන්ත්‍ර කළමනාකරණය"
+  },
+  "setup.secret": {
+    "label": "රහස්"
+  },
+  "setup.secret.copy": {
+    "label": "රහසක් පිටපත් කරන්න"
+  },
+  "setup.secret.edit": {
+    "label": "රහස් සංස්කරණය"
+  },
+  "setup.secret.list": {
+    "label": "ඇති රහස් මොනවාද"
+  },
+  "setup.secret.new": {
+    "label": "නව රහසක්"
+  },
+  "system.recovery": {
+    "label": "උපස්ථ සහ ප්‍රතිසාධනය"
+  },
+  "system.recovery.backup": {
+    "label": "වින්‍යාසය උපස්ථ කරන්න"
+  },
+  "system.recovery.home-backup": {
+    "label": "ඩෙස්ක්ටොප් වින්‍යාසය උපස්ථ කරන්න"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "ඩෙස්ක්ටොප් වින්‍යාසය ප්‍රතිසාධනය"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "නැවත ස්ථාපන රූපයක් තනන්න"
+  },
+  "system.recovery.rollback": {
+    "label": "පෙර තත්ත්වයට හරවන්න"
+  },
+  "system.recovery.snapshot": {
+    "label": "home හි ස්නැප්ෂොට් එකක්"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "ස්නැප්ෂොට් එකකින් ප්‍රතිසාධනය"
+  },
+  "trigger.ask": {
+    "label": "අසන්න"
+  },
+  "trigger.ask.anything": {
+    "label": "ඕනෑම දෙයක් අසන්න"
+  },
+  "trigger.ask.backup": {
+    "label": "මගේ වින්‍යාසය උපස්ථ කරන්න"
+  },
+  "trigger.ask.disk": {
+    "label": "තැටිය පිරී ඇත"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU ක්‍රියා නොකරයි"
+  },
+  "trigger.ask.install": {
+    "label": "යමක් ස්ථාපනය කරන්න"
+  },
+  "trigger.ask.logs": {
+    "label": "වැරැද්ද කුමක්ද?"
+  },
+  "trigger.ask.optimize": {
+    "label": "වේගවත් කරන්න"
+  },
+  "trigger.ask.security": {
+    "label": "මම නිරාවරණය වී ඇත්ද?"
+  },
+  "trigger.ask.update": {
+    "label": "වෙනස් වූයේ කුමක්ද?"
+  },
+  "trigger.box": {
+    "label": "Box"
+  },
+  "trigger.devenv": {
+    "label": "සංවර්ධන පරිසර"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS හි නොමැත — Omarchy හි ස්විචය /usr/lib/systemd/system-sleep වෙත ලියයි. ඔබේ වින්‍යාසයේ services.supergfxd භාවිත කරන්න"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS හි නොමැත — Omarchy හි ස්විචය /usr/lib/systemd/system-sleep වෙත ලියයි. ඔබේ වින්‍යාසයේ services.supergfxd භාවිත කරන්න"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "ස්ථාවර"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "අස්ථාවර"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

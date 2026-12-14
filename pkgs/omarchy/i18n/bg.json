@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Приложи промените"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Декларирай MangoHud и Gamescope като пакети и включи programs.gamemode в конфигурацията на NixOS"
+  },
+  "install.package": {
+    "label": "Редактирай избора на приложения"
+  },
+  "install.packages": {
+    "label": "Пакети"
+  },
+  "install.preview": {
+    "label": "Прегледай промените"
+  },
+  "install.search": {
+    "label": "Търси"
+  },
+  "install.service.agent-local": {
+    "label": "Локални модели за AI агент (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-битова графика"
+  },
+  "install.service.microvm": {
+    "label": "Изолирани среди (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (локален чат)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH сървър"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android приложения)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Клавишни комбинации за GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Клавишни комбинации за GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Клавишни комбинации за Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Опции на NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Приложение / пакет"
+  },
+  "setup.default.menu": {
+    "label": "Меню",
+    "title": "Меню по подразбиране"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Локален AI"
+  },
+  "setup.location": {
+    "label": "Местоположение"
+  },
+  "setup.plugin.add-url": {
+    "label": "Добави добавка от URL"
+  },
+  "setup.remote": {
+    "label": "Отдалечен работен плот"
+  },
+  "setup.remote.gliff": {
+    "label": "Свързване с gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Управление на машини с gliff"
+  },
+  "setup.secret": {
+    "label": "Тайни"
+  },
+  "setup.secret.copy": {
+    "label": "Копирай тайна"
+  },
+  "setup.secret.edit": {
+    "label": "Редактирай тайните"
+  },
+  "setup.secret.list": {
+    "label": "Налични тайни"
+  },
+  "setup.secret.new": {
+    "label": "Нова тайна"
+  },
+  "system.recovery": {
+    "label": "Архивиране и възстановяване"
+  },
+  "system.recovery.backup": {
+    "label": "Архивирай конфигурацията"
+  },
+  "system.recovery.home-backup": {
+    "label": "Архивирай настройките на работния плот"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Възстанови настройките на работния плот"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Създай образ за преинсталиране"
+  },
+  "system.recovery.rollback": {
+    "label": "Върни назад"
+  },
+  "system.recovery.snapshot": {
+    "label": "Моментна снимка на home"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Възстанови от моментна снимка"
+  },
+  "trigger.ask": {
+    "label": "Попитай"
+  },
+  "trigger.ask.anything": {
+    "label": "Попитай каквото и да е"
+  },
+  "trigger.ask.backup": {
+    "label": "Архивирай конфигурацията ми"
+  },
+  "trigger.ask.disk": {
+    "label": "Дискът е пълен"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU не работи"
+  },
+  "trigger.ask.install": {
+    "label": "Инсталирай нещо"
+  },
+  "trigger.ask.logs": {
+    "label": "Какво не е наред?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Направи го по-бързо"
+  },
+  "trigger.ask.security": {
+    "label": "Изложен ли съм на риск?"
+  },
+  "trigger.ask.update": {
+    "label": "Какво се промени?"
+  },
+  "trigger.box": {
+    "label": "Кутии"
+  },
+  "trigger.devenv": {
+    "label": "Среди за разработка"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Не е налично в NixOS — превключвателят на Omarchy пише в /usr/lib/systemd/system-sleep. Използвай services.supergfxd в конфигурацията си"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Не е налично в NixOS — превключвателят на Omarchy пише в /usr/lib/systemd/system-sleep. Използвай services.supergfxd в конфигурацията си"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Изолирана среда"
+  },
+  "trigger.vm-list": {
+    "label": "Изолирана среда"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Стабилен"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Нестабилен"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

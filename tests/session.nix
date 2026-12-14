@@ -4270,7 +4270,9 @@ pkgs.testers.runNixOSTest {
             sess = ("su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000"
                     " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
                     " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1); ")
-            machine.succeed(sess + "systemctl --user is-active omarchy-hyprland.service graphical-session.target'")
+            # One unit per call: is-active with several succeeds when any one is active.
+            for u in ["omarchy-hyprland.service", "graphical-session.target"]:
+                machine.succeed(sess + "systemctl --user is-active " + u + "'")
             machine.fail("pgrep -f '/bin/uwsm( |$)'")
             # Where greeters list sessions; uwsm used to be what linked it.
             machine.succeed("test -e /run/current-system/sw/share/wayland-sessions/omarchy.desktop")
@@ -4279,22 +4281,40 @@ pkgs.testers.runNixOSTest {
                 assert want in env, f"the user manager lacks {want}:\n{env}"
             unit = machine.succeed(sess + "systemctl --user cat omarchy-hyprland.service'")
             assert "\nExecStart=\n" in unit and "start-hyprland -- --config /nix/store/" in unit, unit
-            # By the unit's cgroup, not by name: start-hyprland and the compositor both live there.
+            # The compositor's own argv, found by executable in the unit's cgroup:
+            # start-hyprland's argv carries the same --config whether or not it forwards it.
+            config = unit.split("start-hyprland -- --config ", 1)[1].split()[0]
             cgroup = machine.succeed(sess + "systemctl --user show -p ControlGroup --value omarchy-hyprland.service'").strip()
-            cmdlines = machine.succeed(
-                f"for p in $(cat /sys/fs/cgroup{cgroup}/cgroup.procs); do tr '\\0' ' ' < /proc/$p/cmdline; echo; done")
-            assert "--config /nix/store/" in cmdlines and "hyprland.lua" in cmdlines, cmdlines
+            argv = machine.succeed(
+                f"for p in $(cat /sys/fs/cgroup{cgroup}/cgroup.procs); do"
+                " case $(readlink /proc/$p/exe) in */bin/Hyprland|*/bin/.Hyprland-wrapped)"
+                " tr '\\0' '\\n' < /proc/$p/cmdline; exit 0 ;; esac; done; exit 1").splitlines()
+            assert config in argv and argv[argv.index(config) - 1] == "--config", (config, argv)
             machine.succeed("grep -rqF 'omarchy-launch-app -- gliff' ${nodes.machine.programs.nixarchy.tree}/default/omarchy/")
 
-            slice_dir = ("/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service"
-                         "/app.slice/app-graphical.slice")
-            count = "ls -d " + slice_dir + "/app-*.scope 2>/dev/null | wc -l"
-            before = int(machine.succeed(count).strip())
+            # Each launch is checked by the window it opens and that window's process:
+            # a count of scopes let an unrelated one stand in, and a browser that
+            # reuses its process leaves no new scope.
+            def window_pids():
+                return {c["address"]: c["pid"] for c in json.loads(machine.succeed(sess + "hyprctl clients -j'"))}
             for launch in ["omarchy-launch-terminal", "omarchy-launch-browser",
                            "omarchy-launch-files", "omarchy-launch-webapp https://example.invalid"]:
+                before = window_pids()
                 machine.succeed(sess + "hyprctl dispatch \"hl.dsp.exec_cmd(\\\"" + launch + "\\\")\"'")
-            machine.wait_until_succeeds(f"[ $({count}) -ge {before + 4} ]", timeout=90)
-            print(machine.succeed("ls " + slice_dir))
+                opened = {}
+                def appeared(_last):
+                    opened.update({a: p for a, p in window_pids().items() if a not in before})
+                    return bool(opened)
+                retry(appeared, timeout_seconds=90)
+                pid = next(iter(opened.values()))
+                cg = machine.succeed(f"cat /proc/{pid}/cgroup").strip()
+                # Chromium moves itself into its own app-org.chromium.Chromium-<pid>.scope,
+                # as it does on Arch; omarchy-launch-app's scope keeps only its helpers.
+                chromium = "omarchy-launch-browser" in launch or "omarchy-launch-webapp" in launch
+                ok = ("/app-graphical.slice/app-" in cg
+                      or (chromium and "/app.slice/app-org.chromium.Chromium-" in cg))
+                assert ok and cg.endswith(".scope"), f"{launch}: its window's process {pid} is in {cg}"
+                print(f"#2258: {launch} -> {cg.rsplit('/', 1)[-1]}")
 
             machine.succeed("loginctl enable-linger omarchy")
             manager = machine.succeed("systemctl show -p MainPID --value user@1000.service").strip()
@@ -4303,8 +4323,10 @@ pkgs.testers.runNixOSTest {
             machine.execute(sess + "omarchy-system logout' >/dev/null 2>&1 &")
             # Not is-active: it fails while deactivating, before ExecStopPost's cleanup-env has run.
             machine.wait_until_succeeds(
-                sess + "case $(systemctl --user show -p ActiveState --value omarchy-hyprland.service) in inactive|failed) ;; *) false ;; esac'",
+                sess + "[ $(systemctl --user show -p ActiveState --value omarchy-hyprland.service) = inactive ]'",
                 timeout=90)
+            result = machine.succeed(sess + "systemctl --user show -p Result --value omarchy-hyprland.service'").strip()
+            assert result == "success", f"the compositor did not stop cleanly: Result={result}"
             assert machine.succeed("systemctl show -p MainPID --value user@1000.service").strip() == manager, \
                 "the lingering user manager was replaced"
             env = machine.succeed(sess + "systemctl --user show-environment'")

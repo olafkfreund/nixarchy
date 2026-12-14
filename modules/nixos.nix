@@ -1406,9 +1406,9 @@ in
         package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
         portalPackage =
           inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
-        # Omarchy's session and its user units are started through uwsm,
-        # until the tree ships its own native session (#2258).
-        withUWSM = !nativeSession;
+        # The old pin's session and user units start through uwsm. The native
+        # launcher does not use it, so a host's own uwsm session may keep it (#2258).
+        withUWSM = if nativeSession then lib.mkDefault false else true;
       };
 
       # Why: modules/AGENTS.md#nix-ld-stays-for-downloaded-binaries
@@ -2002,9 +2002,10 @@ in
     # Screenshot inside the session.
     services.displayManager.sessionPackages = lib.mkIf cfg.session [ omarchySession ];
     # Without uwsm's hyprland-uwsm.desktop, SDDM's first session is the bare hyprland.desktop (#2258).
-    services.displayManager.defaultSession = lib.mkIf (cfg.session && nativeSession) (
-      lib.mkDefault "omarchy"
-    );
+    # Only for the greeter nixarchy runs: a host's own display manager keeps its own default.
+    services.displayManager.defaultSession = lib.mkIf (
+      cfg.session && cfg.displayManager && nativeSession
+    ) (lib.mkDefault "omarchy");
 
     environment.etc =
       # The anchor ~/.XCompose includes. That file is written once at first
@@ -2430,7 +2431,8 @@ in
             (if nativeSession then "omarchy-hyprland.service" else "wayland-session-waitenv.service")
           ];
           requires = [ "dbus.socket" ];
-          partOf = [ "graphical-session.target" ];
+          # Upstream's lifetime per pin: native ties it to -pre, so it outlives the compositor's stop (#2258).
+          partOf = [ (if nativeSession then "graphical-session-pre.target" else "graphical-session.target") ];
           wantedBy = [ "graphical-session.target" ];
           path = [ "/run/current-system/sw" ];
           # The installed generation may differ from the live desktop.

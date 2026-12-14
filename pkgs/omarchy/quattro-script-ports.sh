@@ -271,7 +271,10 @@ if [ -e "$src/bin/omarchy-system-session" ]; then
     omarchy-sleep-lock.service.d/10-omarchy-session.conf app-@autostart.service.d/10-omarchy.conf app-flatpak-.scope.d/10-omarchy.conf; do
     install -Dm444 "$src/etc/systemd/user/$unit" "$out/lib/systemd/user/$unit"
   done
+  # The hooks run from the store, not the profile: a stopping session must not run the next generation's bash.
+  # ExecStart's start-hyprland is replaced by the module's drop-in (modules/nixos.nix).
+  bash=$(command -v bash)
   sed -i -e "s|/usr/share/omarchy|$out/share/omarchy|g" -e 's|/usr/bin/|/run/current-system/sw/bin/|g' \
-    -e 's|=/bin/bash |=/run/current-system/sw/bin/bash |g' -e 's|=-/bin/bash |=-/run/current-system/sw/bin/bash |g' \
+    -e "s|=/bin/bash |=$bash |g" -e "s|=-/bin/bash |=-$bash |g" \
     $(find "$out/lib/systemd/user" -type f)
 fi

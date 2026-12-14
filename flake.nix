@@ -2199,6 +2199,7 @@
           session-units = import ./tests/session-units.nix {
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;
+            userServices = self.nixosConfigurations.vm.config.systemd.user.services;
           };
 
           stale-scripts = import ./tests/stale-scripts.nix {

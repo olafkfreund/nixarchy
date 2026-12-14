@@ -32,6 +32,8 @@ in
         builtins.toFile "own-btop.conf" ''shown_gpus = "nvidia"'';
     };
 
+  hyprland-own-uwsm.programs.hyprland.withUWSM = true;
+
   greetd-own =
     { lib, ... }:
     {

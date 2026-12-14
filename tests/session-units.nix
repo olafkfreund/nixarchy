@@ -1,6 +1,10 @@
 # The native session's user units ship from a manifest, with no /usr or bare
 # /bin/bash left, and never beside a unit the module declares itself (#2258).
-{ pkgs, omarchy }:
+{
+  pkgs,
+  omarchy,
+  userServices,
+}:
 let
   nativeSession = builtins.pathExists "${omarchy.src}/bin/omarchy-system-session";
   manifest = [
@@ -12,20 +16,32 @@ let
     "omarchy-session.target"
     "omarchy-sleep-lock.service.d/10-omarchy-session.conf"
   ];
+  # Base units the evaluated module declares; a drop-in beside a shipped unit is the design.
+  # The sleep monitor keeps upstream's lifetime on each pin (#2258).
+  sleepPartOf = pkgs.lib.concatStringsSep " " userServices.omarchy-sleep-lock.partOf;
+  declared = map (n: "${n}.service") (
+    builtins.attrNames (pkgs.lib.filterAttrs (_: s: s.overrideStrategy != "asDropin") userServices)
+  );
 in
 pkgs.runCommand "nixarchy-session-units"
   {
     nativeBuildInputs = [
       pkgs.coreutils
       pkgs.findutils
-      pkgs.gawk
       pkgs.gnugrep
+      pkgs.gnused
     ];
   }
   (
     if nativeSession then
       ''
         set -euo pipefail
+        want=$(sed -n 's/^PartOf=//p' ${omarchy}/share/omarchy/default/systemd/user/omarchy-sleep-lock.service)
+        [ -n "$want" ] || { echo "FAIL: read no PartOf from upstream's omarchy-sleep-lock.service" >&2; exit 1; }
+        if [ "$want" != ${pkgs.lib.escapeShellArg sleepPartOf} ]; then
+          echo "FAIL: omarchy-sleep-lock is PartOf ${sleepPartOf}; upstream's unit says $want" >&2
+          exit 1
+        fi
         units=${omarchy}/lib/systemd/user
         [ -d "$units" ] || { echo "FAIL: $units is missing" >&2; exit 1; }
         (cd "$units" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > installed
@@ -42,11 +58,15 @@ pkgs.runCommand "nixarchy-session-units"
           echo "FAIL: a session unit runs /bin/bash, which NixOS does not have" >&2
           exit 1
         fi
-        # Base units the module declares under systemd.user.services, by their attribute names.
-        awk '/^      user.services = \{/ {on=1; next} on && /^      \};/ {exit}
-             on && match($0, /^        "?([A-Za-z0-9@_.-]+)"? = \{$/, m) {print m[1]".service"}' \
-          ${../modules/nixos.nix} > declared
-        [ -s declared ] || { echo "FAIL: read no unit names from modules/nixos.nix" >&2; exit 1; }
+        # Every hook interpreter is a store path, so a stopping session cannot run the next generation's.
+        hooks=$(grep -hoE '^Exec[A-Za-z]+=-?[^ ]+' "$units/omarchy-hyprland.service" | grep -v '^ExecStart=' || true)
+        [ -n "$hooks" ] || { echo "FAIL: read no hook lines from omarchy-hyprland.service" >&2; exit 1; }
+        if printf '%s\n' "$hooks" | grep -vE '=-?/nix/store/[a-z0-9]{32}-[^/]+/bin/bash$' >&2; then
+          echo "FAIL: a session hook does not run a store bash" >&2
+          exit 1
+        fi
+        printf '%s\n' ${pkgs.lib.escapeShellArgs declared} > declared
+        [ -s declared ] || { echo "FAIL: the evaluated module declares no user services" >&2; exit 1; }
         for f in $(cat installed); do
           case $f in */*) continue ;; esac
           if grep -qxF "$f" declared; then
@@ -60,6 +80,12 @@ pkgs.runCommand "nixarchy-session-units"
     else
       ''
         set -euo pipefail
+        want=$(sed -n 's/^PartOf=//p' ${omarchy}/share/omarchy/default/systemd/user/omarchy-sleep-lock.service)
+        [ -n "$want" ] || { echo "FAIL: read no PartOf from upstream's omarchy-sleep-lock.service" >&2; exit 1; }
+        if [ "$want" != ${pkgs.lib.escapeShellArg sleepPartOf} ]; then
+          echo "FAIL: omarchy-sleep-lock is PartOf ${sleepPartOf}; upstream's unit says $want" >&2
+          exit 1
+        fi
         if [ -e ${omarchy}/lib/systemd/user ]; then
           echo "FAIL: a uwsm pin ships user units it does not start" >&2
           exit 1

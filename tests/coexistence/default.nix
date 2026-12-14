@@ -879,6 +879,13 @@ assert lib.assertMsg bootChoicesSurvive
 assert lib.assertMsg (
   ownFileManager.xdg.mime.defaultApplications."inode/directory" == "standin-fm.desktop"
 ) "file-manager-own: the user's inode/directory association did not stand";
+# On the native-session pin nixarchy needs no uwsm, so a host's own uwsm session must still merge (#2258).
+assert lib.assertMsg ((configOf fixtures.hyprland-own-uwsm).programs.hyprland.withUWSM
+) "hyprland-own-uwsm: the host's own withUWSM = true did not stand";
+# Omarchy is the default session only on the greeter nixarchy runs (#2258).
+assert lib.assertMsg (
+  (configOf fixtures.greetd-own).services.displayManager.defaultSession == null
+) "greetd-own: nixarchy set the default session on a display manager it does not run";
 pkgs.runCommand "nixarchy-coexistence"
   {
     nativeBuildInputs = [

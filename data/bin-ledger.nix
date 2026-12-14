@@ -407,16 +407,14 @@
     reason = "It decided hibernation was set up by testing for /etc/mkinitcpio.conf.d/omarchy_resume.conf, which only Omarchy's Arch installer writes, so a NixOS machine with swap and boot.resumeDevice never saw the Hibernate row. That term asks logind's CanHibernate instead -- the same authority `systemctl hibernate` uses. Upstream's image_size, swap-size and zram terms stay (#1303).";
   };
   "omarchy-hibernation-remove" = {
-    class = "vendor";
-    reason = "Vendored unchanged. Removes the swap file, edits /etc/fstab in place and reruns limine-mkinitcpio. Quattro also enables an omarchy-hibernate-swap.service that is not installed here (#2258). /etc/fstab is generated from fileSystems here and there is no mkinitcpio, so it has nothing correct to undo.";
-    allow = "etc-write initrd-boot";
-    pending_allow = "systemctl-system";
+    class = "replace";
+    stub = "true";
+    reason = "Refuses, with the configuration to write instead (#2258). Upstream's swap file, /etc/fstab edit, mkinitcpio and boot-loader drop-ins and omarchy-hibernate-swap.service are all built from the configuration here, and its boot-backend guard compares stdout with `none`, which a refused omarchy-boot-backend never prints, so on edge it ran on into the system writes.";
   };
   "omarchy-hibernation-setup" = {
-    class = "vendor";
-    reason = "Vendored unchanged. Creates a swap file and writes /etc/mkinitcpio.conf.d and /etc/limine-entry-tool.d drop-ins before regenerating the initramfs. Quattro also enables an omarchy-hibernate-swap.service that is not installed here (#2258). The initrd is built from the configuration here, so hibernation is a swapDevices plus boot.resumeDevice change rather than this.";
-    allow = "etc-write initrd-boot";
-    pending_allow = "systemctl-system";
+    class = "replace";
+    stub = "true";
+    reason = "Refuses, with the configuration to write instead (#2258). Upstream's swap file, /etc/fstab edit, mkinitcpio and boot-loader drop-ins and omarchy-hibernate-swap.service are all built from the configuration here, and its boot-backend guard compares stdout with `none`, which a refused omarchy-boot-backend never prints, so on edge it ran on into the system writes.";
   };
   "omarchy-hw-vulkan" = {
     class = "patch";

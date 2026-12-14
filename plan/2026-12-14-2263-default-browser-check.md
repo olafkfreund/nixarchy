@@ -207,6 +207,20 @@ changes.
 
 ## Evidence
 
+- 1: 1bbc2cd3
+- 1: `nix build .#omarchy` → exit 0; `grep -c 'com.google.Chrome.desktop\|nixarchy-default-browser-name'` on its omarchy-default-browser → 2
+- 1: `shellcheck pkgs/omarchy/default-browser-name.sh` → clean
+- 2: 1bbc2cd3
+- 2: `nix build .#checks.x86_64-linux.menu-conditions` → exit 0, "ok the default browser is named by nixpkgs' ids and by its program"
+- 2 red: `*)` back to `echo "$current_browser"` → exit 1, "FAILED reader printed userapp-Firefox-Y7Q5V3.desktop, expected firefox"
+- 2 red: `com.google.Chrome.desktop` alternative dropped → exit 1, "FAILED reader printed com.google.Chrome.desktop, expected chrome (default com.google.Chrome.desktop)"
+- 2 red: nixpkgs assertion misspelt → exit 1, "FAILED pkgs/by-name/go/google-chrome/package.nix no longer says com.google.Chrom.desktop"
+- 2: this branch merged into origin/edge (cea081dc) `checks.menu-conditions` → exit 0
+- 2: every generated check (232 targets) → exit 0; `session` alone → exit 0
+- O1: `nix build .#checks.x86_64-linux.menu-conditions` → exit 0 on main's pin and on the edge merge
+- O2: the misspelt-id and dropped-id break proofs above → exit 1 each
+- O3: laishulu's resolver output on #2263 → "userapp-Firefox-Y7Q5V3.desktop"; the fixture uses that id
+
 ## Review triage
 
 - codex r1: 5 findings

@@ -246,17 +246,34 @@ pkgs.runCommand "nixarchy-sshd-enable"
         grep -qxF '# no keys' "$HOME/.ssh/authorized_keys"
     }
 
+    # The kernel's lock table orders case 25, not sleeps: a queued waiter has passed the worker's pre-lock grep (#2261).
+    # The id comes from the holder's own fdinfo, because stat's device differs from /proc/locks' on a Btrfs subvolume.
+    holder_locked() {
+      lock_id=$(awk '/^lock:/ { print $(NF - 2); exit }' /proc/"$holder"/fdinfo/* 2>/dev/null)
+      [ -n "$lock_id" ]
+    }
+    worker_queued() {
+      awk -v id="$lock_id" '/->/ && $(NF - 2) == id { f = 1 } END { exit !f }' /proc/locks
+    }
+    await() {
+      local i=0
+      until "$1"; do
+        i=$((i + 1))
+        [ "$i" -le 200 ] || { echo "case 25: never $1" >&2; return 1; }
+        sleep 0.1
+      done
+    }
     case25() {
       reset_case
       sed -i '/#@ openssh/ s/^[[:space:]]*# /  /' "$file"
       lock=$XDG_STATE_HOME/nixarchy/applied/lock
       mkdir -p "$(dirname "$lock")"
-      ( exec 8>>"$lock"; flock 8; exec sleep 30 ) &
+      flock -F "$lock" sleep 30 &
       holder=$!
-      sleep 1
+      await holder_locked || { kill "$holder"; return 1; }
       "$enable" openssh </dev/null >result 2>err25 &
       worker=$!
-      sleep 1
+      await worker_queued || { kill "$holder" "$worker"; return 1; }
       sed -i '/#@ openssh/ s/^/  # /' "$file"
       kill "$holder"; wait "$holder" 2>/dev/null || :
       rc=0; wait "$worker" || rc=$?

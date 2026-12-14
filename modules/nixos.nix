@@ -1964,8 +1964,12 @@ in
       # and TLP cannot both be on. Same reasoning as pipewire above: a laptop
       # already running TLP never sets this, so mkDefault alone left the
       # assertion firing. omarchy-powerprofiles-set stops working, which is
-      # the honest consequence of choosing the other power daemon.
-      power-profiles-daemon.enable = lib.mkDefault (!config.services.tlp.enable);
+      # the honest consequence of choosing the other power daemon. TLP's value
+      # is read only when set above mkDefault, or nixos-hardware's laptop profile recurses.
+      # Why: modules/AGENTS.md#a-laptop-profiles-tlp-default-does-not-turn-off-po
+      power-profiles-daemon.enable = lib.mkDefault (
+        !(options.services.tlp.enable.highestPrio < 1000 && config.services.tlp.enable)
+      );
 
       # The bar's battery widget and the power panel both read UPower over
       # DBus, and omarchy-powerprofiles-set autodetect gates on its OnBattery

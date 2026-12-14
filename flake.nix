@@ -1411,13 +1411,18 @@
       # The overlay above, plus the cargo carry, which must see `prev` and not
       # sit inside that attrset (nixfmt would reindent all of it).
       # Why: pkgs/AGENTS.md#cargo-system-libs-1722
-      overlays.default = lib.composeExtensions self.overlays.nixarchy (
-        _final: prev:
-        (import ./pkgs/cargo-system-libs.nix {
-          inherit (prev) lib;
-          inherit prev;
-        }).packages
-      );
+      overlays.default = lib.composeManyExtensions [
+        self.overlays.nixarchy
+        (
+          _final: prev:
+          (import ./pkgs/cargo-system-libs.nix {
+            inherit (prev) lib;
+            inherit prev;
+          }).packages
+        )
+        # Which revision's overlay this set carries; lib.overlayPkgs reads it (#2252).
+        (_: _: { nixarchyOverlay = self.outPath; })
+      ];
 
       packages = eachSystem (
         system:
@@ -1802,7 +1807,9 @@
       lib = {
 
         # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
-        overlayPkgs = pkgs: pkgs.extend self.overlays.default;
+        overlayPkgs =
+          pkgs:
+          if (pkgs.nixarchyOverlay or null) == self.outPath then pkgs else pkgs.extend self.overlays.default;
 
         # Every flake in `flakes`, and every input of theirs, transitively, as
         # unique store paths. Not the top-level inputs: hyprland does not follow
@@ -2423,6 +2430,11 @@
             vm = self.nixosConfigurations.vm;
           };
 
+          overlay-opt-in = import ./tests/overlay-opt-in.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+            reference = inputs.self.nixosConfigurations.reference;
+          };
           stable-eval = import ./tests/stable-eval.nix {
             inherit inputs stableInputs stableVm;
             pkgs = pkgsFor.${system};

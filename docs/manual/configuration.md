@@ -45,6 +45,74 @@ And in Home Manager:
 }
 ```
 
+With Home Manager inside NixOS and several users, read
+[Faster evaluation with several Home Manager users](#faster-evaluation-with-several-home-manager-users).
+
+## Faster evaluation with several Home Manager users
+
+**Who this is for:** a NixOS configuration that runs Home Manager as a NixOS
+module with `home-manager.useGlobalPkgs = true`, especially one with several
+users, or a flake that configures many machines. Standalone Home Manager, and
+`useGlobalPkgs = false`, gain nothing from it.
+
+**What it costs today.** nixarchy builds its packages on top of your `pkgs`.
+It does that once for the system, and once more for every Home Manager user,
+and each time is a full evaluation of nixpkgs. On nixarchy's reference machine
+with four Home Manager users, sharing one evaluation took the CPU time from
+8.7 to 3.6 seconds and the thunks Nix allocated from 6.0 to 2.8 million
+(`NIX_SHOW_STATS=1`, `--no-eval-cache`).
+
+**The opt-in.** Add nixarchy's overlay to your own package set. In the flake
+above, that is one more line in the inline module, where `nixarchy` is in
+scope:
+
+```nix
+{
+  programs.nixarchy.enable = true;
+  nixpkgs.overlays = [ nixarchy.overlays.default ];
+}
+```
+
+**What changes:** the system and every `useGlobalPkgs` user now share one
+evaluation of nixarchy's packages. On nixarchy's reference machine the
+packages are identical, so nothing is rebuilt; check your own machine as
+below.
+
+One case does change what is built: an overlay of yours, listed after
+nixarchy's, that changes one of nixarchy's packages such as `omarchy`.
+Without the opt-in, nixarchy applied its overlay again on top of yours and
+your change was lost. With it, your change takes effect.
+
+**What does not change:**
+
+- If you set a Home Manager `pkgs` yourself, through
+  `home-manager.extraSpecialArgs.pkgs` or a user's `_module.args.pkgs`, that
+  user keeps it, and keeps its own evaluation.
+- nixarchy's overlay replaces nothing nixpkgs already has; it only adds.
+
+**Check that nothing changed.** Unless the case above applies to you, the
+system's derivation is the same before and after, so this prints the same path
+both times:
+
+```sh
+nix eval --raw .#nixosConfigurations.mymachine.config.system.build.toplevel.drvPath
+```
+
+nixarchy asserts the same on every pull request: `checks.overlay-opt-in`
+evaluates its reference machine and a Home Manager user with and without the
+overlay, and fails if either derivation differs, or if the overlay starts
+replacing a nixpkgs package.
+
+**Check that it helped.** Time the same command before and after:
+
+```sh
+time nix eval --no-eval-cache --raw .#nixosConfigurations.mymachine.config.system.build.toplevel.drvPath
+```
+
+**Why it is not automatic.** nixarchy cannot tell from inside a module that
+your Home Manager `pkgs` really is the system's, because Home Manager lets you
+replace it. So it does not assume so; adding the overlay is how you tell it.
+
 ## Shell functions
 
 Omarchy's [shell functions](https://omarchy.org/manual/shell-functions/) —
@@ -846,7 +914,7 @@ Two cases are handled rather than merely deferred:
 
 | Your machine | What happens |
 | --- | --- |
-| TLP for power management | power-profiles-daemon is left off; NixOS forbids both. `omarchy powerprofiles` stops working, nothing else does |
+| TLP for power management | set `services.tlp.enable = true` and power-profiles-daemon is left off; NixOS forbids both. `omarchy powerprofiles` stops working, nothing else does. A nixos-hardware laptop profile's TLP *default* does not count as your choice, so power-profiles-daemon stays on there; write `true`, not `lib.mkDefault true`, which conflicts with the profile's own default. Without a laptop profile, `lib.mkDefault true` no longer turns power-profiles-daemon off either, so NixOS's assertion fails the build; `true` fixes it (#2253) |
 | A display manager you configure yourself | set `displayManager = false` and select **Omarchy** in your greeter |
 | Hyprland already configured | log in through the **Omarchy** session. It runs Hyprland against Omarchy's own `hyprland.lua` via `--config`, so it never needs `~/.config/hypr/hyprland.lua` and your session keeps working |
 

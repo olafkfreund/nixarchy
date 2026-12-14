@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2253
 spec: spec/2026-12-13-2253-ppd-tlp-recursion.md
 tiers:

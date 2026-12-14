@@ -846,7 +846,7 @@ Two cases are handled rather than merely deferred:
 
 | Your machine | What happens |
 | --- | --- |
-| TLP for power management | set `services.tlp.enable = true` and power-profiles-daemon is left off; NixOS forbids both. `omarchy powerprofiles` stops working, nothing else does. A nixos-hardware laptop profile's TLP *default* does not count as your choice, so power-profiles-daemon stays on there; write `true`, not `lib.mkDefault true`, which conflicts with the profile's own default |
+| TLP for power management | set `services.tlp.enable = true` and power-profiles-daemon is left off; NixOS forbids both. `omarchy powerprofiles` stops working, nothing else does. A nixos-hardware laptop profile's TLP *default* does not count as your choice, so power-profiles-daemon stays on there; write `true`, not `lib.mkDefault true`, which conflicts with the profile's own default. Without a laptop profile, `lib.mkDefault true` no longer turns power-profiles-daemon off either, so NixOS's assertion fails the build; `true` fixes it (#2253) |
 | A display manager you configure yourself | set `displayManager = false` and select **Omarchy** in your greeter |
 | Hyprland already configured | log in through the **Omarchy** session. It runs Hyprland against Omarchy's own `hyprland.lua` via `--config`, so it never needs `~/.config/hypr/hyprland.lua` and your session keeps working |
 

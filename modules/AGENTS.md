@@ -2659,10 +2659,19 @@ unasked. With `services.tlp.enable = true`, ppd is off and TLP on.
 | configuration | before | after |
 |---|---|---|
 | reference + `common-pc-laptop` | `infinite recursion encountered` | ppd on, TLP off |
-| plus `services.tlp.enable = true` | (recursion) | ppd off, TLP on |
-| plus `services.power-profiles-daemon.enable = false` | (recursion) | ppd off, TLP on |
+| plus `services.tlp.enable = true` | ppd off, TLP on | ppd off, TLP on |
+| plus `services.power-profiles-daemon.enable = false` | ppd off, TLP on | ppd off, TLP on |
+| no laptop profile, `services.tlp.enable = lib.mkDefault true` | ppd off, TLP on | ppd on, TLP on: NixOS's conflict assertion fails |
 
-A user's own `services.tlp.enable = lib.mkDefault true` beside the profile is a
-`conflicting definition values` error between the two `mkDefault`s, with or
-without nixarchy; write `true`. `checks.coexistence` (three `nixos-hardware-laptop*`
-fixtures) and `checks.stable-eval` hold this.
+Either explicit override already broke the cycle before the change. The last
+row is the trade-off, accepted by the owner on 2026-12-14: a `mkDefault` is no
+longer read as the user's choice of TLP, because the profile's own `mkDefault`
+cannot be told apart from it without the recursion. No nixos-hardware profile
+writes `mkDefault true` itself, so this reaches a user's own configuration or a
+third-party module. The fix is plain `services.tlp.enable = true`.
+
+Beside the profile, a user's `lib.mkDefault true` is a `conflicting definition
+values` error between the two `mkDefault`s. That comes from nixarchy's preference
+for ppd: without nixarchy, ppd is off, the profile computes `true` and the two
+merge. Write `true` there too. `checks.coexistence` (three `nixos-hardware-laptop*`
+fixtures and `tlp-mkdefault`) and `checks.stable-eval` hold this.

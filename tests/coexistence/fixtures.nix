@@ -5,8 +5,24 @@
 # what a coexistence bug looks like without one of these.
 let
   ownSddm.services.displayManager.sddm.enable = true;
+  laptopProfile =
+    { inputs, ... }:
+    {
+      imports = [ inputs.nixos-hardware.nixosModules.common-pc-laptop ];
+    };
 in
 {
+  # nixos-hardware's laptop profile defaults TLP to !ppd while nixarchy defaults ppd to !TLP (#2253).
+  nixos-hardware-laptop = laptopProfile;
+  nixos-hardware-laptop-tlp = {
+    imports = [ laptopProfile ];
+    services.tlp.enable = true;
+  };
+  nixos-hardware-laptop-noppd = {
+    imports = [ laptopProfile ];
+    services.power-profiles-daemon.enable = false;
+  };
+
   boot-and-btop =
     {
       config,

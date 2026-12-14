@@ -75,6 +75,12 @@ None yet.
 
 ## Evidence
 
+- 1: `modules/nixos.nix` (power-profiles-daemon is turned off only by a TLP choice above `mkDefault`)
+- 1: `nix build .#checks.x86_64-linux.stable-eval` → exit 0
+- 1 red: the old line `lib.mkDefault (!config.services.tlp.enable)` restored, `nix eval .#checks.x86_64-linux.{coexistence,stable-eval}.drvPath` → `infinite recursion encountered`, both
+- 2: `nix build .#checks.x86_64-linux.coexistence` → exit 0 (fixtures `nixos-hardware-laptop`, `-tlp`, `-noppd`)
+- 3: `docs/manual/configuration.md`; `modules/AGENTS.md`; `nix build .#checks.x86_64-linux.why-pointers` → exit 0
+
 ## Review triage
 
 - codex-plan r1: 4 findings

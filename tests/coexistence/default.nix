@@ -165,6 +165,29 @@ let
   keyboardImperative = configOf fixtures.keyboard-imperative;
   keyboardKwinGreeter = configOf fixtures.keyboard-kwin-greeter;
 
+  # ppd/tlp/assertions-hold, for the nixos-hardware laptop fixtures (#2253).
+  laptopPower =
+    name:
+    let
+      c = configOf fixtures.${name};
+    in
+    "${lib.boolToString c.services.power-profiles-daemon.enable}/${lib.boolToString c.services.tlp.enable}/${
+      lib.boolToString (lib.all (a: a.assertion) c.assertions)
+    }";
+  laptopScripts =
+    lib.mapAttrsToList
+      (name: want: ''
+        if [ "${laptopPower name}" != "${want}" ]; then
+          echo '${name}: FAIL ppd/tlp/assertions is ${laptopPower name}, want ${want}' >&2
+          fail=1
+        fi
+      '')
+      {
+        nixos-hardware-laptop = "true/false/true";
+        nixos-hardware-laptop-tlp = "false/true/true";
+        nixos-hardware-laptop-noppd = "false/true/true";
+      };
+
   vconsoleOf = c: c.environment.etc."vconsole.conf".source;
   # The command ends in `-c <ini>`. Not appendContext: it requires the .drv already in the store,
   # which holds here and not on a fresh runner.
@@ -949,6 +972,7 @@ pkgs.runCommand "nixarchy-coexistence"
     ${opensshMkDefault}
     ${lib.concatStrings keyboardScripts}
     ${lib.concatStrings sddmScripts}
+    ${lib.concatStrings laptopScripts}
     if [ "$fail" = 1 ]; then
       exit 1
     fi

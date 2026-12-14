@@ -940,6 +940,15 @@ let
       fail=1
     fi
   '';
+  # The property, not just upstream's bytes: the drop-in stops the slice at omarchy's logout (O2).
+  stopsAtOmarchyLogout = name: f: ''
+    for key in Conflicts Before; do
+      if ! grep -Eq "^$key=(.*[[:space:]])?omarchy-session-shutdown\.target([[:space:]]|$)" ${f}; then
+        echo "user-units-${name}: FAIL ${baseNameOf f} has no $key=omarchy-session-shutdown.target" >&2
+        fail=1
+      fi
+    done
+  '';
   userUnitsScript =
     let
       u = userUnitsOf uwsmHost;
@@ -948,6 +957,7 @@ let
     if nativeSession then
       sliceIsUwsm "uwsm" u
       + isUpstream "uwsm" "${u}/app-graphical.slice.d/10-omarchy.conf"
+      + stopsAtOmarchyLogout "uwsm" "${u}/app-graphical.slice.d/10-omarchy.conf"
       + isUpstream "reference" "${r}/app-graphical.slice"
       + noDropin "reference" r
     else

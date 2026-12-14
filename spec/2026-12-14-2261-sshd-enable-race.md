@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2261
 intent: intent/2026-12-14-2261-sshd-enable-race.md
 ---

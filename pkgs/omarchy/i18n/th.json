@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "ใช้การเปลี่ยนแปลง"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "ประกาศ MangoHud และ Gamescope เป็นแพ็กเกจ และเปิดใช้ programs.gamemode ในการกำหนดค่า NixOS ของคุณ"
+  },
+  "install.package": {
+    "label": "แก้ไขรายการแอปที่เลือก"
+  },
+  "install.packages": {
+    "label": "แพ็กเกจ"
+  },
+  "install.preview": {
+    "label": "ดูตัวอย่างการเปลี่ยนแปลง"
+  },
+  "install.service.agent-local": {
+    "label": "โมเดลเอเจนต์ AI ในเครื่อง (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "กราฟิก 32 บิต"
+  },
+  "install.service.microvm": {
+    "label": "แซนด์บ็อกซ์ (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (แชตในเครื่อง)"
+  },
+  "install.service.openssh": {
+    "label": "เซิร์ฟเวอร์ OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (แอป Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "ปุ่มลัด GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "ปุ่มลัด GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "ปุ่มลัด Herdr"
+  },
+  "learn.nix-options": {
+    "label": "ตัวเลือก NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "แอป / แพ็กเกจ"
+  },
+  "setup.default.menu": {
+    "label": "เมนู",
+    "title": "เมนูเริ่มต้น"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "AI ในเครื่อง"
+  },
+  "setup.location": {
+    "label": "ตำแหน่งที่ตั้ง"
+  },
+  "setup.plugin.add-url": {
+    "label": "เพิ่มปลั๊กอินจาก URL"
+  },
+  "setup.remote": {
+    "label": "เดสก์ท็อประยะไกล"
+  },
+  "setup.remote.gliff": {
+    "label": "เชื่อมต่อด้วย gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "จัดการเครื่อง gliff"
+  },
+  "setup.secret": {
+    "label": "ข้อมูลลับ"
+  },
+  "setup.secret.copy": {
+    "label": "คัดลอกข้อมูลลับ"
+  },
+  "setup.secret.edit": {
+    "label": "แก้ไขข้อมูลลับ"
+  },
+  "setup.secret.list": {
+    "label": "มีข้อมูลลับอะไรบ้าง"
+  },
+  "setup.secret.new": {
+    "label": "ข้อมูลลับใหม่"
+  },
+  "system.recovery": {
+    "label": "สำรองและกู้คืน"
+  },
+  "system.recovery.backup": {
+    "label": "สำรองการกำหนดค่า"
+  },
+  "system.recovery.home-backup": {
+    "label": "สำรองการกำหนดค่าเดสก์ท็อป"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "กู้คืนการกำหนดค่าเดสก์ท็อป"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "สร้างอิมเมจสำหรับติดตั้งใหม่"
+  },
+  "system.recovery.rollback": {
+    "label": "ย้อนกลับ"
+  },
+  "system.recovery.snapshot": {
+    "label": "สแนปช็อต home"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "กู้คืนจากสแนปช็อต"
+  },
+  "trigger.ask": {
+    "label": "ถาม"
+  },
+  "trigger.ask.anything": {
+    "label": "ถามอะไรก็ได้"
+  },
+  "trigger.ask.backup": {
+    "label": "สำรองการกำหนดค่าของฉัน"
+  },
+  "trigger.ask.disk": {
+    "label": "ดิสก์เต็ม"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU ไม่ทำงาน"
+  },
+  "trigger.ask.install": {
+    "label": "ติดตั้งบางอย่าง"
+  },
+  "trigger.ask.logs": {
+    "label": "มีอะไรผิดปกติ?"
+  },
+  "trigger.ask.optimize": {
+    "label": "ทำให้เร็วขึ้น"
+  },
+  "trigger.ask.security": {
+    "label": "ฉันมีช่องโหว่ไหม?"
+  },
+  "trigger.ask.update": {
+    "label": "มีอะไรเปลี่ยน?"
+  },
+  "trigger.box": {
+    "label": "Box"
+  },
+  "trigger.devenv": {
+    "label": "สภาพแวดล้อมสำหรับพัฒนา"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "ใช้บน NixOS ไม่ได้ — สวิตช์ของ Omarchy เขียนไปที่ /usr/lib/systemd/system-sleep ให้ใช้ services.supergfxd ในการกำหนดค่าของคุณ"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "ใช้บน NixOS ไม่ได้ — สวิตช์ของ Omarchy เขียนไปที่ /usr/lib/systemd/system-sleep ให้ใช้ services.supergfxd ในการกำหนดค่าของคุณ"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "แซนด์บ็อกซ์"
+  },
+  "trigger.vm-list": {
+    "label": "แซนด์บ็อกซ์"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "เสถียร"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "ไม่เสถียร"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

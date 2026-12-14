@@ -290,6 +290,12 @@ menu is English for nixarchy's rows again, and no user state changes.
 - 2: modules/apps.nix
 - 2: pkgs/omarchy/i18n/en.json
 - 2: `nix build .#checks.x86_64-linux.menu-translations` → exit 1 with no en failure and no user-retitle failure: only the 49 missing locale files and the zh-CN examples remain
+- 3: agent-mcp run 1e527e51 (claude, standard) wrote ar … he, 16 files; manager validated with `validate.py ids.json` → ok
+- 4: agent-mcp run 82a86d19 (claude, standard) wrote hi … pt-BR, 16 files; manager validated with `validate.py ids.json` → ok
+- 5: agent-mcp run bd53d63a (claude, standard) wrote ro … zh-TW, 17 files; manager validated with `validate.py ids.json` → ok
+- 3: `nix build .#checks.x86_64-linux.menu-translations` → exit 0: "67 new, 7 retitled, 1 user-retitled, 49 locales"
+- 4: same check → exit 0
+- 5: same check → exit 0
 
 ## Review triage
 

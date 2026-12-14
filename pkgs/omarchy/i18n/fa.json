@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "اعمال تغییرات"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "اعلام MangoHud و Gamescope به‌عنوان بسته و فعال‌سازی programs.gamemode در پیکربندی NixOS"
+  },
+  "install.package": {
+    "label": "ویرایش انتخاب برنامه‌ها"
+  },
+  "install.packages": {
+    "label": "بسته‌ها"
+  },
+  "install.preview": {
+    "label": "پیش‌نمایش تغییرات"
+  },
+  "install.service.agent-local": {
+    "label": "مدل‌های محلی عامل AI (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "گرافیک ۳۲ بیتی"
+  },
+  "install.service.microvm": {
+    "label": "محیط‌های ایزوله (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (گفتگوی محلی)"
+  },
+  "install.service.openssh": {
+    "label": "سرور OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (برنامه‌های Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "میانبرهای GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "میانبرهای GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "میانبرهای Herdr"
+  },
+  "learn.nix-options": {
+    "label": "گزینه‌های NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "برنامه / بسته"
+  },
+  "setup.default.menu": {
+    "label": "منو",
+    "title": "منوی پیش‌فرض"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "AI محلی"
+  },
+  "setup.location": {
+    "label": "موقعیت مکانی"
+  },
+  "setup.plugin.add-url": {
+    "label": "افزودن افزونه از نشانی URL"
+  },
+  "setup.remote": {
+    "label": "دسکتاپ از راه دور"
+  },
+  "setup.remote.gliff": {
+    "label": "اتصال با gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "مدیریت دستگاه‌های gliff"
+  },
+  "setup.secret": {
+    "label": "رازها"
+  },
+  "setup.secret.copy": {
+    "label": "کپی یک راز"
+  },
+  "setup.secret.edit": {
+    "label": "ویرایش رازها"
+  },
+  "setup.secret.list": {
+    "label": "چه رازهایی وجود دارد"
+  },
+  "setup.secret.new": {
+    "label": "راز جدید"
+  },
+  "system.recovery": {
+    "label": "پشتیبان‌گیری و بازیابی"
+  },
+  "system.recovery.backup": {
+    "label": "پشتیبان‌گیری از پیکربندی"
+  },
+  "system.recovery.home-backup": {
+    "label": "پشتیبان‌گیری از تنظیمات دسکتاپ"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "بازیابی تنظیمات دسکتاپ"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "ساخت ایمیج نصب مجدد"
+  },
+  "system.recovery.rollback": {
+    "label": "بازگشت به قبل"
+  },
+  "system.recovery.snapshot": {
+    "label": "اسنپ‌شات از پوشه خانه"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "بازیابی از اسنپ‌شات"
+  },
+  "trigger.ask": {
+    "label": "پرسش"
+  },
+  "trigger.ask.anything": {
+    "label": "هر چیزی بپرس"
+  },
+  "trigger.ask.backup": {
+    "label": "از پیکربندی من پشتیبان بگیر"
+  },
+  "trigger.ask.disk": {
+    "label": "دیسک پر است"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU کار نمی‌کند"
+  },
+  "trigger.ask.install": {
+    "label": "چیزی نصب کن"
+  },
+  "trigger.ask.logs": {
+    "label": "مشکل چیست؟"
+  },
+  "trigger.ask.optimize": {
+    "label": "سریع‌ترش کن"
+  },
+  "trigger.ask.security": {
+    "label": "آیا در معرض خطرم؟"
+  },
+  "trigger.ask.update": {
+    "label": "چه چیزی تغییر کرد؟"
+  },
+  "trigger.box": {
+    "label": "جعبه‌ها"
+  },
+  "trigger.devenv": {
+    "label": "محیط‌های توسعه"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "در NixOS در دسترس نیست — کلید Omarchy در /usr/lib/systemd/system-sleep می‌نویسد. در پیکربندی خود از services.supergfxd استفاده کنید"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "در NixOS در دسترس نیست — کلید Omarchy در /usr/lib/systemd/system-sleep می‌نویسد. در پیکربندی خود از services.supergfxd استفاده کنید"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "محیط ایزوله"
+  },
+  "trigger.vm-list": {
+    "label": "محیط ایزوله"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "پایدار"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "ناپایدار"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

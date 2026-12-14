@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "套用變更"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "將 MangoHud 和 Gamescope 宣告為套件，並在 NixOS 組態中啟用 programs.gamemode"
+  },
+  "install.package": {
+    "label": "編輯應用程式選擇"
+  },
+  "install.packages": {
+    "label": "套件"
+  },
+  "install.preview": {
+    "label": "預覽變更"
+  },
+  "install.service.agent-local": {
+    "label": "本機 AI 代理模型 (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32 位元圖形"
+  },
+  "install.service.microvm": {
+    "label": "沙箱 (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI（本機聊天）"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH 伺服器"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid（Android 應用程式）"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions 快捷鍵"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines 快捷鍵"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr 快捷鍵"
+  },
+  "learn.nix-options": {
+    "label": "NixOS 選項"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "應用程式 / 套件"
+  },
+  "setup.default.menu": {
+    "label": "選單",
+    "title": "預設選單"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "本機 AI"
+  },
+  "setup.location": {
+    "label": "位置"
+  },
+  "setup.plugin.add-url": {
+    "label": "從 URL 新增外掛"
+  },
+  "setup.remote": {
+    "label": "遠端桌面"
+  },
+  "setup.remote.gliff": {
+    "label": "透過 gliff 連線"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "管理 gliff 機器"
+  },
+  "setup.secret": {
+    "label": "密鑰"
+  },
+  "setup.secret.copy": {
+    "label": "複製密鑰"
+  },
+  "setup.secret.edit": {
+    "label": "編輯密鑰"
+  },
+  "setup.secret.list": {
+    "label": "現有哪些密鑰"
+  },
+  "setup.secret.new": {
+    "label": "新增密鑰"
+  },
+  "system.recovery": {
+    "label": "備份與復原"
+  },
+  "system.recovery.backup": {
+    "label": "備份組態"
+  },
+  "system.recovery.home-backup": {
+    "label": "備份桌面組態"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "還原桌面組態"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "建置重新安裝映像檔"
+  },
+  "system.recovery.rollback": {
+    "label": "回復舊版"
+  },
+  "system.recovery.snapshot": {
+    "label": "建立家目錄快照"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "從快照還原"
+  },
+  "trigger.ask": {
+    "label": "提問"
+  },
+  "trigger.ask.anything": {
+    "label": "問任何問題"
+  },
+  "trigger.ask.backup": {
+    "label": "備份我的組態"
+  },
+  "trigger.ask.disk": {
+    "label": "磁碟已滿"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU 無法運作"
+  },
+  "trigger.ask.install": {
+    "label": "安裝一些東西"
+  },
+  "trigger.ask.logs": {
+    "label": "哪裡出錯了？"
+  },
+  "trigger.ask.optimize": {
+    "label": "讓它更快"
+  },
+  "trigger.ask.security": {
+    "label": "我有安全風險嗎？"
+  },
+  "trigger.ask.update": {
+    "label": "有什麼變更？"
+  },
+  "trigger.box": {
+    "label": "Box 容器"
+  },
+  "trigger.devenv": {
+    "label": "開發環境"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "在 NixOS 上無法使用 — Omarchy 的切換功能會寫入 /usr/lib/systemd/system-sleep。請在組態中使用 services.supergfxd"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "在 NixOS 上無法使用 — Omarchy 的切換功能會寫入 /usr/lib/systemd/system-sleep。請在組態中使用 services.supergfxd"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "沙箱"
+  },
+  "trigger.vm-list": {
+    "label": "沙箱"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "穩定版"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "不穩定版"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

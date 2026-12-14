@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Применить изменения"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Объявить MangoHud и Gamescope как пакеты и включить programs.gamemode в вашей конфигурации NixOS"
+  },
+  "install.package": {
+    "label": "Изменить выбор приложений"
+  },
+  "install.packages": {
+    "label": "Пакеты"
+  },
+  "install.preview": {
+    "label": "Предпросмотр изменений"
+  },
+  "install.service.agent-local": {
+    "label": "Локальные модели AI-агентов (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-битная графика"
+  },
+  "install.service.microvm": {
+    "label": "Песочницы (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (локальный чат)"
+  },
+  "install.service.openssh": {
+    "label": "Сервер OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (приложения Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Сочетания клавиш GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Сочетания клавиш GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Сочетания клавиш Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Параметры NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Приложение / пакет"
+  },
+  "setup.default.menu": {
+    "label": "Меню",
+    "title": "Меню по умолчанию"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Локальный AI"
+  },
+  "setup.location": {
+    "label": "Местоположение"
+  },
+  "setup.plugin.add-url": {
+    "label": "Добавить плагин по URL"
+  },
+  "setup.remote": {
+    "label": "Удалённый рабочий стол"
+  },
+  "setup.remote.gliff": {
+    "label": "Подключиться через gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Управление машинами gliff"
+  },
+  "setup.secret": {
+    "label": "Секреты"
+  },
+  "setup.secret.copy": {
+    "label": "Копировать секрет"
+  },
+  "setup.secret.edit": {
+    "label": "Изменить секреты"
+  },
+  "setup.secret.list": {
+    "label": "Какие есть секреты"
+  },
+  "setup.secret.new": {
+    "label": "Новый секрет"
+  },
+  "system.recovery": {
+    "label": "Резервное копирование и восстановление"
+  },
+  "system.recovery.backup": {
+    "label": "Сохранить конфигурацию"
+  },
+  "system.recovery.home-backup": {
+    "label": "Сохранить настройки рабочего стола"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Восстановить настройки рабочего стола"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Создать образ для переустановки"
+  },
+  "system.recovery.rollback": {
+    "label": "Откатить"
+  },
+  "system.recovery.snapshot": {
+    "label": "Снимок домашней папки"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Восстановить из снимка"
+  },
+  "trigger.ask": {
+    "label": "Спросить"
+  },
+  "trigger.ask.anything": {
+    "label": "Спросить о чём угодно"
+  },
+  "trigger.ask.backup": {
+    "label": "Сохранить мою конфигурацию"
+  },
+  "trigger.ask.disk": {
+    "label": "Диск заполнен"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU не работает"
+  },
+  "trigger.ask.install": {
+    "label": "Установить что-нибудь"
+  },
+  "trigger.ask.logs": {
+    "label": "Что не так?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Ускорить"
+  },
+  "trigger.ask.security": {
+    "label": "Я уязвим?"
+  },
+  "trigger.ask.update": {
+    "label": "Что изменилось?"
+  },
+  "trigger.box": {
+    "label": "Боксы"
+  },
+  "trigger.devenv": {
+    "label": "Среды разработки"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Недоступно в NixOS — переключатель Omarchy записывает в /usr/lib/systemd/system-sleep. Используйте services.supergfxd в своей конфигурации"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Недоступно в NixOS — переключатель Omarchy записывает в /usr/lib/systemd/system-sleep. Используйте services.supergfxd в своей конфигурации"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Песочница"
+  },
+  "trigger.vm-list": {
+    "label": "Песочница"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Стабильная"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Нестабильная"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

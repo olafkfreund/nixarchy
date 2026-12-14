@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "変更を適用"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "MangoHud と Gamescope をパッケージとして宣言し、NixOS の構成で programs.gamemode を有効にする"
+  },
+  "install.package": {
+    "label": "アプリの選択を編集"
+  },
+  "install.packages": {
+    "label": "パッケージ"
+  },
+  "install.preview": {
+    "label": "変更をプレビュー"
+  },
+  "install.service.agent-local": {
+    "label": "ローカル AI エージェントモデル (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32 ビットグラフィックス"
+  },
+  "install.service.microvm": {
+    "label": "サンドボックス (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (ローカルチャット)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH サーバー"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android アプリ)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions キーバインド"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines キーバインド"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr キーバインド"
+  },
+  "learn.nix-options": {
+    "label": "NixOS オプション"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "アプリ / パッケージ"
+  },
+  "setup.default.menu": {
+    "label": "メニュー",
+    "title": "既定のメニュー"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "ローカル AI"
+  },
+  "setup.location": {
+    "label": "位置情報"
+  },
+  "setup.plugin.add-url": {
+    "label": "URL からプラグインを追加"
+  },
+  "setup.remote": {
+    "label": "リモートデスクトップ"
+  },
+  "setup.remote.gliff": {
+    "label": "gliff で接続"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "gliff のマシンを管理"
+  },
+  "setup.secret": {
+    "label": "シークレット"
+  },
+  "setup.secret.copy": {
+    "label": "シークレットをコピー"
+  },
+  "setup.secret.edit": {
+    "label": "シークレットを編集"
+  },
+  "setup.secret.list": {
+    "label": "シークレット一覧"
+  },
+  "setup.secret.new": {
+    "label": "新しいシークレット"
+  },
+  "system.recovery": {
+    "label": "バックアップと復旧"
+  },
+  "system.recovery.backup": {
+    "label": "構成をバックアップ"
+  },
+  "system.recovery.home-backup": {
+    "label": "デスクトップ設定をバックアップ"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "デスクトップ設定を復元"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "再インストール用イメージを作成"
+  },
+  "system.recovery.rollback": {
+    "label": "ロールバック"
+  },
+  "system.recovery.snapshot": {
+    "label": "ホームのスナップショット"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "スナップショットから復元"
+  },
+  "trigger.ask": {
+    "label": "質問"
+  },
+  "trigger.ask.anything": {
+    "label": "何でも質問する"
+  },
+  "trigger.ask.backup": {
+    "label": "設定をバックアップして"
+  },
+  "trigger.ask.disk": {
+    "label": "ディスクがいっぱい"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU が動かない"
+  },
+  "trigger.ask.install": {
+    "label": "何かをインストール"
+  },
+  "trigger.ask.logs": {
+    "label": "何が問題？"
+  },
+  "trigger.ask.optimize": {
+    "label": "もっと速くして"
+  },
+  "trigger.ask.security": {
+    "label": "危険にさらされていない？"
+  },
+  "trigger.ask.update": {
+    "label": "何が変わった？"
+  },
+  "trigger.box": {
+    "label": "ボックス"
+  },
+  "trigger.devenv": {
+    "label": "開発環境"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS では使用できません — Omarchy の切り替えは /usr/lib/systemd/system-sleep に書き込みます。構成で services.supergfxd を使用してください"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS では使用できません — Omarchy の切り替えは /usr/lib/systemd/system-sleep に書き込みます。構成で services.supergfxd を使用してください"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "サンドボックス"
+  },
+  "trigger.vm-list": {
+    "label": "サンドボックス"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "安定版"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "不安定版"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

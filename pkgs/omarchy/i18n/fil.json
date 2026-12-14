@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Ilapat ang mga pagbabago"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Ideklara ang MangoHud at Gamescope bilang mga pakete, at i-enable ang programs.gamemode sa iyong NixOS configuration"
+  },
+  "install.package": {
+    "label": "I-edit ang pagpili ng app"
+  },
+  "install.packages": {
+    "label": "Mga Pakete"
+  },
+  "install.preview": {
+    "label": "I-preview ang mga pagbabago"
+  },
+  "install.service.agent-local": {
+    "label": "Mga lokal na modelo ng AI agent (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-bit na graphics"
+  },
+  "install.service.microvm": {
+    "label": "Mga Sandbox (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (lokal na chat)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH server"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (mga Android app)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Mga keybinding ng GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Mga keybinding ng GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Mga keybinding ng Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Mga Opsyon ng NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "App / pakete"
+  },
+  "setup.default.menu": {
+    "label": "Menu",
+    "title": "Default na Menu"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Lokal na AI"
+  },
+  "setup.location": {
+    "label": "Lokasyon"
+  },
+  "setup.plugin.add-url": {
+    "label": "Magdagdag ng Plugin mula sa URL"
+  },
+  "setup.remote": {
+    "label": "Remote desktop"
+  },
+  "setup.remote.gliff": {
+    "label": "Kumonekta gamit ang gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Pamahalaan ang mga gliff machine"
+  },
+  "setup.secret": {
+    "label": "Mga Sikreto"
+  },
+  "setup.secret.copy": {
+    "label": "Kopyahin ang sikreto"
+  },
+  "setup.secret.edit": {
+    "label": "I-edit ang mga sikreto"
+  },
+  "setup.secret.list": {
+    "label": "Anong mga sikreto ang mayroon"
+  },
+  "setup.secret.new": {
+    "label": "Bagong sikreto"
+  },
+  "system.recovery": {
+    "label": "Backup at pag-recover"
+  },
+  "system.recovery.backup": {
+    "label": "I-back up ang configuration"
+  },
+  "system.recovery.home-backup": {
+    "label": "I-back up ang config ng desktop"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "I-restore ang config ng desktop"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Bumuo ng image para sa muling pag-install"
+  },
+  "system.recovery.rollback": {
+    "label": "Ibalik sa dati"
+  },
+  "system.recovery.snapshot": {
+    "label": "I-snapshot ang home"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "I-restore mula sa snapshot"
+  },
+  "trigger.ask": {
+    "label": "Magtanong"
+  },
+  "trigger.ask.anything": {
+    "label": "Magtanong ng kahit ano"
+  },
+  "trigger.ask.backup": {
+    "label": "I-back up ang config ko"
+  },
+  "trigger.ask.disk": {
+    "label": "Puno na ang disk"
+  },
+  "trigger.ask.gpu": {
+    "label": "Hindi gumagana ang GPU"
+  },
+  "trigger.ask.install": {
+    "label": "Mag-install ng kahit ano"
+  },
+  "trigger.ask.logs": {
+    "label": "Ano ang problema?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Pabilisin ito"
+  },
+  "trigger.ask.security": {
+    "label": "Nakalantad ba ako?"
+  },
+  "trigger.ask.update": {
+    "label": "Ano ang nagbago?"
+  },
+  "trigger.box": {
+    "label": "Mga Box"
+  },
+  "trigger.devenv": {
+    "label": "Mga dev environment"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Hindi available sa NixOS — sumusulat ang switch ng Omarchy sa /usr/lib/systemd/system-sleep. Gamitin ang services.supergfxd sa iyong configuration"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Hindi available sa NixOS — sumusulat ang switch ng Omarchy sa /usr/lib/systemd/system-sleep. Gamitin ang services.supergfxd sa iyong configuration"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stable"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Unstable"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

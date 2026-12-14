@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Terapkan Perubahan"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Deklarasikan MangoHud dan Gamescope sebagai paket, dan aktifkan programs.gamemode di konfigurasi NixOS Anda"
+  },
+  "install.package": {
+    "label": "Edit Pilihan Aplikasi"
+  },
+  "install.packages": {
+    "label": "Paket"
+  },
+  "install.preview": {
+    "label": "Pratinjau Perubahan"
+  },
+  "install.service.agent-local": {
+    "label": "Model Agen AI Lokal (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "Grafis 32-bit"
+  },
+  "install.service.microvm": {
+    "label": "Sandbox (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (obrolan lokal)"
+  },
+  "install.service.openssh": {
+    "label": "Server OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (aplikasi Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Pintasan Tombol GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Pintasan Tombol GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Pintasan Tombol Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Opsi NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Aplikasi / paket"
+  },
+  "setup.default.menu": {
+    "label": "Menu",
+    "title": "Menu Bawaan"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "AI Lokal"
+  },
+  "setup.location": {
+    "label": "Lokasi"
+  },
+  "setup.plugin.add-url": {
+    "label": "Tambah Plugin dari URL"
+  },
+  "setup.remote": {
+    "label": "Desktop Jarak Jauh"
+  },
+  "setup.remote.gliff": {
+    "label": "Hubungkan dengan gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Kelola Mesin gliff"
+  },
+  "setup.secret": {
+    "label": "Rahasia"
+  },
+  "setup.secret.copy": {
+    "label": "Salin Rahasia"
+  },
+  "setup.secret.edit": {
+    "label": "Edit Rahasia"
+  },
+  "setup.secret.list": {
+    "label": "Rahasia yang Ada"
+  },
+  "setup.secret.new": {
+    "label": "Rahasia Baru"
+  },
+  "system.recovery": {
+    "label": "Cadangan dan Pemulihan"
+  },
+  "system.recovery.backup": {
+    "label": "Cadangkan Konfigurasi"
+  },
+  "system.recovery.home-backup": {
+    "label": "Cadangkan Konfigurasi Desktop"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Pulihkan Konfigurasi Desktop"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Buat Image Pemasangan Ulang"
+  },
+  "system.recovery.rollback": {
+    "label": "Kembalikan ke Sebelumnya"
+  },
+  "system.recovery.snapshot": {
+    "label": "Snapshot Direktori Home"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Pulihkan dari Snapshot"
+  },
+  "trigger.ask": {
+    "label": "Tanya"
+  },
+  "trigger.ask.anything": {
+    "label": "Tanya apa saja"
+  },
+  "trigger.ask.backup": {
+    "label": "Cadangkan konfigurasi saya"
+  },
+  "trigger.ask.disk": {
+    "label": "Disk penuh"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU tidak berfungsi"
+  },
+  "trigger.ask.install": {
+    "label": "Pasang sesuatu"
+  },
+  "trigger.ask.logs": {
+    "label": "Apa yang salah?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Buat lebih cepat"
+  },
+  "trigger.ask.security": {
+    "label": "Apakah saya terekspos?"
+  },
+  "trigger.ask.update": {
+    "label": "Apa yang berubah?"
+  },
+  "trigger.box": {
+    "label": "Boks"
+  },
+  "trigger.devenv": {
+    "label": "Lingkungan Pengembangan"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Tidak tersedia di NixOS — sakelar Omarchy menulis ke /usr/lib/systemd/system-sleep. Gunakan services.supergfxd di konfigurasi Anda"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Tidak tersedia di NixOS — sakelar Omarchy menulis ke /usr/lib/systemd/system-sleep. Gunakan services.supergfxd di konfigurasi Anda"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabil"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Tidak Stabil"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "পরিবর্তন প্রয়োগ করুন"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "MangoHud ও Gamescope-কে প্যাকেজ হিসেবে ঘোষণা করুন এবং আপনার NixOS কনফিগারেশনে programs.gamemode চালু করুন"
+  },
+  "install.package": {
+    "label": "অ্যাপ নির্বাচন সম্পাদনা"
+  },
+  "install.packages": {
+    "label": "প্যাকেজ"
+  },
+  "install.preview": {
+    "label": "পরিবর্তনের প্রিভিউ"
+  },
+  "install.service.agent-local": {
+    "label": "স্থানীয় AI এজেন্ট মডেল (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "৩২-বিট গ্রাফিক্স"
+  },
+  "install.service.microvm": {
+    "label": "স্যান্ডবক্স (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (স্থানীয় চ্যাট)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH সার্ভার"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android অ্যাপ)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions কিবাইন্ডিং"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines কিবাইন্ডিং"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr কিবাইন্ডিং"
+  },
+  "learn.nix-options": {
+    "label": "NixOS অপশন"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "অ্যাপ / প্যাকেজ"
+  },
+  "setup.default.menu": {
+    "label": "মেনু",
+    "title": "ডিফল্ট মেনু"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "স্থানীয় AI"
+  },
+  "setup.location": {
+    "label": "অবস্থান"
+  },
+  "setup.plugin.add-url": {
+    "label": "URL থেকে প্লাগইন যোগ করুন"
+  },
+  "setup.remote": {
+    "label": "রিমোট ডেস্কটপ"
+  },
+  "setup.remote.gliff": {
+    "label": "gliff দিয়ে সংযোগ করুন"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "gliff মেশিন পরিচালনা"
+  },
+  "setup.secret": {
+    "label": "সিক্রেট"
+  },
+  "setup.secret.copy": {
+    "label": "সিক্রেট কপি করুন"
+  },
+  "setup.secret.edit": {
+    "label": "সিক্রেট সম্পাদনা"
+  },
+  "setup.secret.list": {
+    "label": "কী কী সিক্রেট আছে"
+  },
+  "setup.secret.new": {
+    "label": "নতুন সিক্রেট"
+  },
+  "system.recovery": {
+    "label": "ব্যাকআপ ও রিকভারি"
+  },
+  "system.recovery.backup": {
+    "label": "কনফিগারেশন ব্যাকআপ করুন"
+  },
+  "system.recovery.home-backup": {
+    "label": "ডেস্কটপ কনফিগ ব্যাকআপ করুন"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "ডেস্কটপ কনফিগ পুনরুদ্ধার করুন"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "পুনরায় ইনস্টলের ইমেজ তৈরি করুন"
+  },
+  "system.recovery.rollback": {
+    "label": "রোল ব্যাক"
+  },
+  "system.recovery.snapshot": {
+    "label": "home স্ন্যাপশট নিন"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "স্ন্যাপশট থেকে পুনরুদ্ধার"
+  },
+  "trigger.ask": {
+    "label": "জিজ্ঞাসা"
+  },
+  "trigger.ask.anything": {
+    "label": "যেকোনো কিছু জিজ্ঞাসা করুন"
+  },
+  "trigger.ask.backup": {
+    "label": "আমার কনফিগ ব্যাকআপ করুন"
+  },
+  "trigger.ask.disk": {
+    "label": "ডিস্ক ভরে গেছে"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU কাজ করছে না"
+  },
+  "trigger.ask.install": {
+    "label": "কিছু ইনস্টল করুন"
+  },
+  "trigger.ask.logs": {
+    "label": "সমস্যা কী?"
+  },
+  "trigger.ask.optimize": {
+    "label": "আরও দ্রুত করুন"
+  },
+  "trigger.ask.security": {
+    "label": "আমি কি ঝুঁকিতে আছি?"
+  },
+  "trigger.ask.update": {
+    "label": "কী বদলেছে?"
+  },
+  "trigger.box": {
+    "label": "বক্স"
+  },
+  "trigger.devenv": {
+    "label": "ডেভ এনভায়রনমেন্ট"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS-এ উপলব্ধ নয় — Omarchy-র সুইচ /usr/lib/systemd/system-sleep-এ লেখে। আপনার কনফিগারেশনে services.supergfxd ব্যবহার করুন"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS-এ উপলব্ধ নয় — Omarchy-র সুইচ /usr/lib/systemd/system-sleep-এ লেখে। আপনার কনফিগারেশনে services.supergfxd ব্যবহার করুন"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "স্যান্ডবক্স"
+  },
+  "trigger.vm-list": {
+    "label": "স্যান্ডবক্স"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "স্টেবল"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "আনস্টেবল"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

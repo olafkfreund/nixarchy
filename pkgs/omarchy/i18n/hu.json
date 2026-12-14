@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Módosítások alkalmazása"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "A MangoHud és a Gamescope deklarálása csomagként, és a programs.gamemode bekapcsolása a NixOS-konfigurációban"
+  },
+  "install.package": {
+    "label": "Alkalmazásválasztás szerkesztése"
+  },
+  "install.packages": {
+    "label": "Csomagok"
+  },
+  "install.preview": {
+    "label": "Módosítások előnézete"
+  },
+  "install.service.agent-local": {
+    "label": "Helyi AI-ügynök modellek (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32 bites grafika"
+  },
+  "install.service.microvm": {
+    "label": "Homokozók (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (helyi csevegés)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH-kiszolgáló"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android-alkalmazások)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions billentyűparancsok"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines billentyűparancsok"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr billentyűparancsok"
+  },
+  "learn.nix-options": {
+    "label": "NixOS-beállítások"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Alkalmazás / csomag"
+  },
+  "setup.default.menu": {
+    "label": "Menü",
+    "title": "Alapértelmezett menü"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Helyi AI"
+  },
+  "setup.location": {
+    "label": "Hely"
+  },
+  "setup.plugin.add-url": {
+    "label": "Bővítmény hozzáadása URL-ről"
+  },
+  "setup.remote": {
+    "label": "Távoli asztal"
+  },
+  "setup.remote.gliff": {
+    "label": "Csatlakozás gliffel"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "gliff gépek kezelése"
+  },
+  "setup.secret": {
+    "label": "Titkok"
+  },
+  "setup.secret.copy": {
+    "label": "Titok másolása"
+  },
+  "setup.secret.edit": {
+    "label": "Titkok szerkesztése"
+  },
+  "setup.secret.list": {
+    "label": "Milyen titkok vannak"
+  },
+  "setup.secret.new": {
+    "label": "Új titok"
+  },
+  "system.recovery": {
+    "label": "Biztonsági mentés és helyreállítás"
+  },
+  "system.recovery.backup": {
+    "label": "Konfiguráció mentése"
+  },
+  "system.recovery.home-backup": {
+    "label": "Asztali konfiguráció mentése"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Asztali konfiguráció visszaállítása"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Újratelepítő lemezkép készítése"
+  },
+  "system.recovery.rollback": {
+    "label": "Visszagörgetés"
+  },
+  "system.recovery.snapshot": {
+    "label": "Pillanatkép a saját mappáról"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Visszaállítás pillanatképből"
+  },
+  "trigger.ask": {
+    "label": "Kérdezz"
+  },
+  "trigger.ask.anything": {
+    "label": "Kérdezz bármit"
+  },
+  "trigger.ask.backup": {
+    "label": "Mentsd a konfigurációmat"
+  },
+  "trigger.ask.disk": {
+    "label": "Megtelt a lemez"
+  },
+  "trigger.ask.gpu": {
+    "label": "Nem működik a GPU"
+  },
+  "trigger.ask.install": {
+    "label": "Telepíts valamit"
+  },
+  "trigger.ask.logs": {
+    "label": "Mi a baj?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Gyorsítsd fel"
+  },
+  "trigger.ask.security": {
+    "label": "Veszélyben vagyok?"
+  },
+  "trigger.ask.update": {
+    "label": "Mi változott?"
+  },
+  "trigger.box": {
+    "label": "Dobozok"
+  },
+  "trigger.devenv": {
+    "label": "Fejlesztői környezetek"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS-en nem elérhető — az Omarchy kapcsolója a /usr/lib/systemd/system-sleep helyre ír. Használd a services.supergfxd beállítást a konfigurációdban"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS-en nem elérhető — az Omarchy kapcsolója a /usr/lib/systemd/system-sleep helyre ír. Használd a services.supergfxd beállítást a konfigurációdban"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Homokozó"
+  },
+  "trigger.vm-list": {
+    "label": "Homokozó"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabil"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Instabil"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

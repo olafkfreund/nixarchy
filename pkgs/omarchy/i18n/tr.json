@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Değişiklikleri uygula"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "MangoHud ve Gamescope'u paket olarak tanımla ve NixOS yapılandırmanda programs.gamemode'u etkinleştir"
+  },
+  "install.package": {
+    "label": "Uygulama seçimini düzenle"
+  },
+  "install.packages": {
+    "label": "Paketler"
+  },
+  "install.preview": {
+    "label": "Değişiklikleri önizle"
+  },
+  "install.service.agent-local": {
+    "label": "Yerel AI ajan modelleri (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32 bit grafik"
+  },
+  "install.service.microvm": {
+    "label": "Korumalı alanlar (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (yerel sohbet)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH sunucusu"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android uygulamaları)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions kısayolları"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines kısayolları"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr kısayolları"
+  },
+  "learn.nix-options": {
+    "label": "NixOS seçenekleri"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Uygulama / paket"
+  },
+  "setup.default.menu": {
+    "label": "Menü",
+    "title": "Varsayılan menü"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Yerel AI"
+  },
+  "setup.location": {
+    "label": "Konum"
+  },
+  "setup.plugin.add-url": {
+    "label": "URL'den eklenti ekle"
+  },
+  "setup.remote": {
+    "label": "Uzak masaüstü"
+  },
+  "setup.remote.gliff": {
+    "label": "gliff ile bağlan"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "gliff makinelerini yönet"
+  },
+  "setup.secret": {
+    "label": "Gizli bilgiler"
+  },
+  "setup.secret.copy": {
+    "label": "Gizli bilgi kopyala"
+  },
+  "setup.secret.edit": {
+    "label": "Gizli bilgileri düzenle"
+  },
+  "setup.secret.list": {
+    "label": "Hangi gizli bilgiler var"
+  },
+  "setup.secret.new": {
+    "label": "Yeni gizli bilgi"
+  },
+  "system.recovery": {
+    "label": "Yedekleme ve kurtarma"
+  },
+  "system.recovery.backup": {
+    "label": "Yapılandırmayı yedekle"
+  },
+  "system.recovery.home-backup": {
+    "label": "Masaüstü yapılandırmasını yedekle"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Masaüstü yapılandırmasını geri yükle"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Yeniden kurulum imajı oluştur"
+  },
+  "system.recovery.rollback": {
+    "label": "Geri al"
+  },
+  "system.recovery.snapshot": {
+    "label": "Ev dizininin anlık görüntüsü"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Anlık görüntüden geri yükle"
+  },
+  "trigger.ask": {
+    "label": "Sor"
+  },
+  "trigger.ask.anything": {
+    "label": "Her şeyi sor"
+  },
+  "trigger.ask.backup": {
+    "label": "Yapılandırmamı yedekle"
+  },
+  "trigger.ask.disk": {
+    "label": "Disk dolu"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU çalışmıyor"
+  },
+  "trigger.ask.install": {
+    "label": "Bir şey kur"
+  },
+  "trigger.ask.logs": {
+    "label": "Sorun ne?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Hızlandır"
+  },
+  "trigger.ask.security": {
+    "label": "Açıkta mıyım?"
+  },
+  "trigger.ask.update": {
+    "label": "Ne değişti?"
+  },
+  "trigger.box": {
+    "label": "Box'lar"
+  },
+  "trigger.devenv": {
+    "label": "Geliştirme ortamları"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS'ta kullanılamaz — Omarchy'nin anahtarı /usr/lib/systemd/system-sleep dizinine yazar. Yapılandırmanda services.supergfxd kullan"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS'ta kullanılamaz — Omarchy'nin anahtarı /usr/lib/systemd/system-sleep dizinine yazar. Yapılandırmanda services.supergfxd kullan"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Korumalı alan"
+  },
+  "trigger.vm-list": {
+    "label": "Korumalı alan"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Kararlı"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Kararsız"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

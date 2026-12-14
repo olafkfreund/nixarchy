@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Rakenda muudatused"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Deklareeri MangoHud ja Gamescope pakettidena ning luba NixOS-i seadistuses programs.gamemode"
+  },
+  "install.package": {
+    "label": "Muuda rakenduste valikut"
+  },
+  "install.packages": {
+    "label": "Paketid"
+  },
+  "install.preview": {
+    "label": "Muudatuste eelvaade"
+  },
+  "install.service.agent-local": {
+    "label": "Kohalikud AI-agendi mudelid (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-bitine graafika"
+  },
+  "install.service.microvm": {
+    "label": "Liivakastid (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (kohalik vestlus)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH server"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Androidi rakendused)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actionsi kiirklahvid"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelinesi kiirklahvid"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdri kiirklahvid"
+  },
+  "learn.nix-options": {
+    "label": "NixOS-i valikud"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Rakendus / pakett"
+  },
+  "setup.default.menu": {
+    "label": "Menüü",
+    "title": "Vaikimisi menüü"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Kohalik AI"
+  },
+  "setup.location": {
+    "label": "Asukoht"
+  },
+  "setup.plugin.add-url": {
+    "label": "Lisa plugin URL-ilt"
+  },
+  "setup.remote": {
+    "label": "Kaugtöölaud"
+  },
+  "setup.remote.gliff": {
+    "label": "Ühenda gliffiga"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Halda gliffi masinaid"
+  },
+  "setup.secret": {
+    "label": "Saladused"
+  },
+  "setup.secret.copy": {
+    "label": "Kopeeri saladus"
+  },
+  "setup.secret.edit": {
+    "label": "Muuda saladusi"
+  },
+  "setup.secret.list": {
+    "label": "Olemasolevad saladused"
+  },
+  "setup.secret.new": {
+    "label": "Uus saladus"
+  },
+  "system.recovery": {
+    "label": "Varundamine ja taaste"
+  },
+  "system.recovery.backup": {
+    "label": "Varunda seadistus"
+  },
+  "system.recovery.home-backup": {
+    "label": "Varunda töölaua seadistus"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Taasta töölaua seadistus"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Koosta taaspaigalduse tõmmis"
+  },
+  "system.recovery.rollback": {
+    "label": "Pööra tagasi"
+  },
+  "system.recovery.snapshot": {
+    "label": "Tee kodukausta hetktõmmis"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Taasta hetktõmmisest"
+  },
+  "trigger.ask": {
+    "label": "Küsi"
+  },
+  "trigger.ask.anything": {
+    "label": "Küsi ükskõik mida"
+  },
+  "trigger.ask.backup": {
+    "label": "Varunda mu seadistus"
+  },
+  "trigger.ask.disk": {
+    "label": "Ketas on täis"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU ei tööta"
+  },
+  "trigger.ask.install": {
+    "label": "Paigalda midagi"
+  },
+  "trigger.ask.logs": {
+    "label": "Mis on valesti?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Tee kiiremaks"
+  },
+  "trigger.ask.security": {
+    "label": "Kas olen haavatav?"
+  },
+  "trigger.ask.update": {
+    "label": "Mis muutus?"
+  },
+  "trigger.box": {
+    "label": "Kastid"
+  },
+  "trigger.devenv": {
+    "label": "Arenduskeskkonnad"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS-is pole saadaval — Omarchy lüliti kirjutab kausta /usr/lib/systemd/system-sleep. Kasuta seadistuses services.supergfxd"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS-is pole saadaval — Omarchy lüliti kirjutab kausta /usr/lib/systemd/system-sleep. Kasuta seadistuses services.supergfxd"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Liivakast"
+  },
+  "trigger.vm-list": {
+    "label": "Liivakast"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabiilne"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Ebastabiilne"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

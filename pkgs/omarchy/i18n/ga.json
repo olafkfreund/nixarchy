@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Cuir athruithe i bhfeidhm"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Fógair MangoHud agus Gamescope mar phacáistí, agus cumasaigh programs.gamemode i do chumraíocht NixOS"
+  },
+  "install.package": {
+    "label": "Cuir roghnú na n-aipeanna in eagar"
+  },
+  "install.packages": {
+    "label": "Pacáistí"
+  },
+  "install.preview": {
+    "label": "Réamhamharc ar athruithe"
+  },
+  "install.service.agent-local": {
+    "label": "Samhlacha áitiúla gníomhaire AI (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "Grafaic 32-giotán"
+  },
+  "install.service.microvm": {
+    "label": "Boscaí gainimh (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (comhrá áitiúil)"
+  },
+  "install.service.openssh": {
+    "label": "Freastalaí OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (aipeanna Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Naisc eochrach GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Naisc eochrach GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Naisc eochrach Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Roghanna NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Aip / pacáiste"
+  },
+  "setup.default.menu": {
+    "label": "Roghchlár",
+    "title": "Roghchlár réamhshocraithe"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "AI áitiúil"
+  },
+  "setup.location": {
+    "label": "Suíomh"
+  },
+  "setup.plugin.add-url": {
+    "label": "Cuir forlíontán leis ó URL"
+  },
+  "setup.remote": {
+    "label": "Cianríomhaire deisce"
+  },
+  "setup.remote.gliff": {
+    "label": "Ceangail le gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Bainistigh meaisíní gliff"
+  },
+  "setup.secret": {
+    "label": "Rúin"
+  },
+  "setup.secret.copy": {
+    "label": "Cóipeáil rún"
+  },
+  "setup.secret.edit": {
+    "label": "Cuir rúin in eagar"
+  },
+  "setup.secret.list": {
+    "label": "Cad iad na rúin atá ann"
+  },
+  "setup.secret.new": {
+    "label": "Rún nua"
+  },
+  "system.recovery": {
+    "label": "Cúltaca agus athshlánú"
+  },
+  "system.recovery.backup": {
+    "label": "Déan cúltaca den chumraíocht"
+  },
+  "system.recovery.home-backup": {
+    "label": "Déan cúltaca de chumraíocht na deisce"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Athchóirigh cumraíocht na deisce"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Tóg íomhá athshuiteála"
+  },
+  "system.recovery.rollback": {
+    "label": "Rolladh siar"
+  },
+  "system.recovery.snapshot": {
+    "label": "Tóg roghbhlúire den fhillteán baile"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Athchóirigh ó roghbhlúire"
+  },
+  "trigger.ask": {
+    "label": "Fiafraigh"
+  },
+  "trigger.ask.anything": {
+    "label": "Fiafraigh aon rud"
+  },
+  "trigger.ask.backup": {
+    "label": "Déan cúltaca de mo chumraíocht"
+  },
+  "trigger.ask.disk": {
+    "label": "Tá an diosca lán"
+  },
+  "trigger.ask.gpu": {
+    "label": "Níl an GPU ag obair"
+  },
+  "trigger.ask.install": {
+    "label": "Suiteáil rud éigin"
+  },
+  "trigger.ask.logs": {
+    "label": "Cad atá cearr?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Déan níos tapúla é"
+  },
+  "trigger.ask.security": {
+    "label": "An bhfuilim nochta?"
+  },
+  "trigger.ask.update": {
+    "label": "Cad a d'athraigh?"
+  },
+  "trigger.box": {
+    "label": "Boscaí"
+  },
+  "trigger.devenv": {
+    "label": "Timpeallachtaí forbartha"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Níl sé ar fáil ar NixOS — scríobhann lasc Omarchy chuig /usr/lib/systemd/system-sleep. Úsáid services.supergfxd i do chumraíocht"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Níl sé ar fáil ar NixOS — scríobhann lasc Omarchy chuig /usr/lib/systemd/system-sleep. Úsáid services.supergfxd i do chumraíocht"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Bosca gainimh"
+  },
+  "trigger.vm-list": {
+    "label": "Bosca gainimh"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Cobhsaí"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Éagobhsaí"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

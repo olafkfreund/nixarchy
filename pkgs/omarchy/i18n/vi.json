@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Áp dụng thay đổi"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Khai báo MangoHud và Gamescope dưới dạng gói, và bật programs.gamemode trong cấu hình NixOS của bạn"
+  },
+  "install.package": {
+    "label": "Sửa danh sách ứng dụng đã chọn"
+  },
+  "install.packages": {
+    "label": "Gói"
+  },
+  "install.preview": {
+    "label": "Xem trước thay đổi"
+  },
+  "install.service.agent-local": {
+    "label": "Mô hình tác tử AI cục bộ (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "Đồ họa 32-bit"
+  },
+  "install.service.microvm": {
+    "label": "Sandbox (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (trò chuyện cục bộ)"
+  },
+  "install.service.openssh": {
+    "label": "Máy chủ OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (ứng dụng Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Phím tắt GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Phím tắt GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Phím tắt Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Tùy chọn NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Ứng dụng / gói"
+  },
+  "setup.default.menu": {
+    "label": "Menu",
+    "title": "Menu mặc định"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "AI cục bộ"
+  },
+  "setup.location": {
+    "label": "Vị trí"
+  },
+  "setup.plugin.add-url": {
+    "label": "Thêm plugin từ URL"
+  },
+  "setup.remote": {
+    "label": "Máy tính từ xa"
+  },
+  "setup.remote.gliff": {
+    "label": "Kết nối bằng gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Quản lý máy gliff"
+  },
+  "setup.secret": {
+    "label": "Bí mật"
+  },
+  "setup.secret.copy": {
+    "label": "Sao chép một bí mật"
+  },
+  "setup.secret.edit": {
+    "label": "Sửa bí mật"
+  },
+  "setup.secret.list": {
+    "label": "Có những bí mật nào"
+  },
+  "setup.secret.new": {
+    "label": "Bí mật mới"
+  },
+  "system.recovery": {
+    "label": "Sao lưu và khôi phục"
+  },
+  "system.recovery.backup": {
+    "label": "Sao lưu cấu hình"
+  },
+  "system.recovery.home-backup": {
+    "label": "Sao lưu cấu hình màn hình nền"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Khôi phục cấu hình màn hình nền"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Tạo ảnh cài đặt lại"
+  },
+  "system.recovery.rollback": {
+    "label": "Quay lại bản trước"
+  },
+  "system.recovery.snapshot": {
+    "label": "Chụp snapshot thư mục home"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Khôi phục từ snapshot"
+  },
+  "trigger.ask": {
+    "label": "Hỏi"
+  },
+  "trigger.ask.anything": {
+    "label": "Hỏi bất cứ điều gì"
+  },
+  "trigger.ask.backup": {
+    "label": "Sao lưu cấu hình của tôi"
+  },
+  "trigger.ask.disk": {
+    "label": "Ổ đĩa đầy"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU không hoạt động"
+  },
+  "trigger.ask.install": {
+    "label": "Cài đặt thứ gì đó"
+  },
+  "trigger.ask.logs": {
+    "label": "Có gì sai?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Làm nhanh hơn"
+  },
+  "trigger.ask.security": {
+    "label": "Tôi có bị phơi nhiễm không?"
+  },
+  "trigger.ask.update": {
+    "label": "Có gì thay đổi?"
+  },
+  "trigger.box": {
+    "label": "Box"
+  },
+  "trigger.devenv": {
+    "label": "Môi trường phát triển"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Không khả dụng trên NixOS — công tắc của Omarchy ghi vào /usr/lib/systemd/system-sleep. Hãy dùng services.supergfxd trong cấu hình của bạn"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Không khả dụng trên NixOS — công tắc của Omarchy ghi vào /usr/lib/systemd/system-sleep. Hãy dùng services.supergfxd trong cấu hình của bạn"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Ổn định"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Không ổn định"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

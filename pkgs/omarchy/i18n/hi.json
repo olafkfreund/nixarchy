@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "बदलाव लागू करें"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "MangoHud और Gamescope को पैकेज के रूप में घोषित करें, और अपने NixOS कॉन्फ़िगरेशन में programs.gamemode सक्षम करें"
+  },
+  "install.package": {
+    "label": "ऐप चयन संपादित करें"
+  },
+  "install.packages": {
+    "label": "पैकेज"
+  },
+  "install.preview": {
+    "label": "बदलावों का पूर्वावलोकन"
+  },
+  "install.service.agent-local": {
+    "label": "स्थानीय AI एजेंट मॉडल (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-बिट ग्राफ़िक्स"
+  },
+  "install.service.microvm": {
+    "label": "सैंडबॉक्स (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (स्थानीय चैट)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH सर्वर"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android ऐप्स)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions कीबाइंडिंग्स"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines कीबाइंडिंग्स"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr कीबाइंडिंग्स"
+  },
+  "learn.nix-options": {
+    "label": "NixOS विकल्प"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "ऐप / पैकेज"
+  },
+  "setup.default.menu": {
+    "label": "मेनू",
+    "title": "डिफ़ॉल्ट मेनू"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "स्थानीय AI"
+  },
+  "setup.location": {
+    "label": "स्थान"
+  },
+  "setup.plugin.add-url": {
+    "label": "URL से प्लगइन जोड़ें"
+  },
+  "setup.remote": {
+    "label": "रिमोट डेस्कटॉप"
+  },
+  "setup.remote.gliff": {
+    "label": "gliff से कनेक्ट करें"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "gliff मशीनें प्रबंधित करें"
+  },
+  "setup.secret": {
+    "label": "सीक्रेट्स"
+  },
+  "setup.secret.copy": {
+    "label": "सीक्रेट कॉपी करें"
+  },
+  "setup.secret.edit": {
+    "label": "सीक्रेट्स संपादित करें"
+  },
+  "setup.secret.list": {
+    "label": "कौन-से सीक्रेट्स मौजूद हैं"
+  },
+  "setup.secret.new": {
+    "label": "नया सीक्रेट"
+  },
+  "system.recovery": {
+    "label": "बैकअप और रिकवरी"
+  },
+  "system.recovery.backup": {
+    "label": "कॉन्फ़िगरेशन का बैकअप लें"
+  },
+  "system.recovery.home-backup": {
+    "label": "डेस्कटॉप कॉन्फ़िग का बैकअप लें"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "डेस्कटॉप कॉन्फ़िग पुनर्स्थापित करें"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "पुनः इंस्टॉल इमेज बनाएँ"
+  },
+  "system.recovery.rollback": {
+    "label": "रोल बैक करें"
+  },
+  "system.recovery.snapshot": {
+    "label": "होम का स्नैपशॉट लें"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "स्नैपशॉट से पुनर्स्थापित करें"
+  },
+  "trigger.ask": {
+    "label": "पूछें"
+  },
+  "trigger.ask.anything": {
+    "label": "कुछ भी पूछें"
+  },
+  "trigger.ask.backup": {
+    "label": "मेरी कॉन्फ़िग का बैकअप लें"
+  },
+  "trigger.ask.disk": {
+    "label": "डिस्क भर गई है"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU काम नहीं कर रहा"
+  },
+  "trigger.ask.install": {
+    "label": "कुछ इंस्टॉल करें"
+  },
+  "trigger.ask.logs": {
+    "label": "क्या गड़बड़ है?"
+  },
+  "trigger.ask.optimize": {
+    "label": "इसे तेज़ बनाएँ"
+  },
+  "trigger.ask.security": {
+    "label": "क्या मैं असुरक्षित हूँ?"
+  },
+  "trigger.ask.update": {
+    "label": "क्या बदला?"
+  },
+  "trigger.box": {
+    "label": "बॉक्स"
+  },
+  "trigger.devenv": {
+    "label": "डेवलपमेंट एनवायरनमेंट"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS पर उपलब्ध नहीं — Omarchy का स्विच /usr/lib/systemd/system-sleep में लिखता है। अपने कॉन्फ़िगरेशन में services.supergfxd का उपयोग करें"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS पर उपलब्ध नहीं — Omarchy का स्विच /usr/lib/systemd/system-sleep में लिखता है। अपने कॉन्फ़िगरेशन में services.supergfxd का उपयोग करें"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "सैंडबॉक्स"
+  },
+  "trigger.vm-list": {
+    "label": "सैंडबॉक्स"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "स्थिर"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "अस्थिर"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

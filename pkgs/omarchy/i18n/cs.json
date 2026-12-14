@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Použít změny"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Deklarovat MangoHud a Gamescope jako balíčky a zapnout programs.gamemode v konfiguraci NixOS"
+  },
+  "install.package": {
+    "label": "Upravit výběr aplikací"
+  },
+  "install.packages": {
+    "label": "Balíčky"
+  },
+  "install.preview": {
+    "label": "Náhled změn"
+  },
+  "install.service.agent-local": {
+    "label": "Lokální modely AI agenta (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32bitová grafika"
+  },
+  "install.service.microvm": {
+    "label": "Sandboxy (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (lokální chat)"
+  },
+  "install.service.openssh": {
+    "label": "Server OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (aplikace pro Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Klávesové zkratky GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Klávesové zkratky GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Klávesové zkratky Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Volby NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Aplikace / balíček"
+  },
+  "setup.default.menu": {
+    "label": "Nabídka",
+    "title": "Výchozí nabídka"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Lokální AI"
+  },
+  "setup.location": {
+    "label": "Poloha"
+  },
+  "setup.plugin.add-url": {
+    "label": "Přidat plugin z URL"
+  },
+  "setup.remote": {
+    "label": "Vzdálená plocha"
+  },
+  "setup.remote.gliff": {
+    "label": "Připojit přes gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Spravovat stroje gliff"
+  },
+  "setup.secret": {
+    "label": "Tajné údaje"
+  },
+  "setup.secret.copy": {
+    "label": "Kopírovat tajný údaj"
+  },
+  "setup.secret.edit": {
+    "label": "Upravit tajné údaje"
+  },
+  "setup.secret.list": {
+    "label": "Jaké tajné údaje existují"
+  },
+  "setup.secret.new": {
+    "label": "Nový tajný údaj"
+  },
+  "system.recovery": {
+    "label": "Zálohování a obnova"
+  },
+  "system.recovery.backup": {
+    "label": "Zálohovat konfiguraci"
+  },
+  "system.recovery.home-backup": {
+    "label": "Zálohovat nastavení plochy"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Obnovit nastavení plochy"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Vytvořit obraz pro přeinstalaci"
+  },
+  "system.recovery.rollback": {
+    "label": "Vrátit zpět"
+  },
+  "system.recovery.snapshot": {
+    "label": "Snímek domovské složky"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Obnovit ze snímku"
+  },
+  "trigger.ask": {
+    "label": "Zeptat se"
+  },
+  "trigger.ask.anything": {
+    "label": "Zeptat se na cokoli"
+  },
+  "trigger.ask.backup": {
+    "label": "Zálohuj mou konfiguraci"
+  },
+  "trigger.ask.disk": {
+    "label": "Disk je plný"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU nefunguje"
+  },
+  "trigger.ask.install": {
+    "label": "Něco nainstalovat"
+  },
+  "trigger.ask.logs": {
+    "label": "Co je špatně?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Zrychli to"
+  },
+  "trigger.ask.security": {
+    "label": "Jsem v ohrožení?"
+  },
+  "trigger.ask.update": {
+    "label": "Co se změnilo?"
+  },
+  "trigger.box": {
+    "label": "Boxy"
+  },
+  "trigger.devenv": {
+    "label": "Vývojová prostředí"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Na NixOS nedostupné — přepínač Omarchy zapisuje do /usr/lib/systemd/system-sleep. Použijte services.supergfxd v konfiguraci"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Na NixOS nedostupné — přepínač Omarchy zapisuje do /usr/lib/systemd/system-sleep. Použijte services.supergfxd v konfiguraci"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabilní"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Nestabilní"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

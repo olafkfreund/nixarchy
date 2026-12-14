@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Застосувати зміни"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Оголосити MangoHud і Gamescope як пакети та ввімкнути programs.gamemode у вашій конфігурації NixOS"
+  },
+  "install.package": {
+    "label": "Змінити вибір застосунків"
+  },
+  "install.packages": {
+    "label": "Пакети"
+  },
+  "install.preview": {
+    "label": "Попередній перегляд змін"
+  },
+  "install.service.agent-local": {
+    "label": "Локальні моделі AI-агентів (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-бітна графіка"
+  },
+  "install.service.microvm": {
+    "label": "Пісочниці (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (локальний чат)"
+  },
+  "install.service.openssh": {
+    "label": "Сервер OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (застосунки Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Сполучення клавіш GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Сполучення клавіш GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Сполучення клавіш Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Параметри NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Застосунок / пакет"
+  },
+  "setup.default.menu": {
+    "label": "Меню",
+    "title": "Типове меню"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Локальний AI"
+  },
+  "setup.location": {
+    "label": "Місцезнаходження"
+  },
+  "setup.plugin.add-url": {
+    "label": "Додати плагін з URL"
+  },
+  "setup.remote": {
+    "label": "Віддалений робочий стіл"
+  },
+  "setup.remote.gliff": {
+    "label": "Підключитися через gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Керувати машинами gliff"
+  },
+  "setup.secret": {
+    "label": "Секрети"
+  },
+  "setup.secret.copy": {
+    "label": "Копіювати секрет"
+  },
+  "setup.secret.edit": {
+    "label": "Редагувати секрети"
+  },
+  "setup.secret.list": {
+    "label": "Які є секрети"
+  },
+  "setup.secret.new": {
+    "label": "Новий секрет"
+  },
+  "system.recovery": {
+    "label": "Резервне копіювання та відновлення"
+  },
+  "system.recovery.backup": {
+    "label": "Зберегти копію конфігурації"
+  },
+  "system.recovery.home-backup": {
+    "label": "Зберегти копію налаштувань робочого столу"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Відновити налаштування робочого столу"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Створити образ для перевстановлення"
+  },
+  "system.recovery.rollback": {
+    "label": "Відкотити"
+  },
+  "system.recovery.snapshot": {
+    "label": "Знімок домашньої теки"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Відновити зі знімка"
+  },
+  "trigger.ask": {
+    "label": "Запитати"
+  },
+  "trigger.ask.anything": {
+    "label": "Запитати будь-що"
+  },
+  "trigger.ask.backup": {
+    "label": "Зберегти копію моєї конфігурації"
+  },
+  "trigger.ask.disk": {
+    "label": "Диск заповнений"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU не працює"
+  },
+  "trigger.ask.install": {
+    "label": "Встановити щось"
+  },
+  "trigger.ask.logs": {
+    "label": "Що не так?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Пришвидшити"
+  },
+  "trigger.ask.security": {
+    "label": "Чи я вразливий?"
+  },
+  "trigger.ask.update": {
+    "label": "Що змінилося?"
+  },
+  "trigger.box": {
+    "label": "Бокси"
+  },
+  "trigger.devenv": {
+    "label": "Середовища розробки"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Недоступно в NixOS — перемикач Omarchy записує в /usr/lib/systemd/system-sleep. Використовуйте services.supergfxd у своїй конфігурації"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Недоступно в NixOS — перемикач Omarchy записує в /usr/lib/systemd/system-sleep. Використовуйте services.supergfxd у своїй конфігурації"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Пісочниця"
+  },
+  "trigger.vm-list": {
+    "label": "Пісочниця"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Стабільна"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Нестабільна"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

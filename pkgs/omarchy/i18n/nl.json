@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Wijzigingen toepassen"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Declareer MangoHud en Gamescope als pakketten en schakel programs.gamemode in je NixOS-configuratie in"
+  },
+  "install.package": {
+    "label": "App-selectie bewerken"
+  },
+  "install.packages": {
+    "label": "Pakketten"
+  },
+  "install.preview": {
+    "label": "Wijzigingen bekijken"
+  },
+  "install.service.agent-local": {
+    "label": "Lokale AI-agentmodellen (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-bits grafische ondersteuning"
+  },
+  "install.service.microvm": {
+    "label": "Sandboxen (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (lokale chat)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH-server"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android-apps)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions-sneltoetsen"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines-sneltoetsen"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr-sneltoetsen"
+  },
+  "learn.nix-options": {
+    "label": "NixOS-opties"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "App / pakket"
+  },
+  "setup.default.menu": {
+    "label": "Menu",
+    "title": "Standaardmenu"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Lokale AI"
+  },
+  "setup.location": {
+    "label": "Locatie"
+  },
+  "setup.plugin.add-url": {
+    "label": "Plugin toevoegen via URL"
+  },
+  "setup.remote": {
+    "label": "Extern bureaublad"
+  },
+  "setup.remote.gliff": {
+    "label": "Verbinden met gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "gliff-machines beheren"
+  },
+  "setup.secret": {
+    "label": "Geheimen"
+  },
+  "setup.secret.copy": {
+    "label": "Een geheim kopiëren"
+  },
+  "setup.secret.edit": {
+    "label": "Geheimen bewerken"
+  },
+  "setup.secret.list": {
+    "label": "Welke geheimen er zijn"
+  },
+  "setup.secret.new": {
+    "label": "Nieuw geheim"
+  },
+  "system.recovery": {
+    "label": "Back-up en herstel"
+  },
+  "system.recovery.backup": {
+    "label": "Back-up van configuratie maken"
+  },
+  "system.recovery.home-backup": {
+    "label": "Back-up van bureaubladconfiguratie maken"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Bureaubladconfiguratie herstellen"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Herinstallatie-image maken"
+  },
+  "system.recovery.rollback": {
+    "label": "Terugdraaien"
+  },
+  "system.recovery.snapshot": {
+    "label": "Momentopname van thuismap"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Herstellen uit momentopname"
+  },
+  "trigger.ask": {
+    "label": "Vragen"
+  },
+  "trigger.ask.anything": {
+    "label": "Vraag iets"
+  },
+  "trigger.ask.backup": {
+    "label": "Maak een back-up van mijn configuratie"
+  },
+  "trigger.ask.disk": {
+    "label": "Schijf is vol"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU werkt niet"
+  },
+  "trigger.ask.install": {
+    "label": "Installeer iets"
+  },
+  "trigger.ask.logs": {
+    "label": "Wat is er mis?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Maak het sneller"
+  },
+  "trigger.ask.security": {
+    "label": "Ben ik kwetsbaar?"
+  },
+  "trigger.ask.update": {
+    "label": "Wat is er veranderd?"
+  },
+  "trigger.box": {
+    "label": "Boxen"
+  },
+  "trigger.devenv": {
+    "label": "Ontwikkelomgevingen"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Niet beschikbaar op NixOS — de schakelaar van Omarchy schrijft naar /usr/lib/systemd/system-sleep. Gebruik services.supergfxd in je configuratie"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Niet beschikbaar op NixOS — de schakelaar van Omarchy schrijft naar /usr/lib/systemd/system-sleep. Gebruik services.supergfxd in je configuratie"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabiel"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Onstabiel"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

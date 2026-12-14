@@ -1,0 +1,222 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Εφαρμογή αλλαγών"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Δήλωση των MangoHud και Gamescope ως πακέτων και ενεργοποίηση του programs.gamemode στη διαμόρφωση NixOS"
+  },
+  "install.package": {
+    "label": "Επεξεργασία επιλογής εφαρμογών"
+  },
+  "install.packages": {
+    "label": "Πακέτα"
+  },
+  "install.preview": {
+    "label": "Προεπισκόπηση αλλαγών"
+  },
+  "install.service.agent-local": {
+    "label": "Τοπικά μοντέλα πράκτορα AI (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "Γραφικά 32-bit"
+  },
+  "install.service.microvm": {
+    "label": "Περιβάλλοντα sandbox (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (τοπική συνομιλία)"
+  },
+  "install.service.openssh": {
+    "label": "Διακομιστής OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (εφαρμογές Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Συντομεύσεις GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Συντομεύσεις GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Συντομεύσεις Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Επιλογές NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Εφαρμογή / πακέτο"
+  },
+  "setup.default.menu": {
+    "label": "Μενού",
+    "title": "Προεπιλεγμένο μενού"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Τοπικό AI"
+  },
+  "setup.location": {
+    "label": "Τοποθεσία"
+  },
+  "setup.plugin.add-url": {
+    "label": "Προσθήκη προσθέτου από URL"
+  },
+  "setup.remote": {
+    "label": "Απομακρυσμένη επιφάνεια εργασίας"
+  },
+  "setup.remote.gliff": {
+    "label": "Σύνδεση με gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Διαχείριση μηχανημάτων gliff"
+  },
+  "setup.secret": {
+    "label": "Μυστικά"
+  },
+  "setup.secret.copy": {
+    "label": "Αντιγραφή μυστικού"
+  },
+  "setup.secret.edit": {
+    "label": "Επεξεργασία μυστικών"
+  },
+  "setup.secret.list": {
+    "label": "Ποια μυστικά υπάρχουν"
+  },
+  "setup.secret.new": {
+    "label": "Νέο μυστικό"
+  },
+  "system.recovery": {
+    "label": "Αντίγραφα ασφαλείας και ανάκτηση"
+  },
+  "system.recovery.backup": {
+    "label": "Αντίγραφο ασφαλείας διαμόρφωσης"
+  },
+  "system.recovery.home-backup": {
+    "label": "Αντίγραφο ρυθμίσεων επιφάνειας εργασίας"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Επαναφορά ρυθμίσεων επιφάνειας εργασίας"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Δημιουργία εικόνας επανεγκατάστασης"
+  },
+  "system.recovery.rollback": {
+    "label": "Επαναφορά σε προηγούμενη έκδοση"
+  },
+  "system.recovery.snapshot": {
+    "label": "Στιγμιότυπο του home"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Επαναφορά από στιγμιότυπο"
+  },
+  "trigger.ask": {
+    "label": "Ρώτα"
+  },
+  "trigger.ask.anything": {
+    "label": "Ρώτα οτιδήποτε"
+  },
+  "trigger.ask.backup": {
+    "label": "Αντίγραφο της διαμόρφωσής μου"
+  },
+  "trigger.ask.disk": {
+    "label": "Ο δίσκος γέμισε"
+  },
+  "trigger.ask.gpu": {
+    "label": "Η GPU δεν λειτουργεί"
+  },
+  "trigger.ask.install": {
+    "label": "Εγκατάστησε κάτι"
+  },
+  "trigger.ask.logs": {
+    "label": "Τι πάει στραβά;"
+  },
+  "trigger.ask.optimize": {
+    "label": "Κάν' το πιο γρήγορο"
+  },
+  "trigger.ask.security": {
+    "label": "Είμαι εκτεθειμένος;"
+  },
+  "trigger.ask.update": {
+    "label": "Τι άλλαξε;"
+  },
+  "trigger.box": {
+    "label": "Κουτιά"
+  },
+  "trigger.devenv": {
+    "label": "Περιβάλλοντα ανάπτυξης"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Μη διαθέσιμο στο NixOS — ο διακόπτης του Omarchy γράφει στο /usr/lib/systemd/system-sleep. Χρησιμοποίησε το services.supergfxd στη διαμόρφωσή σου"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Μη διαθέσιμο στο NixOS — ο διακόπτης του Omarchy γράφει στο /usr/lib/systemd/system-sleep. Χρησιμοποίησε το services.supergfxd στη διαμόρφωσή σου"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Σταθερό"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Ασταθές"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

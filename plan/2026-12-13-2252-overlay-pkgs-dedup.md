@@ -108,6 +108,9 @@ Revert the merge commit. Without the marker, `overlayPkgs` extends every set aga
 - 4: `docs/manual/configuration.md` ("Faster evaluation with several Home Manager users", linked from the Home Manager setup); `nix build .#checks.x86_64-linux.docs-lists` → exit 0
 - 5: `modules/AGENTS.md`; `nix build .#checks.x86_64-linux.why-pointers` → exit 0
 - 5: measurement, reference configuration plus four Home Manager users with the opt-in, `NIX_SHOW_STATS=1 nix eval --impure --no-eval-cache`, all five package drvPaths identical within each tree → before (c7fe0ee3): cpuTime 8.68 s, nrThunks 6,019,109, GC heap 604 MB; after: cpuTime 3.64 s, nrThunks 2,826,618, GC heap 403 MB
+- 2: `nix build .#checks.x86_64-linux.{options-system,options-home,options-files}` at 046b7cfb → exit 0, all three; f50db2ab after it changes only the manual, the plan and where `overlay-opt-in` sits in `flake.nix`
+- 2: at f50db2ab, `nix build .#checks.x86_64-linux.{overlay-opt-in,why-pointers,docs-lists,stable-eval}` → exit 0, all four
+- 2: edge pin, a trial merge of f50db2ab into `origin/edge` (merges clean), every target `generated-checks.sh` prints (233) → exit 0
 
 ## Review triage
 
@@ -122,5 +125,5 @@ Revert the merge commit. Without the marker, `overlayPkgs` extends every set aga
 - codex-diff r1 F1 [blocker] The manual promises that the opt-in rebuilds nothing, and an overlay of the consumer's own, listed after nixarchy's, that overrides `omarchy` is a counterexample => fixed (the promise is scoped and the case is described; Deviations)
 - codex-diff r1 F2 The snippet takes `inputs`, which the manual's flake example never passes => fixed (it uses `nixarchy.overlays.default` in the example's own module)
 - codex-diff r1 F3 The timed `nix eval` can hit the evaluation cache => fixed (`--no-eval-cache`)
-- codex-diff r1 F4 [blocker] No results recorded for options-files, options-system, options-home, or on edge's pin => open (VM-tier runs are queued; Evidence follows)
+- codex-diff r1 F4 [blocker] No results recorded for options-files, options-system, options-home, or on edge's pin => fixed (options shards at 046b7cfb, the cheap tier at f50db2ab, and the generated checks on a trial merge into edge; Evidence)
 - codex-diff r1 F5 `overlay-opt-in` is declared beside `coexistence` and splits its comment from it => fixed (moved beside `stable-eval`)

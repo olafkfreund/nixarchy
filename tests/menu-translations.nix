@@ -3,7 +3,6 @@
 # Omarchy ships, and the tree's merged catalogs carry it (#2260).
 # Why: tests/AGENTS.md#menu-translations
 let
-  inherit (pkgs) lib;
   # Every condition in modules/apps.nix's overrideSpec turned on, plus one
   # declarative user retitle, which must win over every translation.
   eval = inputs.self.nixosConfigurations.reference.extendModules {

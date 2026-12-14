@@ -89,3 +89,8 @@ None yet.
 - codex-plan r1 F3 The fixture had no stated way to reach `inputs` => fixed (module function taking `inputs` from the reference's `specialArgs`)
 - codex-plan r1 F4 There is no power section; the guidance is the TLP row at `configuration.md:849` => fixed (step 3 names the row)
 - codex-plan r1 claims: the laptop module reads only ppd (not `tuned`), and a user's `mkDefault true` is a definition conflict => spec corrected, back to draft
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 [blocker] Without the laptop profile, `services.tlp.enable = lib.mkDefault true` gave ppd off on main and gives both daemons on here, so NixOS's conflict assertion fails => open (confirmed by probe; owner chose to keep the design and announce it, 2026-12-14; spec revision faccec19 awaits approval)
+- codex-diff r1 F2 `modules/AGENTS.md`'s table claims recursion before the fix for the two explicit overrides, which already evaluated => open (measured on main: ppd off, TLP on, both; fixed with the plan revision)
+- codex-diff r1 F3 The claim that a user's `mkDefault true` beside the profile conflicts "with or without nixarchy" is too broad => open (spec revision faccec19 qualifies it)
+- codex-diff r1 F4 [blocker] No recorded results for options-files, options-system or the cheap tier on both pins => open (options-files and options-system pass at 5337bc67; the edge pin run follows the plan revision)

@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Taikyti pakeitimus"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Deklaruoti MangoHud ir Gamescope kaip paketus ir įjungti programs.gamemode savo NixOS konfigūracijoje"
+  },
+  "install.package": {
+    "label": "Redaguoti programų pasirinkimą"
+  },
+  "install.packages": {
+    "label": "Paketai"
+  },
+  "install.preview": {
+    "label": "Peržiūrėti pakeitimus"
+  },
+  "install.search": {
+    "label": "Ieškoti"
+  },
+  "install.service.agent-local": {
+    "label": "Vietiniai AI agento modeliai (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32 bitų grafika"
+  },
+  "install.service.microvm": {
+    "label": "Smėliadėžės (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (vietinis pokalbis)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH serveris"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android programos)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions spartieji klavišai"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines spartieji klavišai"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr spartieji klavišai"
+  },
+  "learn.nix-options": {
+    "label": "NixOS parinktys"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Programa / paketas"
+  },
+  "setup.default.menu": {
+    "label": "Meniu",
+    "title": "Numatytasis meniu"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Vietinis AI"
+  },
+  "setup.location": {
+    "label": "Vieta"
+  },
+  "setup.plugin.add-url": {
+    "label": "Pridėti įskiepį iš URL"
+  },
+  "setup.remote": {
+    "label": "Nuotolinis darbalaukis"
+  },
+  "setup.remote.gliff": {
+    "label": "Prisijungti su gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Tvarkyti gliff kompiuterius"
+  },
+  "setup.secret": {
+    "label": "Paslaptys"
+  },
+  "setup.secret.copy": {
+    "label": "Kopijuoti paslaptį"
+  },
+  "setup.secret.edit": {
+    "label": "Redaguoti paslaptis"
+  },
+  "setup.secret.list": {
+    "label": "Kokios paslaptys yra"
+  },
+  "setup.secret.new": {
+    "label": "Nauja paslaptis"
+  },
+  "system.recovery": {
+    "label": "Atsarginės kopijos ir atkūrimas"
+  },
+  "system.recovery.backup": {
+    "label": "Daryti konfigūracijos atsarginę kopiją"
+  },
+  "system.recovery.home-backup": {
+    "label": "Daryti darbalaukio konfigūracijos kopiją"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Atkurti darbalaukio konfigūraciją"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Sukurti įdiegimo iš naujo atvaizdį"
+  },
+  "system.recovery.rollback": {
+    "label": "Grąžinti ankstesnę versiją"
+  },
+  "system.recovery.snapshot": {
+    "label": "Momentinė namų aplanko kopija"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Atkurti iš momentinės kopijos"
+  },
+  "trigger.ask": {
+    "label": "Klausti"
+  },
+  "trigger.ask.anything": {
+    "label": "Klauskite bet ko"
+  },
+  "trigger.ask.backup": {
+    "label": "Padaryk mano konfigūracijos kopiją"
+  },
+  "trigger.ask.disk": {
+    "label": "Diskas pilnas"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU neveikia"
+  },
+  "trigger.ask.install": {
+    "label": "Įdiegti ką nors"
+  },
+  "trigger.ask.logs": {
+    "label": "Kas negerai?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Pagreitinti"
+  },
+  "trigger.ask.security": {
+    "label": "Ar esu pažeidžiamas?"
+  },
+  "trigger.ask.update": {
+    "label": "Kas pasikeitė?"
+  },
+  "trigger.box": {
+    "label": "Dėžės"
+  },
+  "trigger.devenv": {
+    "label": "Kūrimo aplinkos"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Neprieinama NixOS sistemoje — Omarchy jungiklis rašo į /usr/lib/systemd/system-sleep. Naudokite services.supergfxd savo konfigūracijoje"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Neprieinama NixOS sistemoje — Omarchy jungiklis rašo į /usr/lib/systemd/system-sleep. Naudokite services.supergfxd savo konfigūracijoje"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Smėliadėžė"
+  },
+  "trigger.vm-list": {
+    "label": "Smėliadėžė"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabilus"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Nestabilus"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

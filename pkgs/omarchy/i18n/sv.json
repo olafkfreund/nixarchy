@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Verkställ ändringar"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Deklarera MangoHud och Gamescope som paket och aktivera programs.gamemode i din NixOS-konfiguration"
+  },
+  "install.package": {
+    "label": "Redigera appurval"
+  },
+  "install.packages": {
+    "label": "Paket"
+  },
+  "install.preview": {
+    "label": "Förhandsgranska ändringar"
+  },
+  "install.search": {
+    "label": "Sök"
+  },
+  "install.service.agent-local": {
+    "label": "Lokala AI-agentmodeller (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-bitars grafik"
+  },
+  "install.service.microvm": {
+    "label": "Sandlådor (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (lokal chatt)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH-server"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android-appar)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Tangentgenvägar för GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Tangentgenvägar för GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Tangentgenvägar för Herdr"
+  },
+  "learn.nix-options": {
+    "label": "NixOS-alternativ"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "App / paket"
+  },
+  "setup.default.menu": {
+    "label": "Meny",
+    "title": "Standardmeny"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Lokal AI"
+  },
+  "setup.location": {
+    "label": "Plats"
+  },
+  "setup.plugin.add-url": {
+    "label": "Lägg till insticksmodul från URL"
+  },
+  "setup.remote": {
+    "label": "Fjärrskrivbord"
+  },
+  "setup.remote.gliff": {
+    "label": "Anslut med gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Hantera gliff-datorer"
+  },
+  "setup.secret": {
+    "label": "Hemligheter"
+  },
+  "setup.secret.copy": {
+    "label": "Kopiera en hemlighet"
+  },
+  "setup.secret.edit": {
+    "label": "Redigera hemligheter"
+  },
+  "setup.secret.list": {
+    "label": "Vilka hemligheter finns"
+  },
+  "setup.secret.new": {
+    "label": "Ny hemlighet"
+  },
+  "system.recovery": {
+    "label": "Säkerhetskopiering och återställning"
+  },
+  "system.recovery.backup": {
+    "label": "Säkerhetskopiera konfigurationen"
+  },
+  "system.recovery.home-backup": {
+    "label": "Säkerhetskopiera skrivbordskonfigurationen"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Återställ skrivbordskonfigurationen"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Skapa ominstallationsavbild"
+  },
+  "system.recovery.rollback": {
+    "label": "Rulla tillbaka"
+  },
+  "system.recovery.snapshot": {
+    "label": "Ögonblicksbild av hemkatalogen"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Återställ från ögonblicksbild"
+  },
+  "trigger.ask": {
+    "label": "Fråga"
+  },
+  "trigger.ask.anything": {
+    "label": "Fråga vad som helst"
+  },
+  "trigger.ask.backup": {
+    "label": "Säkerhetskopiera min konfiguration"
+  },
+  "trigger.ask.disk": {
+    "label": "Disken är full"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU fungerar inte"
+  },
+  "trigger.ask.install": {
+    "label": "Installera något"
+  },
+  "trigger.ask.logs": {
+    "label": "Vad är fel?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Gör det snabbare"
+  },
+  "trigger.ask.security": {
+    "label": "Är jag exponerad?"
+  },
+  "trigger.ask.update": {
+    "label": "Vad har ändrats?"
+  },
+  "trigger.box": {
+    "label": "Boxar"
+  },
+  "trigger.devenv": {
+    "label": "Utvecklingsmiljöer"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Inte tillgängligt på NixOS — Omarchys växling skriver till /usr/lib/systemd/system-sleep. Använd services.supergfxd i din konfiguration"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Inte tillgängligt på NixOS — Omarchys växling skriver till /usr/lib/systemd/system-sleep. Använd services.supergfxd i din konfiguration"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandlåda"
+  },
+  "trigger.vm-list": {
+    "label": "Sandlåda"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabil"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Instabil"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

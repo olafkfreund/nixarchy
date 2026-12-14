@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "변경 사항 적용"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "MangoHud와 Gamescope를 패키지로 선언하고 NixOS 구성에서 programs.gamemode를 활성화"
+  },
+  "install.package": {
+    "label": "앱 선택 편집"
+  },
+  "install.packages": {
+    "label": "패키지"
+  },
+  "install.preview": {
+    "label": "변경 사항 미리보기"
+  },
+  "install.search": {
+    "label": "검색"
+  },
+  "install.service.agent-local": {
+    "label": "로컬 AI 에이전트 모델 (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32비트 그래픽"
+  },
+  "install.service.microvm": {
+    "label": "샌드박스 (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (로컬 채팅)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH 서버"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android 앱)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions 단축키"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines 단축키"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr 단축키"
+  },
+  "learn.nix-options": {
+    "label": "NixOS 옵션"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "앱 / 패키지"
+  },
+  "setup.default.menu": {
+    "label": "메뉴",
+    "title": "기본 메뉴"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "로컬 AI"
+  },
+  "setup.location": {
+    "label": "위치"
+  },
+  "setup.plugin.add-url": {
+    "label": "URL에서 플러그인 추가"
+  },
+  "setup.remote": {
+    "label": "원격 데스크톱"
+  },
+  "setup.remote.gliff": {
+    "label": "gliff로 연결"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "gliff 머신 관리"
+  },
+  "setup.secret": {
+    "label": "비밀"
+  },
+  "setup.secret.copy": {
+    "label": "비밀 복사"
+  },
+  "setup.secret.edit": {
+    "label": "비밀 편집"
+  },
+  "setup.secret.list": {
+    "label": "비밀 목록"
+  },
+  "setup.secret.new": {
+    "label": "새 비밀"
+  },
+  "system.recovery": {
+    "label": "백업 및 복구"
+  },
+  "system.recovery.backup": {
+    "label": "구성 백업"
+  },
+  "system.recovery.home-backup": {
+    "label": "데스크톱 설정 백업"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "데스크톱 설정 복원"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "재설치 이미지 만들기"
+  },
+  "system.recovery.rollback": {
+    "label": "롤백"
+  },
+  "system.recovery.snapshot": {
+    "label": "홈 스냅샷"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "스냅샷에서 복원"
+  },
+  "trigger.ask": {
+    "label": "질문"
+  },
+  "trigger.ask.anything": {
+    "label": "무엇이든 질문"
+  },
+  "trigger.ask.backup": {
+    "label": "내 설정 백업"
+  },
+  "trigger.ask.disk": {
+    "label": "디스크가 가득 참"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU가 작동하지 않음"
+  },
+  "trigger.ask.install": {
+    "label": "무언가 설치"
+  },
+  "trigger.ask.logs": {
+    "label": "무엇이 문제인가요?"
+  },
+  "trigger.ask.optimize": {
+    "label": "더 빠르게 만들기"
+  },
+  "trigger.ask.security": {
+    "label": "내가 노출되어 있나요?"
+  },
+  "trigger.ask.update": {
+    "label": "무엇이 바뀌었나요?"
+  },
+  "trigger.box": {
+    "label": "박스"
+  },
+  "trigger.devenv": {
+    "label": "개발 환경"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS에서는 사용할 수 없음 — Omarchy의 전환 기능은 /usr/lib/systemd/system-sleep에 씁니다. 구성에서 services.supergfxd를 사용하세요"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS에서는 사용할 수 없음 — Omarchy의 전환 기능은 /usr/lib/systemd/system-sleep에 씁니다. 구성에서 services.supergfxd를 사용하세요"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "샌드박스"
+  },
+  "trigger.vm-list": {
+    "label": "샌드박스"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "안정"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "불안정"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

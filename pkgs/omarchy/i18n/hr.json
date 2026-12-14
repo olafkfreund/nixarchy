@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Primijeni promjene"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Deklariraj MangoHud i Gamescope kao pakete i omogući programs.gamemode u svojoj NixOS konfiguraciji"
+  },
+  "install.package": {
+    "label": "Uredi odabir aplikacija"
+  },
+  "install.packages": {
+    "label": "Paketi"
+  },
+  "install.preview": {
+    "label": "Pregled promjena"
+  },
+  "install.search": {
+    "label": "Pretraži"
+  },
+  "install.service.agent-local": {
+    "label": "Lokalni modeli AI agenta (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-bitna grafika"
+  },
+  "install.service.microvm": {
+    "label": "Izolirana okruženja (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (lokalni chat)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH poslužitelj"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android aplikacije)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions prečaci"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines prečaci"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr prečaci"
+  },
+  "learn.nix-options": {
+    "label": "NixOS opcije"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Aplikacija / paket"
+  },
+  "setup.default.menu": {
+    "label": "Izbornik",
+    "title": "Zadani izbornik"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Lokalni AI"
+  },
+  "setup.location": {
+    "label": "Lokacija"
+  },
+  "setup.plugin.add-url": {
+    "label": "Dodaj dodatak s URL-a"
+  },
+  "setup.remote": {
+    "label": "Udaljena radna površina"
+  },
+  "setup.remote.gliff": {
+    "label": "Poveži se putem gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Upravljaj gliff računalima"
+  },
+  "setup.secret": {
+    "label": "Tajne"
+  },
+  "setup.secret.copy": {
+    "label": "Kopiraj tajnu"
+  },
+  "setup.secret.edit": {
+    "label": "Uredi tajne"
+  },
+  "setup.secret.list": {
+    "label": "Koje tajne postoje"
+  },
+  "setup.secret.new": {
+    "label": "Nova tajna"
+  },
+  "system.recovery": {
+    "label": "Sigurnosna kopija i oporavak"
+  },
+  "system.recovery.backup": {
+    "label": "Sigurnosno kopiraj konfiguraciju"
+  },
+  "system.recovery.home-backup": {
+    "label": "Sigurnosno kopiraj konfiguraciju radne površine"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Vrati konfiguraciju radne površine"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Izradi sliku za ponovnu instalaciju"
+  },
+  "system.recovery.rollback": {
+    "label": "Vrati na prethodno"
+  },
+  "system.recovery.snapshot": {
+    "label": "Snimka početnog direktorija"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Vrati iz snimke"
+  },
+  "trigger.ask": {
+    "label": "Pitaj"
+  },
+  "trigger.ask.anything": {
+    "label": "Pitaj bilo što"
+  },
+  "trigger.ask.backup": {
+    "label": "Sigurnosno kopiraj moju konfiguraciju"
+  },
+  "trigger.ask.disk": {
+    "label": "Disk je pun"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU ne radi"
+  },
+  "trigger.ask.install": {
+    "label": "Instaliraj nešto"
+  },
+  "trigger.ask.logs": {
+    "label": "Što nije u redu?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Ubrzaj ga"
+  },
+  "trigger.ask.security": {
+    "label": "Jesam li izložen?"
+  },
+  "trigger.ask.update": {
+    "label": "Što se promijenilo?"
+  },
+  "trigger.box": {
+    "label": "Kutije"
+  },
+  "trigger.devenv": {
+    "label": "Razvojna okruženja"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Nije dostupno na NixOS-u — Omarchyjev prekidač piše u /usr/lib/systemd/system-sleep. Koristi services.supergfxd u svojoj konfiguraciji"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Nije dostupno na NixOS-u — Omarchyjev prekidač piše u /usr/lib/systemd/system-sleep. Koristi services.supergfxd u svojoj konfiguraciji"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Izolirano okruženje"
+  },
+  "trigger.vm-list": {
+    "label": "Izolirano okruženje"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabilno"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Nestabilno"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

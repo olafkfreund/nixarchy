@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Oʻzgarishlarni qoʻllash"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "MangoHud va Gamescope paketlarini eʼlon qilish hamda NixOS konfiguratsiyangizda programs.gamemode ni yoqish"
+  },
+  "install.package": {
+    "label": "Ilovalar tanlovini tahrirlash"
+  },
+  "install.packages": {
+    "label": "Paketlar"
+  },
+  "install.preview": {
+    "label": "Oʻzgarishlarni oldindan koʻrish"
+  },
+  "install.search": {
+    "label": "Qidirish"
+  },
+  "install.service.agent-local": {
+    "label": "Mahalliy AI agent modellari (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32 bitli grafika"
+  },
+  "install.service.microvm": {
+    "label": "Sandboxlar (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (mahalliy chat)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH serveri"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android ilovalari)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions tugmalar birikmasi"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines tugmalar birikmasi"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr tugmalar birikmasi"
+  },
+  "learn.nix-options": {
+    "label": "NixOS parametrlari"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Ilova / paket"
+  },
+  "setup.default.menu": {
+    "label": "Menyu",
+    "title": "Standart menyu"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Mahalliy AI"
+  },
+  "setup.location": {
+    "label": "Joylashuv"
+  },
+  "setup.plugin.add-url": {
+    "label": "URL orqali plagin qoʻshish"
+  },
+  "setup.remote": {
+    "label": "Masofaviy ish stoli"
+  },
+  "setup.remote.gliff": {
+    "label": "gliff orqali ulanish"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "gliff mashinalarini boshqarish"
+  },
+  "setup.secret": {
+    "label": "Maxfiy maʼlumotlar"
+  },
+  "setup.secret.copy": {
+    "label": "Maxfiy maʼlumotni nusxalash"
+  },
+  "setup.secret.edit": {
+    "label": "Maxfiy maʼlumotlarni tahrirlash"
+  },
+  "setup.secret.list": {
+    "label": "Qanday maxfiy maʼlumotlar bor"
+  },
+  "setup.secret.new": {
+    "label": "Yangi maxfiy maʼlumot"
+  },
+  "system.recovery": {
+    "label": "Zaxira va tiklash"
+  },
+  "system.recovery.backup": {
+    "label": "Konfiguratsiyani zaxiralash"
+  },
+  "system.recovery.home-backup": {
+    "label": "Ish stoli konfiguratsiyasini zaxiralash"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Ish stoli konfiguratsiyasini tiklash"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Qayta oʻrnatish obrazini yaratish"
+  },
+  "system.recovery.rollback": {
+    "label": "Orqaga qaytarish"
+  },
+  "system.recovery.snapshot": {
+    "label": "home katalogi snapshotini olish"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Snapshotdan tiklash"
+  },
+  "trigger.ask": {
+    "label": "Soʻrash"
+  },
+  "trigger.ask.anything": {
+    "label": "Istalgan narsani soʻrang"
+  },
+  "trigger.ask.backup": {
+    "label": "Konfiguratsiyamni zaxiralash"
+  },
+  "trigger.ask.disk": {
+    "label": "Disk toʻlgan"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU ishlamayapti"
+  },
+  "trigger.ask.install": {
+    "label": "Biror narsa oʻrnatish"
+  },
+  "trigger.ask.logs": {
+    "label": "Nima xato?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Tezlashtirish"
+  },
+  "trigger.ask.security": {
+    "label": "Himoyasizmanmi?"
+  },
+  "trigger.ask.update": {
+    "label": "Nima oʻzgardi?"
+  },
+  "trigger.box": {
+    "label": "Boxlar"
+  },
+  "trigger.devenv": {
+    "label": "Dasturlash muhitlari"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS da mavjud emas — Omarchy almashtirgichi /usr/lib/systemd/system-sleep ga yozadi. Konfiguratsiyangizda services.supergfxd dan foydalaning"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS da mavjud emas — Omarchy almashtirgichi /usr/lib/systemd/system-sleep ga yozadi. Konfiguratsiyangizda services.supergfxd dan foydalaning"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Barqaror"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Beqaror"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

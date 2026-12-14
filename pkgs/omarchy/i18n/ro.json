@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Aplică modificările"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Declară MangoHud și Gamescope ca pachete și activează programs.gamemode în configurația ta NixOS"
+  },
+  "install.package": {
+    "label": "Editează selecția de aplicații"
+  },
+  "install.packages": {
+    "label": "Pachete"
+  },
+  "install.preview": {
+    "label": "Previzualizează modificările"
+  },
+  "install.search": {
+    "label": "Caută"
+  },
+  "install.service.agent-local": {
+    "label": "Modele locale pentru agenți AI (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "Grafică pe 32 de biți"
+  },
+  "install.service.microvm": {
+    "label": "Sandboxuri (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (chat local)"
+  },
+  "install.service.openssh": {
+    "label": "Server OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (aplicații Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Scurtături GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Scurtături GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Scurtături Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Opțiuni NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Aplicație / pachet"
+  },
+  "setup.default.menu": {
+    "label": "Meniu",
+    "title": "Meniu implicit"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "AI local"
+  },
+  "setup.location": {
+    "label": "Locație"
+  },
+  "setup.plugin.add-url": {
+    "label": "Adaugă plugin din URL"
+  },
+  "setup.remote": {
+    "label": "Desktop la distanță"
+  },
+  "setup.remote.gliff": {
+    "label": "Conectează-te cu gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Gestionează mașinile gliff"
+  },
+  "setup.secret": {
+    "label": "Secrete"
+  },
+  "setup.secret.copy": {
+    "label": "Copiază un secret"
+  },
+  "setup.secret.edit": {
+    "label": "Editează secretele"
+  },
+  "setup.secret.list": {
+    "label": "Ce secrete există"
+  },
+  "setup.secret.new": {
+    "label": "Secret nou"
+  },
+  "system.recovery": {
+    "label": "Backup și recuperare"
+  },
+  "system.recovery.backup": {
+    "label": "Backup configurație"
+  },
+  "system.recovery.home-backup": {
+    "label": "Backup configurație desktop"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Restaurează configurația desktop"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Creează imagine de reinstalare"
+  },
+  "system.recovery.rollback": {
+    "label": "Revino la o versiune anterioară"
+  },
+  "system.recovery.snapshot": {
+    "label": "Snapshot al directorului home"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Restaurează din snapshot"
+  },
+  "trigger.ask": {
+    "label": "Întreabă"
+  },
+  "trigger.ask.anything": {
+    "label": "Întreabă orice"
+  },
+  "trigger.ask.backup": {
+    "label": "Fă backup configurației mele"
+  },
+  "trigger.ask.disk": {
+    "label": "Discul este plin"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU nu funcționează"
+  },
+  "trigger.ask.install": {
+    "label": "Instalează ceva"
+  },
+  "trigger.ask.logs": {
+    "label": "Ce nu merge?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Fă-l mai rapid"
+  },
+  "trigger.ask.security": {
+    "label": "Sunt expus?"
+  },
+  "trigger.ask.update": {
+    "label": "Ce s-a schimbat?"
+  },
+  "trigger.box": {
+    "label": "Boxuri"
+  },
+  "trigger.devenv": {
+    "label": "Medii de dezvoltare"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Indisponibil pe NixOS — comutatorul Omarchy scrie în /usr/lib/systemd/system-sleep. Folosește services.supergfxd în configurația ta"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Indisponibil pe NixOS — comutatorul Omarchy scrie în /usr/lib/systemd/system-sleep. Folosește services.supergfxd în configurația ta"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabil"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Instabil"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

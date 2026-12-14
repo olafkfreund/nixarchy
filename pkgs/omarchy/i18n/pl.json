@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Zastosuj zmiany"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Zadeklaruj MangoHud i Gamescope jako pakiety i włącz programs.gamemode w swojej konfiguracji NixOS"
+  },
+  "install.package": {
+    "label": "Edytuj wybór aplikacji"
+  },
+  "install.packages": {
+    "label": "Pakiety"
+  },
+  "install.preview": {
+    "label": "Podgląd zmian"
+  },
+  "install.search": {
+    "label": "Szukaj"
+  },
+  "install.service.agent-local": {
+    "label": "Lokalne modele agenta AI (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "Grafika 32-bitowa"
+  },
+  "install.service.microvm": {
+    "label": "Piaskownice (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (lokalny czat)"
+  },
+  "install.service.openssh": {
+    "label": "Serwer OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (aplikacje Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Skróty GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Skróty GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Skróty Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Opcje NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Aplikacja / pakiet"
+  },
+  "setup.default.menu": {
+    "label": "Menu",
+    "title": "Domyślne menu"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Lokalne AI"
+  },
+  "setup.location": {
+    "label": "Lokalizacja"
+  },
+  "setup.plugin.add-url": {
+    "label": "Dodaj wtyczkę z adresu URL"
+  },
+  "setup.remote": {
+    "label": "Pulpit zdalny"
+  },
+  "setup.remote.gliff": {
+    "label": "Połącz przez gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Zarządzaj maszynami gliff"
+  },
+  "setup.secret": {
+    "label": "Sekrety"
+  },
+  "setup.secret.copy": {
+    "label": "Kopiuj sekret"
+  },
+  "setup.secret.edit": {
+    "label": "Edytuj sekrety"
+  },
+  "setup.secret.list": {
+    "label": "Jakie sekrety istnieją"
+  },
+  "setup.secret.new": {
+    "label": "Nowy sekret"
+  },
+  "system.recovery": {
+    "label": "Kopie zapasowe i odzyskiwanie"
+  },
+  "system.recovery.backup": {
+    "label": "Utwórz kopię konfiguracji"
+  },
+  "system.recovery.home-backup": {
+    "label": "Utwórz kopię konfiguracji pulpitu"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Przywróć konfigurację pulpitu"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Zbuduj obraz do reinstalacji"
+  },
+  "system.recovery.rollback": {
+    "label": "Wycofaj zmiany"
+  },
+  "system.recovery.snapshot": {
+    "label": "Migawka katalogu domowego"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Przywróć z migawki"
+  },
+  "trigger.ask": {
+    "label": "Zapytaj"
+  },
+  "trigger.ask.anything": {
+    "label": "Zapytaj o cokolwiek"
+  },
+  "trigger.ask.backup": {
+    "label": "Zrób kopię mojej konfiguracji"
+  },
+  "trigger.ask.disk": {
+    "label": "Dysk jest pełny"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU nie działa"
+  },
+  "trigger.ask.install": {
+    "label": "Zainstaluj coś"
+  },
+  "trigger.ask.logs": {
+    "label": "Co jest nie tak?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Przyspiesz działanie"
+  },
+  "trigger.ask.security": {
+    "label": "Czy coś mi zagraża?"
+  },
+  "trigger.ask.update": {
+    "label": "Co się zmieniło?"
+  },
+  "trigger.box": {
+    "label": "Boksy"
+  },
+  "trigger.devenv": {
+    "label": "Środowiska programistyczne"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Niedostępne w NixOS — przełącznik Omarchy zapisuje do /usr/lib/systemd/system-sleep. Użyj services.supergfxd w swojej konfiguracji"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Niedostępne w NixOS — przełącznik Omarchy zapisuje do /usr/lib/systemd/system-sleep. Użyj services.supergfxd w swojej konfiguracji"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Piaskownica"
+  },
+  "trigger.vm-list": {
+    "label": "Piaskownica"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabilny"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Niestabilny"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

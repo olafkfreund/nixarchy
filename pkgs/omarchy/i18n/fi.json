@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Ota muutokset käyttöön"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Määritä MangoHud ja Gamescope paketeiksi ja ota programs.gamemode käyttöön NixOS-asetuksissa"
+  },
+  "install.package": {
+    "label": "Muokkaa sovellusvalintaa"
+  },
+  "install.packages": {
+    "label": "Paketit"
+  },
+  "install.preview": {
+    "label": "Esikatsele muutokset"
+  },
+  "install.search": {
+    "label": "Hae"
+  },
+  "install.service.agent-local": {
+    "label": "Paikalliset tekoälyagentin mallit (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-bittinen grafiikka"
+  },
+  "install.service.microvm": {
+    "label": "Hiekkalaatikot (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (paikallinen chat)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH-palvelin"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android-sovellukset)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions -pikanäppäimet"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines -pikanäppäimet"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr-pikanäppäimet"
+  },
+  "learn.nix-options": {
+    "label": "NixOS-valinnat"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Sovellus / paketti"
+  },
+  "setup.default.menu": {
+    "label": "Valikko",
+    "title": "Oletusvalikko"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Paikallinen tekoäly"
+  },
+  "setup.location": {
+    "label": "Sijainti"
+  },
+  "setup.plugin.add-url": {
+    "label": "Lisää lisäosa URL-osoitteesta"
+  },
+  "setup.remote": {
+    "label": "Etätyöpöytä"
+  },
+  "setup.remote.gliff": {
+    "label": "Yhdistä gliffillä"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Hallitse gliff-koneita"
+  },
+  "setup.secret": {
+    "label": "Salaisuudet"
+  },
+  "setup.secret.copy": {
+    "label": "Kopioi salaisuus"
+  },
+  "setup.secret.edit": {
+    "label": "Muokkaa salaisuuksia"
+  },
+  "setup.secret.list": {
+    "label": "Olemassa olevat salaisuudet"
+  },
+  "setup.secret.new": {
+    "label": "Uusi salaisuus"
+  },
+  "system.recovery": {
+    "label": "Varmuuskopiointi ja palautus"
+  },
+  "system.recovery.backup": {
+    "label": "Varmuuskopioi kokoonpano"
+  },
+  "system.recovery.home-backup": {
+    "label": "Varmuuskopioi työpöydän asetukset"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Palauta työpöydän asetukset"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Luo uudelleenasennuslevykuva"
+  },
+  "system.recovery.rollback": {
+    "label": "Palauta aiempaan"
+  },
+  "system.recovery.snapshot": {
+    "label": "Ota tilannevedos kotihakemistosta"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Palauta tilannevedoksesta"
+  },
+  "trigger.ask": {
+    "label": "Kysy"
+  },
+  "trigger.ask.anything": {
+    "label": "Kysy mitä tahansa"
+  },
+  "trigger.ask.backup": {
+    "label": "Varmuuskopioi asetukseni"
+  },
+  "trigger.ask.disk": {
+    "label": "Levy on täynnä"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU ei toimi"
+  },
+  "trigger.ask.install": {
+    "label": "Asenna jotain"
+  },
+  "trigger.ask.logs": {
+    "label": "Mikä on vialla?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Tee siitä nopeampi"
+  },
+  "trigger.ask.security": {
+    "label": "Olenko altis?"
+  },
+  "trigger.ask.update": {
+    "label": "Mikä muuttui?"
+  },
+  "trigger.box": {
+    "label": "Laatikot"
+  },
+  "trigger.devenv": {
+    "label": "Kehitysympäristöt"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Ei saatavilla NixOS:ssä — Omarchyn kytkin kirjoittaa hakemistoon /usr/lib/systemd/system-sleep. Käytä asetuksissasi services.supergfxd-palvelua"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Ei saatavilla NixOS:ssä — Omarchyn kytkin kirjoittaa hakemistoon /usr/lib/systemd/system-sleep. Käytä asetuksissasi services.supergfxd-palvelua"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Hiekkalaatikko"
+  },
+  "trigger.vm-list": {
+    "label": "Hiekkalaatikko"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Vakaa"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Epävakaa"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

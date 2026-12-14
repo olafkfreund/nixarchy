@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Lietot izmaiņas"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Deklarēt MangoHud un Gamescope kā pakotnes un ieslēgt programs.gamemode savā NixOS konfigurācijā"
+  },
+  "install.package": {
+    "label": "Rediģēt lietotņu izvēli"
+  },
+  "install.packages": {
+    "label": "Pakotnes"
+  },
+  "install.preview": {
+    "label": "Priekšskatīt izmaiņas"
+  },
+  "install.search": {
+    "label": "Meklēt"
+  },
+  "install.service.agent-local": {
+    "label": "Lokālie AI aģenta modeļi (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32 bitu grafika"
+  },
+  "install.service.microvm": {
+    "label": "Smilškastes (MicroVMs)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (lokālā tērzēšana)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH serveris"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android lietotnes)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions taustiņu saīsnes"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines taustiņu saīsnes"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr taustiņu saīsnes"
+  },
+  "learn.nix-options": {
+    "label": "NixOS opcijas"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Lietotne / pakotne"
+  },
+  "setup.default.menu": {
+    "label": "Izvēlne",
+    "title": "Noklusējuma izvēlne"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "Lokālais AI"
+  },
+  "setup.location": {
+    "label": "Atrašanās vieta"
+  },
+  "setup.plugin.add-url": {
+    "label": "Pievienot spraudni no URL"
+  },
+  "setup.remote": {
+    "label": "Attālā darbvirsma"
+  },
+  "setup.remote.gliff": {
+    "label": "Savienoties ar gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Pārvaldīt gliff datorus"
+  },
+  "setup.secret": {
+    "label": "Noslēpumi"
+  },
+  "setup.secret.copy": {
+    "label": "Kopēt noslēpumu"
+  },
+  "setup.secret.edit": {
+    "label": "Rediģēt noslēpumus"
+  },
+  "setup.secret.list": {
+    "label": "Kādi noslēpumi pastāv"
+  },
+  "setup.secret.new": {
+    "label": "Jauns noslēpums"
+  },
+  "system.recovery": {
+    "label": "Dublēšana un atkopšana"
+  },
+  "system.recovery.backup": {
+    "label": "Dublēt konfigurāciju"
+  },
+  "system.recovery.home-backup": {
+    "label": "Dublēt darbvirsmas konfigurāciju"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Atjaunot darbvirsmas konfigurāciju"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Izveidot pārinstalēšanas attēlu"
+  },
+  "system.recovery.rollback": {
+    "label": "Atgriezties"
+  },
+  "system.recovery.snapshot": {
+    "label": "Mājas mapes momentuzņēmums"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Atjaunot no momentuzņēmuma"
+  },
+  "trigger.ask": {
+    "label": "Jautāt"
+  },
+  "trigger.ask.anything": {
+    "label": "Jautā jebko"
+  },
+  "trigger.ask.backup": {
+    "label": "Dublē manu konfigurāciju"
+  },
+  "trigger.ask.disk": {
+    "label": "Disks ir pilns"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU nedarbojas"
+  },
+  "trigger.ask.install": {
+    "label": "Instalē kaut ko"
+  },
+  "trigger.ask.logs": {
+    "label": "Kas nav kārtībā?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Padari ātrāku"
+  },
+  "trigger.ask.security": {
+    "label": "Vai esmu apdraudēts?"
+  },
+  "trigger.ask.update": {
+    "label": "Kas mainījies?"
+  },
+  "trigger.box": {
+    "label": "Kastes"
+  },
+  "trigger.devenv": {
+    "label": "Izstrādes vides"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS nav pieejams — Omarchy slēdzis raksta /usr/lib/systemd/system-sleep. Izmantojiet services.supergfxd savā konfigurācijā"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS nav pieejams — Omarchy slēdzis raksta /usr/lib/systemd/system-sleep. Izmantojiet services.supergfxd savā konfigurācijā"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Smilškaste"
+  },
+  "trigger.vm-list": {
+    "label": "Smilškaste"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Stabils"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Nestabils"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

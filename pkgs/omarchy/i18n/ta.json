@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "மாற்றங்களைப் பயன்படுத்து"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "MangoHud மற்றும் Gamescope ஆகியவற்றைத் தொகுப்புகளாக அறிவித்து, உங்கள் NixOS அமைவடிவத்தில் programs.gamemode-ஐ இயக்கு"
+  },
+  "install.package": {
+    "label": "பயன்பாட்டுத் தேர்வைத் திருத்து"
+  },
+  "install.packages": {
+    "label": "தொகுப்புகள்"
+  },
+  "install.preview": {
+    "label": "மாற்றங்களை முன்னோட்டமிடு"
+  },
+  "install.search": {
+    "label": "தேடு"
+  },
+  "install.service.agent-local": {
+    "label": "உள்ளூர் AI முகவர் மாதிரிகள் (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32-பிட் வரைகலை"
+  },
+  "install.service.microvm": {
+    "label": "Sandbox-கள் (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (உள்ளூர் அரட்டை)"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH சேவையகம்"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (Android பயன்பாடுகள்)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions விசைப்பிணைப்புகள்"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines விசைப்பிணைப்புகள்"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr விசைப்பிணைப்புகள்"
+  },
+  "learn.nix-options": {
+    "label": "NixOS விருப்பங்கள்"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "பயன்பாடு / தொகுப்பு"
+  },
+  "setup.default.menu": {
+    "label": "பட்டியல்",
+    "title": "இயல்புநிலை பட்டியல்"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "உள்ளூர் AI"
+  },
+  "setup.location": {
+    "label": "இருப்பிடம்"
+  },
+  "setup.plugin.add-url": {
+    "label": "URL-லிருந்து செருகுநிரலைச் சேர்"
+  },
+  "setup.remote": {
+    "label": "தொலைநிலை மேசைத்தளம்"
+  },
+  "setup.remote.gliff": {
+    "label": "gliff மூலம் இணை"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "gliff கணினிகளை நிர்வகி"
+  },
+  "setup.secret": {
+    "label": "இரகசியங்கள்"
+  },
+  "setup.secret.copy": {
+    "label": "ஒரு இரகசியத்தை நகலெடு"
+  },
+  "setup.secret.edit": {
+    "label": "இரகசியங்களைத் திருத்து"
+  },
+  "setup.secret.list": {
+    "label": "என்ன இரகசியங்கள் உள்ளன"
+  },
+  "setup.secret.new": {
+    "label": "புதிய இரகசியம்"
+  },
+  "system.recovery": {
+    "label": "காப்புப்பிரதி மற்றும் மீட்பு"
+  },
+  "system.recovery.backup": {
+    "label": "அமைவடிவத்தைக் காப்பெடு"
+  },
+  "system.recovery.home-backup": {
+    "label": "மேசைத்தள அமைவடிவத்தைக் காப்பெடு"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "மேசைத்தள அமைவடிவத்தை மீட்டமை"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "மறுநிறுவல் படிமத்தை உருவாக்கு"
+  },
+  "system.recovery.rollback": {
+    "label": "பின்னோக்கித் திரும்பு"
+  },
+  "system.recovery.snapshot": {
+    "label": "home-இன் நொடிப்பதிவு எடு"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "நொடிப்பதிவிலிருந்து மீட்டமை"
+  },
+  "trigger.ask": {
+    "label": "கேள்"
+  },
+  "trigger.ask.anything": {
+    "label": "எதையும் கேள்"
+  },
+  "trigger.ask.backup": {
+    "label": "என் அமைவடிவத்தைக் காப்பெடு"
+  },
+  "trigger.ask.disk": {
+    "label": "வட்டு நிரம்பிவிட்டது"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU வேலை செய்யவில்லை"
+  },
+  "trigger.ask.install": {
+    "label": "ஏதாவது நிறுவு"
+  },
+  "trigger.ask.logs": {
+    "label": "என்ன பிரச்சனை?"
+  },
+  "trigger.ask.optimize": {
+    "label": "வேகமாக்கு"
+  },
+  "trigger.ask.security": {
+    "label": "நான் வெளிப்பட்டுள்ளேனா?"
+  },
+  "trigger.ask.update": {
+    "label": "என்ன மாறியது?"
+  },
+  "trigger.box": {
+    "label": "Box-கள்"
+  },
+  "trigger.devenv": {
+    "label": "உருவாக்கச் சூழல்கள்"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "NixOS-இல் கிடைக்காது — Omarchy-இன் மாற்றி /usr/lib/systemd/system-sleep-இல் எழுதுகிறது. உங்கள் அமைவடிவத்தில் services.supergfxd-ஐப் பயன்படுத்தவும்"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "NixOS-இல் கிடைக்காது — Omarchy-இன் மாற்றி /usr/lib/systemd/system-sleep-இல் எழுதுகிறது. உங்கள் அமைவடிவத்தில் services.supergfxd-ஐப் பயன்படுத்தவும்"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "நிலையானது"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "நிலையற்றது"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

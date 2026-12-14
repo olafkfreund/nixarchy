@@ -99,6 +99,8 @@ None yet.
 - 4: `tests/coexistence/fixtures.nix` (`tlp-mkdefault`); `nix build .#checks.x86_64-linux.coexistence` → exit 0
 - 4 red: fixture changed to plain `true`, `nix build .#checks.x86_64-linux.coexistence` → exit 1, `tlp-mkdefault: FAIL ppd/tlp/assertions is false/true/true, want true/true/false` and `tlp-mkdefault: FAIL want exactly one failing assertion, naming power-profiles-daemon and tlp`
 - 4 red: old module line `lib.mkDefault (!config.services.tlp.enable)` restored, `nix eval` of the fixture's ppd/TLP → `false/true` (new line: `true/true`)
+- 5: `docs/manual/configuration.md`; `modules/AGENTS.md`; at 06c11a9f, `nix build --keep-going` of every `generated-checks.sh generated` target (why-pointers and docs-lists included) plus `coexistence` and `stable-eval` → exit 0, 232 targets
+- 5: edge trial merge b22693aa (06c11a9f into edge e819a4ba), the same set → exit 0, 234 targets
 
 ## Review triage
 
@@ -115,6 +117,6 @@ None yet.
 - codex-diff r1 F1 [blocker] Without the laptop profile, `services.tlp.enable = lib.mkDefault true` gave ppd off on main and gives both daemons on here, so NixOS's conflict assertion fails => fixed (owner kept the design and announced it, 2026-12-14: spec 5b4f67de, plan 3b48fb3a; fixture `tlp-mkdefault` 43dbed28; manual and AGENTS.md 06c11a9f)
 - codex-diff r1 F2 `modules/AGENTS.md`'s table claims recursion before the fix for the two explicit overrides, which already evaluated => fixed (06c11a9f)
 - codex-diff r1 F3 The claim that a user's `mkDefault true` beside the profile conflicts "with or without nixarchy" is too broad => fixed (06c11a9f)
-- codex-diff r1 F4 [blocker] No recorded results for options-files, options-system or the cheap tier on both pins => open (options-files and options-system pass at 5337bc67; the edge pin run follows the plan revision)
+- codex-diff r1 F4 [blocker] No recorded results for options-files, options-system or the cheap tier on both pins => fixed (options-files and options-system pass at 5337bc67; generated tier plus coexistence and stable-eval at 06c11a9f, exit 0 on main's pin and on edge trial merge b22693aa)
 - codex-diff r2: 1 finding
 - codex-diff r2 F1 Step 5's docs checks have no recorded result => fixed (step 5 Evidence, after the two-pin run)

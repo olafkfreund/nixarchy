@@ -1,11 +1,13 @@
 ---
-status: approved
+status: draft
 issue: 2253
 spec: spec/2026-12-13-2253-ppd-tlp-recursion.md
 tiers:
   1: "standard — a module default that decides a power daemon, with a coexistence regression check added in step 2"
   2: "light — two fixtures and their assertions in the existing coexistence check"
   3: "light — documentation only"
+  4: "light — one fixture and one table row in the existing coexistence check"
+  5: "light — documentation only, checked by why-pointers and the docs checks"
 reviewers:
   - codex (plan): agent-team plan review, since not every step is light
   - codex (diff): agent-team diff review, by a provider other than the implementer
@@ -26,7 +28,8 @@ Decisions carried over from the approved spec:
 - nixarchy's power-profiles-daemon default reads `services.tlp.enable` only when the user set it above default priority (`options.services.tlp.enable.highestPrio < 1000`).
 - The priority is read from the definitions alone, so the nixos-hardware laptop expression that reads ppd is never forced, and the recursion cannot form.
 - nixarchy prefers ppd over nixos-hardware's default TLP, because Omarchy's power menu drives ppd. An explicit `services.tlp.enable = true` still turns ppd off with no assertion failure.
-- A user's own `lib.mkDefault true` for TLP beside the profile is a `conflicting definition values` error between the two `mkDefault`s, with or without nixarchy. The manual says to write plain `true`.
+- A user's own `lib.mkDefault true` for TLP beside the profile is a `conflicting definition values` error between the two `mkDefault`s. That conflict comes from nixarchy's preference for ppd: without nixarchy, ppd is off, the profile computes `true` and the two merge. The manual says to write plain `true`.
+- The trade-off, accepted by the owner on 2026-12-14: without a laptop profile, `services.tlp.enable = lib.mkDefault true` gave ppd off and TLP on on `main`, and now gives both on, so NixOS's conflict assertion fails the build. A `mkDefault` is no longer read as the user's choice, because the profile's own `mkDefault` cannot be told apart from it without the recursion. No nixos-hardware profile writes `mkDefault true` itself. The fix is plain `true`. The manual's TLP row says so, a coexistence fixture records it, the merge subject names it for the release notes, and the release's Discussions post carries the migration line (AGENTS.md §14).
 - Mode A is unchanged: the line is under `cfg.enable`.
 
 Probed before writing: the reference config plus `common-pc-laptop` gives `infinite recursion encountered` today. With the change it gives `{ppd=true; tlp=false}`, with `tlp.enable = true` added `{ppd=false; tlp=true}`, and with `ppd.enable = false` added `{ppd=false; tlp=true}`.
@@ -40,6 +43,9 @@ Probed before writing: the reference config plus `common-pc-laptop` gives `infin
 | An explicit `services.power-profiles-daemon.enable = false` with the profile gives TLP on, no assertion failure | `checks.coexistence` (fixture `nixos-hardware-laptop-noppd`) | pre-merge |
 | The same holds on the stable nixpkgs pin | `checks.stable-eval` | pre-merge |
 | Mode A unchanged | `checks.options-files` (disabled-versus-unimported closure) | pre-merge |
+| Without a laptop profile, `services.tlp.enable = lib.mkDefault true` gives ppd on, TLP on and NixOS's power-daemon conflict assertion failing, recorded rather than hidden | `checks.coexistence` (fixture `tlp-mkdefault`) | pre-merge |
+| The manual's TLP row and `modules/AGENTS.md` state the trade-off and the plain-`true` fix, and the table's before cells are the measured ones | `docs/manual/configuration.md`, `modules/AGENTS.md`, `checks.why-pointers` | pre-merge |
+| The release's Discussions post carries the migration line | the post, after the next release | post-merge |
 
 ## Steps
 
@@ -55,14 +61,23 @@ Probed before writing: the reference config plus `common-pc-laptop` gives `infin
    Deps: 1
    Traps: none
    Skills: none
+4. `tests/coexistence/fixtures.nix`: add `tlp-mkdefault = { lib, ... }: { services.tlp.enable = lib.mkDefault true; };`, with no laptop profile. `tests/coexistence/default.nix:186`, the `laptopPower` table: add `tlp-mkdefault = "true/true/false";`, and beside it assert that the failing assertions' messages are exactly one and name both `power-profiles-daemon` and `tlp`, failing with the fixture's name. The table's comment at line 168 gains "and the `mkDefault` trade-off". → verify with `nix build .#checks.x86_64-linux.coexistence`. Break proof: put the old line `lib.mkDefault (!config.services.tlp.enable)` back, watch `tlp-mkdefault` fail with `ppd/tlp/assertions is false/true/true, want true/true/false`, then restore with `git checkout HEAD -- modules/nixos.nix`.
+   Deps: 1
+   Traps: §1, read why it failed (the fixture's own message, not a recursion: this fixture has no laptop profile); §5, `git add` the fixture before evaluating, restore with `git checkout HEAD --`; §6, cheap tier under the flock.
+   Skills: none
+5. `modules/AGENTS.md:2661-2663`: the before cells become the measured ones (`ppd off, TLP on` for both explicit overrides, which already evaluated on `main`), and a fourth row adds the trade-off (`no laptop profile, lib.mkDefault true` | `ppd off, TLP on` | `ppd on, TLP on: NixOS's conflict assertion fails`). The paragraph at line 2665 is qualified to say the conflict beside the profile comes from nixarchy's preference for ppd, and gains the trade-off and its plain-`true` fix. `docs/manual/configuration.md:849`, the TLP row: add that `lib.mkDefault true` no longer turns power-profiles-daemon off even without a laptop profile, so NixOS's assertion fails, and the fix is `true`. → verify with `nix build .#checks.x86_64-linux.why-pointers` and the docs checks `generated-checks.sh` prints.
+   Deps: 4, so the table quotes the fixture's measured result
+   Traps: §7, the reasoning stays in AGENTS.md and the code keeps its one-line pointer; §14, a changed default is announced.
+   Skills: none
 
 ## Post-merge
 
-1. None. A laptop with the profile now evaluates; its owner decides when to deploy.
+1. None to deploy. A laptop with the profile now evaluates; its owner decides when to deploy.
+2. At the next release, the Discussions post carries the migration line: "If you set `services.tlp.enable = lib.mkDefault true`, write `services.tlp.enable = true`; nixarchy no longer reads a default as your choice of TLP (#2253)."
 
 ## Tests
 
-- `checks.coexistence`, `checks.stable-eval`, `checks.why-pointers`, `checks.options-system`, `checks.options-files` → exit 0.
+- `checks.coexistence` (four #2253 fixtures), `checks.stable-eval`, `checks.why-pointers`, `checks.options-system`, `checks.options-files` → exit 0.
 - The generated cheap tier on main's pin and on edge's → exit 0.
 
 ## Rollback

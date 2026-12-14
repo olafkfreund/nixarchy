@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Hakiki mabadiliko"
   },
+  "install.search": {
+    "label": "Tafuta"
+  },
   "install.service.agent-local": {
     "label": "Miundo ya ndani ya mawakala wa AI (Omarchy)"
   },

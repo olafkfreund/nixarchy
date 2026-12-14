@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "معاينة التغييرات"
   },
+  "install.search": {
+    "label": "بحث"
+  },
   "install.service.agent-local": {
     "label": "نماذج وكيل AI المحلي (Omarchy)"
   },

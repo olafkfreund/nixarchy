@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "மாற்றங்களை முன்னோட்டமிடு"
   },
+  "install.search": {
+    "label": "தேடு"
+  },
   "install.service.agent-local": {
     "label": "உள்ளூர் AI முகவர் மாதிரிகள் (Omarchy)"
   },

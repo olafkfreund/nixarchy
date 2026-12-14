@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Aperçu des changements"
   },
+  "install.search": {
+    "label": "Rechercher"
+  },
   "install.service.agent-local": {
     "label": "Modèles d'agent IA locaux (Omarchy)"
   },

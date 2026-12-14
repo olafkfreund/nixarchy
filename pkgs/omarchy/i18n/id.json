@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Pratinjau Perubahan"
   },
+  "install.search": {
+    "label": "Cari"
+  },
   "install.service.agent-local": {
     "label": "Model Agen AI Lokal (Omarchy)"
   },

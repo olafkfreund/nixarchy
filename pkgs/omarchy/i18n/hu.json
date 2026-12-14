@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Módosítások előnézete"
   },
+  "install.search": {
+    "label": "Keresés"
+  },
   "install.service.agent-local": {
     "label": "Helyi AI-ügynök modellek (Omarchy)"
   },

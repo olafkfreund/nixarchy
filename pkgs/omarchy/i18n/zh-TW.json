@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "預覽變更"
   },
+  "install.search": {
+    "label": "搜尋"
+  },
   "install.service.agent-local": {
     "label": "本機 AI 代理模型 (Omarchy)"
   },

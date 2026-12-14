@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Pratonton Perubahan"
   },
+  "install.search": {
+    "label": "Cari"
+  },
   "install.service.agent-local": {
     "label": "Model Ejen AI Setempat (Omarchy)"
   },

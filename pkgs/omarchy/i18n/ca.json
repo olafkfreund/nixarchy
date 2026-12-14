@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Previsualitza els canvis"
   },
+  "install.search": {
+    "label": "Cerca"
+  },
   "install.service.agent-local": {
     "label": "Models locals d'agent d'IA (Omarchy)"
   },

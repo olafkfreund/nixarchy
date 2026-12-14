@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Änderungsvorschau"
   },
+  "install.search": {
+    "label": "Suchen"
+  },
   "install.service.agent-local": {
     "label": "Lokale KI-Agentenmodelle (Omarchy)"
   },

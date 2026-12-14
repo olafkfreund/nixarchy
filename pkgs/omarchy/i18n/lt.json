@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Peržiūrėti pakeitimus"
   },
+  "install.search": {
+    "label": "Ieškoti"
+  },
   "install.service.agent-local": {
     "label": "Vietiniai AI agento modeliai (Omarchy)"
   },

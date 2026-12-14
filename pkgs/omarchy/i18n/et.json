@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Muudatuste eelvaade"
   },
+  "install.search": {
+    "label": "Otsi"
+  },
   "install.service.agent-local": {
     "label": "Kohalikud AI-agendi mudelid (Omarchy)"
   },

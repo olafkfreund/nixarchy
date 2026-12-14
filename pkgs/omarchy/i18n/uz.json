@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Oʻzgarishlarni oldindan koʻrish"
   },
+  "install.search": {
+    "label": "Qidirish"
+  },
   "install.service.agent-local": {
     "label": "Mahalliy AI agent modellari (Omarchy)"
   },

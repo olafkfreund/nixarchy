@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Esikatsele muutokset"
   },
+  "install.search": {
+    "label": "Hae"
+  },
   "install.service.agent-local": {
     "label": "Paikalliset tekoälyagentin mallit (Omarchy)"
   },

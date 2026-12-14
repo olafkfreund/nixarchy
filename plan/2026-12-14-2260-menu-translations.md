@@ -282,6 +282,12 @@ menu is English for nixarchy's rows again, and no user state changes.
 - Step 1: the fixture guard names `trigger.box`, not `apps.distrobox`. p620's
   older edge build named the Distrobox row `apps.distrobox`; on main it is
   `trigger.box`.
+- Steps 1 and 6: the fixture's user retitle is `system.lock`, not
+  `install.search`. `install.search` is in no catalog, so dropping user ids
+  from the merge could not change the result for it, and that proof would
+  stay green. `system.lock` is in upstream's catalogs. `install.search` is
+  then an ordinary new row; its label in each locale is upstream's own
+  `common.search` from that locale's `shell.json`, without the trailing dots.
 
 ## Evidence
 
@@ -296,6 +302,13 @@ menu is English for nixarchy's rows again, and no user state changes.
 - 3: `nix build .#checks.x86_64-linux.menu-translations` → exit 0: "67 new, 7 retitled, 1 user-retitled, 49 locales"
 - 4: same check → exit 0
 - 5: same check → exit 0
+- O1: `nix build .#checks.x86_64-linux.menu-translations` → exit 0, asserting merged zh-CN system.recovery 备份与恢复 and setup.local-ai 本地 AI, update.omarchy Nixarchy in zh-CN and en, en install.package Edit app selection
+- O2: `breaks2260.sh` drop system.recovery from zh-CN → exit 1 "FAILED zh-CN: system.recovery has no entry"
+- O2: drop setup.local-ai from zh-CN → exit 1 "FAILED zh-CN: setup.local-ai has no entry"
+- O2: blank zh-CN trigger.ask.logs label → exit 1 "FAILED zh-CN: trigger.ask.logs.label is missing or blank"
+- O2: stale key setup.nixarchy-gone in zh-CN → exit 1 "FAILED zh-CN: setup.nixarchy-gone is stale: not a row here, and no nixarchy source names it"
+- O2: new row setup.nixarchy-test in overrideSpec → exit 1 "FAILED ar: setup.nixarchy-test has no entry" (every locale)
+- O3: remove `| del(.[$ids[]])` from the tree merge → exit 1 "FAILED ar: the tree's merged catalog still translates system.lock, which the user retitled"; restored, exit 0
 
 ## Review triage
 

@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Náhľad zmien"
   },
+  "install.search": {
+    "label": "Hľadať"
+  },
   "install.service.agent-local": {
     "label": "Lokálne modely AI agentov (Omarchy)"
   },

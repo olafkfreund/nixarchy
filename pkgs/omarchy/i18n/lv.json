@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Priekšskatīt izmaiņas"
   },
+  "install.search": {
+    "label": "Meklēt"
+  },
   "install.service.agent-local": {
     "label": "Lokālie AI aģenta modeļi (Omarchy)"
   },

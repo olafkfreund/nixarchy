@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "වෙනස්කම් පෙරදසුන"
   },
+  "install.search": {
+    "label": "සොයන්න"
+  },
   "install.service.agent-local": {
     "label": "දේශීය AI නියෝජිත ආකෘති (Omarchy)"
   },

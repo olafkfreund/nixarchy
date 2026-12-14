@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "پیش‌نمایش تغییرات"
   },
+  "install.search": {
+    "label": "جستجو"
+  },
   "install.service.agent-local": {
     "label": "مدل‌های محلی عامل AI (Omarchy)"
   },

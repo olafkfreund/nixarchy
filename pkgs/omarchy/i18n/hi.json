@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "बदलावों का पूर्वावलोकन"
   },
+  "install.search": {
+    "label": "खोजें"
+  },
   "install.service.agent-local": {
     "label": "स्थानीय AI एजेंट मॉडल (Omarchy)"
   },

@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Réamhamharc ar athruithe"
   },
+  "install.search": {
+    "label": "Cuardaigh"
+  },
   "install.service.agent-local": {
     "label": "Samhlacha áitiúla gníomhaire AI (Omarchy)"
   },

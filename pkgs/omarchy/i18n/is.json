@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Forskoða breytingar"
   },
+  "install.search": {
+    "label": "Leita"
+  },
   "install.service.agent-local": {
     "label": "Staðbundin AI-umboðslíkön (Omarchy)"
   },

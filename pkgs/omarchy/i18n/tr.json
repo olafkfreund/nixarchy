@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Değişiklikleri önizle"
   },
+  "install.search": {
+    "label": "Ara"
+  },
   "install.service.agent-local": {
     "label": "Yerel AI ajan modelleri (Omarchy)"
   },

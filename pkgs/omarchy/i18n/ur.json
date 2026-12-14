@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "تبدیلیوں کا پیش منظر"
   },
+  "install.search": {
+    "label": "تلاش کریں"
+  },
   "install.service.agent-local": {
     "label": "مقامی AI ایجنٹ ماڈلز (Omarchy)"
   },

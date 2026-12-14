@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "変更をプレビュー"
   },
+  "install.search": {
+    "label": "検索"
+  },
   "install.service.agent-local": {
     "label": "ローカル AI エージェントモデル (Omarchy)"
   },

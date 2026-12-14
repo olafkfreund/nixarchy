@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Xem trước thay đổi"
   },
+  "install.search": {
+    "label": "Tìm kiếm"
+  },
   "install.service.agent-local": {
     "label": "Mô hình tác tử AI cục bộ (Omarchy)"
   },

@@ -26,6 +26,9 @@
   "install.preview": {
     "label": "Προεπισκόπηση αλλαγών"
   },
+  "install.search": {
+    "label": "Αναζήτηση"
+  },
   "install.service.agent-local": {
     "label": "Τοπικά μοντέλα πράκτορα AI (Omarchy)"
   },

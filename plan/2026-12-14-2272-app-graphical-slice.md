@@ -259,10 +259,17 @@ p620 and razer stay on their current generation until a fixed edge exists.
 - O1: the p620 and razer toplevels from the host flake with `--override-input nixarchy git+file://` this branch → exit 0 each; `checks.coexistence` → exit 0 on both pins
 - O3: `checks.coexistence` reference case → "app-graphical.slice is upstream's slice" (link, `cmp`), no drop-in directory; `checks.session-units` and `checks.session` → exit 0
 - O4: the 1 red and 3 red lines above
+- 1: 55bd8a81
+- 1 red: the module installs the drop-in with the omarchy-session-shutdown lines stripped → `checks.coexistence` exit 1, "user-units-uwsm: FAIL 10-omarchy.conf has no Conflicts=omarchy-session-shutdown.target", "… has no Before=omarchy-session-shutdown.target"
+- 1: at 55bd8a81 `checks.coexistence` → exit 0 on edge and on main's pin (ae84962d); `checks.grep-q-pipefail` → exit 0
+- 4: origin/main merged in (ccbeb9d7, both tests/AGENTS.md sections kept) with the #2260 edge carry (0007688c): `checks.menu-translations` on edge → exit 0, "67 new, 11 retitled, 3 user-retitled, 49 locales"; every generated check plus coexistence, session-units and menu-translations (238 targets) → exit 0 on edge and on main's pin (e0998d1e); `session` on edge → exit 0
+- O2: `checks.coexistence` asserts the drop-in's Conflicts= and Before= each name omarchy-session-shutdown.target (55bd8a81); the runtime half is post-merge on p620
 
 ## Review triage
 
-- codex-diff r1: not obtained (codex now runs through agent-as, which has no nixarchy clone: "Codex MCP server discovery failed", three attempts; the owner chose to skip it)
+- codex-diff r1: not obtained (codex ran through agent-as, which had no nixarchy clone: "Codex MCP server discovery failed", three attempts; the owner chose to skip it)
+- codex-diff r2: 1 finding
+- codex-diff r2 F1 the drop-in test compares upstream's bytes only, so an upstream slice that dropped omarchy-session-shutdown.target from Conflicts= or Before= would still pass => fixed (55bd8a81)
 - codex-plan r1: 5 findings
 - codex-plan r1 F1 [blocker] the tag-pin case expects no slice, but nixarchy turns uwsm on under the tag, and coexistence is not a generated check => fixed (spec and plan: both configurations carry uwsm's slice and no drop-in on the tag pin; coexistence is built by name on both pins)
 - codex-plan r1 F2 [blocker] O1 promises a system build but the pre-merge check builds only user-units => fixed (p620 and razer toplevels built with nixarchy overridden to the branch before the push)

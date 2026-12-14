@@ -2623,3 +2623,24 @@ staged file is without `u+w`.
 session check's #1284 probe), `omarchy-theme-bg-boot-intro` resolving an intro
 (none is packaged, #1847), and a pin that has fallen behind the minimum the
 `omarchy` PKGBUILD asks for.
+
+## Order processes on a lock by the kernel's table, not by sleeps (#2261)
+
+`checks.sshd-enable` case 25 ordered a lock holder, a worker and an edit with
+two `sleep 1` calls, and failed under load with its derivation unchanged. A
+worker queued for a lock has passed everything before its `flock`, so the case
+now waits for the kernel to say so: `/proc/locks` marks a queued waiter `->`.
+Two traps sit in reading that table:
+
+- **The holder must be the process that keeps the lock.** `( exec 8>>f; flock 8;
+  exec sleep 30 )` takes the lock in a `flock` child that exits at once. The
+  lock lives on, held by the open descriptor, but a pid-namespaced
+  `/proc/locks` (the build sandbox) can omit the row. `flock -F f sleep 30 &`
+  keeps it in the process `$!` names, as `checks.stall-watch` already did.
+- **`stat`'s device is not the one `/proc/locks` prints on Btrfs.** A
+  subvolume reports its own device number, while `/proc/locks` prints the
+  filesystem's, and nixarchy installs put `/` and `/nix` on subvolumes. A
+  lookup built from `stat -c '%Hd %Ld %i'` matched on p620's ext4 and would
+  never match on a contributor's machine. Read the id from the holder's own
+  record, the `lock:` line of `/proc/$holder/fdinfo/*`, which the kernel prints
+  with the same function as `/proc/locks`.

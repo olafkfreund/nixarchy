@@ -31,8 +31,11 @@ dependencies: []
   - `com.microsoft.Edge.desktop` → `edge`
   - `com.brave.Browser.desktop` → `brave`
   - `com.brave.Origin.desktop` → `brave-origin`
-- **Unknown ids: match the program.** The `*)` branch calls
-  `pkgs/omarchy/default-browser-name.sh` (a store script). It finds
+- **Unknown ids: match the program.** The `*)` branch runs
+  `pkgs/omarchy/default-browser-name.sh` as a store script, with the id as
+  `$1`. The spec described a function spliced into the reader. A script run
+  with an argument behaves the same, and it keeps bash out of a Nix string; its
+  body is top-level code, not a function definition (Codex plan r1, F5). It finds
   `<id>` under `$XDG_DATA_HOME/applications`, then each `$XDG_DATA_DIRS` entry,
   in `omarchy-cmd-default-browser`'s order, with the same defaults. It takes
   the basename of the first word of the first `Exec=` line and maps it:
@@ -53,20 +56,26 @@ dependencies: []
   launchers are not matched, and `tests/AGENTS.md` says so.
 - **The reporter's case** is AppMan Firefox, whose program is in
   `~/.local/bin` and whose desktop file is in `~/.local/share/applications`.
-  The exact output is asked for on #2263; it goes into Evidence (O3).
+  O3 needs two things from them, recorded in Evidence:
+  - the resolver's output;
+  - the first `Exec=` line of that desktop file.
+
+  If the resolver prints nothing, or the program maps to no row, the plan adds
+  what is needed before the PR leaves draft, as the spec requires (Codex plan
+  r1, F4).
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 the default browser's row shows its ✓ whichever of its desktop ids holds the default | checks.menu-conditions: AppMan, reverse-DNS and legacy cases on both pins | pre-merge |
-| O2 a check covers each browser's desktop ids, so a renamed id fails instead of losing the ✓ | break proofs of checks.menu-conditions in Evidence | pre-merge |
-| O3 the reporter's own case is identified and covered | the reporter's omarchy-cmd-default-browser output in Evidence, matched by a case | pre-merge |
+| O2 a check covers each browser's desktop ids, so a renamed id fails instead of losing the ✓ | checks.menu-conditions asserts each mapped vendor id is still in its nixpkgs package text, and each program-table row by a case; break proofs in Evidence | pre-merge |
+| O3 the reporter's own case is identified and covered | the reporter's resolver output and that file's first Exec= line in Evidence, reproduced by a case | pre-merge |
 
 ## Steps
 
 1. pkgs/omarchy/default-browser-name.sh, pkgs/omarchy/default.nix (~1570, beside the `zen-beta.desktop` loop), data/bin-ledger.nix (`omarchy-default-browser`): the reader.
-   - **The script** is bash: `name_of_id <id>`, with `set -u`. It reads the
+   - **The script** is bash, top-level code on `$1`, with `set -u`. It reads the
      data dirs as `omarchy-cmd-default-browser` does:
      `${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}`.
      Then:
@@ -105,17 +114,45 @@ dependencies: []
    Skills: none
 
 2. tests/menu-conditions.sh (after the Zen block, ~line 77), tests/AGENTS.md (menu-conditions section): cases and the limit.
-   - **AppMan:** stub `firefox`, and write
-     `$XDG_DATA_HOME/applications/firefox-appman.desktop` with
-     `Exec=$HOME/.local/bin/firefox %u`. `xdg-get` answers
-     `firefox-appman.desktop`. Assert that the reader prints `firefox` and
-     that `setup.default.browser.firefox`'s `checked` succeeds.
-   - **Reverse-DNS:** `com.google.Chrome.desktop` with
-     `Exec=google-chrome-stable %U` and a stub. Assert the reader prints
-     `chrome`.
-   - **Unknown:** `foo.desktop` with `Exec=foo`. Assert the reader prints
-     `foo.desktop`, and that the Firefox row is not checked.
-   - Name each case in `ok` lines, as the file does.
+   - **Fixtures run as installed.** `omarchy-cmd-default-browser` keeps an
+     entry only when `command -v` resolves its first `Exec=` word (both pins,
+     resolver line 32). So each case:
+     - writes an executable at the exact path its `Exec=` names;
+     - sets PATH for that case only (`PATH=$casepath:$stubbed`), so the
+       existing missing-Firefox test after it is unaffected;
+     - first asserts `omarchy-cmd-default-browser` prints the fixture's id,
+       then tests the reader (Codex plan r1, F3).
+   - **AppMan:** `firefox-appman.desktop`, with
+     `Exec=$HOME/.local/bin/firefox %u` and an executable at that path. The
+     reader prints `firefox`, and `setup.default.browser.firefox`'s `checked`
+     succeeds. If the reporter's real id or `Exec=` line differs (O3), the
+     fixture takes theirs.
+   - **The four vendor ids,** each with `Exec=$HOME/bin/vendor-launcher %U`, a
+     program the fallback table does not know. Only the id table can answer
+     these, so removing an id turns its case red (Codex plan r1, F2):
+     - `com.google.Chrome.desktop` prints `chrome`;
+     - `com.microsoft.Edge.desktop` prints `edge`;
+     - `com.brave.Browser.desktop` prints `brave`;
+     - `com.brave.Origin.desktop` prints `brave-origin`.
+   - **The program table,** one loop case per row: `x.desktop` with
+     `Exec=$HOME/bin/<program>`. Each prints its name.
+   - **Unknown:** `foo.desktop`, with `Exec=$HOME/bin/foo` executable. The
+     reader prints `foo.desktop`, and **no** `setup.default.browser.*` row's
+     `checked` succeeds.
+   - **The ids against nixpkgs (O2, Codex plan r1, F1).** No CI layer builds
+     these unfree browsers, so the check reads the package text in
+     `pkgs.path`. Pass `nixpkgsSrc = pkgs.path` to the runCommand, and assert:
+     - `com.google.Chrome.desktop` and `google-chrome.desktop` appear in
+       `pkgs/by-name/go/google-chrome/package.nix`;
+     - `com.microsoft.Edge.desktop` and `microsoft-edge.desktop` appear in
+       `pkgs/by-name/mi/microsoft-edge/package.nix`;
+     - `appIdStem = "com.brave.Browser"`, `fileStem = "brave-browser"`,
+       `"com.brave.Origin"` and `"brave-origin"` appear in
+       `pkgs/applications/networking/browsers/brave/default.nix`.
+
+     A nixpkgs bump that renames an id fails here, naming the file. The
+     limit, that this is text and not the built package, goes in
+     `tests/AGENTS.md`.
    - **`tests/AGENTS.md`:** one paragraph in the menu-conditions section. Ids
      are matched by table, then by the desktop file's program; `flatpak run`
      and `env` launchers are not matched; no CI layer builds the unfree
@@ -123,10 +160,14 @@ dependencies: []
    → verify:
      - `nix build .#checks.x86_64-linux.menu-conditions` passes on main's
        pin and in an edge-pin scratch tree (§8);
-     - break proofs (§1): replace the `*)` fallback with the old `echo`, and
-       the AppMan case fails with `reader printed firefox-appman.desktop,
-       expected firefox`; drop the Chrome alternative, and its case fails;
-       restore with `git checkout HEAD --` (§5), and it passes;
+     - break proofs (§1):
+       - replace the `*)` fallback with the old `echo`: the AppMan case fails
+         with `reader printed firefox-appman.desktop, expected firefox`;
+       - drop the `com.google.Chrome.desktop` alternative: its case fails
+         with `reader printed com.google.Chrome.desktop, expected chrome`;
+       - point the nixpkgs assertion at a misspelt id: it fails naming
+         `google-chrome/package.nix`;
+       - restore with `git checkout HEAD --` (§5), and it passes;
      - the generated tier passes under both pins before the push (§6).
    Deps: 1
    Traps:
@@ -159,3 +200,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex r1: 5 findings
+- codex r1 F1 [blocker] no check sees a package renaming a desktop id, and the per-row fallback cases are missing => fixed (step 2 asserts each mapped id in the nixpkgs package text, and loops over every program-table row)
+- codex r1 F2 removing the Chrome id leaves its case green, because its Exec= also maps through the fallback => fixed (vendor-id fixtures run a program the table does not know)
+- codex r1 F3 the resolver drops a fixture whose Exec= does not resolve, and a shared stub breaks the missing-Firefox test => fixed (executables at the exact path, per-case PATH, the resolver asserted first, the unknown case checks every row)
+- codex r1 F4 the reporter's id alone cannot settle O3 => fixed (Evidence records the resolver output and the file's Exec= line)
+- codex r1 F5 a script holding only a function definition prints nothing => fixed (top-level script on $1; the change from the spec's spliced function is stated)

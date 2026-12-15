@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2282
 intent: intent/2026-12-15-2282-nixi-search-translations.md
 ---
@@ -45,25 +45,41 @@ changes only through the QML.
 
 **A new check in nixi, `checks.menu-translations`,** runs `MenuSearch.qml`
 under headless quickshell against a fixture tree:
-- an `OMARCHY_PATH` with two default rows and a `de/menu.json` catalog, and a
-  language file under a private `XDG_CONFIG_HOME`;
+- the data tree is the caller's choice (`OMARCHY_PATH`): nixi's own check
+  passes a fixture tree with a few default rows and a `de/menu.json`
+  catalog; nixarchy's check passes the tree the desktop reads (below);
+- the language file sits under a private `XDG_CONFIG_HOME`, and the user's
+  extensions under a separate private `HOME`, because nixi reads
+  `$HOME/.config/omarchy/extensions` whatever `XDG_CONFIG_HOME` says
+  (`MenuSearch.qml:58`);
 - phases: English (no file), `de` (German labels; found by the German and the
-  English word), back to a code with no catalog (English), and a user row
-  that stays as written.
-`MenuSearch.qml` imports `qs.Commons` but uses nothing from it (no
-`Settings.`, `Style.` or `Logger.` reference), so the check puts a stub
-`qs/Commons/qmldir` on the import path. It is modelled on nixarchy-menu's
-`tests/translation_check.py` (#2270): the driver writes the files and reads
-the rows the component prints.
+  English word), a code with no catalog (English), and, while German is
+  active, a user override of a catalogued default row that keeps the user's
+  label. A user-only row would stay English even if translation ran after the
+  merge, so it cannot catch that mistake.
+`MenuSearch.qml` imports `qs.Commons` for `Util.execDetached`, which it calls
+only to run a chosen row (`MenuSearch.qml:388-390`). The check only searches,
+so it puts a stub `qs/Commons` module with an empty `Util` singleton on the
+import path. The English phase must pass before a later phase's failure
+counts, so a stub that does not load cannot pass as a translation failure.
+It is modelled on nixarchy-menu's `tests/translation_check.py` (#2270): the
+driver writes the files and reads the rows the component prints.
 
 ### In nixarchy
 
 - The `nixi` input moves to the merged nixi commit (`flake.lock`).
 - **`checks.nixi-search-translations`** (`tests/nixi-search-translations.nix`,
   next to #2270's `tests/menu-provider-translations.nix`) runs nixi's check
-  script against the `nixi` package nixarchy builds and the Omarchy this flake
-  ships, requiring a real row nixarchy adds (`setup.security.passwordless-login`)
-  and a stock one (`install.package`), as #2270's check does (O4).
+  script against the `nixi` package nixarchy builds and the tree the desktop
+  reads: the VM configuration's `programs.nixarchy.tree`, where nixarchy
+  installs its generated menu defaults and merged catalogs
+  (`modules/apps.nix:1529`, `1803`), not the plain Omarchy package. It
+  requires a visible row nixarchy adds, `install.search` (`Search`, German
+  `Suchen`), and a stock one, `install.package` (O4).
+  `setup.security.passwordless-login` cannot serve: nixarchy hides it
+  (`when = "false"`, `modules/apps.nix:828`), and nixi drops hidden rows
+  before searching. The pre-fix break keeps the same tree and driver and swaps
+  only the nixi package.
 - A line in `tests/AGENTS.md`, beside #2270's.
 
 ## Alternatives rejected
@@ -83,8 +99,9 @@ the rows the component prints.
 
 ## Risks
 
-- **The stub `qs.Commons`.** If `MenuSearch.qml` later uses something from
-  it, the check fails to load the component, which is loud, not silent.
+- **The stub `qs.Commons`.** If `MenuSearch.qml` later uses more of it at
+  load time, the component fails to load and the English phase fails, which
+  is loud, not silent.
 - **nixi's Omarchy bump.** Other nixi checks may assume v4.0.4's menu file;
   they are run on the bump and fixed in the same nixi PR, as #2270 did for
   nixarchy-menu.

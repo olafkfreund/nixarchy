@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2270
 intent: intent/2026-12-15-2270-menu-provider-translations.md
 ---
@@ -8,9 +8,13 @@ intent: intent/2026-12-15-2270-menu-provider-translations.md
 
 ## Design
 
-Three changes: copy the stock menu's translation into the provider, add a
-check in nixarchy-menu that drives the provider, then bump the pin in
-nixarchy and run that same check against what nixarchy ships.
+Four changes:
+- copy the stock menu's translation into the provider;
+- keep English search working the way the stock menu does;
+- move nixarchy-menu's own Omarchy pin to one that has catalogs, and add a
+  check there that drives the provider;
+- bump the pin in nixarchy and run that same check against what nixarchy
+  ships.
 
 ### 1. The provider translates the way the stock menu does
 
@@ -18,129 +22,160 @@ In olafkfreund/nixarchy-menu, `providers/OmarchyMenu.qml`, copy what Omarchy
 v4.6.1's `shell/plugins/menu/Menu.qml` does (lines 67-69, 324-338, 348-353
 and 1403-1423 there):
 
-- Add three properties:
+- **Three new properties:**
   - `property string language: "en"`;
   - `property var menuCatalog: ({})`;
   - `readonly property string languagePath`, with the stock expression:
     `OMARCHY_LANGUAGE_FILE`, else `$XDG_CONFIG_HOME/omarchy/language`, else
     `$HOME/.config/omarchy/language`.
-- Add `parseCatalog(raw)` and `setLanguage(raw)`, copied as they are.
+- **`parseCatalog(raw)` and `setLanguage(raw)`**, copied as they are.
   `setLanguage` keeps the `^[a-z]{2,3}(-[A-Za-z]{2})?$` check, which falls
-  back to `en`. It leaves out the stock menu's keybinding timers, because the
+  back to `en`, and leaves out the stock menu's keybinding timers: the
   provider has no keybindings.
-- Change `rebuildItemsFromSources(skipGuards)` to
+- **`rebuildItemsFromSources(skipGuards)`** becomes
   `MenuModel.applyTranslations(root.defaultMenuItems, root.menuCatalog)`, then
   `MenuModel.mergeMenuSources(translated, root.userMenuItems, root.menuCatalog.root && root.menuCatalog.root.label)`.
   A rebuild caused only by the catalog passes `skipGuards` and does not run
   `evaluateGuards()` again, the same as the stock menu: a new title cannot
   change any `when` or `checked` answer.
-- Add two `FileView`s:
+- **Two new `FileView`s:**
   - `languageFile` watches `languagePath`. `onLoaded` calls
-    `setLanguage(text())` and `onLoadFailed` calls `setLanguage("")`.
+    `setLanguage(text())`; `onLoadFailed` calls `setLanguage("")`.
   - `menuCatalogFile` watches
-    `omarchyPath + "/default/i18n/" + language + "/menu.json"`. When it
-    loads, the catalog is parsed and the rows are rebuilt. When the load
-    fails, the catalog becomes `{}` and the rows are rebuilt.
+    `omarchyPath + "/default/i18n/" + language + "/menu.json"`. It parses the
+    catalog and rebuilds the rows when the file loads; when the load fails, it
+    sets an empty catalog and rebuilds.
 
-  Both use `printErrors: false`, and `onFileChanged: reload()`.
-- `reload()` also reloads both new files, as the stock `refresh()` does.
+  Both use `printErrors: false` and `onFileChanged: reload()`.
+- **`reload()`** also reloads both new files, as the stock `refresh()` does.
 
 The user's extension rows are merged after translation, so they are never
-translated. A user's retitle of a default row still wins.
+translated, and a user's retitle of a default row still wins.
 
-### 2. A check in nixarchy-menu that drives the provider
+### 2. English search keeps working
 
-Add `tests/translation_check.py`, in the same shape as `catalog_check.py`:
-- It starts a quickshell `shell.qml` that instantiates `OmarchyMenu`.
-- It sets `OMARCHY_PATH`, `HOME` and `OMARCHY_LANGUAGE_FILE` to temporary
-  paths.
-- It writes one user extension row of its own and a retitle of one default
-  row.
+`applyTranslations` moves a row's English label into `searchTerms`. The stock
+menu matches on aliases plus `searchTerms` (`MenuModel.js:373`). The
+provider builds its search keywords from aliases and the leaf id only
+(`OmarchyMenu.qml:291`), and never reads `searchTerms`. Without a change, an
+English query such as "passwordless" would stop finding a translated row.
+`searchInfo`'s keywords therefore also include `entry.searchTerms`.
 
-It changes the language file while the shell runs. In each phase it waits a
-bounded time for the rows to settle, then compares them:
+### 3. nixarchy-menu's own Omarchy pin, and a check that drives the provider
 
-| Phase | Language file | Every default row the catalog labels | User rows |
-|---|---|---|---|
-| a | absent | the English label from the default `omarchy-menu.jsonc` | their own labels |
-| b | `de` | the `de/menu.json` label; `root` is the catalog's `root.label` | their own labels |
-| c | `xx` (valid code, no catalog) | English again | their own labels |
-| d | `de` again | `de` labels again, with no restart | their own labels |
+nixarchy-menu's flake pins Omarchy v4.0.4 (`flake.nix:13`), and only
+nixarchy overrides it. v4.0.4 is older than the catalogs, so the repo's own
+checks could not exercise translation, and the provider would call a
+function that tree may not have. The pin moves to v4.6.1, the tag nixarchy's
+`main` builds, in `flake.nix` and `flake.lock`. All of nixarchy-menu's
+checks are rerun under it.
 
-The expected labels are read from the `OMARCHY_PATH` tree the check is given,
-not written into the test. So the same script checks any Omarchy tree. A
-`PLUGIN_DIR` variable picks the provider to load: by default this repo's
-source; nixarchy passes its built plugin.
+Add `tests/translation_check.py`, in the shape of `catalog_check.py`:
 
-The `quickshell` check in nixarchy-menu's `flake.nix` adds the script to its
-list. That check already runs with `OMARCHY_PATH` set to the pinned Omarchy,
-which ships `de/menu.json`.
+- **The environment is explicit.** The shell runs with:
+  - `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`,
+    `XDG_CACHE_HOME` and `XDG_RUNTIME_DIR` all set to temporary
+    directories, so the real `~/.config/omarchy/language` is never read;
+  - `OMARCHY_PATH` set to the tree under test.
+- **The user's fixture** goes where the provider reads it,
+  `$HOME/.config/omarchy/extensions/omarchy-menu.jsonc`. It adds a row
+  `test.mine` labelled `Mine` and retitles `system.shutdown` to
+  `My shutdown`.
+- **The expected labels come from the inputs, not from the provider's
+  output.**
+  - The ids are every id in the tree's default `omarchy-menu.jsonc`, plus the
+    injected `root`. A provider that drops a row then fails with that id
+    named.
+  - In English, each id's label is the one in the JSONC (`root` is `Go`).
+  - In German, an id with a `label` in `de/menu.json` takes that label, and
+    the rest keep the English one.
+  - In every phase, the two user rows are then laid over the top.
+- **The phases change the language file while one shell runs**, and wait up
+  to 10 seconds for the rows to match:
 
-### 3. nixarchy: bump the pin, and add `checks.menu-translations`
+  | Phase | Language source | Expected |
+  |---|---|---|
+  | a | no file anywhere | English |
+  | b | `$XDG_CONFIG_HOME/omarchy/language` = `de` (the Setup path; `OMARCHY_LANGUAGE_FILE` unset) | German |
+  | c | the same file = `xx` (valid, no catalog) | English |
+  | d | the same file = `de` again | German, with no restart |
+  | e | in German, the query `passwordless` | finds `setup.security.passwordless-login` through its English `searchTerms` |
+
+  Phase e runs the provider's own `query()`, as `catalog_check.py` does.
+- **Required rows.** The script takes optional required ids whose German label
+  must differ from the English one. When the check runs against nixarchy's
+  tree, nixarchy passes `install.package` (`Paket`), one of nixarchy's rows,
+  and `setup.security.passwordless-login` (`Passwortlose Anmeldung`), one of
+  Omarchy's. That also catches passing the wrong tree.
+- **No reload fallback.** If `FileView` does not see the file change in the
+  build sandbox, the check stays red, and O2 needs a new plan rather than a
+  harness that calls `reload()` for the watcher.
+- **Choosing the provider.** `PLUGIN_DIR` picks which provider the script
+  loads. By default it is this repository's source.
+
+### 4. nixarchy: bump the pin, and add `checks.menu-translations`
 
 - Move `flake.nix`'s `nixarchy-menu` url to the merged commit, and update
-  `flake.lock`.
+  `flake.lock`. nixarchy's `inputs.omarchy.follows` stays as it is.
 - Add `tests/menu-translations.nix`, a `runCommand` that runs
   `${inputs.nixarchy-menu}/tests/translation_check.py` with:
-  - `PLUGIN_DIR` set to the built plugin (`defaultPluginSet.menu.src`, as
-    `menu-model-merge` uses it);
-  - `OMARCHY_PATH` set to nixarchy's own `omarchy` package.
+  - `PLUGIN_DIR` set to the built plugin (`defaultPluginSet.menu.src`);
+  - `OMARCHY_PATH` set to nixarchy's own `omarchy` package;
+  - the two required rows above.
+- Wire it as `checks.menu-translations`. `generated-checks.sh` runs it on
+  pull requests (§4).
+- The break proof is a scratch derivation:
+  - it copies `${menuPlugin}` to `$TMPDIR`;
+  - it replaces the `applyTranslations(...)` call with
+    `root.defaultMenuItems`;
+  - it greps the copy to prove the edit landed;
+  - it runs the script against the copy.
 
-  That package's default menu holds nixarchy's rows, and its catalogs hold
-  their translations (#2260). So the check proves O1 for both sets of rows,
-  in the provider that ships.
-- Wire it as `checks.menu-translations`. `generated-checks.sh` runs it on pull
-  requests, with no workflow edit (§4).
+  It must fail on a non-root default row.
 
 nixi's search has the same gap. It is #2282, not part of this task.
 
 ## Alternatives rejected
 
-- **Patch the provider in nixarchy** (a `substituteInPlace` or patch file).
-  The intent rules this out, and a patch is re-applied at every bump.
-- **Translate inside `mergeMenuSources`**, or in a helper shared with nixi.
-  `MenuModel.js` is Omarchy's file. Changing it is an upstream change, and
-  the stock menu already shows the call order to copy.
-- **A grep for `applyTranslations` in the built QML.** That is a content
-  test (§1): it passes if the call exists but is never reached, for example
-  if the `FileView` points at the wrong path.
+- **Patch the provider in nixarchy.** The intent rules it out, and a patch is
+  re-applied at every bump.
+- **Translate inside `mergeMenuSources`.** `MenuModel.js` is Omarchy's file.
+- **A grep for `applyTranslations` in the built QML.** That is a content test
+  (§1).
 - **A fixture catalog written into the test.** It can drift from the real
   catalog layout. Reading the tree under test keeps the check honest under
-  both pins (main's tag and edge's quattro commit).
-- **Comparing against the stock menu running beside it.** It is heavier, and
-  it adds nothing, because both menus call the same `applyTranslations` on
-  the same catalog. Matching the catalog label is the same claim.
+  both pins.
+- **Comparing against the stock menu running beside it.** Both call the same
+  `applyTranslations` on the same catalog, so it adds nothing.
+- **Guarding `applyTranslations` with `typeof` instead of moving the pin.**
+  The repo's own checks would then test the untranslated path only, and
+  would never see translation.
+- **Calling `reload()` from the harness when the watcher is silent.** A
+  broken watcher would then pass O2.
 
 ## Risks
 
-- **An Omarchy whose `MenuModel.js` lacks `applyTranslations`** (before the
-  i18n tags) would make every rebuild throw, and the menu would come up
-  empty. Both pins nixarchy builds have it: v4.6.1 (checked) and edge's
-  quattro commit (edge's `verify` runs the new check). No guard is added.
-  Supporting an older Omarchy is not a goal of the provider.
-- **File watching in the build sandbox.** Phases b to d depend on
-  `FileView`'s watcher. If inotify does not fire there, the check fails;
-  it cannot pass falsely, because each phase has a timeout. The fallback is
-  to make the shell call `reload()` through the harness between phases, and
-  that would be recorded as a deviation.
-- **Users on nixarchy-menu** see translated labels after the pin moves. Search
-  matches both the translated label and the English one (`applyTranslations`
-  keeps the old label in `searchTerms`), so English search terms keep
-  working.
-- **p620 and razer** get it on the next deploy after the merge. The usual p620
-  rules apply: check the queue, announce on the bus.
+- **Moving nixarchy-menu's Omarchy pin** from v4.0.4 to v4.6.1 can turn its
+  other checks red where they assumed v4.0.4. Any such check is fixed in the
+  same pull request.
+- **An Omarchy without `applyTranslations`** makes every rebuild throw. Both
+  of nixarchy's pins and nixarchy-menu's new pin have it.
+- **File watching in the build sandbox** may not fire. The check then fails;
+  it cannot pass falsely, because each phase has a timeout.
+- **Search ranking** changes slightly: rows gain their English label as a
+  keyword. That is what the stock menu does.
+- **p620 and razer** get it on the next deploy, after the usual queue check
+  and bus announcement.
 
 ## Verification
 
-- **O1:** phase b of `translation_check.py`, in nixarchy-menu's `quickshell`
-  check and in nixarchy's `checks.menu-translations` against the built plugin
-  and nixarchy's own tree (which includes `setup.security.sshd`). After the
-  deploy, on p620: with `de` set, open nixarchy-menu and look at it.
-- **O2:** phases b and d: the language file changes while the same shell
-  process runs.
-- **O3:** phase a (no file) and phase c (`xx`, which has no catalog).
-- **O4:** `checks.menu-translations`. To prove it fails (§1): in a scratch
-  tree, point `PLUGIN_DIR` at a copy of the plugin with the
-  `applyTranslations` line reverted, and watch phase b fail with the row
-  named. Then restore it and watch it pass. Do the same for the nixarchy-menu
-  check against its own source.
+- **O1:** phase b, plus the required rows, in `checks.menu-translations`
+  against the built plugin and nixarchy's tree. After the deploy, on p620:
+  with `de` set, open nixarchy-menu.
+- **O2:** phases b to d, which change the file under one running shell.
+- **O3:** phases a and c.
+- **O4:** `checks.menu-translations` goes red under the scratch-derivation
+  break, with a non-root row named, then green. The same break, against
+  nixarchy-menu's `quickshell` check on its own source, goes red too.
+- **English search:** phase e. Its own break is removing `searchTerms` from
+  the keywords: phase e must then fail.

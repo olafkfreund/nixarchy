@@ -116,4 +116,6 @@ changes.
 
 - codex-diff r1: 1 finding
 - codex-diff r1 F1 tests/session.nix:3624 runs unlocked_cmd's `lock status` once more with machine.succeed, on the 2s default and with no retry, so the Deviations' exemption is wrong => fixed (tests/session.nix)
-- agy-diff r1: not obtained (agent-mcp run c7270033 failed: reason `denied_actions`, empty final text)
+- agy-diff r1: not obtained (agent-mcp run c7270033 failed: reason `denied_actions`; agy's plan mode denied run_command, so it could not run git)
+- agy-diff r2: 1 finding
+- agy-diff r2 F1 seed220_user, on_desktop and as_user set the budget as a prefix, which a future compound cmd (&&, ;, |, $(...)) would not reach => fixed (tests/session.nix): a comment at on_desktop says to put shell IPC first; every current call already does (a scan of the three helpers' arguments found none after a separator). Switching them to export was rejected: it changes every call's environment, beyond the approved design

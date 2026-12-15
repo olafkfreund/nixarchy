@@ -928,6 +928,7 @@ pkgs.testers.runNixOSTest {
 
       # Shell IPC gets 10s, not upstream's 2s: a loaded host answers late, and a
       # call that changes state cannot be retried (#2264). Same in seed220_user above and the helpers below.
+      # Here and in as_user it is a prefix, so it reaches only cmd's first command: put shell IPC first.
       def on_desktop(cmd):
           return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
                   " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1) "

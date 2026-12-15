@@ -112,6 +112,14 @@ changes.
 
 ## Evidence
 
+- 1: 637933f2, 48806bfa, e8338507 (tests/session.nix)
+- 1 red: `nix build '<session drv>^*'` with every OMARCHY_SHELL_IPC_TIMEOUT=10s set to 0.01s (12 lines, all 12 in the derivation closure) → exit 1, `RequestedAssertionFailed: command su omarchy -c '… OMARCHY_SHELL_IPC_TIMEOUT=0.01s … omarchy-shell notifications dismissKey live-220-fresh' failed`, the first IPC call made through a helper
+- 2: 3b82718d (tests/AGENTS.md); `nix build .#checks.x86_64-linux.why-pointers` → exit 0
+- O1: `nix build '<session drv>^*'` alone at e8338507 → exit 0
+- O2: a scan of every on_desktop, as_user and seed220_user argument found no shell IPC after a separator (two `logger -t omarchy-shell` tags only); the only calls outside the helpers are the two inline `lock status` reads, which export the budget themselves (Deviations)
+- O3: `nix build '<session drv>^*' '<greetd drv>^*' --max-jobs 2` at e8338507 → exit 0; for contrast, main 0a6be59b's session beside greetd → exit 0 as well this time (the failure is load-dependent)
+- the pre-push tier: all 232 targets `generated-checks.sh generated` prints, plus why-pointers, at e8338507 → exit 0; `nix fmt -- --ci` → exit 0
+
 ## Review triage
 
 - codex-diff r1: 1 finding

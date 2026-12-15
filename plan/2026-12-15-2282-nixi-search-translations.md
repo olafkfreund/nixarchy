@@ -167,9 +167,19 @@ independent of what nixarchy ships.
 
 ## Deviations
 
-None yet.
+- Step 2: with a caller's tree (`--tree`, nixarchy's step 4), the driver writes
+  no user rows. It searches each `--require` row by its own label and checks
+  that row only, without failing on neighbours that share label words; phase d
+  (the override) runs on the fixture tree alone. The reason: MenuModel's
+  `normalizeItem` fills every field a user entry leaves out (`action: ""`,
+  `label: id`), so any user entry for a required row replaces the label under
+  test. The fixture's override copies the whole row and changes only its label.
 
 ## Evidence
+
+- 1: nixi cfa7a7f: `nix build` of all eight nixi checks (hm-companion-echo-cancel, hm-companion-peers, hm-companion-shared, hm-companion-whatsapp, hm-module-eval, package, qml-syntax, selfcheck) on Omarchy v4.6.1 → exit 0, no other change needed
+- 2: nixi ceb093a: `tools/menu_translation_check.py`, `tools/fixtures/menu-translations/`, `checks.menu-translations`
+- 2 red: `nix build .#checks.x86_64-linux.menu-translations` (nixi ceb093a, today's MenuSearch.qml) → exit 1: `PASS phase a English`, `FAIL phase b German: nixitest-alpha: expected 'Fernrohr', got 'Telescope' | nixitest-beta: expected 'Wiese', got 'Meadow'`
 
 ## Review triage
 

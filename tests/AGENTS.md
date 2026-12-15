@@ -2091,6 +2091,11 @@ Holes, named rather than closed:
   package hides the row by design.
 - Nothing rebuilds a machine to install a missing default browser or editor and
   read `xdg-settings` back; the chain is proved in parts (#1623).
+- The default browser's tick reads the desktop id first by table, then by the
+  program its first `Exec=` line runs (#2263). A `flatpak run` or `env …`
+  launcher names no browser program, so it is not matched and ticks nothing.
+  The reverse-DNS ids are checked against the text of nixpkgs' package files,
+  not against a built package: no CI layer builds the unfree browsers.
 
 ## menu-actions proves classification, not safety (#1304)
 

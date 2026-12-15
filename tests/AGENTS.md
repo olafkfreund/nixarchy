@@ -238,6 +238,9 @@ refuse rather than pass.
 string context made all twelve systems build inputs, and the host load hit 101
 before the build was stopped, twice. Compare in Nix (`equal = a == b`, which
 ignores context), and print `builtins.unsafeDiscardStringContext` copies.
+Print them in an assertion's message, not in `$out`: a path from `self`'s
+closure changes with every commit, so in `$out` it ties the check's proof to
+the commit and fails the nightly `commit-independent` job (#2276).
 **Check before building:** `nix derivation show` on the check's `drvPath`
 should list no `nixos-system`, `system-path` or `linux` among its
 `inputDrvs`. For that check it lists only `stdenv` and `bash`.

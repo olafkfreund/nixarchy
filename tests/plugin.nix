@@ -658,10 +658,11 @@ pkgs.testers.runNixOSTest rec {
     """, timeout=60, check=False))
         # Two sections, not one: each is capped at 40 lines, and 20 + 30 in
         # one cap cut owed's lines off entirely (#2160's red run).
-        section("journal: owed, owe-render", lambda: machine.execute(
-            "{ journalctl -b -o short-monotonic --no-pager -n 20"
-            " --user-unit=owed --user-unit=owe-render | grep . || echo 'no journal lines'; } 2>&1",
-            timeout=60))
+        section("journal: owed, owe-render", lambda: user(r"""
+    exec 2>&1
+    journalctl --user -b -o short-monotonic --no-pager -n 20 -u owed -u owe-render \
+      | grep -v '^-- No entries --$' | grep . || echo 'no journal lines'
+    """, timeout=60, check=False))
         section("journal: omarchy-shell", lambda: machine.execute(
             "{ journalctl -b -o short-monotonic --no-pager -n 30 -t omarchy-shell"
             " | grep . || echo 'no journal lines'; } 2>&1",

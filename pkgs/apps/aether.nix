@@ -17,13 +17,13 @@
 }:
 let
   pname = "aether";
-  version = "5.0.0";
+  version = "5.0.2";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "aether";
     tag = "v${version}";
-    hash = "sha256-3js3tA130stHol/QlPWKeGFCb2b+NmUYop2spwDhabM=";
+    hash = "sha256-BHcOtRcE/vTvNV+T6ObV/tl9cYdIbq1UhiXVoNaSRHU=";
   };
 
   # The Svelte frontend, built on its own and handed to the Go build finished.

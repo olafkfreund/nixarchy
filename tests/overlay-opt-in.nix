@@ -32,5 +32,5 @@ assert lib.assertMsg (
   before.home == after.home
 ) "the opt-in changes the Home Manager activation package: ${before.home} -> ${after.home}";
 pkgs.runCommand "nixarchy-overlay-opt-in" { } ''
-  echo "opt-in leaves ${before.toplevel} and ${before.home} unchanged" > $out
+  echo "opt-in leaves the system toplevel and Home Manager activation unchanged" > $out
 ''

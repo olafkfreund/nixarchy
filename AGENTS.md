@@ -565,6 +565,10 @@ Two other ways a check stops checking, both found in one week:
   the derivation you mean (`nix derivation show` and grep for the break), then
   `nix build '<drv>^*'`. Building by attribute path is what lets a stale
   evaluation back in.
+  The loud form: editing a tracked file while a long batch still evaluates
+  aborts it with `store path … was hashed to avoid a full copy at first, but
+  upon reading it again, the contents have changed`, and the batch built
+  nothing (#2270, a plan's evidence written mid-build). Commit first.
 - **An editor or agent hook can reformat a `.nix` file in a style this repo
   does not use, silently.** On the owner's machines, Claude Code's managed
   settings run `nixpkgs-fmt` on every `.nix` file after an edit. This repo

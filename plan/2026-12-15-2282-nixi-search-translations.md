@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2282
 spec: spec/2026-12-15-2282-nixi-search-translations.md
 coders:

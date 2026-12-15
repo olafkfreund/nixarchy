@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2276
 spec: spec/2026-12-15-2276-overlay-opt-in-commit.md
 tiers:

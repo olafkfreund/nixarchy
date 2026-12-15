@@ -82,6 +82,6 @@ nothing drawing, the plugin disabled, or the plugin drawing black.
 
 ## Open questions
 
-- If O2 confirms the hypothesis and the fix is in owe, do we carry a patch
-  here until upstream releases one, or only file upstream and keep O1's
-  probe in the meantime? Filing upstream needs your OK either way.
+None. The owner decided (2026-12-15): if the fix is in owe, carry it here as a
+patch to `pkgs/apps/owe.nix`, then file it upstream at omacom/owe with the
+evidence. The patch drops when an owe release contains the fix.

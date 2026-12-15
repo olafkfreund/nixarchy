@@ -104,8 +104,8 @@ print("\n".join(k for k in json.loads(raw) if k.startswith("setup.default.browse
 PY
 )
 
-# The reporter's: a GLib userapp entry for a Firefox installed by AppMan.
-default_is userapp-Firefox-Y7Q5V3.desktop "$HOME/.local/bin/firefox"
+# The reporter's (#2263): a GLib userapp entry for an AM-installed Firefox, Exec= as they posted it.
+default_is userapp-Firefox-Y7Q5V3.desktop "$HOME/Applications/firefox/firefox"
 reads_as userapp-Firefox-Y7Q5V3.desktop firefox
 checked=$(field "$menu" setup.default.browser.firefox checked)
 [ "$(status "$stubbed" "$checked")" = 0 ] || bad "setup.default.browser.firefox: not ticked for userapp-Firefox-Y7Q5V3.desktop"

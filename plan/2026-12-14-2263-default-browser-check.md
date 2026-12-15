@@ -238,7 +238,7 @@ changes.
 - 2: `nix fmt -- --ci`, `statix check .`, `deadnix --fail .` → clean
 - O1: `nix build .#checks.x86_64-linux.menu-conditions` → exit 0 on main's pin and on the edge merge
 - O2: the misspelt-id and dropped-id break proofs above → exit 1 each
-- O3: laishulu's resolver output on #2263 → "userapp-Firefox-Y7Q5V3.desktop"; the fixture uses that id. Pending: the file's `Exec=` line, asked of the reporter on #2263; until it is in the fixture, O3 is proven for the id only, and the PR stays draft
+- O3: laishulu's resolver output and Exec= line on #2263 → "userapp-Firefox-Y7Q5V3.desktop", `Exec=/home/nix/Applications/firefox/firefox %u` (an AM install); the fixture in tests/menu-conditions.sh runs that id with `$HOME/Applications/firefox/firefox`: `nix build .#checks.x86_64-linux.menu-conditions` → exit 0; with default-browser-name.sh's path strip removed → exit 1, "reader printed userapp-Firefox-Y7Q5V3.desktop, expected firefox"
 
 ## Review triage
 
@@ -246,10 +246,10 @@ changes.
 - codex r1 F1 [blocker] no check sees a package renaming a desktop id, and the per-row fallback cases are missing => fixed (step 2 asserts each mapped id in the nixpkgs package text, and loops over every program-table row)
 - codex r1 F2 removing the Chrome id leaves its case green, because its Exec= also maps through the fallback => fixed (vendor-id fixtures run a program the table does not know)
 - codex r1 F3 the resolver drops a fixture whose Exec= does not resolve, and a shared stub breaks the missing-Firefox test => fixed (executables at the exact path, per-case PATH, the resolver asserted first, the unknown case checks every row)
-- codex r1 F4 the reporter's id alone cannot settle O3 => deferred: #2263 (the resolver output is recorded; the file's Exec= line is asked of the reporter, and the PR stays draft until the fixture runs it)
+- codex r1 F4 the reporter's id alone cannot settle O3 => fixed (tests/menu-conditions.sh)
 - codex r1 F5 a script holding only a function definition prints nothing => fixed (top-level script on $1; the change from the spec's spliced function is stated)
 - codex-diff r1: 4 findings
-- codex-diff r1 F1 O3 rests on the reporter's id alone; the Evidence O3 line overstated it => deferred: #2263 (the file's Exec= line is asked of the reporter; the O3 line now says pending, and the PR stays draft until the fixture runs it)
+- codex-diff r1 F1 O3 rests on the reporter's id alone; the Evidence O3 line overstated it => fixed (tests/menu-conditions.sh)
 - codex-diff r1 F2 an empty id made the fallback read a directory and exit 1 => fixed (5009e460)
 - codex-diff r1 F3 the rename checks stayed green when nixpkgs renamed Chrome's or Brave Origin's legacy file => fixed (5009e460)
 - codex-diff r1 F4 the generated tier was recorded on one pin only => fixed (b6680f1f: tier on main's pin and on the edge merge, which found the install-phase budget overrun)

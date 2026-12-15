@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2270
 intent: intent/2026-12-15-2270-menu-provider-translations.md
 ---

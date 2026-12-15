@@ -260,6 +260,18 @@ Decisions carried over from the approved spec:
   `tests/menu-provider-translations.nix`, not `checks.menu-translations`:
   #2260 had already taken that name for the catalog-coverage check, which
   this step leaves untouched.
+- Step 1, recorded after the codex diff review (F4): the user fixture row is
+  `mine`, not `test.mine`; the expected labels are embedded in the generated
+  QML rather than an `expect.json`; and phases advance on `READY <phase>`
+  lines on quickshell's stdout rather than ready files. The checks are the
+  same, read from the same sources.
+- Outside the listed files: one §5 paragraph in the root `AGENTS.md` (the
+  template's "write back what cost you an hour"): editing a tracked file while
+  a `nix build` batch evaluates aborts it, which happened during step 3.
+- Step 1, after the codex diff review (F1-F3), in olafkfreund/nixarchy-menu#33
+  (fd96368), with the pin moved to it: the language file is written under its
+  own `XDG_CONFIG_HOME`, the row comparison runs both ways, and a killed or
+  failing quickshell fails.
 
 ## Evidence
 
@@ -270,7 +282,9 @@ Decisions carried over from the approved spec:
 - 3: `nix build .#checks.x86_64-linux.menu-provider-translations` (nixarchy-menu pinned at 36cceec) → `PASS translation: 507 rows in English and German, live language changes, English search terms`
 - 3 red: scratch runCommand over the built provider with `MenuModel.applyTranslations(root.defaultMenuItems, root.menuCatalog)` replaced → `applyTranslations left: 0`, exit 1, `FAIL b appearance: "Appearance" != "Aussehen" | trigger: "Trigger" != "Auslösen"`
 - 3: `nix fmt -- --ci`, statix, deadnix → exit 0
-- 3: every target `generated-checks.sh generated` prints (233, menu-model-merge and menu-provider-translations included), plus contribute-skill and why-pointers, at 673212e1 → exit 0
+- 1: olafkfreund/nixarchy-menu fd96368 (#33); breaks → a HOME-only language path: `FAIL b`; an injected row: `FAIL a bogus.extra: unexpected row`; `Qt.exit(3)`: `quickshell exited 3`; fixed tree: all eight checks ok
+- 3: at fd96368, `nix build .#checks.x86_64-linux.menu-provider-translations` → `PASS translation: 507 rows …`; the scratch break → `applyTranslations left: 0`, exit 1, `FAIL b`
+- 3: every target `generated-checks.sh generated` prints (233, menu-model-merge and menu-provider-translations included), plus contribute-skill and why-pointers, at 673212e1 → exit 0; again at the fd96368 pin → exit 0
 
 ## Review triage
 
@@ -280,3 +294,8 @@ Decisions carried over from the approved spec:
 - codex-plan r1 F3 expected ids came from the provider's output, system.shutdown had two expectations, and setup.security.sshd is "SSHD" in both languages => fixed (ids from the input JSONC plus root, the user overlay in every phase, required ids install.package and setup.security.passwordless-login)
 - codex-plan r1 F4 the provider never reads searchTerms, so English search would break => fixed (keywords include searchTerms; phase e and its break)
 - codex-plan r1 F5 the built-plugin break needs a scratch derivation, not an environment variable => fixed (step 3's scratch runCommand, with the edit proved by grep)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 [blocker] XDG_CONFIG_HOME was $HOME/.config, so a provider ignoring it passed phase b => fixed (olafkfreund/nixarchy-menu fd96368)
+- codex-diff r1 F2 rows the input does not define passed the comparison => fixed (olafkfreund/nixarchy-menu fd96368)
+- codex-diff r1 F3 a watchdog kill after PASS e read as success => fixed (olafkfreund/nixarchy-menu fd96368)
+- codex-diff r1 F4 fixture id, embedded expectations, stdout READY markers and the AGENTS.md edit were unrecorded => fixed (Deviations)

@@ -146,6 +146,10 @@ removing it changes no passing run.
   `journal: omarchy-shell`, five headers in all. The first red run put 20 +
   30 lines under one 40-line cap, which cut owed's lines and both headers
   off; split, each keeps the approved line count and its own cap.
+- `tests/AGENTS.md`, outside `files:`: one section on the two journal traps
+  the red runs found (root's `--user-unit` read nothing; one cap for two
+  reads), per the root AGENTS.md rule to write back a general lesson in the
+  same PR.
 
 ## Evidence
 

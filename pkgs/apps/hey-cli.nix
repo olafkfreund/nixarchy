@@ -10,15 +10,15 @@
   gnugrep,
 }:
 let
-  version = "1.14.0";
+  version = "1.15.0";
 
   # Straight from the release's own checksums.txt, which upstream signs with a
   # keyless Sigstore bundle -- not from a local download. Same reasoning as
   # pkgs/apps/once.nix: these should be the artefacts basecamp published, not
   # whatever a machine here happened to fetch.
   hashes = {
-    "x86_64-linux" = "c41bcdf5854d69ae173937fcff0c6115ec81bbe5c2bfb5d7f3c27e69e1dd1b4b";
-    "aarch64-linux" = "78a213438c6d6ba2a1a8652c559eb2d314fbb3328fd565d697993379f54246b1";
+    "x86_64-linux" = "ae248738ff12987601fea52d04bb590ac0a6e6a12f5c5f102633ee961ad29d70";
+    "aarch64-linux" = "de177e25d069cbd01857966c770033f617bb8843ea7a5f1377a16876eecd5c23";
   };
   arches = {
     "x86_64-linux" = "amd64";

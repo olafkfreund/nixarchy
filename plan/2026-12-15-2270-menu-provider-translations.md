@@ -249,9 +249,20 @@ Decisions carried over from the approved spec:
 
 ## Deviations
 
-None yet.
+- Step 2: phase e searches `opacity` for `appearance.windows.transparency`
+  (Window Opacity / Fensterdeckkraft) instead of `passwordless` for
+  `setup.security.passwordless-login`. The provider already searches each
+  row's id leaf, and `passwordless` is in that id, so the phase passed with
+  the searchTerms line removed (break run below). The check now asserts its
+  word is in the English label and not in the id, aliases or German label.
+  `--require` still names `setup.security.passwordless-login`, for its label.
 
 ## Evidence
+
+- 1: olafkfreund/nixarchy-menu 8a16f0d pins Omarchy v4.6.1; all eight nixarchy-menu checks build on it → `engine`, `install-guard`, `lint`, `migrate-state`, `plugin`, `qml-unit`, `quickshell`, `shellcheck` ok
+- 1 red: `nix build .#checks.x86_64-linux.quickshell` (nixarchy-menu 4a3ecda, today's provider) → exit 1, `FAIL b appearance: "Appearance" != "Aussehen" | trigger: "Trigger" != "Auslösen" | setup: "Setup" != "Einrichtung"`
+- 2: olafkfreund/nixarchy-menu 282a74f; `nix build .#checks.x86_64-linux.quickshell` → `PASS translation: 494 rows in English and German, live language changes, English search terms`; all eight checks ok
+- 2 red: the searchTerms line reverted (drv 99dn21k7…) → exit 1, `FAIL e []`; first try with `passwordless` passed when broken (drv n1nv18lc…), see Deviations
 
 ## Review triage
 

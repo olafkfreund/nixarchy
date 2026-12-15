@@ -16,7 +16,8 @@ This was observed on real hardware (Framework 13 AMD Ryzen AI with a Thunderbolt
 
 ## Proposed outcome
 
-After `Hyprland` starts `Xwayland`, the parent `Hyprland` process no longer holds open the child ends of the Wayland or XWM socketpairs. If `Xwayland` crashes or exits, Hyprland immediately observes peer closure on the XWM socket and recovers cleanly instead of deadlocking the compositor's main loop.
+- **O1.** After `Hyprland` starts `Xwayland`, the parent `Hyprland` process no longer holds open the child ends of the Wayland or XWM socketpairs.
+- **O2.** If `Xwayland` crashes or exits, Hyprland immediately observes peer closure on the XWM socket and recovers cleanly instead of deadlocking the compositor's main loop.
 
 ## Affected users and systems
 

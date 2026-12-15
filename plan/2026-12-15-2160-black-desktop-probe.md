@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2160
 spec: spec/2026-12-15-2160-black-desktop-probe.md
 tiers:

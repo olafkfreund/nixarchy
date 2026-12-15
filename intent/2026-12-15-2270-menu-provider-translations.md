@@ -61,5 +61,6 @@ Found by Codex's diff review of #2269.
 
 ## Open questions
 
-- nixi's `MenuSearch.qml` also reads the default menu rows. Should its search
-  results use the translated labels too, in this task or a follow-up issue?
+None. nixi's `MenuSearch.qml` has the same gap (it merges the default rows
+with no catalog); the owner chose a separate issue for it, #2282, so this task
+stays one change in nixarchy-menu plus its pin bump and check here.

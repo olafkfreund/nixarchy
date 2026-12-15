@@ -2694,7 +2694,8 @@ each call: a call added later starts on 2s otherwise. `tests/plugin.nix`
 exports 30s for the same reason. Two rules come with it:
 
 - **Raise the budget; do not retry.** `dismiss`, `dismissAll`, `delegate` and
-  `activateKey` change state, so sending one twice is not a no-op. A read like
-  `lock status` inside `wait_until_succeeds` is the exception, and needs no
-  budget.
+  `activateKey` change state, so sending one twice is not a no-op. A read
+  inside a retry loop still gets the budget, because the same command is often
+  run once more outside the loop: `unlocked_cmd`'s `lock status` is polled,
+  then asserted with a single `machine.succeed`.
 - **Keep it finite.** A shell that never answers must still fail the call.

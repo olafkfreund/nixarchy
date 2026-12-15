@@ -3573,7 +3573,7 @@ pkgs.testers.runNixOSTest {
       lock_reply = aim("omarchy-shell lock lock")
       assert lock_reply.strip() == "ok", f"omarchy-shell lock lock answered {lock_reply!r}"
       machine.wait_until_succeeds(
-          'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000; omarchy-shell lock status\'); '
+          'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s; omarchy-shell lock status\'); '
           'python3 -c "import json,sys; sys.exit(0 if json.loads(sys.stdin.read())[\'locked\'] else 1)" <<<"$out"',
           timeout=20)
       print("owe: locked with a video background set")
@@ -3605,7 +3605,7 @@ pkgs.testers.runNixOSTest {
       # that only wakes it is lost, so a single send_chars timed out on one
       # probe run. Wake, clear the field, type, and retry.
       unlocked_cmd = (
-          'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000; omarchy-shell lock status\'); '
+          'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s; omarchy-shell lock status\'); '
           'python3 -c "import json,sys; sys.exit(1 if json.loads(sys.stdin.read())[\'locked\'] else 0)" <<<"$out"')
       for attempt in range(4):
           machine.send_key("shift")

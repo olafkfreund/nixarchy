@@ -108,8 +108,12 @@ changes.
 ## Deviations
 
 - Step 1: a fifth helper, `seed220_user` (line 709), runs `omarchy-shell notifications dismissKey`, which changes state, so it gets the same budget. The spec named four helpers.
-- Step 1, O2: two calls stay off the helpers, both at lines 3575 and 3607: `omarchy-shell lock status` inlined in `wait_until_succeeds`. They only read, and the wait retries them for 20s, so a late answer costs a retry, not the check.
+- Step 1, O2: two calls stay off the helpers, at lines 3575 and 3607: `omarchy-shell lock status` inlined in an `export …;` string. They were first left on the 2s default as reads under a 20s retry, but `unlocked_cmd` (3607) is also run once more by a single `machine.succeed` (3624), with no retry (codex-diff r1 F1). Both now export `OMARCHY_SHELL_IPC_TIMEOUT=10s` inline, and tests/AGENTS.md's section says a read in a retry loop still gets the budget.
 
 ## Evidence
 
 ## Review triage
+
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 tests/session.nix:3624 runs unlocked_cmd's `lock status` once more with machine.succeed, on the 2s default and with no retry, so the Deviations' exemption is wrong => fixed (tests/session.nix)
+- agy-diff r1: not obtained (agent-mcp run c7270033 failed: reason `denied_actions`, empty final text)

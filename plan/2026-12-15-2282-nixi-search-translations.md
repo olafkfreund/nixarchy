@@ -113,8 +113,11 @@ Decisions carried over from the approved spec:
    English (no file), which must pass before any later phase's result
    counts, so a stub that fails to load cannot read as a translation
    failure; b `de` (German labels; the German and the English word each find
-   the row); c a code with no catalog (English); d `de` again, the user's
-   override keeps its own label. A watchdog kill or non-zero exit fails it;
+   the row); c a code with no catalog (English); d `de` again: one settled
+   result must show the user's override with its own label AND an
+   unoverridden catalogued row with its German label, so the phase cannot
+   pass before German has loaded. Break for d: translate after the merge; d
+   fails on the override. A watchdog kill or non-zero exit fails it;
    rows are compared both ways (missing and unexpected). `--require <ids>`
    names rows that must be visible and carry a German label different from
    the English one (for nixarchy's check).
@@ -134,8 +137,8 @@ Decisions carried over from the approved spec:
    `tests/menu-provider-translations.nix`) runs the merged nixi's
    `tools/menu_translation_check.py` against
    `self.packages.<system>.nixi` with `--tree` set to the VM configuration's
-   `programs.nixarchy.tree` (read how `tests/menu-provider-translations.nix`
-   reaches it) and `--require install.package,install.search`;
+   `programs.nixarchy.tree`, as `tests/options.nix` reaches it
+   (`inputs.self.nixosConfigurations.vm.config.programs.nixarchy.tree`) and `--require install.package,install.search`;
    register `checks.nixi-search-translations` in `flake.nix`; one line in
    `tests/AGENTS.md`.
    Verify by: green; a scratch derivation with the same tree and driver and
@@ -175,3 +178,6 @@ None yet.
 - codex-plan r1 F2 [blocker] step 4 read the plain Omarchy package, not the tree the desktop reads => fixed (spec 7f3aadf5, plan: `--tree` is `programs.nixarchy.tree`)
 - codex-plan r1 F3 the user row sat under `XDG_CONFIG_HOME`, and a user-only row cannot catch translation after the merge => fixed (spec 7f3aadf5, plan: separate `HOME`, override of a catalogued row)
 - codex-plan r1 F4 the claim that `MenuSearch.qml` uses nothing from `qs.Commons` is wrong (`Util.execDetached`) => fixed (spec 7f3aadf5, plan: `Util` stub, English phase first)
+- codex-plan r2: 2 findings
+- codex-plan r2 F1 [blocker] phase d could pass before German loaded, since the override already shows in English => fixed (plan: d needs the override and an unoverridden German row in one result, with its own break)
+- codex-plan r2 F2 step 4 named the wrong model for reaching the VM tree => fixed (plan: `inputs.self.nixosConfigurations.vm.config.programs.nixarchy.tree`, as in tests/options.nix)

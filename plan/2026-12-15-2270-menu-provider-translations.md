@@ -270,6 +270,7 @@ Decisions carried over from the approved spec:
 - 3: `nix build .#checks.x86_64-linux.menu-provider-translations` (nixarchy-menu pinned at 36cceec) → `PASS translation: 507 rows in English and German, live language changes, English search terms`
 - 3 red: scratch runCommand over the built provider with `MenuModel.applyTranslations(root.defaultMenuItems, root.menuCatalog)` replaced → `applyTranslations left: 0`, exit 1, `FAIL b appearance: "Appearance" != "Aussehen" | trigger: "Trigger" != "Auslösen"`
 - 3: `nix fmt -- --ci`, statix, deadnix → exit 0
+- 3: every target `generated-checks.sh generated` prints (233, menu-model-merge and menu-provider-translations included), plus contribute-skill and why-pointers, at 673212e1 → exit 0
 
 ## Review triage
 

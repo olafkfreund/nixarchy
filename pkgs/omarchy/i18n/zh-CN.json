@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "应用更改"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "将 MangoHud 和 Gamescope 声明为软件包，并在 NixOS 配置中启用 programs.gamemode"
+  },
+  "install.package": {
+    "label": "编辑应用选择"
+  },
+  "install.packages": {
+    "label": "软件包"
+  },
+  "install.preview": {
+    "label": "预览更改"
+  },
+  "install.search": {
+    "label": "搜索"
+  },
+  "install.service.agent-local": {
+    "label": "本地 AI 代理模型 (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "32 位图形"
+  },
+  "install.service.microvm": {
+    "label": "沙盒 (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI（本地聊天）"
+  },
+  "install.service.openssh": {
+    "label": "OpenSSH 服务器"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid（Android 应用）"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "GitHub Actions 快捷键"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "GitLab Pipelines 快捷键"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Herdr 快捷键"
+  },
+  "learn.nix-options": {
+    "label": "NixOS 选项"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "应用 / 软件包"
+  },
+  "setup.default.menu": {
+    "label": "菜单",
+    "title": "默认菜单"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "本地 AI"
+  },
+  "setup.location": {
+    "label": "位置"
+  },
+  "setup.plugin.add-url": {
+    "label": "从 URL 添加插件"
+  },
+  "setup.remote": {
+    "label": "远程桌面"
+  },
+  "setup.remote.gliff": {
+    "label": "通过 gliff 连接"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "管理 gliff 机器"
+  },
+  "setup.secret": {
+    "label": "密钥"
+  },
+  "setup.secret.copy": {
+    "label": "复制密钥"
+  },
+  "setup.secret.edit": {
+    "label": "编辑密钥"
+  },
+  "setup.secret.list": {
+    "label": "现有哪些密钥"
+  },
+  "setup.secret.new": {
+    "label": "新建密钥"
+  },
+  "system.recovery": {
+    "label": "备份与恢复"
+  },
+  "system.recovery.backup": {
+    "label": "备份配置"
+  },
+  "system.recovery.home-backup": {
+    "label": "备份桌面配置"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "恢复桌面配置"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "构建重装镜像"
+  },
+  "system.recovery.rollback": {
+    "label": "回滚"
+  },
+  "system.recovery.snapshot": {
+    "label": "为主目录创建快照"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "从快照恢复"
+  },
+  "trigger.ask": {
+    "label": "提问"
+  },
+  "trigger.ask.anything": {
+    "label": "问任何问题"
+  },
+  "trigger.ask.backup": {
+    "label": "备份我的配置"
+  },
+  "trigger.ask.disk": {
+    "label": "磁盘已满"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU 无法工作"
+  },
+  "trigger.ask.install": {
+    "label": "安装点东西"
+  },
+  "trigger.ask.logs": {
+    "label": "哪里出错了？"
+  },
+  "trigger.ask.optimize": {
+    "label": "让它更快"
+  },
+  "trigger.ask.security": {
+    "label": "我有安全风险吗？"
+  },
+  "trigger.ask.update": {
+    "label": "有什么变化？"
+  },
+  "trigger.box": {
+    "label": "Box 容器"
+  },
+  "trigger.devenv": {
+    "label": "开发环境"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "在 NixOS 上不可用 — Omarchy 的开关会写入 /usr/lib/systemd/system-sleep。请在配置中使用 services.supergfxd"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "在 NixOS 上不可用 — Omarchy 的开关会写入 /usr/lib/systemd/system-sleep。请在配置中使用 services.supergfxd"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "沙盒"
+  },
+  "trigger.vm-list": {
+    "label": "沙盒"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "稳定版"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "不稳定版"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

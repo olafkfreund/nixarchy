@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "Tekeleza mabadiliko"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "Tangaza MangoHud na Gamescope kama vifurushi, na uwashe programs.gamemode katika usanidi wako wa NixOS"
+  },
+  "install.package": {
+    "label": "Hariri uteuzi wa programu"
+  },
+  "install.packages": {
+    "label": "Vifurushi"
+  },
+  "install.preview": {
+    "label": "Hakiki mabadiliko"
+  },
+  "install.search": {
+    "label": "Tafuta"
+  },
+  "install.service.agent-local": {
+    "label": "Miundo ya ndani ya mawakala wa AI (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "Michoro ya biti 32"
+  },
+  "install.service.microvm": {
+    "label": "Sandbox (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (gumzo la ndani)"
+  },
+  "install.service.openssh": {
+    "label": "Seva ya OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (programu za Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "Mikato ya vitufe ya GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "Mikato ya vitufe ya GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "Mikato ya vitufe ya Herdr"
+  },
+  "learn.nix-options": {
+    "label": "Chaguo za NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "Programu / kifurushi"
+  },
+  "setup.default.menu": {
+    "label": "Menyu",
+    "title": "Menyu chaguomsingi"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "AI ya ndani"
+  },
+  "setup.location": {
+    "label": "Mahali"
+  },
+  "setup.plugin.add-url": {
+    "label": "Ongeza programu-jalizi kutoka URL"
+  },
+  "setup.remote": {
+    "label": "Eneo-kazi la mbali"
+  },
+  "setup.remote.gliff": {
+    "label": "Unganisha kwa gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "Dhibiti mashine za gliff"
+  },
+  "setup.secret": {
+    "label": "Siri"
+  },
+  "setup.secret.copy": {
+    "label": "Nakili siri"
+  },
+  "setup.secret.edit": {
+    "label": "Hariri siri"
+  },
+  "setup.secret.list": {
+    "label": "Siri zilizopo"
+  },
+  "setup.secret.new": {
+    "label": "Siri mpya"
+  },
+  "system.recovery": {
+    "label": "Hifadhi nakala na urejeshaji"
+  },
+  "system.recovery.backup": {
+    "label": "Hifadhi nakala ya usanidi"
+  },
+  "system.recovery.home-backup": {
+    "label": "Hifadhi nakala ya usanidi wa eneo-kazi"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "Rejesha usanidi wa eneo-kazi"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "Unda taswira ya kusakinisha upya"
+  },
+  "system.recovery.rollback": {
+    "label": "Rudisha nyuma"
+  },
+  "system.recovery.snapshot": {
+    "label": "Piga picha ya hali ya home"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "Rejesha kutoka picha ya hali"
+  },
+  "trigger.ask": {
+    "label": "Uliza"
+  },
+  "trigger.ask.anything": {
+    "label": "Uliza chochote"
+  },
+  "trigger.ask.backup": {
+    "label": "Hifadhi nakala ya usanidi wangu"
+  },
+  "trigger.ask.disk": {
+    "label": "Diski imejaa"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU haifanyi kazi"
+  },
+  "trigger.ask.install": {
+    "label": "Sakinisha kitu"
+  },
+  "trigger.ask.logs": {
+    "label": "Kuna tatizo gani?"
+  },
+  "trigger.ask.optimize": {
+    "label": "Ifanye iwe haraka"
+  },
+  "trigger.ask.security": {
+    "label": "Je, niko hatarini?"
+  },
+  "trigger.ask.update": {
+    "label": "Nini kimebadilika?"
+  },
+  "trigger.box": {
+    "label": "Box"
+  },
+  "trigger.devenv": {
+    "label": "Mazingira ya usanidi programu"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "Haipatikani kwenye NixOS — swichi ya Omarchy huandika kwenye /usr/lib/systemd/system-sleep. Tumia services.supergfxd katika usanidi wako"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "Haipatikani kwenye NixOS — swichi ya Omarchy huandika kwenye /usr/lib/systemd/system-sleep. Tumia services.supergfxd katika usanidi wako"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "Sandbox"
+  },
+  "trigger.vm-list": {
+    "label": "Sandbox"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "Thabiti"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "Isiyo thabiti"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

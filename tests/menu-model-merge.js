@@ -43,4 +43,18 @@ check("an unknown key is not copied", '{"system.shutdown":{"label":"Off","$comme
 }
 check("new row is normalised", '{"mine":{"label":"Mine","action":"y"}}',
   { "mine": { kind: "action", parent: "root", icon: "" } })
+// #2260: a catalog translates the defaults first, then the user's extension
+// merges, as Menu.qml's rebuildItemsFromSources does. A user retitle wins.
+if (typeof M.applyTranslations !== "function") {
+  console.log("MenuModel.js no longer exports applyTranslations"); process.exit(2)
+}
+{
+  const catalog = { "system.shutdown": { label: "Herunterfahren" } }
+  const translated = M.applyTranslations(defaults, catalog)
+  const items = M.mergeMenuSources(translated, M.parseMenuJsonc('{"system.shutdown":{"label":"My power"}}')).items
+  const plain = M.mergeMenuSources(translated, M.parseMenuJsonc("{}")).items
+  if (plain["system.shutdown"].label !== "Herunterfahren") { bad++; console.log("FAIL the catalog did not translate the default row: " + plain["system.shutdown"].label) }
+  else if (items["system.shutdown"].label !== "My power") { bad++; console.log("FAIL a user retitle lost to the catalog: " + items["system.shutdown"].label) }
+  else console.log("PASS a user retitle wins over the catalog")
+}
 process.exit(bad ? 1 : 0)

@@ -1,0 +1,225 @@
+{
+  "help": {
+    "label": "Nixi"
+  },
+  "install.apply": {
+    "label": "تطبيق التغييرات"
+  },
+  "install.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.flatpak.geforce-now": {
+    "label": "GeForce NOW"
+  },
+  "install.flatsnap": {
+    "label": "Flatpak & Snap"
+  },
+  "install.gaming.tools": {
+    "description": "إعلان MangoHud و Gamescope كحزم، وتفعيل programs.gamemode في إعدادات NixOS"
+  },
+  "install.package": {
+    "label": "تعديل اختيار التطبيقات"
+  },
+  "install.packages": {
+    "label": "الحزم"
+  },
+  "install.preview": {
+    "label": "معاينة التغييرات"
+  },
+  "install.search": {
+    "label": "بحث"
+  },
+  "install.service.agent-local": {
+    "label": "نماذج وكيل AI المحلي (Omarchy)"
+  },
+  "install.service.devenv": {
+    "label": "devenv"
+  },
+  "install.service.flatpak": {
+    "label": "Flatpak"
+  },
+  "install.service.graphics32": {
+    "label": "رسوميات 32 بت"
+  },
+  "install.service.microvm": {
+    "label": "البيئات المعزولة (MicroVM)"
+  },
+  "install.service.open-webui": {
+    "label": "Open WebUI (دردشة محلية)"
+  },
+  "install.service.openssh": {
+    "label": "خادم OpenSSH"
+  },
+  "install.service.podman": {
+    "label": "Podman"
+  },
+  "install.service.syncthing": {
+    "label": "Syncthing"
+  },
+  "install.service.waydroid": {
+    "label": "Waydroid (تطبيقات Android)"
+  },
+  "learn.arch": {
+    "label": "NixOS"
+  },
+  "learn.github-actions-keybindings": {
+    "label": "اختصارات مفاتيح GitHub Actions"
+  },
+  "learn.gitlab-pipelines-keybindings": {
+    "label": "اختصارات مفاتيح GitLab Pipelines"
+  },
+  "learn.herdr-keybindings": {
+    "label": "اختصارات مفاتيح Herdr"
+  },
+  "learn.nix-options": {
+    "label": "خيارات NixOS"
+  },
+  "learn.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "nixarchy": {
+    "label": "Nixarchy"
+  },
+  "remove.package": {
+    "label": "تطبيق / حزمة"
+  },
+  "setup.default.menu": {
+    "label": "القائمة",
+    "title": "القائمة الافتراضية"
+  },
+  "setup.default.menu.nixarchy": {
+    "label": "Nixarchy"
+  },
+  "setup.default.menu.omarchy": {
+    "label": "Omarchy"
+  },
+  "setup.local-ai": {
+    "label": "AI محلي"
+  },
+  "setup.location": {
+    "label": "الموقع"
+  },
+  "setup.plugin.add-url": {
+    "label": "إضافة من رابط URL"
+  },
+  "setup.remote": {
+    "label": "سطح المكتب البعيد"
+  },
+  "setup.remote.gliff": {
+    "label": "الاتصال عبر gliff"
+  },
+  "setup.remote.gliff-manager": {
+    "label": "إدارة أجهزة gliff"
+  },
+  "setup.secret": {
+    "label": "الأسرار"
+  },
+  "setup.secret.copy": {
+    "label": "نسخ سر"
+  },
+  "setup.secret.edit": {
+    "label": "تعديل الأسرار"
+  },
+  "setup.secret.list": {
+    "label": "الأسرار الموجودة"
+  },
+  "setup.secret.new": {
+    "label": "سر جديد"
+  },
+  "system.recovery": {
+    "label": "النسخ الاحتياطي والاستعادة"
+  },
+  "system.recovery.backup": {
+    "label": "نسخ الإعدادات احتياطيًا"
+  },
+  "system.recovery.home-backup": {
+    "label": "نسخ إعدادات سطح المكتب احتياطيًا"
+  },
+  "system.recovery.home-backup.restore": {
+    "label": "استعادة إعدادات سطح المكتب"
+  },
+  "system.recovery.reinstall-iso": {
+    "label": "إنشاء صورة إعادة التثبيت"
+  },
+  "system.recovery.rollback": {
+    "label": "التراجع"
+  },
+  "system.recovery.snapshot": {
+    "label": "لقطة للمجلد الشخصي"
+  },
+  "system.recovery.snapshot.restore": {
+    "label": "الاستعادة من لقطة"
+  },
+  "trigger.ask": {
+    "label": "اسأل"
+  },
+  "trigger.ask.anything": {
+    "label": "اسأل عن أي شيء"
+  },
+  "trigger.ask.backup": {
+    "label": "انسخ إعداداتي احتياطيًا"
+  },
+  "trigger.ask.disk": {
+    "label": "القرص ممتلئ"
+  },
+  "trigger.ask.gpu": {
+    "label": "GPU لا يعمل"
+  },
+  "trigger.ask.install": {
+    "label": "ثبّت شيئًا"
+  },
+  "trigger.ask.logs": {
+    "label": "ما المشكلة؟"
+  },
+  "trigger.ask.optimize": {
+    "label": "اجعله أسرع"
+  },
+  "trigger.ask.security": {
+    "label": "هل أنا مكشوف؟"
+  },
+  "trigger.ask.update": {
+    "label": "ما الذي تغيّر؟"
+  },
+  "trigger.box": {
+    "label": "الصناديق"
+  },
+  "trigger.devenv": {
+    "label": "بيئات التطوير"
+  },
+  "trigger.github-actions": {
+    "label": "GitHub Actions"
+  },
+  "trigger.gitlab-pipelines": {
+    "label": "GitLab Pipelines"
+  },
+  "trigger.hardware.hybrid-gpu-off": {
+    "description": "غير متاح على NixOS — مفتاح Omarchy يكتب في /usr/lib/systemd/system-sleep. استخدم services.supergfxd في إعداداتك"
+  },
+  "trigger.hardware.hybrid-gpu-on": {
+    "description": "غير متاح على NixOS — مفتاح Omarchy يكتب في /usr/lib/systemd/system-sleep. استخدم services.supergfxd في إعداداتك"
+  },
+  "trigger.herdr": {
+    "label": "Herdr"
+  },
+  "trigger.podman": {
+    "label": "Podman"
+  },
+  "trigger.vm": {
+    "label": "بيئة معزولة"
+  },
+  "trigger.vm-list": {
+    "label": "بيئة معزولة"
+  },
+  "update.nixpkgs": {
+    "label": "Nixpkgs"
+  },
+  "update.nixpkgs.stable": {
+    "label": "مستقر"
+  },
+  "update.nixpkgs.unstable": {
+    "label": "غير مستقر"
+  },
+  "update.omarchy": {
+    "label": "Nixarchy"
+  }
+}

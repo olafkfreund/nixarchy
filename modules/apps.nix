@@ -1266,16 +1266,34 @@ let
   # ALL keys of the override over the default. So an override that omits a
   # label does not inherit upstream's; it replaces it with the raw id, and the
   # menu renders "install.ai.chatgpt" instead of "ChatGPT Desktop".
+  # Quattro split the AI rows into Desktop and CLI. menuDefaults renames the
+  # tag's ids, and menuUserFields must follow the same rename (#2260).
+  aiRenames = {
+    "install.ai.amp" = "install.ai.desktop.amp";
+    "install.ai.chatgpt" = "install.ai.desktop.chatgpt";
+    "install.ai.grok-bot" = "install.ai.desktop.grok-bot";
+    "install.ai.hermes" = "install.ai.desktop.hermes";
+    "install.ai.lm-studio" = "install.ai.desktop.lm-studio";
+    "install.ai.ollama" = "install.ai.cli.ollama";
+    "install.ai.openclaw" = "install.ai.desktop.openclaw";
+    "install.ai.perplexity" = "install.ai.desktop.perplexity";
+    "install.ai.t3-code" = "install.ai.desktop.t3-code";
+    "remove.ai.hermes" = "remove.ai.desktop.hermes";
+    "remove.ai.ollama" = "remove.ai.cli.ollama";
+    "remove.ai.perplexity" = "remove.ai.desktop.perplexity";
+  };
+
   menuDefaults =
     pkgs.runCommand "nixarchy-omarchy-menu.jsonc"
       {
         nativeBuildInputs = [ pkgs.python3 ];
         inherit overrideSpec archMap;
+        aiRenames = builtins.toJSON aiRenames;
         upstreamMenu = "${cfg.package}/share/omarchy/default/omarchy/omarchy-menu.jsonc";
       }
       ''
         python3 - "$upstreamMenu" "$overrideSpec" "$archMap" "$out" <<'PY'
-        import json, re, sys
+        import json, os, re, sys
 
         upstream_path, spec_path, archmap_path, out_path = sys.argv[1:5]
 
@@ -1291,20 +1309,7 @@ let
 
         # Quattro split AI rows into Desktop and CLI; keep the tag's IDs in the source data.
         if "install.ai.desktop.amp" in upstream:
-            renamed = {
-                "install.ai.amp": "install.ai.desktop.amp",
-                "install.ai.chatgpt": "install.ai.desktop.chatgpt",
-                "install.ai.grok-bot": "install.ai.desktop.grok-bot",
-                "install.ai.hermes": "install.ai.desktop.hermes",
-                "install.ai.lm-studio": "install.ai.desktop.lm-studio",
-                "install.ai.ollama": "install.ai.cli.ollama",
-                "install.ai.openclaw": "install.ai.desktop.openclaw",
-                "install.ai.perplexity": "install.ai.desktop.perplexity",
-                "install.ai.t3-code": "install.ai.desktop.t3-code",
-                "remove.ai.hermes": "remove.ai.desktop.hermes",
-                "remove.ai.ollama": "remove.ai.cli.ollama",
-                "remove.ai.perplexity": "remove.ai.desktop.perplexity",
-            }
+            renamed = json.loads(os.environ["aiRenames"])
             overrides = {renamed.get(k, k): v for k, v in overrides.items()}
             optional = {renamed.get(k, k) for k in optional}
 
@@ -1468,10 +1473,30 @@ let
       '';
 
   # Why: modules/AGENTS.md#the-tree-omarchy-path-points-at
-  omarchyTree = pkgs.runCommand "nixarchy-omarchy-tree" { } (
+  # The fields a user sets through menu.extraEntries, by id: no catalog may
+  # translate those back. A renamed AI id is listed under both names, since
+  # only one exists on a given pin (#2260).
+  menuUserFields = builtins.toJSON (
+    lib.foldlAttrs (
+      acc: id: e:
+      let
+        fields = builtins.filter (f: e ? ${f}) [
+          "label"
+          "title"
+          "description"
+        ];
+      in
+      if fields == [ ] then
+        acc
+      else
+        acc // { ${id} = fields; } // lib.optionalAttrs (aiRenames ? ${id}) { ${aiRenames.${id}} = fields; }
+    ) { } cfg.menu.extraEntries
+  );
+
+  omarchyTree = pkgs.runCommand "nixarchy-omarchy-tree" { nativeBuildInputs = [ pkgs.jq ]; } (
     ''
       src=${cfg.package}/share/omarchy
-      mkdir -p $out/default/omarchy
+      mkdir -p $out/default/omarchy $out/default/i18n
 
       # Everything except the one directory on the way to the file, including
       # dotfiles -- .luarc.json and .editorconfig are part of the tree the
@@ -1483,7 +1508,31 @@ let
         }ln -s "$entry" $out/
       done
       for entry in "$src"/default/*; do
-        [ "$(basename "$entry")" = omarchy ] || ln -s "$entry" $out/default/
+        case "$(basename "$entry")" in
+          omarchy | i18n) ;;
+          *) ln -s "$entry" $out/default/ ;;
+        esac
+      done
+
+      # Why: modules/AGENTS.md#menu-translations-are-merged-into-the-tree
+      for dir in "$src"/default/i18n/*; do
+        if [ ! -d "$dir" ]; then
+          ln -s "$dir" $out/default/i18n/
+          continue
+        fi
+        code=$(basename "$dir")
+        mkdir -p $out/default/i18n/$code
+        for f in "$dir"/*; do
+          [ "$(basename "$f")" = menu.json ] || ln -s "$f" $out/default/i18n/$code/
+        done
+        [ -e "$dir/menu.json" ] || continue
+        ours=${../pkgs/omarchy/i18n}/$code.json
+        [ -e "$ours" ] || ours=/dev/null
+        jq -s --argjson user ${lib.escapeShellArg menuUserFields} \
+          'reduce ($user | to_entries[]) as $u ((.[0] * (.[1] // {}));
+             if has($u.key) then .[$u.key] |= del(.[$u.value[]]) | if .[$u.key] == {} then del(.[$u.key]) else . end else . end)' \
+          "$dir/menu.json" "$ours" \
+          > $out/default/i18n/$code/menu.json
       done
 
       # -r: quattro ships a directory here (sudo-no-update).

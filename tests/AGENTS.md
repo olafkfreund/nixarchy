@@ -2645,6 +2645,39 @@ Two traps sit in reading that table:
   record, the `lock:` line of `/proc/$holder/fdinfo/*`, which the kernel prints
   with the same function as `/proc/locks`.
 
+<a id="menu-translations"></a>
+## menu-translations (#2260)
+
+What it checks:
+
+- every menu row nixarchy adds has an entry in every locale Omarchy ships;
+- every upstream row nixarchy retitles has one too, where an upstream catalog
+  would otherwise put upstream's words back;
+- the tree's merged catalogs carry our entries;
+- a user's `extraEntries` retitle is dropped from the merged catalogs.
+
+What it compares against, and why:
+
+- **The raw `inputs.omarchy` menu, not the package's.** The package already
+  adds `trigger.ask*`, `setup.local-ai` and `setup.remote*`, so comparing
+  against it hid exactly the rows the report was about.
+- **"Retitled" means only a field some upstream catalog translates for that
+  id.** Comparing every field gave 132 rows, almost all description edits
+  that no catalog overwrites.
+
+What it cannot see:
+
+- **One pin at a time.** A key one pin does not emit is allowed only while a
+  nixarchy source still quotes the id, so a renamed or deleted row fails
+  without needing the other pin's menu.
+- **The user's own rows.** They are not ours to translate.
+- **Whether a translation is good.** It is machine-written; the check only
+  rejects missing or blank strings and the spec's named examples.
+
+The fixture asserts that six rows from conditional blocks exist before
+deriving anything. An option that stops applying would otherwise shrink the
+required set silently.
+
 ## Shell IPC in a VM check goes through a helper with a budget (#2264)
 
 `omarchy-shell` gives an IPC call 2 seconds (`OMARCHY_SHELL_IPC_TIMEOUT`),

@@ -243,7 +243,7 @@
     # A commit on main (no tags); bump it the way that page says. Its only
     # inputs are these two, so it adds nothing to the lock but itself.
     nixarchy-menu = {
-      url = "github:olafkfreund/nixarchy-menu/36cceec04d412012d41a9ea2fc9a98f6f07190fe";
+      url = "github:olafkfreund/nixarchy-menu/fd963683892f0b1c685fda055347c6f8687b598e";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.omarchy.follows = "omarchy";
     };

@@ -243,7 +243,7 @@
     # A commit on main (no tags); bump it the way that page says. Its only
     # inputs are these two, so it adds nothing to the lock but itself.
     nixarchy-menu = {
-      url = "github:olafkfreund/nixarchy-menu/cfb4fc1ee59d7397317ecab2eafbfef74ef42e1c";
+      url = "github:olafkfreund/nixarchy-menu/36cceec04d412012d41a9ea2fc9a98f6f07190fe";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.omarchy.follows = "omarchy";
     };
@@ -2876,6 +2876,15 @@
             menuPlugin =
               inputs.self.nixosConfigurations.vm.config.home-manager.users.omarchy.programs.nixarchy.defaultPluginSet.menu.src;
             nixi = inputs.self.nixosConfigurations.vm.config.home-manager.users.omarchy.services.nixi.package;
+          };
+
+          # #2270: the built menu provider translates the default rows, live.
+          menu-provider-translations = import ./tests/menu-provider-translations.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
+            menuPlugin =
+              inputs.self.nixosConfigurations.vm.config.home-manager.users.omarchy.programs.nixarchy.defaultPluginSet.menu.src;
+            inherit (inputs) nixarchy-menu;
           };
 
           # #1342: a default browser entry that runs the launcher itself is refused.

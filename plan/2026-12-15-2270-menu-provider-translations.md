@@ -256,6 +256,10 @@ Decisions carried over from the approved spec:
   the searchTerms line removed (break run below). The check now asserts its
   word is in the English label and not in the id, aliases or German label.
   `--require` still names `setup.security.passwordless-login`, for its label.
+- Step 3: the check is `checks.menu-provider-translations` in
+  `tests/menu-provider-translations.nix`, not `checks.menu-translations`:
+  #2260 had already taken that name for the catalog-coverage check, which
+  this step leaves untouched.
 
 ## Evidence
 
@@ -263,6 +267,9 @@ Decisions carried over from the approved spec:
 - 1 red: `nix build .#checks.x86_64-linux.quickshell` (nixarchy-menu 4a3ecda, today's provider) → exit 1, `FAIL b appearance: "Appearance" != "Aussehen" | trigger: "Trigger" != "Auslösen" | setup: "Setup" != "Einrichtung"`
 - 2: olafkfreund/nixarchy-menu 282a74f; `nix build .#checks.x86_64-linux.quickshell` → `PASS translation: 494 rows in English and German, live language changes, English search terms`; all eight checks ok
 - 2 red: the searchTerms line reverted (drv 99dn21k7…) → exit 1, `FAIL e []`; first try with `passwordless` passed when broken (drv n1nv18lc…), see Deviations
+- 3: `nix build .#checks.x86_64-linux.menu-provider-translations` (nixarchy-menu pinned at 36cceec) → `PASS translation: 507 rows in English and German, live language changes, English search terms`
+- 3 red: scratch runCommand over the built provider with `MenuModel.applyTranslations(root.defaultMenuItems, root.menuCatalog)` replaced → `applyTranslations left: 0`, exit 1, `FAIL b appearance: "Appearance" != "Aussehen" | trigger: "Trigger" != "Auslösen"`
+- 3: `nix fmt -- --ci`, statix, deadnix → exit 0
 
 ## Review triage
 

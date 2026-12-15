@@ -1666,6 +1666,9 @@ the real handler runs) and reads state over IPC.
 
 `checks.menu-model-merge` is the cheap sibling: node over the built
 `MenuModel.js`, for the partial-override merge.
+`checks.menu-provider-translations` runs nixarchy-menu's own `translation_check.py`
+against the built provider and this flake's Omarchy: the language file
+switched live between English and German, and English search words (#2270).
 
 ## The input-method one: physical keys and real toolkit apps are hardware-only (#1614)
 

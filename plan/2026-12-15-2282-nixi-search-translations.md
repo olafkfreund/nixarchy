@@ -180,6 +180,8 @@ independent of what nixarchy ships.
 - 1: nixi cfa7a7f: `nix build` of all eight nixi checks (hm-companion-echo-cancel, hm-companion-peers, hm-companion-shared, hm-companion-whatsapp, hm-module-eval, package, qml-syntax, selfcheck) on Omarchy v4.6.1 → exit 0, no other change needed
 - 2: nixi ceb093a: `tools/menu_translation_check.py`, `tools/fixtures/menu-translations/`, `checks.menu-translations`
 - 2 red: `nix build .#checks.x86_64-linux.menu-translations` (nixi ceb093a, today's MenuSearch.qml) → exit 1: `PASS phase a English`, `FAIL phase b German: nixitest-alpha: expected 'Fernrohr', got 'Telescope' | nixitest-beta: expected 'Wiese', got 'Meadow'`
+- 3: nixi cab6126 (codex run daedfe22): `nix build .#checks.x86_64-linux.menu-translations` → exit 0, phases a, b (German, German query, English query), c and d PASS; all nine nixi checks → exit 0
+- 3 break: MenuSearch.qml without the `applyTranslations` call → exit 1, `FAIL phase b German: nixitest-alpha: expected 'Fernrohr', got 'Telescope'`; restored → green
 
 ## Review triage
 

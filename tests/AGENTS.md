@@ -2710,3 +2710,15 @@ exports 30s for the same reason. Two rules come with it:
   run once more outside the loop: `unlocked_cmd`'s `lock status` is polled,
   then asserted with a single `machine.succeed`.
 - **Keep it finite.** A shell that never answers must still fail the call.
+
+## A user unit's journal is read as the user, and a probe's cap is per read
+
+`checks.plugin`'s black-desktop probe (#2160) read owed's journal from the
+test driver as root with `journalctl --user-unit=owed` and got `-- No entries --`,
+while the same VM's console showed owed logging the whole time. Run as the
+desktop user, `journalctl --user -u owed` returned the lines. `-- No entries --`
+is also output, so `| grep . || echo none` cannot see it: filter it out, and
+capture the command's status before any pipeline, or a failed query prints
+"none" with status 0. And a cap on a section's output applies to everything in
+it: two journal reads under one 40-line cap kept only the second, so give each
+read its own.

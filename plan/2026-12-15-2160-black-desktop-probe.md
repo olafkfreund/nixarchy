@@ -149,6 +149,18 @@ removing it changes no passing run.
 
 ## Evidence
 
+- 1: ca1c6891, 6a929133, 96566bb3, fee7c511 (the probe, then three fixes found by the red runs and the diff review)
+- 1: `nix build <driver drv>^*` (lint, type check) → "All checks passed!", exit 0
+- 1: `nix fmt -- --ci tests/plugin.nix`, statix, deadnix → exit 0
+- 1 red: `nix build <checks.plugin with the scratch break>^*` at fee7c511 → exit 1, "plugins-desktop came out black after 8 tries"; five headers; `{"monitor":"Virtual-1","l0":[],"l1":["omarchy-bar-mist 1280x39"]}`; `PID 4685: {"id":"omarchy.background","enabled":false,"active":false}`; shell.json shows the row; owed's section ends `owed[2059] … main.c:1935: shutdown`; the shell's section holds `omarchy-shell[…]` lines
+- 1 red: `nix build <the same break, section 1 raising>^*` at ca1c6891 → exit 1, "probe raised: RequestedAssertionFailed('command `false` failed (exit code 1)')", then the other sections and "came out black after 8 tries"
+- 1 red: the first break run (ca1c6891) put 20 + 30 journal lines under one 40-line cap, so owed's lines were cut (Deviations); the second (6a929133) read owed's user unit as root and printed "-- No entries --"; both fixed above
+- 1: `bash jtest.sh` (stub journalctl: fails, "-- No entries --", one line) → "journalctl failed: …" status 4; "no journal lines" status 0; the line, status 0 (before fee7c511 a failing query printed "no journal lines", status 0)
+- 1: `nix build .#checks.x86_64-linux.plugin` at fee7c511 → exit 0, 0 "black-desktop probe" lines
+- 1: `nix build` every target `generated-checks.sh generated` prints (232) at fee7c511 → exit 0
+- O1: the red and green runs above
+- O2: #2160 issuecomment-7732023569
+
 ## Review triage
 
 - codex-plan r1: 5 findings
@@ -157,3 +169,6 @@ removing it changes no passing run.
 - codex-plan r1 F3 red proof accepts empty sections; shell journal needs `-t omarchy-shell`; no PID recheck => fixed (plan)
 - codex-plan r1 F4 O3's `gh run list` default limit of 20, and no log reading; follow-up spec not carried => fixed (plan)
 - codex-plan r1 F5 the generated tier does not run the plugin driver lint => fixed (plan)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 the plan's Evidence is empty; no VM output shows the final probe => fixed (Evidence above)
+- codex-diff r1 F2 a failing journalctl reads as "no journal lines" with status 0 => fixed (fee7c511)

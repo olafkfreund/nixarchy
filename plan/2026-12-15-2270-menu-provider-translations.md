@@ -299,3 +299,5 @@ Decisions carried over from the approved spec:
 - codex-diff r1 F2 rows the input does not define passed the comparison => fixed (olafkfreund/nixarchy-menu fd96368)
 - codex-diff r1 F3 a watchdog kill after PASS e read as success => fixed (olafkfreund/nixarchy-menu fd96368)
 - codex-diff r1 F4 fixture id, embedded expectations, stdout READY markers and the AGENTS.md edit were unrecorded => fixed (Deviations)
+- codex-diff r2: 1 finding
+- codex-diff r2 F1 the root AGENTS.md paragraph is outside the listed files => rejected: recorded under Deviations, as the template asks for a general lesson in the same PR

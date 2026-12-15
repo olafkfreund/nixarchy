@@ -39,7 +39,10 @@ Decisions carried over from the approved spec:
   3. The `omarchy.background` lines of `~/.config/omarchy/shell.json`
      (`grep -n -A3`), or "absent".
   4. The last 20 journal lines of `owed` and `owe-render`, and the last 30 of
-     the shell (`omarchy-shell`, `quickshell`), with monotonic timestamps.
+     the shell, with monotonic timestamps.
+- **When a later failure's log names a cause,** a new spec follows on #2160
+  before it closes; a cause in owe is carried in `pkgs/apps/owe.nix` and filed
+  at omacom/owe with the probe output as evidence.
 - **Rejected:** committing the reproduction as a check, more tries or a
   longer wait, probing every screenshot, and a patch to owe now.
 
@@ -49,7 +52,7 @@ Decisions carried over from the approved spec:
 |---|---|---|
 | O1 a black `plugins-desktop` logs the layers, the shell's plugin row and the disk state | step 1's scratch break: the check fails with `came out black after 8 tries` and all four sections, section 2 `enabled` false, no `omarchy-background` at level 0; the unmodified check is green with no probe output | pre-merge |
 | O2 the reproduction ran, and its result is recorded | #2160 issuecomment-7732023569 | pre-merge |
-| O3 `checks.plugin` stops failing this way, or the failure is explained | `gh run list -w build.yml -b main --created ">=<merge date>"` for a week; every `came out black` failure carries the four sections | post-merge |
+| O3 `checks.plugin` stops failing this way, or the failure is explained | every failed `build.yml` run on `main` in the 7 days after the merge (`gh run list -w build.yml -b main -s failure --created ">=<merge date>" -L 200`), its `system-checks` job log searched for `came out black`; each hit carries the four sections | post-merge |
 
 ## Steps
 
@@ -57,28 +60,49 @@ Decisions carried over from the approved spec:
    call it in `shoot()` after the loop, before the `raise`.
    - Each section prints a header line (`--- black-desktop probe: layers ---`
      and so on) and runs through `user(script, timeout=60, check=False)`,
-     which returns `(status, output)`; a non-zero status prints the status
-     and whatever output came back, and the probe moves on.
+     which returns `(status, output)`. Each call is wrapped in
+     `try/except Exception`: `user()` writes its script with
+     `machine.succeed` even when `check=False` (`tests/plugin.nix:249-265`),
+     so a setup error would otherwise replace the screenshot assertion. A
+     non-zero status or an exception prints `status N` or the exception and
+     whatever output came back, and the probe moves on.
+   - Every section prints something: a result, or a named failure
+     (`no monitors in hyprctl reply`, `no current shell PID`, `IPC failed`,
+     `no omarchy.background row`, `shell changed after reply`, `absent`,
+     `no journal lines`). An empty section is not an answer.
    - Section 1: `hyprctl layers -j | jq -c '…'` keeping, per monitor, levels
-     `"0"` and `"1"` as `namespace` plus `w`x`h`.
-   - Section 2: the 416-422 pattern with `jq -c '.[] | select(.id ==
-     "omarchy.background") | {id, enabled, active}'`; "no current shell PID"
-     or "IPC failed" printed in its place.
+     `"0"` and `"1"` as `namespace` plus `w`x`h`; a reply with no monitor
+     object prints `no monitors in hyprctl reply`.
+   - Section 2: the 416-436 pattern, including the PID recheck after the
+     reply (`nixarchy-shell-session pid --pid "$pid"`, line 431), with
+     `jq -c '.[] | select(.id == "omarchy.background") | {id, enabled,
+     active}'`, prefixed with the PID; a failure prints its name in its place.
    - Section 3: `grep -n -A3 '"omarchy.background"' ~/.config/omarchy/shell.json
      || echo absent`.
-   - Section 4: `journalctl --user -o short-monotonic -n 20 -u owed -u
-     owe-render` and `-n 30` for the shell units, with `--no-pager`.
-   - Each section's output is capped (`head -c 4000`), so a failure adds about
-     80 lines.
+   - Section 4: `journalctl --user -o short-monotonic --no-pager -n 20 -u owed
+     -u owe-render`, and `journalctl -b -t omarchy-shell -o short-monotonic
+     --no-pager -n 30` for the shell (the identifier `tests/session.nix:798`
+     reads it by).
+   - Each section's output is capped in Python (the last 40 lines and 4000
+     bytes, keeping the status), so a failure adds about 80 lines; the cap
+     does not hide the command's status.
 
    Verify by:
    - **red (scratch, uncommitted):** a copy of the check that, just before
-     `shoot("plugins-desktop")`, runs `shell setPluginEnabled
-     omarchy.background false` over IPC and `systemctl --user stop owed
-     owe-render`. Evaluate its drvPath first and grep the derivation for the
+     `shoot("plugins-desktop")`, first ends `owed.service` (its stop hands the
+     background back to the shell and ends its renderer, `modules/home.nix`
+     ~1630), then runs `shell setPluginEnabled omarchy.background false` over
+     IPC, and asserts the current shell reports `enabled:false` before
+     shooting. Evaluate its drvPath first and grep the derivation for the
      break (root AGENTS.md §5), then build it. Expected: the build fails with
-     `came out black after 8 tries`, the log has all four headers, section 2
-     shows `"enabled":false`, section 1 has no `omarchy-background`.
+     `came out black after 8 tries`; the log has all four headers, each with
+     content; section 1 has a parsed monitor record and no
+     `omarchy-background`; section 2 names the current PID and shows
+     `"enabled":false`; section 4 has owed's shutdown lines.
+   - **red, a raising section (scratch):** the same break with section 1's
+     `user()` call replaced by one whose setup raises; the check still ends
+     with `came out black after 8 tries`, and the section prints the
+     exception.
    - **green:** `nix build .#checks.x86_64-linux.plugin` passes, and its log
      has no `black-desktop probe` line.
    - `nix fmt -- --ci`, statix, deadnix clean.
@@ -96,16 +120,20 @@ Decisions carried over from the approved spec:
 
 ## Post-merge
 
-1. Comment on #2160 with the O3 command and the merge date, then check
-   `build.yml` runs on `main` daily for a week; tick O3 with what was found,
-   and close #2160 when it holds.
+1. Comment on #2160 with the O3 command and the merge date, then check every
+   failed `build.yml` run on `main` in the window, daily for a week, reading
+   each run's `system-checks` log for `came out black`.
+2. A hit whose probe names a cause opens a new spec on #2160 (and, for owe,
+   the carry plus the upstream issue). Tick O3 with what was found, and close
+   #2160 only when it holds and no new spec is open.
 
 ## Tests
 
 - The scratch break above: red with the four sections.
 - `nix build .#checks.x86_64-linux.plugin`: green, no probe output.
-- The generated cheap tier (`.github/scripts/generated-checks.sh`), for the
-  driver's own lint of the script.
+- The driver's own lint of the test script runs inside the
+  `checks.plugin` build above (`plugin` is a claimed check, built by
+  `system-checks`); the generated cheap tier still runs before the push.
 
 ## Rollback
 
@@ -119,3 +147,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] the scratch break disables the plugin before owed's shutdown, which re-enables it => fixed (plan)
+- codex-plan r1 F2 `user(check=False)` can still raise from its setup and replace the assertion => fixed (plan)
+- codex-plan r1 F3 red proof accepts empty sections; shell journal needs `-t omarchy-shell`; no PID recheck => fixed (plan)
+- codex-plan r1 F4 O3's `gh run list` default limit of 20, and no log reading; follow-up spec not carried => fixed (plan)
+- codex-plan r1 F5 the generated tier does not run the plugin driver lint => fixed (plan)

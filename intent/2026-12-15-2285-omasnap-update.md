@@ -19,7 +19,8 @@ In addition, starting in `v1.26.3`, `CMakeLists.txt` derives `OMASNAP_VERSION` f
 
 ## Proposed outcome
 
-`pkgs/apps/omasnap.nix` builds `omasnap 1.27.0` with `omasnap --version` reporting `omasnap 1.27.0`, and exposes a `passthru.updateScript` matching the sibling apps in `pkgs/apps/` so `nix run .#update` and the automated pinned-app updater keep `omasnap` current going forward.
+- **O1.** `pkgs/apps/omasnap.nix` builds `omasnap 1.27.0` with `omasnap --version` reporting `omasnap 1.27.0`.
+- **O2.** It exposes a `passthru.updateScript` matching the sibling apps in `pkgs/apps/`, so `nix run .#update` and the automated pinned-app updater keep `omasnap` current going forward.
 
 ## Affected users and systems
 

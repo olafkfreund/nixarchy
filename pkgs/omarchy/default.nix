@@ -111,6 +111,7 @@
   libretro-core-info,
   localsend,
   runCommand,
+  writeShellScript,
   writeShellScriptBin,
   writeText,
   fontconfig,
@@ -1592,6 +1593,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail 'if omarchy-cmd-missing "$editor"; then' 'if omarchy-cmd-missing "$([[ $editor == helix ]] && echo hx || echo "$editor")"; then'
                     substituteInPlace $out/share/omarchy/bin/omarchy-default-browser \
                       --replace-fail 'command="zen-browser"' 'command="zen-beta"'
+
+                    # #2263: an id the table does not know.
+                    substituteInPlace $out/share/omarchy/bin/omarchy-default-browser \
+                      --replace-fail '*) echo "$current_browser" ;;' '*) ${writeShellScript "nixarchy-default-browser-name" (builtins.readFile ./default-browser-name.sh)} "$current_browser" ;;'
 
                     # #1623: missing defaults are enabled declaratively, then set after rebuild.
                     substituteInPlace $out/share/omarchy/bin/omarchy-default-browser \

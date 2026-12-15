@@ -86,4 +86,15 @@ None yet.
 
 ## Evidence
 
+- 1: 8cb545c5
+- 1: `nix build .#checks.x86_64-linux.overlay-opt-in` → exit 0
+- 1 red: `nix build .#checks.x86_64-linux.overlay-opt-in` with `environment.systemPackages = [ pkgs.hello ]` added to the opt-in module list → exit 1, "the opt-in changes the system toplevel: …x7xa1bwb…-nixos-system-nixarchy-….drv -> …h2pxl3ff…-nixos-system-nixarchy-….drv"; restored → exit 0
+- 2: tests/AGENTS.md
+- 2: `nix build .#checks.x86_64-linux.why-pointers` → exit 0
+- O1: `.github/scripts/commit-independent.sh overlay-opt-in` at 8cb545c5 → "commit-independent: 1 checks, none moved", exit 0; on main 50277659 → two paths (43iq8frm…, p7a675sm…), exit 1
+- O2: `nix build .#checks.x86_64-linux.overlay-opt-in` → exit 0 on the fixed tree, exit 1 with the hello break above
+- pre-push: all 232 `generated-checks.sh generated` targets plus why-pointers → exit 0; `nix fmt -- --ci` → 0 changed
+
 ## Review triage
+
+- codex-diff r1: 0 findings

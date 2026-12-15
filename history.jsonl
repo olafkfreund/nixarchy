@@ -14491,7 +14491,586 @@
 {"attempt": 2, "conclusion": "success", "day": "2026-12-14", "id": 151407794174, "job": "gate", "queued_s": 0, "run_s": 5, "runner": "hosted", "workflow": "install check"}
 {"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151407895362, "job": "build", "queued_s": 4, "run_s": 29, "runner": "hosted", "workflow": "pages build and deployment"}
 {"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151407895802, "job": "gate", "queued_s": 2, "run_s": 9, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151407896375, "job": "build gate", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151407896676, "job": "lint", "queued_s": 3, "run_s": 39, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151407943344, "job": "carry", "queued_s": 3, "run_s": 30, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151407943354, "job": "devenv-presets", "queued_s": 3, "run_s": 63, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151407943397, "job": "apps", "queued_s": 2, "run_s": 100, "runner": "hosted", "workflow": "build"}
 {"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151407969705, "job": "install", "queued_s": 2, "run_s": 943, "runner": "self-hosted", "workflow": "install check"}
 {"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408096126, "job": "deploy", "queued_s": 5, "run_s": 11, "runner": "hosted", "workflow": "pages build and deployment"}
 {"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408096163, "job": "report-build-status", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144008, "job": "omarchy", "queued_s": 2, "run_s": 1422, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144079, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 218, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144100, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 672, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144133, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 2502, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144147, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 943, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144232, "job": "system-checks", "queued_s": 3, "run_s": 1216, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144317, "job": "system-build", "queued_s": 3, "run_s": 820, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144367, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 227, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151408144375, "job": "system-session", "queued_s": 3, "run_s": 1049, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144425, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 67, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144459, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 161, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151408144578, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 423, "runner": "hosted", "workflow": "build"}
 {"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151409916594, "job": "bump", "queued_s": 3, "run_s": 78, "runner": "hosted", "workflow": "update"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151416065792, "job": "system", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151421850358, "job": "stats", "queued_s": 3, "run_s": 270, "runner": "hosted", "workflow": "ci-stats"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151424646227, "job": "box", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432009949, "job": "review", "queued_s": 3, "run_s": 129, "runner": "hosted", "workflow": "review"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432416867, "job": "build gate", "queued_s": 3, "run_s": 9, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432417248, "job": "lint", "queued_s": 3, "run_s": 38, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432497921, "job": "apps", "queued_s": 3, "run_s": 82, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432497923, "job": "devenv-presets", "queued_s": 3, "run_s": 100, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432497961, "job": "carry", "queued_s": 3, "run_s": 30, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720382, "job": "omarchy", "queued_s": 3, "run_s": 986, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720537, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 127, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720548, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 171, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720568, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 2, "run_s": 143, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720650, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 193, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720716, "job": "system-build", "queued_s": 3, "run_s": 809, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720787, "job": "system-session", "queued_s": 3, "run_s": 863, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720815, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 349, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720829, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 150, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720841, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 73, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151432720844, "job": "system-checks", "queued_s": 3, "run_s": 1081, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151432720969, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 189, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151434076823, "job": "box", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151434293742, "job": "prepare", "queued_s": 3, "run_s": 2746, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435419814, "job": "gate", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435420150, "job": "lint", "queued_s": 2, "run_s": 39, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435420533, "job": "build gate", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151435471269, "job": "install", "queued_s": 3, "run_s": 13, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435472623, "job": "devenv-presets", "queued_s": 3, "run_s": 109, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435472631, "job": "apps", "queued_s": 3, "run_s": 84, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435472661, "job": "carry", "queued_s": 3, "run_s": 20, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435627453, "job": "omarchy", "queued_s": 3, "run_s": 1023, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435627564, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 157, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435627573, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 1790, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435627609, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 611, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435627645, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 485, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435627812, "job": "system-checks", "queued_s": 3, "run_s": 1360, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435627876, "job": "system-session", "queued_s": 3, "run_s": 957, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435627939, "job": "system-build", "queued_s": 3, "run_s": 823, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435628025, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 128, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435628028, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 420, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435628117, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 90, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435628123, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 197, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435633463, "job": "gate", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151435688075, "job": "install", "queued_s": 2, "run_s": 697, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151440254301, "job": "system", "queued_s": 4, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151443191814, "job": "propose", "queued_s": 3, "run_s": 30, "runner": "hosted", "workflow": "weekly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151445317898, "job": "system", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151448501473, "job": "box", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151454006092, "job": "main-pin", "queued_s": 3, "run_s": 3652, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151454006098, "job": "wait-idle", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151465596309, "job": "pin-proposal", "queued_s": 2, "run_s": 20, "runner": "hosted", "workflow": "flake update"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151465596643, "job": "bump", "queued_s": 2, "run_s": 32, "runner": "hosted", "workflow": "flake update"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472685369, "job": "gate", "queued_s": 2, "run_s": 7, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472685528, "job": "lint", "queued_s": 2, "run_s": 39, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472685968, "job": "build gate", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151472760823, "job": "install", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472762808, "job": "devenv-presets", "queued_s": 3, "run_s": 86, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472762852, "job": "apps", "queued_s": 3, "run_s": 73, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472763011, "job": "carry", "queued_s": 3, "run_s": 46, "runner": "hosted", "workflow": "build"}
+{"attempt": 2, "conclusion": "success", "day": "2026-12-14", "id": 151472806314, "job": "install", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "install check"}
+{"attempt": 2, "conclusion": "success", "day": "2026-12-14", "id": 151472807613, "job": "gate", "queued_s": 0, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472921278, "job": "build", "queued_s": 3, "run_s": 21, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472924750, "job": "build gate", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472925051, "job": "lint", "queued_s": 2, "run_s": 35, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472926251, "job": "gate", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472979377, "job": "carry", "queued_s": 3, "run_s": 19, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472979419, "job": "devenv-presets", "queued_s": 3, "run_s": 98, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472979573, "job": "apps", "queued_s": 3, "run_s": 88, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151472989371, "job": "install", "queued_s": 2, "run_s": 732, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473110642, "job": "deploy", "queued_s": 4, "run_s": 12, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473110723, "job": "report-build-status", "queued_s": 2, "run_s": 6, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143200, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 2, "run_s": 227, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143207, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 2, "run_s": 431, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143219, "job": "omarchy", "queued_s": 2, "run_s": 895, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143229, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 771, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143232, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 2, "run_s": 2679, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143428, "job": "system-checks", "queued_s": 3, "run_s": 1082, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143429, "job": "system-session", "queued_s": 2, "run_s": 993, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143453, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 2, "run_s": 146, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143482, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 174, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143485, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 2, "run_s": 88, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143511, "job": "system-build", "queued_s": 2, "run_s": 746, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473143535, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 453, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473150947, "job": "omarchy", "queued_s": 3, "run_s": 710, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151052, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 2477, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151099, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 2, "run_s": 704, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151109, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 2, "run_s": 172, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151120, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 563, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151302, "job": "system-checks", "queued_s": 2, "run_s": 1311, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151385, "job": "system-session", "queued_s": 7, "run_s": 997, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151400, "job": "system-build", "queued_s": 2, "run_s": 751, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151402, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 2, "run_s": 76, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151468, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 327, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151524, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 151, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151473151542, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 2, "run_s": 207, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151481651245, "job": "system", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151481977512, "job": "verify", "queued_s": 2, "run_s": 2565, "runner": "self-hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151483450519, "job": "system", "queued_s": 2, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151493262777, "job": "box", "queued_s": 2, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151495016970, "job": "box", "queued_s": 4, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151504064400, "job": "report", "queued_s": 3, "run_s": 9, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151504166847, "job": "publish-promotion", "queued_s": 2, "run_s": 4, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511644969, "job": "gate", "queued_s": 2, "run_s": 4, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511645300, "job": "lint", "queued_s": 2, "run_s": 38, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511646075, "job": "build gate", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151511707815, "job": "install", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511711217, "job": "carry", "queued_s": 2, "run_s": 27, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511711301, "job": "apps", "queued_s": 2, "run_s": 77, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511711325, "job": "devenv-presets", "queued_s": 3, "run_s": 104, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978122, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 152, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978174, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 594, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978180, "job": "omarchy", "queued_s": 3, "run_s": 918, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978227, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 2227, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978384, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 4, "run_s": 439, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978388, "job": "system-build", "queued_s": 3, "run_s": 751, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978587, "job": "system-session", "queued_s": 4, "run_s": 967, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978685, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 79, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978693, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 4, "run_s": 127, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978725, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 4, "run_s": 439, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978746, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 197, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511978821, "job": "system-checks", "queued_s": 2, "run_s": 1008, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151511981351, "job": "gate", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151512044666, "job": "install", "queued_s": 2, "run_s": 734, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151515614123, "job": "default", "queued_s": 3, "run_s": 7, "runner": "hosted", "workflow": "milestone"}
+{"attempt": 2, "conclusion": "success", "day": "2026-12-14", "id": 151520725185, "job": "install", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "install check"}
+{"attempt": 2, "conclusion": "success", "day": "2026-12-14", "id": 151520726318, "job": "gate", "queued_s": 0, "run_s": 4, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151521499275, "job": "system", "queued_s": 2, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151533599449, "job": "box", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151533811281, "job": "build", "queued_s": 3, "run_s": 25, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151533816061, "job": "build gate", "queued_s": 3, "run_s": 7, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151533816409, "job": "gate", "queued_s": 2, "run_s": 6, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151533816634, "job": "lint", "queued_s": 2, "run_s": 52, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151533910190, "job": "install", "queued_s": 2, "run_s": 1701, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151533920381, "job": "devenv-presets", "queued_s": 3, "run_s": 97, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151533920402, "job": "carry", "queued_s": 3, "run_s": 32, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151533920481, "job": "apps", "queued_s": 3, "run_s": 92, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534108258, "job": "report-build-status", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534108260, "job": "deploy", "queued_s": 5, "run_s": 10, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534286127, "job": "omarchy", "queued_s": 3, "run_s": 948, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534286210, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 3013, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534286229, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 4, "run_s": 567, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534286342, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 2, "run_s": 221, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534286366, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 706, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534286954, "job": "system-checks", "queued_s": 3, "run_s": 1449, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534286983, "job": "system-session", "queued_s": 3, "run_s": 974, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534286989, "job": "system-build", "queued_s": 3, "run_s": 740, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534287144, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 241, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534287154, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 78, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534287161, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 150, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151534287376, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 4, "run_s": 392, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151548984982, "job": "system", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151564959913, "job": "box", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151590100591, "job": "default", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "milestone"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151590100991, "job": "default", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "milestone"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600335762, "job": "gate", "queued_s": 2, "run_s": 7, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600335960, "job": "build gate", "queued_s": 2, "run_s": 10, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600336538, "job": "lint", "queued_s": 3, "run_s": 43, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600427695, "job": "install", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600462525, "job": "carry", "queued_s": 4, "run_s": 26, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600462636, "job": "devenv-presets", "queued_s": 3, "run_s": 92, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600462755, "job": "apps", "queued_s": 3, "run_s": 71, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600777633, "job": "omarchy", "queued_s": 3, "run_s": 1135, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600777806, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 192, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600777840, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 2, "run_s": 238, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600777866, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 160, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600777912, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 2, "run_s": 188, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600777977, "job": "system-session", "queued_s": 3, "run_s": 217, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600778097, "job": "system-checks", "queued_s": 3, "run_s": 1104, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600778107, "job": "system-build", "queued_s": 3, "run_s": 651, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600778319, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 2, "run_s": 153, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600778455, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 376, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600778497, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 82, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151600778533, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 205, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151603218603, "job": "box", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "cancelled", "day": "2026-12-14", "id": 151606212308, "job": "prepare", "queued_s": 3, "run_s": 269, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "cancelled", "day": "2026-12-14", "id": 151608937997, "job": "wait-idle", "queued_s": 0, "run_s": 0, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "cancelled", "day": "2026-12-14", "id": 151608938860, "job": "verify", "queued_s": 0, "run_s": 0, "runner": "self-hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "cancelled", "day": "2026-12-14", "id": 151608939257, "job": "main-pin", "queued_s": 0, "run_s": 0, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "cancelled", "day": "2026-12-14", "id": 151608940132, "job": "report", "queued_s": 0, "run_s": 0, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "cancelled", "day": "2026-12-14", "id": 151608940739, "job": "publish-promotion", "queued_s": 0, "run_s": 0, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "cancelled", "day": "2026-12-14", "id": 151608941383, "job": "cleanup-dry-run", "queued_s": 0, "run_s": 0, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151611839968, "job": "system", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612213910, "job": "build", "queued_s": 3, "run_s": 22, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612216662, "job": "lint", "queued_s": 3, "run_s": 33, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612217075, "job": "build gate", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612217918, "job": "gate", "queued_s": 2, "run_s": 4, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612282462, "job": "carry", "queued_s": 2, "run_s": 24, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612282500, "job": "devenv-presets", "queued_s": 3, "run_s": 112, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612282563, "job": "apps", "queued_s": 3, "run_s": 82, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612286222, "job": "install", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612467922, "job": "deploy", "queued_s": 4, "run_s": 10, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612467934, "job": "report-build-status", "queued_s": 3, "run_s": 8, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540294, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 301, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540331, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 2, "run_s": 161, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540335, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 2, "run_s": 192, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540431, "job": "omarchy", "queued_s": 3, "run_s": 685, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540479, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 2, "run_s": 225, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540690, "job": "system-build", "queued_s": 3, "run_s": 721, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540734, "job": "system-session", "queued_s": 3, "run_s": 177, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540856, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 147, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540876, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 376, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540891, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 83, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612540987, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 202, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151612541074, "job": "system-checks", "queued_s": 3, "run_s": 1088, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151615535672, "job": "box", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151623192773, "job": "system", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151699228196, "job": "prepare", "queued_s": 3, "run_s": 221, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699792911, "job": "gate", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699793213, "job": "build gate", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699793588, "job": "lint", "queued_s": 3, "run_s": 41, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699874330, "job": "install", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699903954, "job": "apps", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699904088, "job": "devenv-presets", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699904112, "job": "carry", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976072, "job": "omarchy", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976186, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976211, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976273, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 2, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976349, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976626, "job": "system-session", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976684, "job": "system-build", "queued_s": 2, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976710, "job": "system-checks", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976731, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976744, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976795, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 2, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151699976815, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 2, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151700087223, "job": "box", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151700088588, "job": "system", "queued_s": 2, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151701787514, "job": "report", "queued_s": 3, "run_s": 8, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772098632, "job": "prepare", "queued_s": 2, "run_s": 2017, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772343829, "job": "gate", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772344750, "job": "build gate", "queued_s": 3, "run_s": 7, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772345399, "job": "lint", "queued_s": 3, "run_s": 45, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772446631, "job": "install", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772485597, "job": "carry", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772485638, "job": "devenv-presets", "queued_s": 2, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772485669, "job": "apps", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772578422, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772578448, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 2, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772578452, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 2, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772578566, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772578620, "job": "omarchy", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772578765, "job": "system-checks", "queued_s": 2, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772578917, "job": "system-build", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772579032, "job": "system-session", "queued_s": 4, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772579067, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 2, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772579120, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772579137, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772579325, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772701303, "job": "system", "queued_s": 2, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151772703722, "job": "box", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151776890517, "job": "build and publish the ISO", "queued_s": 2, "run_s": 169, "runner": "self-hosted", "workflow": "release"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151779145050, "job": "image / publish", "queued_s": 2, "run_s": 720, "runner": "self-hosted", "workflow": "release"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151798378024, "job": "main-pin", "queued_s": 3, "run_s": 3646, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151798378198, "job": "wait-idle", "queued_s": 4, "run_s": 12, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151806814246, "job": "build gate", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151806815270, "job": "lint", "queued_s": 3, "run_s": 40, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151806819358, "job": "gate", "queued_s": 3, "run_s": 8, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151806933071, "job": "carry", "queued_s": 3, "run_s": 30, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151806933091, "job": "devenv-presets", "queued_s": 3, "run_s": 101, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151806933170, "job": "apps", "queued_s": 3, "run_s": 73, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151806973700, "job": "install", "queued_s": 2, "run_s": 713, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368049, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 687, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "cancelled", "day": "2026-12-14", "id": 151807368065, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 1882, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368079, "job": "omarchy", "queued_s": 3, "run_s": 880, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368178, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 216, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368301, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 597, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368521, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 125, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368644, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 383, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368661, "job": "system-build", "queued_s": 2, "run_s": 704, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368666, "job": "system-checks", "queued_s": 3, "run_s": 1278, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368672, "job": "system-session", "queued_s": 2, "run_s": 854, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368696, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 222, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151807368722, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 68, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151812934994, "job": "default", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "milestone"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151812956950, "job": "default", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "milestone"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151813039276, "job": "default", "queued_s": 2, "run_s": 4, "runner": "hosted", "workflow": "milestone"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151824201144, "job": "system", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151831944132, "job": "gate", "queued_s": 3, "run_s": 7, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832075645, "job": "install", "queued_s": 2, "run_s": 753, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "cancelled", "day": "2026-12-14", "id": 151832174777, "job": "box", "queued_s": 0, "run_s": 0, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832178272, "job": "lint", "queued_s": 3, "run_s": 49, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832179257, "job": "build gate", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832273950, "job": "apps", "queued_s": 3, "run_s": 90, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832274075, "job": "carry", "queued_s": 3, "run_s": 28, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832274166, "job": "devenv-presets", "queued_s": 3, "run_s": 122, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832681267, "job": "omarchy", "queued_s": 3, "run_s": 1192, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832681351, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 692, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832681399, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 3345, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832681488, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 211, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832681605, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 525, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832681930, "job": "system-build", "queued_s": 3, "run_s": 631, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832681938, "job": "system-session", "queued_s": 3, "run_s": 858, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832681967, "job": "system-checks", "queued_s": 3, "run_s": 1265, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832682146, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 226, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832682265, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 129, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832682382, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 4, "run_s": 91, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151832682393, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 388, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151846009312, "job": "report", "queued_s": 3, "run_s": 10, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151848950763, "job": "system", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151850554891, "job": "prepare", "queued_s": 3, "run_s": 1093, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151864595957, "job": "wait-idle", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151864595978, "job": "main-pin", "queued_s": 4, "run_s": 2906, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151864685565, "job": "gate", "queued_s": 3, "run_s": 8, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151864686135, "job": "lint", "queued_s": 2, "run_s": 33, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151864686941, "job": "build gate", "queued_s": 2, "run_s": 6, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151864790495, "job": "carry", "queued_s": 3, "run_s": 27, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151864790594, "job": "devenv-presets", "queued_s": 3, "run_s": 99, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151864790697, "job": "apps", "queued_s": 3, "run_s": 69, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151864821298, "job": "install", "queued_s": 2, "run_s": 728, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865173708, "job": "omarchy", "queued_s": 3, "run_s": 1478, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865173871, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 172, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865173990, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 927, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865174008, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 669, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865174044, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 2568, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151865174499, "job": "system-checks", "queued_s": 3, "run_s": 1165, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865174797, "job": "system-session", "queued_s": 3, "run_s": 1081, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865174851, "job": "system-build", "queued_s": 3, "run_s": 815, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865175005, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 117, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865175094, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 434, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865175121, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 69, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151865175222, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 220, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875311419, "job": "box", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875508714, "job": "gate", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875509373, "job": "build gate", "queued_s": 3, "run_s": 13, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875509984, "job": "lint", "queued_s": 3, "run_s": 35, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875512033, "job": "build", "queued_s": 4, "run_s": 23, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875614372, "job": "install", "queued_s": 2, "run_s": 759, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875715198, "job": "apps", "queued_s": 3, "run_s": 89, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875715206, "job": "carry", "queued_s": 3, "run_s": 25, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875715379, "job": "devenv-presets", "queued_s": 3, "run_s": 90, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875861910, "job": "report-build-status", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151875862128, "job": "deploy", "queued_s": 5, "run_s": 11, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876071436, "job": "omarchy", "queued_s": 3, "run_s": 1070, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876071514, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 183, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876071525, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 222, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876071616, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 145, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876071693, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 131, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876071929, "job": "system-session", "queued_s": 3, "run_s": 176, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876072117, "job": "system-build", "queued_s": 3, "run_s": 773, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876072206, "job": "system-checks", "queued_s": 3, "run_s": 1209, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876072311, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 222, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876072440, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 4, "run_s": 85, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876072443, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 4, "run_s": 130, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151876072923, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 408, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151878867517, "job": "box", "queued_s": 4, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 151879753735, "job": "system", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151891103384, "job": "system", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151897151655, "job": "box", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151900757079, "job": "verify", "queued_s": 2, "run_s": 2831, "runner": "self-hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151935535324, "job": "report", "queued_s": 2, "run_s": 8, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151935660897, "job": "publish-promotion", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937361824, "job": "build", "queued_s": 3, "run_s": 27, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937362446, "job": "lint", "queued_s": 4, "run_s": 46, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937362915, "job": "build gate", "queued_s": 2, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937363807, "job": "gate", "queued_s": 2, "run_s": 6, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937442942, "job": "devenv-presets", "queued_s": 2, "run_s": 84, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937442969, "job": "apps", "queued_s": 2, "run_s": 84, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937443081, "job": "carry", "queued_s": 2, "run_s": 24, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937473487, "job": "install", "queued_s": 4, "run_s": 6, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937731591, "job": "deploy", "queued_s": 4, "run_s": 10, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937731607, "job": "report-build-status", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937770340, "job": "omarchy", "queued_s": 3, "run_s": 1074, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937770918, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 178, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937770965, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 2, "run_s": 204, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937771000, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 208, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937771064, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 2, "run_s": 173, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937771569, "job": "system-build", "queued_s": 2, "run_s": 648, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937772041, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 171, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937772061, "job": "system-checks", "queued_s": 3, "run_s": 1303, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937772128, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 133, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937772286, "job": "system-session", "queued_s": 3, "run_s": 184, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937772323, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 2, "run_s": 61, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151937772345, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 417, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151940370320, "job": "box", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151944827303, "job": "default", "queued_s": 4, "run_s": 4, "runner": "hosted", "workflow": "milestone"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151944834870, "job": "default", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "milestone"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151944835691, "job": "default", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "milestone"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151944839504, "job": "default", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "milestone"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151953826235, "job": "system", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976246109, "job": "gate", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976246810, "job": "build gate", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976247564, "job": "lint", "queued_s": 3, "run_s": 45, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976344602, "job": "install", "queued_s": 2, "run_s": 714, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976366943, "job": "carry", "queued_s": 2, "run_s": 25, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976367045, "job": "apps", "queued_s": 2, "run_s": 73, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976367115, "job": "devenv-presets", "queued_s": 2, "run_s": 106, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976711985, "job": "omarchy", "queued_s": 3, "run_s": 1619, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976712539, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 2, "run_s": 2381, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976712585, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 939, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976712596, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 704, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976712600, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 2, "run_s": 151, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976714176, "job": "system-build", "queued_s": 3, "run_s": 886, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976714294, "job": "system-checks", "queued_s": 3, "run_s": 1233, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976714516, "job": "system-session", "queued_s": 3, "run_s": 849, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976714620, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 208, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976714693, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 2, "run_s": 77, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976714715, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 452, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151976714750, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 133, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 151991710078, "job": "system", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152005391577, "job": "box", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045009927, "job": "lint", "queued_s": 3, "run_s": 41, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045010301, "job": "build gate", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045011034, "job": "gate", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045100411, "job": "devenv-presets", "queued_s": 3, "run_s": 111, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045100415, "job": "apps", "queued_s": 3, "run_s": 71, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045100466, "job": "carry", "queued_s": 3, "run_s": 29, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "cancelled", "day": "2026-12-14", "id": 152045105284, "job": "install", "queued_s": 2, "run_s": 348, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 152045144598, "job": "prepare", "queued_s": 3, "run_s": 114, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-14", "id": 152045474412, "job": "omarchy", "queued_s": 3, "run_s": 1693, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045474415, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 134, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045474464, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 956, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045474467, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 2480, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045474482, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 803, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045475039, "job": "system-checks", "queued_s": 4, "run_s": 1133, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045475108, "job": "system-build", "queued_s": 3, "run_s": 824, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045475186, "job": "system-session", "queued_s": 3, "run_s": 931, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045475284, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 222, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045475290, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 95, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045475316, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 4, "run_s": 717, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152045475326, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 388, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152046520319, "job": "report", "queued_s": 3, "run_s": 9, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152058543391, "job": "system", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152073960138, "job": "box", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152080314689, "job": "prepare", "queued_s": 2, "run_s": 953, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152090761045, "job": "wait-idle", "queued_s": 2, "run_s": 5, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152090761077, "job": "main-pin", "queued_s": 3, "run_s": 3540, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-14", "id": 152126589755, "job": "verify", "queued_s": 2, "run_s": 2094, "runner": "self-hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152146071218, "job": "report", "queued_s": 3, "run_s": 7, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152146165131, "job": "publish-promotion", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "omarchy-edge"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155383536, "job": "lint", "queued_s": 2, "run_s": 36, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155383745, "job": "gate", "queued_s": 2, "run_s": 7, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155384074, "job": "build gate", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155474514, "job": "apps", "queued_s": 3, "run_s": 70, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155474605, "job": "carry", "queued_s": 2, "run_s": 25, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155474613, "job": "devenv-presets", "queued_s": 3, "run_s": 111, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155479768, "job": "install", "queued_s": 3, "run_s": 766, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718173, "job": "omarchy", "queued_s": 3, "run_s": 748, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718194, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 175, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718251, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 2, "run_s": 125, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718261, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 164, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718333, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 244, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718405, "job": "system-session", "queued_s": 3, "run_s": 217, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718554, "job": "system-checks", "queued_s": 2, "run_s": 934, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718583, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 373, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718701, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 219, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718735, "job": "system-build", "queued_s": 3, "run_s": 729, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155718787, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 74, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152155719407, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 156, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152157950372, "job": "box", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164043275, "job": "system", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164160066, "job": "gate", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164160690, "job": "lint", "queued_s": 2, "run_s": 34, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164161114, "job": "build", "queued_s": 2, "run_s": 22, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164161375, "job": "build gate", "queued_s": 3, "run_s": 10, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164228695, "job": "install", "queued_s": 2, "run_s": 783, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164284257, "job": "carry", "queued_s": 2, "run_s": 25, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164284343, "job": "apps", "queued_s": 2, "run_s": 88, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164284370, "job": "devenv-presets", "queued_s": 3, "run_s": 105, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164375200, "job": "report-build-status", "queued_s": 3, "run_s": 8, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164375225, "job": "deploy", "queued_s": 4, "run_s": 12, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164530156, "job": "omarchy", "queued_s": 3, "run_s": 748, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164530297, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 3, "run_s": 182, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164530362, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 199, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164530366, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 122, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164530460, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 195, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164530823, "job": "system-session", "queued_s": 3, "run_s": 195, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164530866, "job": "system-checks", "queued_s": 3, "run_s": 1215, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164530943, "job": "system-build", "queued_s": 2, "run_s": 754, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164531028, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 2, "run_s": 130, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164531043, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 2, "run_s": 178, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164531051, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 2, "run_s": 77, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152164531131, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 2, "run_s": 325, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152166325848, "job": "box", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152175175744, "job": "system", "queued_s": 3, "run_s": 2, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182061356, "job": "gate", "queued_s": 2, "run_s": 4, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182061649, "job": "lint", "queued_s": 3, "run_s": 34, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182061906, "job": "build gate", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182116991, "job": "install", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182134541, "job": "apps", "queued_s": 3, "run_s": 87, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182134571, "job": "devenv-presets", "queued_s": 5, "run_s": 102, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182134692, "job": "carry", "queued_s": 3, "run_s": 22, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182345128, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 97, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182345138, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 4, "run_s": 242, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182345203, "job": "system-checks", "queued_s": 3, "run_s": 809, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182345232, "job": "omarchy", "queued_s": 4, "run_s": 716, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182345309, "job": "system-session", "queued_s": 4, "run_s": 894, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182345387, "job": "system-build", "queued_s": 3, "run_s": 741, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182345393, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 117, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182345417, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 379, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182345477, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 4, "run_s": 82, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182345809, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 209, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182346373, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 205, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152182346572, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 3, "run_s": 204, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152184430633, "job": "box", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189695502, "job": "system", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189801397, "job": "gate", "queued_s": 2, "run_s": 9, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189801551, "job": "build gate", "queued_s": 2, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189801842, "job": "lint", "queued_s": 3, "run_s": 38, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189801875, "job": "build", "queued_s": 3, "run_s": 20, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189853015, "job": "carry", "queued_s": 2, "run_s": 22, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189853077, "job": "devenv-presets", "queued_s": 2, "run_s": 89, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189853096, "job": "apps", "queued_s": 3, "run_s": 103, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189899915, "job": "install", "queued_s": 2, "run_s": 4, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189996463, "job": "report-build-status", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152189996473, "job": "deploy", "queued_s": 4, "run_s": 8, "runner": "hosted", "workflow": "pages build and deployment"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054058, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 161, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054079, "job": "omarchy", "queued_s": 3, "run_s": 686, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054085, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 3, "run_s": 172, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054110, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 4, "run_s": 156, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054155, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 4, "run_s": 221, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054348, "job": "system-checks", "queued_s": 2, "run_s": 1050, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054396, "job": "system-build", "queued_s": 2, "run_s": 708, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054407, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 2, "run_s": 232, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054412, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 2, "run_s": 376, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054435, "job": "system-session", "queued_s": 2, "run_s": 249, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054436, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 2, "run_s": 87, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152190054491, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 2, "run_s": 156, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152191855566, "job": "box", "queued_s": 4, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152198467913, "job": "system", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152229240781, "job": "what a user's flake update gets", "queued_s": 2, "run_s": 269, "runner": "hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152229240856, "job": "install onto a blank disk", "queued_s": 2, "run_s": 626, "runner": "self-hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152229240866, "job": "install with encryption and unlock it", "queued_s": 2, "run_s": 534, "runner": "self-hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152229240906, "job": "draft a real package with headless nix-init", "queued_s": 3, "run_s": 82, "runner": "hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152229240938, "job": "cache", "queued_s": 2, "run_s": 718, "runner": "hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-15", "id": 152229241314, "job": "commit-independent", "queued_s": 3, "run_s": 4123, "runner": "hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152233328938, "job": "type through LUKS, greeter and lock screen", "queued_s": 2, "run_s": 969, "runner": "self-hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152234035444, "job": "install from the network ISO", "queued_s": 1, "run_s": 764, "runner": "self-hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152234723291, "job": "put dropped allowlist entries back in the cache", "queued_s": 2, "run_s": 368, "runner": "self-hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152239882468, "job": "boot a MicroVM on the -tcg runner", "queued_s": 2, "run_s": 3363, "runner": "self-hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152255667629, "job": "bump", "queued_s": 3, "run_s": 17, "runner": "hosted", "workflow": "omarchy"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152265055181, "job": "digest", "queued_s": 2, "run_s": 15, "runner": "self-hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152265179959, "job": "report a failure", "queued_s": 3, "run_s": 7, "runner": "hosted", "workflow": "nightly"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152265274314, "job": "install and boot the release VM image", "queued_s": 2, "run_s": 819, "runner": "self-hosted", "workflow": "nightly VM image"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152282282223, "job": "bump", "queued_s": 3, "run_s": 207, "runner": "hosted", "workflow": "update"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152283847734, "job": "publish", "queued_s": 4, "run_s": 36, "runner": "hosted", "workflow": "update"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284041167, "job": "gate", "queued_s": 3, "run_s": 6, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284041311, "job": "build gate", "queued_s": 3, "run_s": 12, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284041634, "job": "lint", "queued_s": 3, "run_s": 36, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284116067, "job": "install", "queued_s": 2, "run_s": 768, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284125988, "job": "gate", "queued_s": 3, "run_s": 7, "runner": "hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284153678, "job": "launch", "queued_s": 2, "run_s": 143, "runner": "hosted", "workflow": "update"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284156946, "job": "devenv-presets", "queued_s": 3, "run_s": 97, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284157002, "job": "apps", "queued_s": 2, "run_s": 78, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284157021, "job": "carry", "queued_s": 2, "run_s": 24, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284205571, "job": "install", "queued_s": 1, "run_s": 789, "runner": "self-hosted", "workflow": "install check"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346233, "job": "omarchy", "queued_s": 2, "run_s": 695, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346303, "job": "box-vms (terminal-config-activation, .#checks.x86_64-linux.terminal-config-activation)", "queued_s": 3, "run_s": 164, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346396, "job": "box-vms (greeter, .#checks.x86_64-linux.greeter-theme)", "queued_s": 2, "run_s": 172, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346431, "job": "box-vms (box, .#checks.x86_64-linux.wifi-hwsim .#checks.x86_64-linux.update-launch-vm .#checks.x8...", "queued_s": 2, "run_s": 193, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346436, "job": "box-vms (greetd, .#checks.x86_64-linux.greetd)", "queued_s": 2, "run_s": 330, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-15", "id": 152284346493, "job": "system-checks", "queued_s": 2, "run_s": 801, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346631, "job": "system-build", "queued_s": 3, "run_s": 696, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346676, "job": "system-session", "queued_s": 3, "run_s": 190, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346727, "job": "options (system, .#checks.x86_64-linux.options-system, false)", "queued_s": 3, "run_s": 199, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346752, "job": "options (files, .#checks.x86_64-linux.options-files, true)", "queued_s": 3, "run_s": 368, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346764, "job": "options (microvm, .#checks.x86_64-linux.options-microvm, false)", "queued_s": 3, "run_s": 94, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152284346786, "job": "options (home, .#checks.x86_64-linux.options-home, false)", "queued_s": 3, "run_s": 107, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152285239030, "job": "arm", "queued_s": 3, "run_s": 744, "runner": "hosted", "workflow": "update"}
+{"attempt": 1, "conclusion": "success", "day": "2026-12-15", "id": 152286851051, "job": "box", "queued_s": 3, "run_s": 4, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-15", "id": 152290384171, "job": "system", "queued_s": 3, "run_s": 3, "runner": "hosted", "workflow": "build"}
+{"attempt": 1, "conclusion": "failure", "day": "2026-12-15", "id": 152290453601, "job": "gate", "queued_s": 3, "run_s": 5, "runner": "hosted", "workflow": "claude handoff"}

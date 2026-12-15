@@ -142,7 +142,10 @@ removing it changes no passing run.
 
 ## Deviations
 
-None yet.
+- Step 1: section 4 is two sections, `journal: owed, owe-render` and
+  `journal: omarchy-shell`, five headers in all. The first red run put 20 +
+  30 lines under one 40-line cap, which cut owed's lines and both headers
+  off; split, each keeps the approved line count and its own cap.
 
 ## Evidence
 

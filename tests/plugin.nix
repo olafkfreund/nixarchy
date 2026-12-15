@@ -656,12 +656,14 @@ pkgs.testers.runNixOSTest rec {
         section("shell.json", lambda: user(r"""
     grep -n -A3 '"omarchy.background"' ~/.config/omarchy/shell.json || echo absent
     """, timeout=60, check=False))
-        section("journal", lambda: machine.execute(
-            "{ echo '[owed, owe-render]';"
-            " journalctl -b -o short-monotonic --no-pager -n 20"
-            " --user-unit=owed --user-unit=owe-render | grep . || echo 'no journal lines';"
-            " echo '[omarchy-shell]';"
-            " journalctl -b -o short-monotonic --no-pager -n 30 -t omarchy-shell"
+        # Two sections, not one: each is capped at 40 lines, and 20 + 30 in
+        # one cap cut owed's lines off entirely (#2160's red run).
+        section("journal: owed, owe-render", lambda: machine.execute(
+            "{ journalctl -b -o short-monotonic --no-pager -n 20"
+            " --user-unit=owed --user-unit=owe-render | grep . || echo 'no journal lines'; } 2>&1",
+            timeout=60))
+        section("journal: omarchy-shell", lambda: machine.execute(
+            "{ journalctl -b -o short-monotonic --no-pager -n 30 -t omarchy-shell"
             " | grep . || echo 'no journal lines'; } 2>&1",
             timeout=60))
 

@@ -660,12 +660,14 @@ pkgs.testers.runNixOSTest rec {
         # one cap cut owed's lines off entirely (#2160's red run).
         section("journal: owed, owe-render", lambda: user(r"""
     exec 2>&1
-    journalctl --user -b -o short-monotonic --no-pager -n 20 -u owed -u owe-render \
-      | grep -v '^-- No entries --$' | grep . || echo 'no journal lines'
+    out=$(journalctl --user -b -o short-monotonic --no-pager -n 20 -u owed -u owe-render) \
+      || { s=$?; printf 'journalctl failed: %.300s\n' "$out"; exit $s; }
+    grep -v '^-- No entries --$' <<< "$out" | grep . || echo 'no journal lines'
     """, timeout=60, check=False))
         section("journal: omarchy-shell", lambda: machine.execute(
-            "{ journalctl -b -o short-monotonic --no-pager -n 30 -t omarchy-shell"
-            " | grep . || echo 'no journal lines'; } 2>&1",
+            "out=$(journalctl -b -o short-monotonic --no-pager -n 30 -t omarchy-shell 2>&1)"
+            " || { s=$?; printf 'journalctl failed: %.300s\\n' \"$out\"; exit $s; };"
+            " grep -v '^-- No entries --$' <<< \"$out\" | grep . || echo 'no journal lines'",
             timeout=60))
 
     def shoot(name, tries=8):

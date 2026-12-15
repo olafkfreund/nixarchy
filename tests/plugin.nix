@@ -615,6 +615,56 @@ pkgs.testers.runNixOSTest rec {
             capture_output=True, text=True, check=True)
         return tuple(int(out.stdout.strip()[i:i + 2], 16) for i in (0, 2, 4))
 
+    def explain_black(name):
+        """Print what is (not) drawing the desktop, before shoot() fails (#2160).
+
+        Every section catches its own failure: the screenshot assertion is the
+        error that matters, and a probe must never replace it.
+        """
+        def section(title, run):
+            print(f"--- black-desktop probe ({name}): {title} ---")
+            try:
+                status, out = run()
+            except Exception as e:
+                print(f"  probe raised: {e!r}"[:4000])
+                return
+            text = "\n".join(out.strip().splitlines()[-40:])[-4000:]
+            print(text or "  (no output)")
+            if status != 0:
+                print(f"  status {status}")
+
+        section("layers", lambda: user(r"""
+    exec 2>&1
+    reply=$(hyprctl layers -j) || { printf 'hyprctl failed: %.300s\n' "$reply"; exit 1; }
+    jq -ce 'to_entries | .[] | {monitor: .key,
+      l0: [.value.levels["0"][]? | "\(.namespace) \(.w)x\(.h)"],
+      l1: [.value.levels["1"][]? | "\(.namespace) \(.w)x\(.h)"]}' <<< "$reply" \
+      || echo "no monitors in hyprctl reply"
+    """, timeout=60, check=False))
+        section("shell plugin row", lambda: user(r"""
+    exec 2>&1
+    if ! pid=$(nixarchy-shell-session pid); then echo "no current shell PID"; exit 1; fi
+    if ! reply=$(LC_ALL=C.UTF-8 timeout --kill-after=1s "$OMARCHY_SHELL_IPC_TIMEOUT" \
+      qs ipc --pid "$pid" call -- shell listPlugins); then
+      printf 'PID %s: IPC failed: %.300s\n' "$pid" "$reply"; exit 1
+    fi
+    row=$(jq -c '.[] | select(.id == "omarchy.background") | {id, enabled, active}' \
+      <<< "$reply") || row=$(printf 'unparsable reply: %.300s' "$reply")
+    echo "PID $pid: ''${row:-no omarchy.background row}"
+    nixarchy-shell-session pid --pid "$pid" >/dev/null || echo "PID $pid: shell changed after reply"
+    """, timeout=60, check=False))
+        section("shell.json", lambda: user(r"""
+    grep -n -A3 '"omarchy.background"' ~/.config/omarchy/shell.json || echo absent
+    """, timeout=60, check=False))
+        section("journal", lambda: machine.execute(
+            "{ echo '[owed, owe-render]';"
+            " journalctl -b -o short-monotonic --no-pager -n 20"
+            " --user-unit=owed --user-unit=owe-render | grep . || echo 'no journal lines';"
+            " echo '[omarchy-shell]';"
+            " journalctl -b -o short-monotonic --no-pager -n 30 -t omarchy-shell"
+            " | grep . || echo 'no journal lines'; } 2>&1",
+            timeout=60))
+
     def shoot(name, tries=8):
         """Screenshot, and refuse to keep a black one.
 
@@ -630,6 +680,7 @@ pkgs.testers.runNixOSTest rec {
             print(f"  {name} attempt {attempt}: #{r:02X}{g:02X}{b:02X}")
             if r + g + b > 60:
                 return
+        explain_black(name)
         raise AssertionError(
             f"{name} came out black after {tries} tries; a screenshot of "
             "nothing is not worth shipping")

@@ -1,7 +1,7 @@
 { inputs, pkgs }:
 # The published VM image (#2158): installed with image=yes, inspected offline,
 # compressed to the output, then booted twice as a person would boot it.
-# Why: tests/AGENTS.md#checksvm-image
+# Why: docs/internals/tests/vm-boot.md#checksvm-image
 #
 # Two derivations. `base` installs from the network image (install-iso-net's
 # harness), inspects the disk read-only before it has ever booted, and writes

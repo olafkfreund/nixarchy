@@ -2,7 +2,7 @@
 # #1060: a pipe into grep -q can fail because grep matched (#1058). Every
 # such line in the tree is either rewritten or listed, with the reason it
 # cannot fail, in tests/grep-q-allowlist.txt. This fails on a new one and
-# on a listed one that is gone. Why: tests/AGENTS.md#a-pipe-into-grep-q-can-fail-because-grep-matched
+# on a listed one that is gone. Why: docs/internals/tests/shell-traps.md#a-pipe-into-grep-q-can-fail-because-grep-matched
 let
   inherit (pkgs) lib;
   src = lib.fileset.toSource {

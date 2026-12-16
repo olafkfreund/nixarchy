@@ -62,7 +62,7 @@ let
 
   # One cert, three SANs: every hostname the installer probes over https.
   # Committed: a generated one keeps its path across a GC and stops matching
-  # the CA bundles. Why: tests/AGENTS.md#a-build-that-is-not-reproducible-keeps-its-path
+  # the CA bundles. Why: docs/internals/tests/evaluation.md#a-build-that-is-not-reproducible-keeps-its-path
   ca = ./fixtures/iso-net-stub-cert;
 
   # A fixed hash: mkpasswd salts randomly and would make the installed system

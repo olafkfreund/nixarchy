@@ -17,7 +17,7 @@ reviewers:
 ## Decisions carried over (approved intent and spec, plus owner decisions)
 
 - Scope: `tests/vm-cleanup.py`, `tests/boot-diagnostics.py`,
-  `tests/boot-hang-detect.nix`, `tests/AGENTS.md#boot-hang-detect`. No module,
+  `tests/boot-hang-detect.nix`, `docs/internals/tests/vm-boot.md#boot-hang-detect`. No module,
   package or shipped closure changes. No CI workflow change (none needed:
   `checks.boot-diagnostics` is built by the generated step, `boot-hang-detect`
   by its `build.yml` job, and `install-gate.nix:45` already routes a

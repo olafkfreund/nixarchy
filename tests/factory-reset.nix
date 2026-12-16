@@ -1,5 +1,5 @@
 { inputs, pkgs }:
-# Why: tests/AGENTS.md#factory-reset
+# Why: docs/internals/tests/install.md#factory-reset
 let
   inherit (inputs.self.lib.overlayPkgs pkgs) omarchy;
   resetCommand = pkgs.runCommand "omarchy-system-factory-reset" { } ''

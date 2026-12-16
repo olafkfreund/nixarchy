@@ -525,7 +525,7 @@ without the deletion a translation would replace the user's own words. The
 extension file needs nothing: it merges after translation.
 
 `checks.menu-translations` holds all of this; see
-tests/AGENTS.md#menu-translations.
+docs/internals/tests/menu.md#menu-translations.
 
 <a id="the-doctor-and-verify-which-until-now-were-flake-a"></a>
 

@@ -1,6 +1,6 @@
 { inputs, pkgs }:
 # The Hibernate row on a machine with resume configured, and without (#1303).
-# Why: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+# Why: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
 let
   inherit (inputs.self.lib.overlayPkgs pkgs) omarchy;
   # Only the script, so the guest does not carry the whole tree.

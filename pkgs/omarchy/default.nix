@@ -1567,7 +1567,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         --replace-fail 'chromium.desktop' 'chromium-browser.desktop'
                     done
 
-                    # #1303: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+                    # #1303: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
                     for f in omarchy-default-browser omarchy-remove-browser; do
                       substituteInPlace $out/share/omarchy/bin/$f \
                         --replace-fail 'zen.desktop' 'zen-beta.desktop'
@@ -1605,12 +1605,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     install -Dm755 ${./superwhisper-first-run.sh} \
                       $out/share/omarchy/install/user/first-run/superwhisper.sh
 
-                    # #1303: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+                    # #1303: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
                     substituteInPlace $out/share/omarchy/bin/omarchy-launch-editor \
                       --replace-fail 'omarchy-cmd-present "$editor" || editor="nvim"' \
                         '[[ $editor == helix ]] && editor=hx; omarchy-cmd-present "$editor" || editor="nvim"'
 
-                    # #1303: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+                    # #1303: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
                     # The tag names the file; quattro (#1543) names it $RESUME_CONF_PATH, whose now
                     # unused default is dropped too. The grep stands in for --replace-fail.
                     canHibernate='[[ $(busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate 2>/dev/null) =~ ^s\ \"(yes|challenge)\"$ ]]'
@@ -1620,7 +1620,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-quiet 'RESUME_CONF_PATH="''${OMARCHY_RESUME_CONF_PATH:-/etc/mkinitcpio.conf.d/omarchy_resume.conf}"' ""
                     grep -qF CanHibernate $out/share/omarchy/bin/omarchy-hibernation-available
 
-                    # #1303: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+                    # #1303: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
                     substituteInPlace $out/share/omarchy/bin/omarchy-font-list \
                       --replace-fail "'emoji|signwriting|omarchy'" "'emoji|signwriting|omarchy|^cursor\.pcf$'"
 

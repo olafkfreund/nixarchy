@@ -112,7 +112,7 @@ Two `--replace-fail` edits fix it:
   (60 s). Past the bound, say so and exit 1 **without** launching, because a
   second shell beside a live one exits by construction. The list output is
   captured and matched, never piped into `grep -q`
-  (tests/AGENTS.md#a-pipe-into-grep-q-can-fail-because-grep-matched).
+  (docs/internals/tests/shell-traps.md#a-pipe-into-grep-q-can-fail-because-grep-matched).
 - **Readiness.** A deadline of `OMARCHY_SHELL_READY_TIMEOUT` (60 s) instead of
   20 attempts, because a fresh plugin-heavy shell takes 30–60 s to answer IPC.
 

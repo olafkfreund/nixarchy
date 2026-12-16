@@ -41,7 +41,7 @@ let
   # for `curl -sfI https://cache.nixos.org/nix-cache-info` to say 200.
   # Committed, not generated: a derivation that makes a new key each build keeps
   # its store path, so after a GC the CA bundles built from the old one stop
-  # trusting it. Why: tests/AGENTS.md#a-build-that-is-not-reproducible-keeps-its-path
+  # trusting it. Why: docs/internals/tests/evaluation.md#a-build-that-is-not-reproducible-keeps-its-path
   cert = ./fixtures/refusal-stub-cert;
 
   # The same test-only hash tests/install.nix uses; validate_answers wants a

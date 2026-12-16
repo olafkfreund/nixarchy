@@ -2151,7 +2151,7 @@
               if selected == "" then [ "omacut" ] else builtins.fromJSON selected;
           };
 
-          # Why: tests/AGENTS.md#a-test-script-over-128-kib-breaks-the-stable-driver
+          # Why: docs/internals/tests/vm-boot.md#a-test-script-over-128-kib-breaks-the-stable-driver
           session =
             let
               test = import ./tests/session.nix {

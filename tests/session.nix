@@ -984,7 +984,7 @@ pkgs.testers.runNixOSTest {
           + " && chown omarchy: " + forge)
       machine.succeed(on_desktop("hyprctl reload"))
 
-      # Parsed here, not `| grep -q`: tests/AGENTS.md#a-pipe-into-grep-q-can-fail-because-grep-matched
+      # Parsed here, not `| grep -q`: docs/internals/tests/shell-traps.md#a-pipe-into-grep-q-can-fail-because-grep-matched
       def border_size():
           return json.loads(machine.succeed(on_desktop("hyprctl getoption general:border_size -j")))
 

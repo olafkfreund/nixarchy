@@ -41,7 +41,34 @@ pkgs.runCommand "nixarchy-agent-computer" { } (
         fi
       done
 
+      # desktop.py ignores a failed helper launch, so a wrong path would leave the
+      # nested desktop up with no accessibility: each must exist.
+      helpers=$(grep -oE '/nix/store/[^"]*/libexec/at-spi[a-z0-9-]*' $pkg/omarchy_computer/desktop.py | sort -u)
+      if [ "$(echo "$helpers" | grep -c .)" != 2 ]; then
+        echo "agent-computer: desktop.py names $(echo "$helpers" | grep -c .) AT-SPI helpers, not 2: $helpers" >&2
+        exit 1
+      fi
+      for exe in $helpers; do
+        [ -x "$exe" ] || { echo "agent-computer: $exe is not an executable" >&2; exit 1; }
+      done
+
       HOME=$TMPDIR PYTHONPATH=$pkg "$py" ${./agent-computer.py}
+
+      # Each launcher starts its own module: its argparse help names an option only that tool has.
+      help_names() {
+        local tool=$1 word=$2 help
+        shift 2
+        help=$(HOME=$TMPDIR OMARCHY_PATH=${tree} ${tree}/bin/omarchy-agent-$tool "$@" 2>&1) || {
+          echo "agent-computer: omarchy-agent-$tool $* failed: $help" >&2
+          exit 1
+        }
+        case $help in
+          *"$word"*) ;;
+          *) echo "agent-computer: omarchy-agent-$tool $* does not name $word: $help" >&2; exit 1 ;;
+        esac
+      }
+      help_names computer --foreground windows --help
+      help_names browser --new-tab open --help
 
       missing=""
       for p in ${programs}; do

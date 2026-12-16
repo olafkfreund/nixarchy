@@ -4112,15 +4112,17 @@ pkgs.testers.runNixOSTest {
         if builtins.pathExists "${omarchyPkg.src}/bin/omarchy-agent-computer" then "True" else "False"
       }:
           open_typing_terminal()
+          # The terminal just took focus, so it is mapped: the tool lists mapped
+          # windows only, and another client may come or go between two reads.
+          term = json.loads(machine.succeed(desktop_user("hyprctl activewindow -j")))["address"]
           shown = json.loads(machine.succeed(desktop_user(
               "omarchy-agent-computer windows --foreground --json")))
-          clients = {c["address"] for c in json.loads(machine.succeed(desktop_user("hyprctl clients -j")))}
           listed = {w["address"] for w in shown["windows"]}
           machine.send_key("ctrl-c")
-          assert clients and clients <= listed, (
-              "#2295: omarchy-agent-computer windows does not list every window Hyprland has: "
-              + repr(sorted(clients - listed)))
-          print("#2295: omarchy-agent-computer lists the person's " + str(len(clients)) + " windows")
+          assert term in listed, (
+              "#2295: omarchy-agent-computer windows does not list the focused terminal "
+              + term + ": " + repr(sorted(listed)))
+          print("#2295: omarchy-agent-computer lists the focused terminal among " + str(len(listed)) + " windows")
 
       # ---- power actions ask before closing windows (#1659) -----------------
       import shlex

@@ -3962,8 +3962,7 @@ pkgs.testers.runNixOSTest {
               added = [line for line in read_log().splitlines() if "DEVICE_ADDED" in line]
               raise AssertionError(f"{label}: libinput never added the keyboard; devices: {added}")
           machine.send_chars(keys)
-          if label != "pinyin":
-              machine.send_key("ret")
+          machine.send_key("ret")
           deadline = time.monotonic() + 30
           while machine.succeed("cat /tmp/typed").replace("\n", "") != expected:
               if time.monotonic() > deadline:

@@ -4150,7 +4150,10 @@ pkgs.testers.runNixOSTest {
       qml_errors = [
           line for line in machine.succeed(
               "journalctl -b -t omarchy-shell --no-pager -o cat").splitlines()
-          if "TypeError" in line or "Unable to assign [undefined]" in line]
+          if ("TypeError" in line or "Unable to assign [undefined]" in line)
+          # Omarchy's elsewhen panel: a Qt.callLater that outlives the panel (#2312).
+          and not ("elsewhen/Panel.qml" in line
+                   and "Cannot read property 'probeQueued' of null" in line)]
       assert not qml_errors, (
           "the shell logged QML type errors this boot:\n" + "\n".join(qml_errors[:40]))
       quickshell_crashed("at the end of the session")

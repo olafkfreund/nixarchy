@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2299
 intent: intent/2026-12-16-2299-ledger-proposer.md
 ---
@@ -93,8 +93,14 @@ case:
   to drift (§4: a hand list fails open). The step calls the script only when
   every conflicting path is in that set; any other path still fails as today.
 - **Which hunks.** For each file, run `git merge-file -p` on stages 1, 2 and 3.
-  In every conflict block, normalise both sides by replacing digit runs and the
-  number words `readme-counts.sh` can spell with `N`. If the two sides match
+  In every conflict block, normalise both sides by replacing plain counts (a digit run
+  standing alone as a word, not part of a version, date or identifier such as
+  `nixos-26.05`) and the number words `readme-counts.sh` can spell with `N`;
+  a block whose difference touches a version, date or identifier refuses.
+  (Narrowed after the plan review: normalising every digit run would have
+  resolved a channel version to edge's side.) A plain count that
+  `readme-counts.sh` does not own still resolves to edge's side: accepted,
+  since the stricter match needs a built Omarchy tree in the merge step. If the two sides match
   after that, the conflict is only a count, so take edge's side. If any block
   differs in anything else, refuse and name the file and the first differing
   line. The step then fails with `merge-conflict` as today, so a prose change

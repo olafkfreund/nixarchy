@@ -7,7 +7,9 @@ set -euo pipefail
 
 fail() { echo "nixarchy-shell-session: $*" >&2; exit 1; }
 # Quickshell 0.3.2 prints a non-UTF-8 locale warning on STDOUT, ahead of --json.
-run() { LC_ALL=C.UTF-8 timeout --kill-after=1s 2s "$@"; }
+# The shell IPC budget, shared with the menu wrapper: 2 s failed on a loaded machine (#2310).
+budget=${OMARCHY_SHELL_IPC_TIMEOUT:-10s}
+run() { LC_ALL=C.UTF-8 timeout --kill-after=1s "$budget" "$@"; }
 
 # Internal: sync hands this to a user unit. No shell text, because systemd expands $ in a unit's argv.
 if [[ ${1:-} == deliver ]]; then
@@ -55,7 +57,10 @@ resolve() {
   local listing records pid config tree entry process_display process_instance process_path
   local -a fields
   selected_pid='' selected_tree='' selected_instance='' selected_path=''
-  listing=$(run qs list --all --json) || fail 'cannot list Quickshell instances'
+  listing=$(run qs list --all --json) || {
+    [[ $? != 124 ]] || fail "qs list did not answer within $budget"
+    fail 'cannot list Quickshell instances'
+  }
   # Quickshell 0.3.1 prints this non-JSON sentinel even with --json.
   [[ $listing != 'No running instances.' ]] || listing='[]'
   records=$(jq -ce '

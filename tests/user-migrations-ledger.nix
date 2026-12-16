@@ -2,7 +2,7 @@
 # Every Omarchy migration that touches a user's files has a decision in
 # data/user-migrations.nix, or is listed there as predating v4.0.6 (#1610),
 # including migrations calling a `follow = true` command in data/user-migration-commands.nix (#1763).
-# Why: pkgs/AGENTS.md#user-file-migrations-1610
+# Why: docs/internals/pkgs/patching.md#user-file-migrations-1610
 let
   # is-quattro.nix, true for edge's `edge-` pins and main's 4.6.x tag alike; rows may be marked edge = "only" or "absent".
   isEdge =

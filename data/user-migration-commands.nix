@@ -1,7 +1,7 @@
 # Every omarchy-* command named by an Omarchy migration that is not already a direct
 # user-file hit has a row here; `checks.user-migrations-ledger` (tests/user-migrations-ledger.nix)
 # follows one level of calls when `follow = true`, and `edge` ("only" | "absent") says when a row
-# is needed on one pin only. See pkgs/AGENTS.md#user-file-migrations-1610.
+# is needed on one pin only. See docs/internals/pkgs/patching.md#user-file-migrations-1610.
 {
   "omarchy-agent-skills-link" = {
     edge = "only";

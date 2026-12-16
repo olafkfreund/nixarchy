@@ -2757,7 +2757,7 @@ in
         '';
       };
 
-      # Why: pkgs/AGENTS.md#user-file-migrations-1610
+      # Why: docs/internals/pkgs/patching.md#user-file-migrations-1610
       "omarchy/hooks/post-boot.d/user-migrations" = {
         enable = osConfig.programs.nixarchy.enable or false;
         executable = true;

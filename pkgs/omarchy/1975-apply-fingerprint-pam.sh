@@ -4,7 +4,7 @@
 # omarchy:requires-sudo=true
 # omarchy:hidden=true
 
-# NixOS builds /etc/pam.d, so nothing here may edit it (pkgs/AGENTS.md#nothing-may-sed-etcpamd).
+# NixOS builds /etc/pam.d, so nothing here may edit it (docs/internals/pkgs/patching.md#nothing-may-sed-etcpamd).
 # The setup and the fingerprint panel run this once a print is enrolled and
 # verified. It succeeds when the system already asks pam_fprintd, and otherwise
 # says which options do, and fails: the print is enrolled but not yet usable.

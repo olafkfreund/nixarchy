@@ -1410,7 +1410,7 @@
 
       # The overlay above, plus the cargo carry, which must see `prev` and not
       # sit inside that attrset (nixfmt would reindent all of it).
-      # Why: pkgs/AGENTS.md#cargo-system-libs-1722
+      # Why: docs/internals/pkgs/lessons.md#cargo-system-libs-1722
       overlays.default = lib.composeManyExtensions [
         self.overlays.nixarchy
         (

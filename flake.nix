@@ -2890,7 +2890,7 @@
           # #2282: nixi's menu search translates the tree nixarchy installs.
           nixi-search-translations = import ./tests/nixi-search-translations.nix {
             pkgs = pkgsFor.${system};
-            nixi = self.packages.${system}.nixi;
+            nixi = inputs.self.nixosConfigurations.vm.config.home-manager.users.omarchy.services.nixi.package;
             nixiSrc = inputs.nixi;
             tree = inputs.self.nixosConfigurations.vm.config.programs.nixarchy.tree;
           };

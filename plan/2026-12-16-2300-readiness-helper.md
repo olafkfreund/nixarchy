@@ -429,6 +429,14 @@ and leave no state behind.
 
 - Step 8: #2302 split the registers after this branch was cut, so `tests/AGENTS.md` gets one bullet under "Working here" (naming `ready()`, `sleep-allowance` and `readinessScale`, so the step's greps hold) and the full section, "Waiting in a VM check", is appended to `docs/internals/tests/writing-checks.md`. The coordinator merged `origin/main` first (6fa1d939).
 
+- Codex diff review r1 found the helper's timing semantics wrong in three places, and two scaling mistakes in session.nix; all five fixed after step 8:
+  `ready()` slept a full interval past a nearly spent budget and raised early (now it sleeps only the time left and raises
+  only after the deadline); `ready_absent()` returned up to an interval before its hold ended and counted a guest
+  `timeout` (124) as absence (now its last probe runs at or after the hold, and 124 raises); `range(scaled(N))` took a
+  float at a non-integer scale (now `math.ceil`, with `import math` in readiness.py); and step 5's `scaled(8000)` lease
+  passed the patch's 10 s cap (`Math.min(ms, 10000)`), so the lease is 8000 unscaled and its hold uses the new
+  `ready_absent(..., scale=False)`. Four selftest cases were added; the old helpers fail them.
+
 ## Evidence
 
 - 1: tests/readiness.py
@@ -491,3 +499,9 @@ and leave no state behind.
 - codex-plan r1 F5 [blocker] steps 5 and 6 had no main-pin run although O3 requires both pins per group => fixed (step 2: every group needs both runs; steps 3-6, Done when O3 and Tests updated)
 - codex-plan r1 F6 step 3 omitted the loops at 791, 3308 and 3810, and a `# why:` could hide a private deadline => fixed (classification table and step 3: each loop classified, every deadline through scaled() or the helper)
 - codex-plan r1 F7 step 8's checks do not verify the documentation => fixed (step 8: grep for the three statements, each 0 before)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 [blocker] `ready_absent()` returns before the hold ends (1.2 s of a 2 s hold with 0.1 s probes) => fixed (final probe at or after the hold; selftest case, red on the old helper)
+- codex-diff r1 F2 `ready()` raises with budget left (at 1.2 s of 2 s) => fixed (sleep min(interval, left), raise only past the deadline; selftest case, red on the old helper)
+- codex-diff r1 F3 a timed-out absence probe (124) counts as absence => fixed (raises "the probe timed out"; selftest case)
+- codex-diff r1 F4 `range(scaled(N))` raises TypeError at a non-integer scale => fixed (`range(math.ceil(scaled(N)))`, six sites)
+- codex-diff r1 F5 the scaled lease passes the patch's 10 s cap, so a scaled hold can outlast it => fixed (lease 8000 unscaled, hold `scale=False`; selftest case)

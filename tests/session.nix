@@ -659,7 +659,7 @@ pkgs.testers.runNixOSTest {
       # the machine is; the same guess was wrong in tests/coexist.nix for the
       # same reason. Retrying still fails if it never draws.
       drawn = ""
-      for attempt in range(scaled(10)):
+      for attempt in range(math.ceil(scaled(10))):
           machine.sleep(4)  # why: screenshots are observed on the host
           machine.screenshot("greeter")
           drawn = machine.get_screen_text().strip()
@@ -1459,12 +1459,12 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
       # Lapse: a lease, a row nobody collects, and the row appears as a popup.
       # Long enough that the row is queued first, not shown because the lease was already gone.
-      # Scaled with the hold below, which must end inside it.
-      machine.succeed(as_user("omarchy-shell notifications delegate " + str(scaled(8000))))
+      # The patch caps a lease at 10 s, so the lease and the hold inside it stay unscaled.
+      machine.succeed(as_user("omarchy-shell notifications delegate 8000"))
       machine.succeed(as_user(
           "${pkgs.libnotify}/bin/notify-send -a teams-for-linux -- lapse-133 hi"))
       # live.json is a batched write: give a popup time to land.
-      ready_absent(machine, "a lapse-133 popup while its lease holds", live_mentions("lapse-133"), hold=3)
+      ready_absent(machine, "a lapse-133 popup while its lease holds", live_mentions("lapse-133"), hold=3, scale=False)
       machine.sleep(5)  # why: the 8 s lease has to lapse; the time is the point
       machine.wait_until_succeeds(live_mentions("lapse-133"), timeout=scaled(30))
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
@@ -2838,7 +2838,7 @@ pkgs.testers.runNixOSTest {
               machine.succeed("pgrep -f [l]ib/omarchy-screensaver/omarchy-screensaver")
               # A key sent before the overlay takes keyboard focus can be lost, so
               # it is resent; the probe fails only if none of them dismisses it.
-              for _ in range(scaled(5)):
+              for _ in range(math.ceil(scaled(5))):
                   machine.send_key("esc")
                   gone, _ = machine.execute(
                       layers_cmd + f" && ! grep -q '{ns_re}' /tmp/screensaver-layers.json")
@@ -3122,7 +3122,7 @@ pkgs.testers.runNixOSTest {
       # the bar and any toast tint the average, and the point is to catch black,
       # not to grade colour accuracy.
       delta = None
-      for attempt in range(scaled(12)):
+      for attempt in range(math.ceil(scaled(12))):
           machine.sleep(5)  # why: screenshots are observed on the host
           machine.screenshot("desktop")
           shot = os.path.join(os.environ["out"], "desktop.png")
@@ -3333,7 +3333,7 @@ pkgs.testers.runNixOSTest {
       # hand-over from the still passes through a fade and a black frame, which
       # are not failures (CI on #1156 caught exactly those two, then red).
       def settle(prefix):
-          for i in range(scaled(20)):
+          for i in range(math.ceil(scaled(20))):
               machine.screenshot(f"{prefix}-settle")
               rgb = avg(os.path.join(os.environ["out"], f"{prefix}-settle.png"))
               if max(rgb) > 150 and max(rgb) - min(rgb) > 100:
@@ -3529,7 +3529,7 @@ pkgs.testers.runNixOSTest {
       unlocked_cmd = (
           'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=' + f"{scaled(10):g}" + 's; omarchy-shell lock status\'); '
           'python3 -c "import json,sys; sys.exit(1 if json.loads(sys.stdin.read())[\'locked\'] else 0)" <<<"$out"')
-      for attempt in range(scaled(4)):
+      for attempt in range(math.ceil(scaled(4))):
           machine.send_key("shift")
           machine.sleep(1)  # why: one key press per attempt; it wakes the blanked lock screen
           for _ in range(12):
@@ -3574,7 +3574,7 @@ pkgs.testers.runNixOSTest {
       # previous wallpaper nor a black screen can pass for it.
       want = (0xFF, 0xFF, 0x00)
       delta = None
-      for attempt in range(scaled(12)):
+      for attempt in range(math.ceil(scaled(12))):
           machine.sleep(5)  # why: screenshots are observed on the host
           machine.screenshot("webp-background")
           s_r, s_g, s_b = avg(os.path.join(os.environ["out"], "webp-background.png"))

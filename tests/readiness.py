@@ -1,4 +1,5 @@
 import datetime
+import math  # noqa: F401 -- session.nix rounds scaled() retry counts with it
 import time
 
 # Waits on a named readiness condition with a deadline, and says what it saw
@@ -35,35 +36,43 @@ def ready(machine, what, cmd, timeout=60, interval=1):
     deadline = _now() + budget
     tries, rc, out = 0, None, ""
     while True:
-        remaining = max(1, deadline - _now())
         tries += 1
         # Each try is bounded too, so one command that never returns cannot
         # outlive the deadline.
-        rc, out = machine.execute(cmd, timeout=datetime.timedelta(seconds=remaining))
+        rc, out = machine.execute(
+            cmd, timeout=datetime.timedelta(seconds=max(1, deadline - _now())))
         if rc == 0:
             return out
-        if _now() + interval > deadline:
+        left = deadline - _now()
+        if left <= 0:
             raise _Failed(
                 f"not ready: {what} after {budget:g}s ({tries} tries); "
                 f"last exit {rc}; last output: {_tail(out)}")
-        _sleep(interval)
+        _sleep(min(interval, left))
 
 
-def ready_absent(machine, what, cmd, hold, interval=1):
-    """cmd must keep failing for scaled(hold) seconds: the one place a timed
-    wait is the point (nothing happened, for long enough to have shown)."""
-    budget = scaled(hold)
+def ready_absent(machine, what, cmd, hold, interval=1, scale=True):
+    """cmd must keep failing for the hold (scaled(hold) unless scale=False,
+    for a hold bounded by product timing): the one place a timed wait is the
+    point. The last probe runs at or after the hold's end."""
+    budget = scaled(hold) if scale else hold
     deadline = _now() + budget
     while True:
-        remaining = max(1, deadline - _now())
-        rc, out = machine.execute(cmd, timeout=datetime.timedelta(seconds=remaining))
+        rc, out = machine.execute(
+            cmd, timeout=datetime.timedelta(seconds=max(1, deadline - _now())))
         if rc == 0:
             raise _Failed(
                 f"not absent: {what} appeared within {budget:g}s; "
                 f"output: {_tail(out)}")
-        if _now() + interval > deadline:
+        # 124 is the guest's `timeout`: the probe never answered, which is
+        # not an observation of absence.
+        if rc == 124:
+            raise _Failed(
+                f"not absent: {what}: the probe timed out; output: {_tail(out)}")
+        left = deadline - _now()
+        if left <= 0:
             return
-        _sleep(interval)
+        _sleep(min(interval, left))
 
 
 def _selftest():
@@ -150,6 +159,47 @@ def _selftest():
         raise SystemExit("ready_absent missed a success midway")
     except AssertionError as e:
         assert "not absent: no rebuild" in str(e), str(e)
+
+    # ready: the condition arrives late in the budget and is still seen.
+    reset()
+
+    class Late(Fake):
+        def execute(self, cmd, timeout: datetime.timedelta):
+            Clock.t += 0.1
+            return (0, "late") if Clock.t >= 1.8 else (3, "not yet")
+
+    assert ready(Late(), "late", "x", timeout=2) == "late", Clock.t
+
+    # ready_absent: never returns before the hold, and sees a late arrival.
+    reset()
+    m = Fake(cost=0.1)
+    ready_absent(m, "short probes", "false", hold=2)
+    assert Clock.t >= 2, Clock.t
+    reset()
+    try:
+        ready_absent(Late(), "late popup", "x", hold=2)
+        raise SystemExit("ready_absent missed a success late in the hold")
+    except AssertionError as e:
+        assert "not absent: late popup" in str(e), str(e)
+
+    # ready_absent: a probe that timed out (124) is not absence.
+    reset()
+
+    class Hung(Fake):
+        def execute(self, cmd, timeout: datetime.timedelta):
+            Clock.t += timeout.total_seconds()
+            return 124, ""
+
+    try:
+        ready_absent(Hung(), "hung probe", "x", hold=5)
+        raise SystemExit("ready_absent counted a timed-out probe as absence")
+    except AssertionError as e:
+        assert "probe timed out" in str(e), str(e)
+
+    # scale=False keeps a product-bounded hold unscaled.
+    reset(scale=4)
+    ready_absent(Fake(), "lease", "false", hold=3, scale=False)
+    assert 3 <= Clock.t <= 4, Clock.t
 
     print("readiness selftest: all cases hold")
 

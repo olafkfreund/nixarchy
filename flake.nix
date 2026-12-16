@@ -1806,7 +1806,7 @@
       # lint fails the build at three, and adding mkUserIso was the third.
       lib = {
 
-        # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
+        # Why: docs/internals/modules/nixos.md#built-from-your-nixpkgs-through-this-flakes-overla
         overlayPkgs =
           pkgs:
           if (pkgs.nixarchyOverlay or null) == self.outPath then pkgs else pkgs.extend self.overlays.default;

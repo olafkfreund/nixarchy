@@ -346,7 +346,7 @@ in `modules/apps.nix` or a `substituteInPlace --replace-fail` patch in
        are taken by its updater` through `"system.recovery.snapshot" = { … };`)
        and blank line 587.
      - Then, after the attrset's closing `}` (line 846, directly before
-       `# Why: modules/AGENTS.md#the-default-plugins-are-on-from-the-first-login`),
+       `# Why: docs/internals/modules/home.md#the-default-plugins-are-on-from-the-first-login`),
        insert:
 
        ```

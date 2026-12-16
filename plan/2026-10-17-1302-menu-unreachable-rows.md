@@ -167,7 +167,7 @@ lands second rebases and keeps the other's change (step 7).
 1. **`modules/apps.nix:909-921`: add the Flatpak submenu row.** The flatpak
    block is:
    ```nix
-         # Why: modules/AGENTS.md#the-services-catalogue-as-menu-rows
+         # Why: docs/internals/modules/apps.md#the-services-catalogue-as-menu-rows
          // lib.listToAttrs (
            lib.mapAttrsToList (
              name: fp:

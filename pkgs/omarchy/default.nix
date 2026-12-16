@@ -221,6 +221,7 @@ let
   hasPluginScanner = builtins.pathExists "${src}/shell/services/scan-plugins";
   hasSplashGreeter = builtins.pathExists "${src}/default/splash/ui/greeter.qml";
   hasBrowserPrewarm = builtins.pathExists "${src}/default/systemd/user/omarchy-browser-prewarm.service";
+  hasAgentComputer = builtins.pathExists "${src}/bin/omarchy-agent-computer";
   hasClaudeExtensionGrant = builtins.pathExists "${src}/etc/sudoers.d/omarchy-chromium-claude";
   hasOnePasswordBrowserRestart = lib.hasInfix "omarchy-restart-browser" (
     builtins.readFile "${src}/bin/omarchy-install-service-1password"
@@ -2560,6 +2561,19 @@ stdenvNoCC.mkDerivation (finalAttrs: {
           'echo "Browser prewarming is disabled on NixOS." >&2' \
           > "$tree/bin/omarchy-cmd-browser-prewarm-stop"
       fi
+    ''}
+
+    # The agent desktop tool is not ported yet (#2295): its commands refuse with a reason,
+    # its skills are not shipped, and apps.lua does not load agent.lua's window.open hook.
+    ${lib.optionalString hasAgentComputer ''
+      tree=$out/share/omarchy
+      for tool in computer browser; do
+        printf '%s\n' '#!/bin/bash' "# omarchy:summary=Not ported to NixOS yet (#2295)" \
+          "echo \"omarchy-agent-$tool is not ported to NixOS yet: https://github.com/olafkfreund/nixarchy/issues/2295\" >&2" \
+          'exit 1' > "$tree/bin/omarchy-agent-$tool"
+        rm -r "$tree/default/agents/skills/omarchy-$tool"
+      done
+      substituteInPlace "$tree/default/hypr/apps.lua" --replace-fail '  "agent",' ""
     ''}
 
     ${lib.optionalString hasOnePasswordBrowserRestart ''

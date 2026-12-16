@@ -183,6 +183,18 @@
     reason = "Vendored unchanged. Quattro's session entry point (#2258): it imports the session environment into the user manager and starts omarchy-hyprland.service, so `systemctl --user` is the whole job. nixarchy's session launcher execs it on a native-session pin.";
     allow = "systemctl-user";
   };
+  "omarchy-agent-computer" = {
+    class = "patch";
+    edge = "only";
+    upstreamFile = "bin/omarchy-agent-computer";
+    reason = "Upstream drives the desktop for an agent (screenshots, clicks, typing) through default/computer's Python package. Not ported yet (#2295): it refuses with that issue and exits 1, instead of failing on an Arch path. Its skill is not shipped and apps.lua does not load agent.lua.";
+  };
+  "omarchy-agent-browser" = {
+    class = "patch";
+    edge = "only";
+    upstreamFile = "bin/omarchy-agent-browser";
+    reason = "Upstream runs the agent's own Chromium on its hidden workspace, driven over DevTools. Not ported yet (#2295): it refuses with that issue and exits 1, instead of failing on an Arch path. Its skill is not shipped and apps.lua does not load agent.lua.";
+  };
   "omarchy-agent-local" = {
     edge = "only";
     class = "patch";

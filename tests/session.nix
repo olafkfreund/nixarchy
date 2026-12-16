@@ -11,6 +11,12 @@ let
   nativeSession = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-session";
   greetdDefault =
     inputs.self.nixosConfigurations.vm.config.programs.nixarchy.displayManagerBackend == "greetd";
+  # Upstream's login-session restores the class greetd clears (#2281).
+  sessionClassUser =
+    builtins.pathExists "${inputs.omarchy}/default/splash/login-session"
+    && pkgs.lib.hasInfix "export XDG_SESSION_CLASS=user" (
+      builtins.readFile "${inputs.omarchy}/default/splash/login-session"
+    );
   # The agents panel tries icon candidates in turn and logs each it cannot open.
   # One upstream never shipped is its fallback, not a file this port lost (#1896).
   # Quattro d10a208 stopped shipping a gum template; the tag still renders one (#2184).
@@ -711,6 +717,13 @@ pkgs.testers.runNixOSTest {
       # Long enough for omarchy-launch-shell to exhaust its supervision budget:
       # it gives up after 5 relaunches inside one minute.
       machine.sleep(75)
+
+      # ---- greetd's session reaches the user manager as class user (#2281) -----
+      if greetd_default and ${if sessionClassUser then "True" else "False"}:
+          env = machine.succeed(
+              "su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 systemctl --user show-environment'")
+          classes = [line for line in env.splitlines() if line.startswith("XDG_SESSION_CLASS=")]
+          assert classes == ["XDG_SESSION_CLASS=user"], f"user manager's XDG_SESSION_CLASS: {classes}"
 
       # ---- the first start cut the seeded files (#1663) ----------------------
       # Before any block that sends notifications. By key, not by position: rows

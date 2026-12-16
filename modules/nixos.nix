@@ -230,6 +230,13 @@ let
   # write would be a way to hand root arbitrary git settings.
   safeDirInclude = "/var/lib/nixarchy/gitconfig-flake";
 
+  sessionClassUser =
+    let
+      loginSession = "${cfg.package.src or inputs.omarchy}/default/splash/login-session";
+    in
+    builtins.pathExists loginSession
+    && lib.hasInfix "export XDG_SESSION_CLASS=user" (builtins.readFile loginSession);
+
   # Why: modules/AGENTS.md#omarchys-session-launched-from-its-own-hyprland-lu
   omarchySessionLauncher = pkgs.writeShellScript "omarchy-session" (
     ''
@@ -240,6 +247,12 @@ let
         ''
           # Omarchy's scripts are unwrapped; a display manager may start this with no system PATH (#2258).
           export PATH="/run/wrappers/bin:/run/current-system/sw/bin''${PATH:+:$PATH}"
+        ''
+        # greetd clears the session class after PAM; upstream's login-session restores it (#2281).
+        + lib.optionalString sessionClassUser ''
+          export XDG_SESSION_CLASS=user
+        ''
+        + ''
           exec ${cfg.package}/bin/omarchy-system-session start
         ''
       else

@@ -1668,6 +1668,13 @@ the real handler runs) and reads state over IPC.
 
 `checks.menu-model-merge` is the cheap sibling: node over the built
 `MenuModel.js`, for the partial-override merge.
+`checks.menu-provider-translations` runs nixarchy-menu's own `translation_check.py`
+against the built provider and this flake's Omarchy: the language file
+switched live between English and German, and English search words (#2270).
+`checks.nixi-search-translations` runs nixi's own `menu_translation_check.py`
+the same way against the nixi package and the VM's `programs.nixarchy.tree`
+(#2282); it searches each required row by its label, because a user row
+holding only a label would erase that row's action.
 
 ## The input-method one: physical keys and real toolkit apps are hardware-only (#1614)
 
@@ -2720,3 +2727,15 @@ exports 30s for the same reason. Two rules come with it:
   run once more outside the loop: `unlocked_cmd`'s `lock status` is polled,
   then asserted with a single `machine.succeed`.
 - **Keep it finite.** A shell that never answers must still fail the call.
+
+## A user unit's journal is read as the user, and a probe's cap is per read
+
+`checks.plugin`'s black-desktop probe (#2160) read owed's journal from the
+test driver as root with `journalctl --user-unit=owed` and got `-- No entries --`,
+while the same VM's console showed owed logging the whole time. Run as the
+desktop user, `journalctl --user -u owed` returned the lines. `-- No entries --`
+is also output, so `| grep . || echo none` cannot see it: filter it out, and
+capture the command's status before any pipeline, or a failed query prints
+"none" with status 0. And a cap on a section's output applies to everything in
+it: two journal reads under one 40-line cap kept only the second, so give each
+read its own.

@@ -42,6 +42,7 @@ The full text and its cases: `docs/internals/tests/writing-checks.md`.
 - A column-zero line in a `''` string changes every line's indent.
 - Break the product, not the assertion; run a unit's `script`, do not grep it.
 - Line-order assertions break when a function moves: run every `installer-*` check (#693).
+- Wait with `ready()` or `ready_absent()` from `readiness.py`, never a bare sleep; a kept sleep carries `# why:`, counted against `data/sleep-allowance.nix`; budgets scale by `readinessScale` in `lib.nix` (#2300).
 
 ## The expensive ones
 

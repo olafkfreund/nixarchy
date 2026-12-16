@@ -427,6 +427,8 @@ and leave no state behind.
   nothing cannot pass. Only top-level `tests/*.nix` and `tests/*.py` are
   read, as specified.
 
+- Step 8: #2302 split the registers after this branch was cut, so `tests/AGENTS.md` gets one bullet under "Working here" (naming `ready()`, `sleep-allowance` and `readinessScale`, so the step's greps hold) and the full section, "Waiting in a VM check", is appended to `docs/internals/tests/writing-checks.md`. The coordinator merged `origin/main` first (6fa1d939).
+
 ## Evidence
 
 - 1: tests/readiness.py
@@ -476,6 +478,8 @@ and leave no state behind.
 - 7: `flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.sleep-reasons .#checks.x86_64-linux.readiness .#checks.x86_64-linux.test-registration --print-build-logs` → rc 0, "sleep reasons: 295 files, 85 bare sleeps, each within its allowance", "readiness selftest: all cases hold", "test registration: 263 imports, 267 files, 4 exempt"; `nix fmt -- --ci` → 0, statix (tree) → 0, deadnix → 0
 - 7 red 1: a bare `machine.sleep(3)` added to `session.nix` (`git diff`: 1 line; drv `nj03wl8r…` → `6igk6n2z…`) → rc 1, "tests/session.nix: 1 bare sleeps, allowance 0. … 1275: machine.sleep(3)"; restored from the saved copy, `git diff --quiet`
 - 7 red 2: `# why: x` on `greetd.nix:193`'s `node.sleep(2)` (`git diff`: 1 line; drv `b4nv1vsz…` → `jk1gravs…`) → rc 1, "tests/greetd.nix: 8 bare sleeps, allowance 9: lower it to 8 in data/sleep-allowance.nix"; restored, `git diff --quiet`, the green drv rebuilt → rc 0
+
+- Step 8: on the merged tree (6fa1d939 plus this step), `python3 -I tests/register-size.py .` passes ("7 registers, each whole in every agent tool"; tests/AGENTS.md is 10,317 bytes); `checks.why-pointers` (`g62isbc9`) and `checks.contribute-skill` (`qg0j84x3`) build, rc 0; `grep -c` on `ready(`, `sleep-allowance` and `readinessScale` in tests/AGENTS.md each prints 1 (0 before).
 
 ## Review triage
 

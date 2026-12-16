@@ -204,3 +204,5 @@ independent of what nixarchy ships.
 - codex-diff r1: 1 finding
 - codex-diff r1 F1 step 2's translate-after-merge break was never run; the recorded reds show only untranslated rows => fixed (Evidence `2 red` translate after the merge; Deviations: caught at phase b)
 - agy-diff r1: not obtained (agent-mcp run 8ca27208: `denied_actions`, `read_file` refused as `read_only`)
+- codex-pr r1: 1 finding
+- codex-pr r1 F1 the check built the bare nixi input package, not the installed one whose `omarchySrc` is the patched menu model (`modules/home.nix` services.nixi.package) => fixed (163f4b8d: `nixi` is the vm's `home-manager.users.omarchy.services.nixi.package`; red with that package minus `applyTranslations`: "FAIL phase b German install.package: missing row (expected 'App-Auswahl bearbeiten')")

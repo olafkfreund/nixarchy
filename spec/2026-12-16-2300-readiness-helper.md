@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2300
 intent: intent/2026-12-16-2300-readiness-helper.md
 ---

@@ -318,6 +318,11 @@
     reason = "Arch restarts a seatless login process after sleep. Nixarchy refreshes only the recorded local greetd greeter after successful sleep.";
   };
 
+  "systemd/system/user@.service.d/28-omarchy-nice.conf" = {
+    edge = "only";
+    class = "native";
+    reason = "systemd.services.\"user@\".serviceConfig.LimitNICE = 20 in modules/nixos.nix, gated on this file (#2281). Chromium raises a lowered priority back to nice 0 before it lowers background tabs' renderer main threads to nice 5.";
+  };
   "systemd/system/user@.service.d/30-omarchy-shutdown-splash.conf" = {
     edge = "only";
     class = "divergent";

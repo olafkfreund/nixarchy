@@ -2276,6 +2276,12 @@ in
       services = {
         # user@.service.d/10-faster-shutdown.conf, the user manager's half.
         "user@".serviceConfig.TimeoutStopSec = lib.mkDefault "5s";
+        # user@.service.d/28-omarchy-nice.conf: Chromium raises a lowered priority back to
+        # nice 0 before it lowers background tabs. Gated on the source: main's tag lacks it (#2281).
+        "user@".serviceConfig.LimitNICE =
+          lib.mkIf (builtins.pathExists "${cfg.package.src or inputs.omarchy}/etc/systemd/system/user@.service.d/28-omarchy-nice.conf") (
+            lib.mkDefault 20
+          );
         # plocate-updatedb.service.d/ac-only.conf, on the unit NixOS names
         # update-locatedb.
         update-locatedb.unitConfig.ConditionACPower = lib.mkIf config.services.locate.enable (

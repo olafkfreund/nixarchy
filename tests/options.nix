@@ -1534,6 +1534,15 @@ let
     etcNativeUserStopTimeout = etcNative (
       c: c.systemd.services."user@".serviceConfig.TimeoutStopSec or null
     ) "5s";
+    etcNativeUserNice =
+      let
+        read = c: c.systemd.services."user@".serviceConfig.LimitNICE or null;
+        ships = builtins.pathExists "${adopter.config.programs.nixarchy.package.src}/etc/systemd/system/user@.service.d/28-omarchy-nice.conf";
+      in
+      {
+        on = read adopter.config == (if ships then 20 else null);
+        off = read loaderOff != null;
+      };
     etcNativeNofile = etcNative (
       c: c.systemd.settings.Manager.DefaultLimitNOFILE or null
     ) "65536:524288";

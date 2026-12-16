@@ -4,11 +4,11 @@ issue: 2300
 spec: spec/2026-12-16-2300-readiness-helper.md
 tiers:
   1: "standard — new logic (a deadline loop, failure message, scale) in tests/readiness.py, with a selftest run by a new cheap check"
-  2: "standard — wires the helper and the scale into session.nix and moves the 9 explicit timeouts; regression check is checks.session"
+  2: "standard — wires the helper and the scale into session.nix and routes all 77 timeout= lines through scaled() or ready(); regression check is checks.session on both pins"
   3: "standard — replaces four hand-rolled polling loops with ready(); regression check is checks.session"
   4: "standard — converts settling sleeps to named readiness conditions; regression check is checks.session"
   5: "standard — marks or converts the remaining absence sleeps; regression check is checks.session"
-  6: "standard — routes in-guest budgets through scaled(); regression check is checks.session plus the #2264 re-run"
+  6: "standard — routes in-guest budgets through scaled(); regression check is checks.session plus #2264's isolated red run"
   7: "standard — a new scanning check with an allowance file that fails both ways"
   8: "light — documentation in tests/AGENTS.md with existing checks"
 reviewers:
@@ -32,20 +32,57 @@ dependencies: []
 The approved decisions, carried over from the spec:
 
 - **What `tests/session.nix` does today** (4,248 lines on the branch base):
-  43 `machine.sleep`/`time.sleep` calls; 82 `wait_until_succeeds`, 9 with an
-  explicit `timeout=` (30-90 s); 3 `wait_until_fails`; 48 local helpers,
-  several hand-rolled polls around `time.sleep(1)` (lines 995-1097,
-  3369-3391, 3524, 3938-3951). The other VM checks hold about 60 more sleeps
+  43 `machine.sleep`/`time.sleep` calls; 82 `wait_until_succeeds`; 3
+  `wait_until_fails`; 48 local helpers, several hand-rolled polls around
+  `time.sleep(1)` (lines 995-1097, 3369-3391, 3524, 3938-3951). **77 lines
+  carry `timeout=`** (`grep -c 'timeout=' tests/session.nix`), not the 9 the
+  spec counted (it counted only `wait_until_succeeds(… timeout=)` on one
+  line): about 60 are wait timeouts (`wait_until_succeeds`/`wait_until_fails`,
+  most wrapping `as_user`, `desktop_user`, `live_mentions` and
+  `on_desktop`, 15-120 s, e.g. 2442's 120 s, 2788's 120 s, 2877's 15 s), and
+  the rest are single-execution budgets (`succeed(…, timeout=300)` at 2954, a
+  4 s probe at 4212). **Rule:** every wait timeout becomes `timeout=scaled(N)`
+  or a `ready()`; every single-execution budget becomes `scaled(N)` and is
+  never turned into a retry. Step 2 prints the inventory
+  (`grep -n 'timeout=' tests/session.nix`) into the plan's Evidence before
+  the edit and after it, and the after-list must show every line through
+  `scaled(`. **Scope exception:** `tests/session-journal.py:8`'s
+  `timeout=30` stays literal: the file is also prepended by
+  `tests/session-journal-race.nix`, and it moves with the other checks' later
+  task. The other VM checks hold about 60 more sleeps
   (`greetd.nix` 9, `vm-image.nix` 8, `keyboard-boot.nix` 6,
   `install-iso-net.nix` 6, `coexist.nix` 5, others). They move in a later
   task; this one holds their counts.
 - **Three kinds of sleep.** (1) *Absence waits* — give a regression time to
-  show, then assert nothing happened (lines 1302, 3874): only time can be
-  waited on; they stay, with a reason, or become `ready_absent()`.
-  (2) *Settling waits* — sleep then act (703 `sleep(75)`, 1473 `sleep(16)`,
-  1552 `sleep(20)`, 3642 the shell's debounced save): these are the races;
-  each becomes a wait on the condition the next line needs. (3) *Hand-rolled
-  polls*: these become the helper.
+  show, then assert nothing happened: only time can be waited on; they stay,
+  with a reason, or become `ready_absent()`. (2) *Settling waits* — sleep
+  then act: each becomes a wait on the condition the next line needs, or,
+  where the elapsed time is itself the thing under test, stays a reasoned
+  hold. (3) *Hand-rolled polls*: these become the helper.
+- **Every sleep in `session.nix`, classified** (line on the branch base →
+  what it becomes; `# why:` means the sleep stays with that reason, its
+  budget through `scaled()` where it has one):
+
+  | Lines | Kind | Becomes |
+  |---|---|---|
+  | 680, 995, 1020, 1033, 1060, 1097, 3195, 3438, 3500, 3530 (`owe_wait`), 3546, 3566, 3602, 3620, 3639 | poll on a guest command's result | `ready(machine, what, cmd, timeout)`; the condition is the loop's own `if` |
+  | 1073, 2873 | poll for something to go away | `ready()` on the negated command |
+  | 810 (inside the 120 s deadline loop at 791) | poll for the polkit agent's registration | `ready()`; the loop's 120 s becomes its `timeout` |
+  | 3938, 3951 | typing focus and typed text | `ready()`; #2290's key logging around them stays as it is |
+  | 660, 3152, 3660 | screenshot retries (a host-side observation) | loop kept, deadline through `scaled()`, `# why: screenshots are observed on the host` |
+  | 3308-3314, 3362, 3379 (`shot_series`) | host-side predicate polls and interval sampling | loop kept, deadline through `scaled()`, `# why:` naming the sampled thing |
+  | 3810-3816 | journal-length stabilisation (compares successive observations) | loop kept, `settle_deadline` through `scaled()`, `# why: compares two successive reads` |
+  | 3613 | repeated `shift` to wake the lock screen (a safe, repeatable action) | loop kept, `# why: one key press per attempt` |
+  | 703 | the shell supervisor's one-minute budget must elapse | hold kept: `machine.sleep(75)` with `# why:` (elapsed time is the point; never scaled below 1) |
+  | 1473 | a drained row's 12 s expiry | hold then one probe, as today: `activateKey` closes a live row, so polling it would pass with expiry broken |
+  | 1552 | the 30 s hold counted from the hand-over | hold then one probe, as today: an early success would lose "still works after 20 s" |
+  | 1496 | the lease lapses (time is the point) | hold kept, `# why:` |
+  | 1494, 1302, 2863 | absence after an action (no popup lands; no rebuild starts; the client does not crash) | `ready_absent(machine, what, cmd, hold)` with the old sleep as `hold`: 1494 on `live_mentions("lapse-133")`, 1302 on `nixarchy-rebuild-state` not idle, 2863 on `pgrep` failing |
+  | 1624 | the count stays at 6 | `ready_absent()` on the count differing from 6, hold 2 |
+  | 851, 3642, 3672, 3700, 3874, 4157, 4164 | settling with no observable condition (dialog draw, the shell's debounced save, theme set, restored file read, the Tailscale fallback's async errors, polkit's async rule reload) | sleep kept with the reason already in its comment as `# why:` |
+
+  A line whose kind turns out wrong when it is edited is a deviation,
+  recorded under `## Deviations` with its new condition before the commit.
 - **The driver's default `wait_until_succeeds` timeout is 900 s**, so
   missing `timeout=` is not the problem. The problems are the bare
   "action timed out" message and in-guest budgets that scale with nothing
@@ -55,8 +92,14 @@ The approved decisions, carried over from the spec:
   `tests/session-journal.py` is today (`tests/session.nix:343`). No driver
   patch, no Python package.
   - `READINESS_SCALE = 1` (replaced by Nix); `scaled(s) = s * READINESS_SCALE`.
+  - Time comes from module-level `_now = time.monotonic` and
+    `_sleep = time.sleep`, so the selftest can replace both with a fake clock.
   - `ready(machine, what, cmd, timeout=60, interval=1)` runs `cmd` until it
-    exits 0 and returns its output; at `scaled(timeout)` it raises
+    exits 0 and returns its output. Each try is
+    `machine.execute(cmd, timeout=<remaining budget, at least 1 s>)`, so one
+    guest command that never returns cannot outlive the deadline (step 1
+    confirms the driver's `execute` takes `timeout`). At `scaled(timeout)` it
+    raises
     `RequestedAssertionFailed('not ready: <what> after <s>s (<tries> tries); last exit <rc>; last output: <tail>')`.
     `what` is a reader's phrase; `<tail>` is the last 400 characters of the
     final try's stdout and stderr. Every call has a deadline; there is no
@@ -65,9 +108,16 @@ The approved decisions, carried over from the spec:
     `scaled(hold)` seconds — the one place a timed wait is the point.
   - It never prints the environment: it runs only the given command, and a
     command that prints the environment is refused in review.
-  - `python3 tests/readiness.py selftest` runs against a fake machine whose
-    `execute` returns a scripted sequence (succeeds on the third try; times
-    out with `what`, last exit and output in the message; honours the scale).
+  - `python3 tests/readiness.py selftest` runs against a fake machine and a
+    fake clock: each `execute` advances the clock by its interval and records
+    the `timeout` it was given; the fake raises "polled past the deadline"
+    after 1,000 calls, so a broken deadline fails the selftest instead of
+    hanging it. Cases: succeeds on the third try; never succeeds → raises
+    with `what`, last exit and output; scale 2 doubles the budget; every
+    `timeout` passed to `execute` fits the remaining budget;
+    `ready_absent()` where the command keeps failing → returns;
+    `ready_absent()` where the command succeeds midway through the hold →
+    raises (an implementation that always reports absence goes red).
 - **One scale factor** is a Nix value, `readinessScale = 1;` in
   `tests/lib.nix`, because the sandbox hides host environment variables.
   Each check that prepends the helper substitutes it into `READINESS_SCALE`
@@ -92,6 +142,16 @@ The approved decisions, carried over from the spec:
   in `session.nix`. #1876's wait is in `keyboard-boot.nix` and #2171's in
   `greetd.nix`; neither file is migrated here, so their checks and red
   proofs are untouched by this plan.
+- **#2264's red proof is isolated and deterministic.** It does not lower the
+  global scale (that would fail some other converted wait first). It sets
+  only the IPC budget in `on_desktop` (line 930's helper) to `0.05s`, far
+  below the shell's answer time on an idle host, so the first state-changing
+  shell IPC call through `on_desktop` times out without any host load. The
+  red run must fail at that call, with the shell's IPC timeout in the log,
+  and the call must have run once (no retry: `on_desktop` callers use
+  `machine.succeed`, which does not repeat). If the shell does answer within
+  0.05 s at idle, the step records that and the red proof is owed, not
+  claimed (§1).
 
 ## Done when
 
@@ -99,7 +159,7 @@ The approved decisions, carried over from the spec:
 |---|---|---|
 | O1 one helper waits for a named condition with a deadline and reports the condition and the last state | `checks.readiness` green, red with the deadline check removed; a booted `session` run with a deliberately wrong condition fails with `not ready: <what> … last output:` | pre-merge |
 | O2 every time budget in the VM checks derives from one scale factor | `nix eval` of `session`'s test script shows `READINESS_SCALE = 2` with `tests/lib.nix` at 2 (then restored); `grep` finds no literal `timeout=` or in-guest `*_TIMEOUT=` in `session.nix` outside `scaled()` | pre-merge |
-| O3 session.nix's waits use the helper; its bare sleeps are readiness waits or carry a reason | `checks.session` green after each group, on quattro and in the main-pin tree; the #2264 re-run in step 6 | pre-merge |
+| O3 session.nix's waits use the helper; its bare sleeps are readiness waits or carry a reason | `checks.session` green after each group (steps 2-6), on quattro and in the main-pin tree; #2264's isolated red run in step 6 fails at the first state-changing `on_desktop` call | pre-merge |
 | O4 a cheap check refuses a new bare sleep | `checks.sleep-reasons` green; red when a bare `machine.sleep(3)` is added to `session.nix`; red when `greetd.nix`'s allowance stays at 9 after one sleep gains `# why:` | pre-merge |
 
 ## Steps
@@ -110,9 +170,15 @@ The approved decisions, carried over from the spec:
    `python3 -I ${./readiness.py} selftest`.
    → verify by
    `flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.readiness --print-build-logs`
-   green; red: remove the deadline comparison, `git diff` confirms, the
-   selftest fails with "ready() did not raise"; restore with
-   `git checkout HEAD -- tests/readiness.py`.
+   green; red 1: remove the deadline comparison, `git diff` confirms, the
+   selftest fails with the fake's "polled past the deadline" (it cannot
+   hang); red 2: drop the `timeout=` passed to `execute`, the
+   "fits the remaining budget" case fails; red 3: make `ready_absent()`
+   return without polling, the "succeeds midway" case fails; restore each
+   with `git checkout HEAD -- tests/readiness.py`. Also confirm the driver's
+   `Machine.execute` signature takes `timeout`
+   (`grep -n 'def execute' $(nix eval --raw nixpkgs#nixosTests.login.driver)/…`
+   or the nixpkgs source of `test-driver/src/test_driver/machine.py`).
    Deps: none
    Traps: §1 a break that stays green may never have applied — check
    `git diff`; §5 `git add` the new files before evaluating; the module the
@@ -126,14 +192,20 @@ The approved decisions, carried over from the spec:
    before `session-journal.py`. `session.nix` does not import `tests/lib.nix`
    today: add `inherit (import ./lib.nix { }) readinessScale;` to its `let`
    (`lib.nix` takes `inputs ? null`, so `{ }` is enough).
-   Move the 9 explicit `timeout=` calls to `ready()` (with a `what`) or
-   `timeout=scaled(N)`. No behaviour change at scale 1.
+   Move every `timeout=` in `session.nix` (77 lines; the inventory rule
+   above) to `ready()` (with a `what`) or `scaled(N)`, recording the before
+   and after `grep -n 'timeout=' tests/session.nix` in Evidence. No behaviour
+   change at scale 1.
    → verify by `nix eval --raw .#checks.x86_64-linux.session.drvPath` once,
    visibly, then `nix build '<drv>^*'` (§5: a background build's evaluation
    is not pinned), under the §6 VM tier: no busy self-hosted runner
    (`gh api repos/olafkfreund/nixarchy/actions/runners -q '[.runners[]|select(.busy)]|length'`
    prints `0`, an API failure counts as busy) and no p620 system build
    (`pgrep -fc '^(nix build|nh os build|nixos-rebuild).*p620'` prints `0`).
+   **Each migration group (steps 2-6) is complete only with two green
+   `session` runs: on quattro and in the main-pin scratch tree** (§8: copy
+   both pin lines from `origin/main`'s `flake.nix`, `nix flake update
+   omarchy`, commit there, never push).
    Also run the O2 eval with `readinessScale = 2`, then restore it.
    Deps: 1
    Traps: §5 nixfmt and the nixpkgs-fmt hook — run `nix fmt`, read
@@ -141,12 +213,15 @@ The approved decisions, carried over from the spec:
    checks, and never `pkill` by name; commit before a long build (#2270).
    Skills: nix-language
 
-3. `tests/session.nix:995-1097, 3369-3391, 3524, 3938-3951`: replace the
-   hand-rolled polls with `ready()`: the menu IPC helpers (995-1097),
-   `owe_wait` (3524) and the typing waits (3938-3951). `shot_series`
-   (3369-3391) samples change over time, so its sleep stays with
-   `# why: samples the screen at an interval`.
-   → verify by `checks.session` green under the VM gate (as step 2); plus a
+3. `tests/session.nix`, the polls and loops of the classification table:
+   the guest-command polls become `ready()` (680, 791-810, 995-1097, 1073,
+   2873, 3195, 3438, 3500, 3530, 3546, 3566, 3602, 3620, 3639, 3938, 3951);
+   the host-side loops (660, 3152, 3660, 3308-3314, 3362, 3379, 3613,
+   3810-3816) keep their loop with their deadline through `scaled()` and a
+   `# why:` on the sleep. A `# why:` never stands in for a private deadline:
+   every loop's deadline or attempt count is either the helper's or
+   `scaled()`.
+   → verify by `checks.session` green under the VM gate, on both pins (as step 2); plus a
    red run: change one converted condition to one that never holds, build,
    and confirm the failure reads `not ready: <what> … last output:` (O1's
    booted proof); restore with `git checkout HEAD -- tests/session.nix`.
@@ -156,27 +231,25 @@ The approved decisions, carried over from the spec:
    block is #2290's evidence code — keep its key logging intact.
    Skills: nix-language
 
-4. `tests/session.nix:703, 1473, 1552, 3642` and the other kind-2 sleeps:
-   convert each to `ready()` on the condition the next line needs, largest
-   first (703 `sleep(75)`, 1552 `sleep(20)`, 1473 `sleep(16)`), naming the
-   condition in `what`. Where no condition exists, keep the sleep with
-   `# why: <reason>`.
+4. `tests/session.nix`, the settling rows of the classification table: 703,
+   1473, 1496 and 1552 stay holds (1473 and 1552 keep their single probe
+   after the hold) and gain `# why:` from their existing comments; 851,
+   3642, 3672, 3700, 3874, 4157 and 4164 gain `# why:` from theirs. No
+   settling sleep is converted to a poll in this plan: none has a
+   non-mutating observation of the thing its next line needs.
    → verify by `checks.session` green under the VM gate, on quattro and in
-   the main-pin scratch tree (§8: copy both pin lines from `origin/main`'s
-   `flake.nix`, `nix flake update omarchy`).
+   the main-pin scratch tree.
    Deps: 3
-   Traps: 703's `sleep(75)` exists to let `omarchy-launch-shell` exhaust its
-   supervision budget (5 relaunches in a minute) — its condition is the
-   supervisor having given up or stayed up, not "the shell answers"; a
-   converted wait on the wrong condition passes now and races later, so each
-   condition is written in the commit message for review.
+   Traps: 1473's `activateKey` closes a live row and 1552's assertion is
+   about elapsed time — polling either would manufacture the result (§1);
+   703's minute is the shell supervisor's own budget, so it is never scaled
+   below 1.
    Skills: nix-language
 
-5. `tests/session.nix:1302, 3874` and the remaining kind-1 sleeps: move each
-   to `ready_absent(machine, what, cmd, hold)` where a command can express
-   the absence, otherwise mark it `# why: <reason>`. After this step
-   `session.nix` has no bare sleep.
-   → verify by `checks.session` green under the VM gate, and
+5. `tests/session.nix`, the absence rows of the classification table: 1302,
+   1494, 1624 and 2863 become `ready_absent(machine, what, cmd, hold)` with
+   the commands named there. After this step `session.nix` has no bare sleep.
+   → verify by `checks.session` green under the VM gate, on both pins, and
    `grep -nE '\bsleep\(' tests/session.nix` shows each match with `# why:` on
    its line or the line above.
    Deps: 4
@@ -187,16 +260,17 @@ The approved decisions, carried over from the spec:
 6. `tests/session.nix:709, 930, 1089` and every in-guest `*_TIMEOUT=` and
    `timeout N` inside a command: route through `scaled()`, e.g.
    `f"OMARCHY_SHELL_IPC_TIMEOUT={scaled(10)}s"`.
-   → verify by `checks.session` green under the VM gate; O2's grep finds no
-   literal in-guest budget left; then the #2264 re-run: set
-   `readinessScale` so `scaled(10)` is 2 s (#2264's original budget), build
-   `session`, record the result either way (the original failure needed a
-   loaded host, so a pass here is recorded as "not reproduced at idle", not
-   as proof), and restore the scale.
+   → verify by `checks.session` green under the VM gate, on both pins; O2's
+   grep finds no literal in-guest budget left; then #2264's red proof as
+   decided above: only `on_desktop`'s budget set to `0.05s` (`git diff`
+   shows that one change), build `session`, and it must fail at the first
+   state-changing `on_desktop` call with the shell's IPC timeout; restore
+   with `git checkout HEAD -- tests/session.nix`.
    Deps: 5
    Traps: a non-integer scale must still produce a valid duration string for
-   the guest (`f"{scaled(10):g}s"`); §1 do not call a pass at idle a red
-   proof.
+   the guest (`f"{scaled(10):g}s"`); §1 read why it failed — a failure at any
+   other line is not the red proof; a pass means the proof is owed, not
+   claimed.
    Skills: nix-language
 
 7. `tests/sleep-reasons.nix` (new), `data/sleep-allowance.nix` (new),
@@ -218,7 +292,10 @@ The approved decisions, carried over from the spec:
    never a bare sleep; the `# why:` rule and the allowance file; the scale in
    `tests/lib.nix` and its rebuild cost.
    → verify by `flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.contribute-skill`
-   and `.github/scripts/readme-counts.sh --check` green.
+   green, and the section's three statements are present:
+   `grep -c 'ready(' tests/AGENTS.md`, `grep -c 'sleep-allowance' tests/AGENTS.md`
+   and `grep -c 'readinessScale' tests/AGENTS.md` each print at least 1
+   (each was 0 before this step).
    Deps: 7
    Traps: if #2302's register split has merged first, the section goes where
    that split puts test-writing lessons, inside its 22,000-byte cap.
@@ -235,8 +312,9 @@ The approved decisions, carried over from the spec:
 - Cheap tier under the lock: `readiness`, `sleep-reasons`,
   `contribute-skill`, `options-shards`, and every target
   `.github/scripts/generated-checks.sh generated` prints that this reaches.
-- VM tier: `session` once per migration group (steps 2-6), plus the main-pin
-  run in step 4; at most two local VM checks at once.
+- VM tier: `session` twice per migration group (steps 2-6), on quattro and
+  in the main-pin tree, plus step 3's wrong-condition run and step 6's
+  #2264 red run; at most two local VM checks at once.
 - `nix fmt -- --ci`, statix, deadnix, `checks.grep-q-pipefail`.
 
 ## Rollback
@@ -252,3 +330,12 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 7 findings
+- codex-plan r1 F1 [blocker] the timeout inventory counts 9 where `grep -c 'timeout=' tests/session.nix` finds 77, incl. 2442's 120 s, 4212's 4 s and session-journal.py:8's 30 s => fixed (decisions: the 77-line inventory and its wait/single-execution rule, session-journal.py as a scope exception; step 2 moves all 77 and records before/after; the spec's "9" is a counting error, flagged to the owner, design unchanged)
+- codex-plan r1 F2 [blocker] converting 1473's and 1552's holds to polls would manufacture their results => fixed (decisions: every sleep classified with its condition; step 4 keeps 703, 1473, 1496, 1552 as holds, 1473 and 1552 with their single probe)
+- codex-plan r1 F3 [blocker] the deadline red proof can hang, and one guest command can outlive the deadline => fixed (decisions and step 1: fake clock, 1,000-call guard, per-try `execute(timeout=remaining)`, a ready_absent case that must raise; three red proofs)
+- codex-plan r1 F4 [blocker] lowering the global scale does not isolate #2264 and a green run was accepted => fixed (decisions and step 6: only on_desktop's budget set to 0.05s, must fail at the first state-changing call; a pass leaves the proof owed)
+- codex-plan r1 F5 [blocker] steps 5 and 6 had no main-pin run although O3 requires both pins per group => fixed (step 2: every group needs both runs; steps 3-6, Done when O3 and Tests updated)
+- codex-plan r1 F6 step 3 omitted the loops at 791, 3308 and 3810, and a `# why:` could hide a private deadline => fixed (classification table and step 3: each loop classified, every deadline through scaled() or the helper)
+- codex-plan r1 F7 step 8's checks do not verify the documentation => fixed (step 8: grep for the three statements, each 0 before)

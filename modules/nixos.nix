@@ -1385,7 +1385,7 @@ in
         # set `package` at mkDefault on every machine importing nixarchy,
         # is not imported (#1083); only its packages are.
         enable = true;
-        package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
+        package = nixarchyPkgs.nixarchy-hyprland;
         portalPackage =
           inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
         # Omarchy's session and its user units are started through uwsm.

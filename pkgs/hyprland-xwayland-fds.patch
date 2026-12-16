@@ -1,0 +1,15 @@
+diff --git a/src/xwayland/Server.cpp b/src/xwayland/Server.cpp
+index 263cff1aa3c..ba44526cbfd 100644
+--- a/src/xwayland/Server.cpp
++++ b/src/xwayland/Server.cpp
+@@ -391,6 +391,10 @@ bool CXWaylandServer::start() {
+         _exit(0);
+     }
+ 
++    // Only XWayland should retain the child ends of these sockets.
++    m_waylandFDs[1].reset();
++    m_xwmFDs[1].reset();
++
+     return true;
+ }
+ 

@@ -137,6 +137,16 @@ Two branches only these can reach, as illustration:
   `hyprctl configerrors`. `--verify-config` belongs to the isolated template
   check in `tests/microvm-ai-mirror.nix`, which runs it on the template's own
   small file.
+- **A `systemd-run` launch is not a greeter's: it has no login `PATH`.**
+  `coexist` and `plugin` start the session's `.desktop` `Exec` with
+  `systemd-run --uid=1000`, whose `PATH` holds no coreutils. uwsm 0.27.2
+  sourced `/etc/profile` whenever tty1 autologin had saved login variables,
+  and that hid the bare `PATH`. 0.27.3 inverted the flag (`main.py`,
+  `__LOAD_PROFILE__`), so `prepare-env.sh` died on `rm`, `tr` and `env`
+  ("Shell returned 127!"), and the shell never started (#2294). A greeter runs
+  `Exec` inside the user's login shell, so `checks.session` was unaffected.
+  Both checks now pass `bash -lc <Exec>`. A check that starts a session any
+  other way than the greeter has to give it the login environment itself.
 - **`pgrep -f <pattern>` in a VM check matches the driver's own shell.**
   The driver runs every command as `bash -c '…'`, and that shell's command
   line contains the pattern. So `machine.succeed("pgrep -f X")` passes with no

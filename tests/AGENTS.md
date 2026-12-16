@@ -30,6 +30,7 @@ The full text and its cases: `docs/internals/tests/writing-checks.md`.
 
 - Never run `Hyprland --verify-config` on the full Omarchy config: it segfaults. `luac -p`, or `hyprctl configerrors`.
 - `pgrep -f X` in a VM check matches the driver's own shell: write `[X]rest` (#1485).
+- Launch a session's `Exec` inside a login shell (`bash -lc`), as a greeter does: `systemd-run` has no login `PATH`, and uwsm 0.27.3 no longer supplies one (#2294).
 - Read a layer's level from `hyprctl layers -j`, not its namespace; print the unfiltered reply when a filtered assertion fails (#1257).
 - Dynamic VMs need bounded cleanup from `finally` (`vm-cleanup.py`, #714).
 - Assert the outcome, not the mechanism; evaluate the node's merged config, since `qemu-vm.nix` outranks plain assignments.

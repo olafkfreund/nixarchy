@@ -127,8 +127,22 @@ run 49741734474.
 
 ## Deviations
 
-None yet.
+- Step 2: `main` now keeps the long form of "Working here" in
+  `docs/internals/tests/writing-checks.md` (#2302), so the full bullet went
+  there, and `tests/AGENTS.md` got a one-line entry. `origin/main` was merged
+  into the branch first, because the bump branch predated #2302.
 
 ## Evidence
+
+- 1: tests/coexist.nix
+- 1: tests/plugin.nix
+- 1: `nix build '/nix/store/9kxmj23pr7fn4vv0zkvy15nwr4qmx31h-vm-test-run-nixarchy-coexist.drv^*'` → rc 0, "test script finished in 92.93s"
+- 1: `nix build '/nix/store/sds9i8z90l5js5khcyrdfwadq6mqp2db-vm-test-run-nixarchy-plugin.drv^*'` → rc 0, "test script finished in 340.20s"
+- 1 red: `gh run view 49741734474` (system-checks, the same nixpkgs without step 1) → coexist: "prepare-env.sh: line 151: rm: command not found", "Shell returned 127!", `pgrep -u 1000 -f quickshell` timed out after 180 s
+- 2: docs/internals/tests/writing-checks.md
+- 2: `nix build .#checks.x86_64-linux.why-pointers .#checks.x86_64-linux.register-size` → rc 0
+- O1: `nix build '<coexist drv>^*'` → rc 0 on uwsm 0.27.3
+- O2: `nix build '<plugin drv>^*'` → rc 0 on uwsm 0.27.3
+- O3: `grep -n 'bash -lc' tests/coexist.nix tests/plugin.nix` → one launch each, `{shlex.quote(exec)}`, the `sed -n 's/^Exec=//p'` read unchanged
 
 ## Review triage

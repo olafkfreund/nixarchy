@@ -8,8 +8,9 @@
 let
   nativeSession = builtins.pathExists "${omarchy.src}/bin/omarchy-system-session";
   manifest = [
+    "app-.scope.d/10-omarchy.conf"
     "app-@autostart.service.d/10-omarchy.conf"
-    "app-flatpak-.scope.d/10-omarchy.conf"
+    "app-flatpak-.scope.d/10-omarchy-session.conf"
     "omarchy-hyprland.service"
     "omarchy-session-shutdown.target"
     "omarchy-session.target"

@@ -3962,8 +3962,7 @@ pkgs.testers.runNixOSTest {
               added = [line for line in read_log().splitlines() if "DEVICE_ADDED" in line]
               raise AssertionError(f"{label}: libinput never added the keyboard; devices: {added}")
           machine.send_chars(keys)
-          if label != "pinyin":
-              machine.send_key("ret")
+          machine.send_key("ret")
           deadline = time.monotonic() + 30
           while machine.succeed("cat /tmp/typed").replace("\n", "") != expected:
               if time.monotonic() > deadline:
@@ -4001,7 +4000,7 @@ pkgs.testers.runNixOSTest {
           ("mozc", "nihon ", "日本"),
           # Return commits the syllable; a typed space could land before it (#2109).
           ("hangul", "dkssud", "안녕"),
-          ("pinyin", "nhao ", "X"),
+          ("pinyin", "nihao ", "您好"),
           ("chewing", "su3cl3", "你好"),
           ("cangjie5", "a ", "日"),
       ):

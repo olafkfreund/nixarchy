@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2317
 tiers:
   1: "light — moves three comment blocks verbatim into docs behind Why: pointers; install-phase-budget and why-pointers are the checks"

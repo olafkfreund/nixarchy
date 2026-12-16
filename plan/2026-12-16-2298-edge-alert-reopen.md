@@ -113,9 +113,21 @@ Revert the squash commit. The script goes back to filing a new issue per episode
 
 ## Deviations
 
-None yet.
+- Step 1a: comment `createdAt` comes from a new `cmt <body> <age>` helper used in the fixtures, not from a change to `view()`; `view()` still takes the comments JSON as given. The one existing comment fixture the new escalation jq reads (`held-escalated:` in escalate-again-same) gained a `createdAt` after the issue's, as a real comment always has one. The escalation cases are named escalate-from-reopen-early, -late and -old-escalation.
 
 ## Evidence
+
+- 1: `flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.edge-report --print-build-logs` → rc 0, "edge-report: all assertions hold"
+- 1: `flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.edge-report .#checks.x86_64-linux.grep-q-pipefail` → rc 0
+- 1: `nix fmt -- --ci`, `nix run nixpkgs#statix -- check .`, `nix run nixpkgs#deadnix -- --fail .` → rc 0 each
+- 1 red: `nix build .#checks.x86_64-linux.edge-report` with the new tests and the old script (step 1a) → rc 1, "9 failed": reopen-nopub and reopen-held "expected 'issue reopen 13|15 --comment reopened:'" and "unexpected 'issue create'", closed-list-fails "a failed closed listing read as none closed", escalate-from-reopen-early "unexpected 'held-escalated:'", escalate-from-reopen-old-escalation "an escalation before the reopen blocked the new one"; every existing case passed
+- 1 red: `nix build .#checks.x86_64-linux.edge-report` with the reopen branch removed from post() (step 1c, `grep -c 'issue reopen'` → 0) → rc 1, "6 failed", reopen-nopub, reopen-held and closed-list-fails
+- 1 red: `nix build .#checks.x86_64-linux.edge-report` with the escalation clock back on `.createdAt` (step 1c) → rc 1, "3 failed", escalate-from-reopen-early and escalate-from-reopen-old-escalation
+- 1: `cmp /mnt/data/vmtest/2298-edge-report.green .github/scripts/edge-report.sh` and `git diff --cached --quiet -- .github/scripts/edge-report.sh` after the restores → both rc 0
+- O1: `nix build .#checks.x86_64-linux.edge-report` → rc 0 with reopen-nopub (13 of 20/13/12), reopen-held (15 of 21/15/14), none-closed and closed-list-fails
+- O2: `nix build .#checks.x86_64-linux.edge-report` → rc 0 with promoted-newest, skip and reopen-held's "issue close 7 --comment edge was promoted by"
+- O3: `nix build .#checks.x86_64-linux.edge-report` → rc 0 with reopen-nopub asserting edge-sig, Run: and the ```text digest, and reopen-then-same posting no comment
+- O4: `nix build .#checks.x86_64-linux.edge-report` with the old create branch restored → rc 1, reopen-nopub "unexpected 'issue create'" (the second 1 red line)
 
 ## Review triage
 

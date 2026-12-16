@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2300
 intent: intent/2026-12-16-2300-readiness-helper.md
 ---
@@ -13,7 +13,7 @@ intent: intent/2026-12-16-2300-readiness-helper.md
 | Wait | Count in `tests/session.nix` (4,248 lines) |
 |---|---|
 | `machine.sleep(N)` / `time.sleep(N)` | 43 calls |
-| `wait_until_succeeds` | 82, of which 9 pass an explicit `timeout=` (30-90 s) |
+| `wait_until_succeeds` | 82; with the in-guest budgets, 77 `timeout=` values in all (corrected after the plan review, which counted them; the first survey said 9) |
 | `wait_until_fails` | 3 |
 | local `def` helpers | 48. Several are hand-rolled polling loops around `time.sleep(1)` (lines 995-1097, 3369-3391, 3524, 3938-3951) |
 
@@ -96,7 +96,7 @@ honest cost, because the timings are part of what the check runs.
 
 One commit per group, so a failure points at a group:
 
-1. Prepend `readiness.py`. Move the 9 explicit `timeout=` calls to `ready()` or
+1. Prepend `readiness.py`. Move all 77 `timeout=` values to `ready()` or
    `scaled()`. This changes no behaviour at scale 1.
 2. Replace the hand-rolled polls (kind 3) with `ready()`: lines 995-1097
    (menu IPC), 3369-3391 (`shot_series`, sampled at an interval, which keeps

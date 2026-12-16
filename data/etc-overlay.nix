@@ -769,10 +769,15 @@
     class = "native";
     reason = "Installed through systemd.packages from the omarchy package's session manifest, with /usr paths rewritten (#2258). Puts XDG autostart apps in app-graphical.slice and ties them to the autostart target.";
   };
-  "systemd/user/app-flatpak-.scope.d/10-omarchy.conf" = {
+  "systemd/user/app-flatpak-.scope.d/10-omarchy-session.conf" = {
     edge = "only";
     class = "native";
     reason = "Installed through systemd.packages from the omarchy package's session manifest, with /usr paths rewritten (#2258). Puts Flatpak app scopes in app-graphical.slice and ties them to the graphical session.";
+  };
+  "systemd/user/app-.scope.d/10-omarchy.conf" = {
+    edge = "only";
+    class = "native";
+    reason = "Installed through systemd.packages from the omarchy package's session manifest (#2281). CPUWeight=100 and Slice=app-graphical.slice for every app scope, so a busy CPU is split between app scopes and self-made scopes (Chromium, Flatpak) join the slice's memory cap.";
   };
   "systemd/user/app-graphical.slice" = {
     edge = "only";

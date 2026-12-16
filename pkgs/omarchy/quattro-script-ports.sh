@@ -269,7 +269,8 @@ fi
 # app-graphical.slice is linked by modules/nixos.nix, because uwsm ships one too (#2272).
 if [ -e "$src/bin/omarchy-system-session" ]; then
   for unit in omarchy-hyprland.service omarchy-session.target omarchy-session-shutdown.target \
-    omarchy-sleep-lock.service.d/10-omarchy-session.conf app-@autostart.service.d/10-omarchy.conf app-flatpak-.scope.d/10-omarchy.conf; do
+    omarchy-sleep-lock.service.d/10-omarchy-session.conf app-@autostart.service.d/10-omarchy.conf \
+    app-flatpak-.scope.d/10-omarchy-session.conf app-.scope.d/10-omarchy.conf; do
     install -Dm444 "$src/etc/systemd/user/$unit" "$out/lib/systemd/user/$unit"
   done
   # The hooks run from the store, not the profile: a stopping session must not run the next generation's bash.

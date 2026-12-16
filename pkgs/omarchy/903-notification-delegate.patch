@@ -150,9 +150,9 @@
      var argv = Security.parseExecArgv(row ? row.execArgv : "")
      if (argv) {
        // Detached through bash positional parameters, never a shell string, and
-@@ -1403,6 +1517,66 @@
- 
-     function ping(): string { return "ok" }
+@@ -1401,6 +1515,66 @@
+     id: ipcHandler
+     target: "notifications"
  
 +    // #133: the companion's lease. ms > 0 renews it and takes the queued rows;
 +    // ms <= 0 gives it up, and the queued rows pop up.
@@ -214,6 +214,6 @@
 +      return "ok"
 +    }
 +
-     function isDnd(): string { return service.doNotDisturb ? "on" : "off" }
+     function ping(): string { return "ok" }
  
-     function toggleDnd(): string {
+     function isDnd(): string { return service.doNotDisturb ? "on" : "off" }

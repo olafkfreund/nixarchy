@@ -20,7 +20,7 @@ let
   shipsResync = builtins.pathExists "${
     cfg.package.src or inputs.omarchy
   }/etc/NetworkManager/dispatcher.d/90-omarchy-resync-time";
-  # Why: modules/AGENTS.md#default-fontconfig-conf-avail-50-omarchy-conf-whic
+  # Why: docs/internals/modules/nixos.md#default-fontconfig-conf-avail-50-omarchy-conf-whic
   # conf.d/50-omarchy.conf sorts before 50-user.conf, so `omarchy font cjk` wins per user (#2144).
   omarchyFontconfig = pkgs.writeTextDir "etc/fonts/conf.d/50-omarchy.conf" (
     let
@@ -212,7 +212,7 @@ let
   # write would be a way to hand root arbitrary git settings.
   safeDirInclude = "/var/lib/nixarchy/gitconfig-flake";
 
-  # Why: modules/AGENTS.md#omarchys-session-launched-from-its-own-hyprland-lu
+  # Why: docs/internals/modules/nixos.md#omarchys-session-launched-from-its-own-hyprland-lu
   omarchySessionLauncher = pkgs.writeShellScript "omarchy-session" ''
     export OMARCHY_PATH=${cfg.tree}
     exec ${pkgs.uwsm}/bin/uwsm start -N Omarchy -D Hyprland -- \
@@ -226,7 +226,7 @@ let
   # defaults this module sets for it are mkDefault.
   usingFcitx5 = config.i18n.inputMethod.enable && config.i18n.inputMethod.type == "fcitx5";
 
-  # Why: modules/AGENTS.md#default-environment-d-10-omarchy-fcitx-conf-plus-t
+  # Why: docs/internals/modules/nixos.md#default-environment-d-10-omarchy-fcitx-conf-plus-t
   pinyinWithoutBrowser = pkgs.qt6Packages.fcitx5-chinese-addons.overrideAttrs (o: {
     buildInputs = lib.remove pkgs.qt6Packages.qtwebengine o.buildInputs;
     cmakeFlags = (o.cmakeFlags or [ ]) ++ [ "-DENABLE_BROWSER=OFF" ];
@@ -363,7 +363,7 @@ let
     };
   };
 
-  # Why: modules/AGENTS.md#the-catalogue-for-1166-built-here-rather-than-in-f
+  # Why: docs/internals/modules/nixos.md#the-catalogue-for-1166-built-here-rather-than-in-f
   # A tree with no commit (a dirty checkout) has no self.rev; it links to main.
   src = toString ../.;
   rev = inputs.self.rev or "main";
@@ -479,7 +479,7 @@ in
       silently does nothing
     '';
 
-    # Why: modules/AGENTS.md#nixarchy-wrote-this-machine-as-a-property-of-the-c
+    # Why: docs/internals/modules/nixos.md#nixarchy-wrote-this-machine-as-a-property-of-the-c
     installerManaged = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -512,7 +512,7 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
+      # Why: docs/internals/modules/nixos.md#built-from-your-nixpkgs-through-this-flakes-overla
       default = nixarchyPkgs.omarchy;
       defaultText = lib.literalExpression "(nixarchy.lib.overlayPkgs pkgs).omarchy";
       description = "The vendored Omarchy tree providing OMARCHY_PATH.";
@@ -1250,7 +1250,7 @@ in
       }
     ];
 
-    # Why: modules/AGENTS.md#most-of-what-the-install-menu-offers-is-unfree
+    # Why: docs/internals/modules/nixos.md#most-of-what-the-install-menu-offers-is-unfree
     nixpkgs.config = lib.mkIf cfg.allowUnfree (lib.mkDefault { allowUnfree = true; });
 
     programs.nixarchy = {
@@ -1365,13 +1365,13 @@ in
       # Omarchy drives recording from its own keybindings.
       gpu-screen-recorder.enable = lib.mkDefault true;
 
-      # Why: modules/AGENTS.md#etc-nixos-belongs-to-the-installed-user-installer-
+      # Why: docs/internals/modules/nixos.md#etc-nixos-belongs-to-the-installed-user-installer-
       git = {
         enable = lib.mkDefault true;
         config = {
           safe.directory = [ cfg.flake ];
 
-          # Why: modules/AGENTS.md#the-literal-path-above-is-not-always-enough-becaus
+          # Why: docs/internals/modules/nixos.md#the-literal-path-above-is-not-always-enough-becaus
           include.path = safeDirInclude;
         };
       };
@@ -1392,7 +1392,7 @@ in
         withUWSM = true;
       };
 
-      # Why: modules/AGENTS.md#nix-ld-stays-for-downloaded-binaries
+      # Why: docs/internals/modules/nixos.md#nix-ld-stays-for-downloaded-binaries
       nix-ld = {
         enable = lib.mkDefault true;
 
@@ -1665,7 +1665,7 @@ in
             install -Dm644 -- "''${matches[0]}" "$out/share/dbus-1/services/org.freedesktop.FileManager1.service"
           ''
         )
-        # Why: modules/AGENTS.md#minus-hyprland-itself
+        # Why: docs/internals/modules/nixos.md#minus-hyprland-itself
         ++ map lib.lowPrio (
           builtins.filter (
             d: !(lib.hasPrefix "hyprland-" (d.name or "") || (d.pname or "") == "systemd")
@@ -1719,7 +1719,7 @@ in
           config.programs.nixarchyThemeEngine.enable && config.programs.nixarchyThemeEngine.targets.gtk
         ) [ (lib.lowPrio pkgs.adw-gtk3) ]
         ++ map lib.lowPrio (
-          # Why: modules/AGENTS.md#config-hypr-xdph-conf-which-the-package-seeds-into
+          # Why: docs/internals/modules/nixos.md#config-hypr-xdph-conf-which-the-package-seeds-into
           #
           # Conditional, and loud when it is absent. nixos-26.05 carries no
           # such attribute at all -- not an older one, none -- so on stable
@@ -1887,7 +1887,7 @@ in
       # script and every downloaded installer's shebang resolves.
       envfs.enable = lib.mkDefault true;
 
-      # Why: modules/AGENTS.md#passed-straight-through
+      # Why: docs/internals/modules/nixos.md#passed-straight-through
       flatpak.uninstallUnmanaged = lib.mkDefault cfg.flatpaks.uninstallUnmanaged;
 
       # See programs.nixarchy.displayManager for why this is an option of our
@@ -1925,7 +1925,7 @@ in
       # install/config/locate.sh
       locate.enable = lib.mkDefault true;
 
-      # Why: modules/AGENTS.md#cups-avahi-and-nss-mdns-are-all-in-base-packages
+      # Why: docs/internals/modules/nixos.md#cups-avahi-and-nss-mdns-are-all-in-base-packages
       printing.enable = lib.mkDefault true;
       printing.browsed.enable = lib.mkDefault false;
       avahi = {
@@ -1945,7 +1945,7 @@ in
       # assertion firing. omarchy-powerprofiles-set stops working, which is
       # the honest consequence of choosing the other power daemon. TLP's value
       # is read only when set above mkDefault, or nixos-hardware's laptop profile recurses.
-      # Why: modules/AGENTS.md#a-laptop-profiles-tlp-default-does-not-turn-off-po
+      # Why: docs/internals/modules/lessons.md#a-laptop-profiles-tlp-default-does-not-turn-off-po
       power-profiles-daemon.enable = lib.mkDefault (
         !(options.services.tlp.enable.highestPrio < 1000 && config.services.tlp.enable)
       );
@@ -2015,7 +2015,7 @@ in
         # changed the default".
         "nixarchy/flake".text = cfg.flake;
 
-        # Why: modules/AGENTS.md#the-ownership-marker-for-the-shell-tools-that-cann
+        # Why: docs/internals/modules/nixos.md#the-ownership-marker-for-the-shell-tools-that-cann
         "nixarchy/managed" = lib.mkIf cfg.installerManaged {
           text = ''
             This machine's configuration descends from the host module the Nixarchy
@@ -2039,7 +2039,7 @@ in
       # `installed`: the file itself, at the path Omarchy's Arch package puts
       # it, so a source bump carries upstream's edits. tests/options.nix names
       # each one in both states.
-      # Why: modules/AGENTS.md#two-files-from-upstreams-etc-overlay-installed-as-themselves
+      # Why: docs/internals/modules/nixos.md#two-files-from-upstreams-etc-overlay-installed-as-themselves
       // lib.genAttrs installedEtc (name: {
         source = "${cfg.package}/share/omarchy/etc/${name}";
       })
@@ -2074,7 +2074,7 @@ in
     # user instead: same `docker` command, no group, and an escape gets the
     # account rather than the machine.
     #
-    # Why: modules/AGENTS.md#docker-is-enabled-above-at-mkdefault-for-every-mac
+    # Why: docs/internals/modules/nixos.md#docker-is-enabled-above-at-mkdefault-for-every-mac
     virtualisation.docker.rootless = {
       # Gated on the rooted daemon being off rather than set flat, so somebody
       # who turns Docker back on gets the classic arrangement and not both --
@@ -2085,7 +2085,7 @@ in
 
       # etc/docker/daemon.json's log rotation. Its bip/dns half pairs with a
       # bridge rootless Docker does not have.
-      # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+      # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       daemon.settings = {
         log-driver = lib.mkDefault "json-file";
         log-opts = {
@@ -2100,7 +2100,7 @@ in
       firewall = {
         enable = lib.mkDefault true;
 
-        # Why: modules/AGENTS.md#the-other-half-of-that-script-which-this-module-le
+        # Why: docs/internals/modules/nixos.md#the-other-half-of-that-script-which-this-module-le
         allowedTCPPorts = [ 53317 ];
         allowedUDPPorts = [ 53317 ];
       };
@@ -2108,15 +2108,15 @@ in
         enable = lib.mkDefault true;
         # etc/NetworkManager/conf.d/omarchy-wifi-powersave.conf: false writes
         # wifi.powersave = 2.
-        # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+        # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
         wifi.powersave = lib.mkDefault false;
         # etc/NetworkManager/conf.d/omarchy-connectivity.conf, as settings so the
         # user's own win: upstream's captive-portal flow waits on the check.
-        # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+        # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
         settings.connectivity.uri = lib.mkDefault "http://ping.omacom.io/nm-check.txt";
         settings.connectivity.response = lib.mkDefault "";
         # etc/NetworkManager/dispatcher.d/90-omarchy-resync-time, as shipped.
-        # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+        # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
         dispatcherScripts = lib.optionals (config.services.timesyncd.enable && shipsResync) [
           {
             source = "${cfg.package}/share/omarchy/etc/NetworkManager/dispatcher.d/90-omarchy-resync-time";
@@ -2125,7 +2125,7 @@ in
       };
     };
 
-    # Why: modules/AGENTS.md#install-config-lockscreen-pam-sh-whose-one-line-is
+    # Why: docs/internals/modules/nixos.md#install-config-lockscreen-pam-sh-whose-one-line-is
     security.pam.services = {
       # Upstream's autologin uses an unencrypted default keyring; here the first
       # unlock after an autologin boot opens the encrypted login keyring (#1492).
@@ -2158,11 +2158,11 @@ in
       apparmor.includes."abstractions/fonts" = "r ${omarchyFontconfig}/etc/fonts/conf.d/50-omarchy.conf,";
 
       # etc/sudoers.d/omarchy-passwd-tries.
-      # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+      # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       sudo.extraConfig = "Defaults passwd_tries=10";
 
       # The rebuild elevates through pkexec so the Omarchy polkit dialog asks (#765).
-      # Why: modules/AGENTS.md#the-rebuild-asks-through-polkit
+      # Why: docs/internals/modules/lessons.md#the-rebuild-asks-through-polkit
       # Unstable made the setuid wrapper opt-in; stable ships it and has no option.
       polkit = {
         extraConfig = ''
@@ -2183,7 +2183,7 @@ in
 
     # upstream's user.conf.d/20-omarchy-nofile.conf. Outside the block below,
     # which already has two `user.` keys.
-    # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+    # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
     # systemd.user.settings is unstable-only; nixos-26.05 has only extraConfig,
     # which unstable hides behind a rename (checks.stable-eval).
     systemd.user.${if options.systemd.user ? settings then "settings" else "extraConfig"} =
@@ -2204,20 +2204,20 @@ in
 
       # upstream's system.conf.d: a 5s stop timeout and a raised descriptor
       # soft limit.
-      # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+      # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       settings.Manager = {
         DefaultTimeoutStopSec = lib.mkDefault "5s";
         DefaultLimitNOFILE = lib.mkDefault "65536:524288";
       };
 
       # etc/systemd/oomd.conf.d/10-omarchy.conf.
-      # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+      # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       oomd.settings.OOM = {
         DefaultMemoryPressureDurationSec = lib.mkDefault "20s";
         DefaultMemoryPressureLimit = lib.mkDefault "50%";
       };
 
-      # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+      # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       services = {
         # user@.service.d/10-faster-shutdown.conf, the user manager's half.
         "user@".serviceConfig.TimeoutStopSec = lib.mkDefault "5s";
@@ -2367,7 +2367,7 @@ in
             [ "R /var/lib/nixarchy-greeter" ]
         );
 
-      # Why: modules/AGENTS.md#omarchy-path-default-systemd-user-which-upstream-i
+      # Why: docs/internals/modules/nixos.md#omarchy-path-default-systemd-user-which-upstream-i
       user.services = {
         # systemd/user/wayland-wm@hyprland.desktop.service.d/10-keep-shell.conf,
         # on the template: uwsm names the instance start\x2dhyprland, so
@@ -2383,7 +2383,7 @@ in
         # Not only "!root": the display manager's user has no subuid range, so
         # rootless Docker fails at every boot for it. mkForce corrects nixpkgs'
         # literal, not a user's choice.
-        # Why: modules/AGENTS.md#rootless-docker-and-the-display-manager
+        # Why: docs/internals/modules/nixos.md#rootless-docker-and-the-display-manager
         docker.unitConfig.ConditionUser = lib.mkIf config.virtualisation.docker.rootless.enable (
           lib.mkForce "!@system"
         );
@@ -2491,7 +2491,7 @@ in
         };
       };
 
-      # Why: modules/AGENTS.md#default-systemd-user-app-slice-d-10-oomd-conf
+      # Why: docs/internals/modules/nixos.md#default-systemd-user-app-slice-d-10-oomd-conf
       user.units."app.slice" = {
         overrideStrategy = "asDropin";
         text = ''
@@ -2542,7 +2542,7 @@ in
       # bin/omarchy-brightness-display-ddc talks to monitors over i2c
       i2c.enable = lib.mkDefault true;
 
-      # Why: modules/AGENTS.md#bluez-bluez-tools-and-bluez-utils-are-all-in
+      # Why: docs/internals/modules/nixos.md#bluez-bluez-tools-and-bluez-utils-are-all-in
       bluetooth.enable = lib.mkDefault true;
 
       # The CPU microcode, for whichever vendor this machine has.
@@ -2598,13 +2598,13 @@ in
       enableRedistributableFirmware = lib.mkDefault true;
     };
 
-    # Why: modules/AGENTS.md#our-own-splash-in-the-theme-directory-upstreams-oc
+    # Why: docs/internals/modules/nixos.md#our-own-splash-in-the-theme-directory-upstreams-oc
     users.users =
       (lib.optionalAttrs (cfg.user != null) {
         ${cfg.user}.extraGroups = [
           "input"
         ]
-        # Why: modules/AGENTS.md#docker-is-enabled-above-at-mkdefault-for-every-mac
+        # Why: docs/internals/modules/nixos.md#docker-is-enabled-above-at-mkdefault-for-every-mac
         ++ lib.optional config.virtualisation.docker.enable "docker";
       })
       // lib.optionalAttrs greeterThemeOn {
@@ -2664,7 +2664,7 @@ in
       # Upstream's sysctl.d, value for value. 1250 rather than mkDefault: these
       # merge through mergeOneOption, so a user's own mkDefault would tie and
       # refuse to evaluate. Their value wins either way.
-      # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+      # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       kernel.sysctl = lib.mapAttrs (_: lib.mkOverride 1250) {
         "net.ipv4.tcp_mtu_probing" = 1;
         "net.core.default_qdisc" = "fq";
@@ -2687,7 +2687,7 @@ in
 
       # etc/modprobe.d/omarchy-usb-autosuspend.conf. Lines merge, so plain
       # assignment (§7).
-      # Why: modules/AGENTS.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
+      # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       extraModprobeConfig = "options usbcore autosuspend=-1";
 
       plymouth = lib.mkMerge [
@@ -2734,14 +2734,14 @@ in
       # programs.nixarchy.language (#1289): the one locale Setup > Language needs.
       extraLocales = lib.mkIf (cfg.language != null) [ "${registry.${cfg.language}.locale}/UTF-8" ];
 
-      # Why: modules/AGENTS.md#default-environment-d-10-omarchy-fcitx-conf-plus-t
+      # Why: docs/internals/modules/nixos.md#default-environment-d-10-omarchy-fcitx-conf-plus-t
       inputMethod = {
         enable = lib.mkOverride 1250 true;
         type = lib.mkOverride 1250 "fcitx5";
       };
     };
 
-    # Why: modules/AGENTS.md#fcitx5-says-this-itself-in-a-notification-on-every
+    # Why: docs/internals/modules/nixos.md#fcitx5-says-this-itself-in-a-notification-on-every
     i18n.inputMethod.fcitx5.waylandFrontend = lib.mkIf usingFcitx5 (lib.mkDefault true);
 
     i18n.inputMethod.fcitx5.addons = lib.mkIf usingFcitx5 [

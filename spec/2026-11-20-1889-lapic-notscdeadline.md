@@ -10,7 +10,7 @@ intent: intent/2026-11-20-1889-lapic-notscdeadline.md
 
 `etcInstrumentation` in `tests/lib/installed-target.nix` is the only source of the test-instrumentation file the install checks copy into the installed flake. Its `boot.kernelParams` gains `lapic=notscdeadline`, so the target guest programs its LAPIC timer in one-shot mode instead of the TSC-deadline MSR that KVM emulates with AVIC off. #1594 set the precedent with `clocksource=acpi_pm` for the same class.
 
-`checks.install-seed-shape` already renders the real template for every case, instrumented and not. It keeps each cases config and fails with `LAPIC <case>` unless the param is present exactly when instrumented. The reason lives in `tests/AGENTS.md#lapic-notscdeadline`.
+`checks.install-seed-shape` already renders the real template for every case, instrumented and not. It keeps each cases config and fails with `LAPIC <case>` unless the param is present exactly when instrumented. The reason lives in `docs/internals/tests/vm-boot.md#lapic-notscdeadline`.
 
 ## Alternatives rejected
 

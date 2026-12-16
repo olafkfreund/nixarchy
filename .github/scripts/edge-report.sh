@@ -19,6 +19,13 @@ find_issue() { # label title
   out=$(gh issue list --label "$1" --state open --json number,title) || return
   jq -r --arg t "$2" '[.[] | select(.title == $t)][0].number // empty' <<<"$out"
 }
+# The latest closed issue of the kind (gh lists newest first), so a condition
+# that comes back reopens its history instead of filing a new issue (#2298).
+find_closed() { # label title
+  local out
+  out=$(gh issue list --label "$1" --state closed --json number,title) || return
+  jq -r --arg t "$2" '[.[] | select(.title == $t)][0].number // empty' <<<"$out"
+}
 close_issue() { # number comment
   [ -z "$1" ] || gh issue close "$1" --comment "$2"
 }
@@ -29,13 +36,19 @@ close_issue() { # number comment
 ISSUE_JSON=""
 ISSUE_NUM=""
 post() {
-  local label=$1 colour=$2 desc=$3 title=$4 prefix=$5 sig=$6 extra=$7 digest=$8 body last
+  local label=$1 colour=$2 desc=$3 title=$4 prefix=$5 sig=$6 extra=$7 digest=$8 body last old
   body=$(printf '%s\n\n%s\n' "$prefix: $sig" "Run: $RUN_URL")
   [ -z "$extra" ] || body=$(printf '%s\n\n%s\n' "$body" "$extra")
   [ -z "$digest" ] || body=$(printf '%s\n\n```text\n%s\n```\n' "$body" "$digest")
   gh label create "$label" --force --description "$desc" --color "$colour"
   ISSUE_NUM=$(find_issue "$label" "$title")
   if [ -z "$ISSUE_NUM" ]; then
+    old=$(find_closed "$label" "$title") || return 1
+    if [ -n "$old" ]; then
+      gh issue reopen "$old" --comment "$(printf 'reopened: edge failed again after recovering.\n\n%s' "$body")"
+      ISSUE_NUM=$old
+      return 0
+    fi
     gh issue create --label "$label" --milestone "Keeping the lights on" \
       --title "$title" --body "$body"
     return 0
@@ -53,7 +66,7 @@ post() {
 }
 
 report_held() {
-  local names=${HELD_BY:-} extra n known=true created age
+  local names=${HELD_BY:-} extra n known=true start age
   if [ -z "$names" ]; then known=false; fi
   for n in $names; do
     case "$LISTED" in *" $n "*) ;; *) known=false ;; esac
@@ -67,9 +80,11 @@ report_held() {
     "$HELD_T" held-sig "${HELD_SHA:0:7}: ${names:-unknown}" "$extra" "${HELD_DIGEST:-}"
   # Escalate once, whether or not the signature changed.
   [ -n "$ISSUE_JSON" ] || return 0
-  created=$(jq -r '.createdAt' <<<"$ISSUE_JSON")
-  age=$((now - $(date -d "$created" +%s)))
-  if [ "$age" -gt 72000 ] && ! jq -e '[.comments[]? | .body // "" | startswith("held-escalated:")] | any' <<<"$ISSUE_JSON" >/dev/null; then
+  # The clock starts at the newest reopen, so a reopened issue's first day
+  # does not count, and only an escalation since then counts as already sent.
+  start=$(jq -r '.createdAt as $c | [.comments[]? | select((.body // "") | startswith("reopened:")) | .createdAt] | max // $c' <<<"$ISSUE_JSON")
+  age=$((now - $(date -d "$start" +%s)))
+  if [ "$age" -gt 72000 ] && ! jq -e --arg s "$start" '[.comments[]? | select((.body // "") | startswith("held-escalated:")) | select((.createdAt // "") > $s)] | length > 0' <<<"$ISSUE_JSON" >/dev/null; then
     gh issue comment "$ISSUE_NUM" --body "held-escalated: quattro has been held back for more than 20 hours. $RUN_URL"
   fi
 }

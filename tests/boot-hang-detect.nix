@@ -1,6 +1,6 @@
 { pkgs, ... }:
 # A frozen guest fails wait_for_multi_user fast, with register evidence (#1594).
-# Why: tests/AGENTS.md#boot-hang-detect
+# Why: docs/internals/tests/vm-boot.md#boot-hang-detect
 pkgs.testers.runNixOSTest {
   name = "nixarchy-boot-hang-detect";
   nodes = {

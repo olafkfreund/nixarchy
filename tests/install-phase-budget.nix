@@ -31,8 +31,8 @@ pkgs.runCommand "nixarchy-install-phase-budget"
       echo
       echo "FAIL: the install phase is over its budget. Past $ceiling bytes the build"
       echo "dies with 'Argument list too long' and no hint why (#948, #997)."
-      echo "Move explanation out: put it in pkgs/AGENTS.md under a heading and"
-      echo "leave a '# Why: pkgs/AGENTS.md#<anchor>' pointer (AGENTS.md section 7)."
+      echo "Move explanation out: put it in docs/internals/pkgs/ under a heading and"
+      echo "leave a '# Why: docs/internals/pkgs/<page>.md#<anchor>' pointer (AGENTS.md section 7)."
       echo "Only this phase is measured. Switching omarchy to __structuredAttrs"
       echo "would remove the limit entirely, and is a larger change."
       exit 1

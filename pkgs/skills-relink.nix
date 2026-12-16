@@ -7,7 +7,7 @@
 # at the highest layer that can see the thing; a package is that layer, and
 # checks.skills-relink drives this against a stubbed HOME.
 #
-# Why: modules/AGENTS.md#agent-skills-relinked-on-every-activation
+# Why: docs/internals/modules/home.md#agent-skills-relinked-on-every-activation
 {
   writeShellApplication,
   coreutils,

@@ -1,7 +1,7 @@
 { inputs, pkgs }:
 # Every menu row nixarchy adds or retitles has a translation in every locale
 # Omarchy ships, and the tree's merged catalogs carry it (#2260).
-# Why: tests/AGENTS.md#menu-translations
+# Why: docs/internals/tests/menu.md#menu-translations
 let
   # Every condition in modules/apps.nix's overrideSpec turned on, plus one
   # declarative user retitle, which must win over every translation.

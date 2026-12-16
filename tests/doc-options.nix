@@ -80,7 +80,12 @@ let
 
   known = pkgs.writeText "nixarchy-options.json" (
     builtins.toJSON {
-      groups = lib.catAttrs "group" (nodes ++ themeNodes);
+      # walk names each child group, never the root it starts from.
+      groups = [
+        "programs.nixarchy"
+        "programs.nixarchyThemeEngine"
+      ]
+      ++ lib.catAttrs "group" (nodes ++ themeNodes);
       options = lib.catAttrs "option" (nodes ++ themeNodes);
     }
   );

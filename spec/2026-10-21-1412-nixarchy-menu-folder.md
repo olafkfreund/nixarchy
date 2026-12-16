@@ -47,7 +47,7 @@ children are all hidden (`MenuModel.js:270-287`; 4.0.6 `:265`).
 | Nixi | `help` | :377 |
 
 The ids stay, which is the `system.recovery` shape
-(`modules/AGENTS.md#backup-and-recovery-one-menu-542`), so these keep
+(`docs/internals/modules/apps.md#backup-and-recovery-one-menu-542`), so these keep
 working:
 - `menu.extraEntries` overrides;
 - `omarchy menu summon trigger.devenv`;

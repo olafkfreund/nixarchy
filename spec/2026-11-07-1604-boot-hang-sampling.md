@@ -100,7 +100,7 @@ root disk's 4 queues and a few on net and rng. That is about 75 queues of
 about 12 lines each, twice, so roughly 2,000 lines per hang. This only ever
 appears in a failed run. It is the price of decision 2.
 
-**Reading guide.** `tests/AGENTS.md#boot-hang-detect` gains:
+**Reading guide.** `docs/internals/tests/vm-boot.md#boot-hang-detect` gains:
 
 - What the new samples mean: an IRR or ISR bit set in both samples, an
   IOAPIC entry with remote-IRR set, and a virtio queue with `inuse > 0`

@@ -1,7 +1,7 @@
 # nixarchy-greeter-sync -- hand the current Omarchy theme to the SDDM greeter.
 # Copies colors.toml and the wallpaper into the inbox, then renames a fresh
 # `ready` nonce into place, which starts nixarchy-greeter-publish.
-# Why: pkgs/AGENTS.md#the-greeter-follows-the-omarchy-theme-1927
+# Why: docs/internals/pkgs/patching.md#the-greeter-follows-the-omarchy-theme-1927
 dir=${NIXARCHY_GREETER_DIR:-/var/lib/nixarchy-greeter}
 inbox=$dir/inbox
 if [ ! -d "$inbox" ] || [ ! -w "$inbox" ]; then exit 0; fi

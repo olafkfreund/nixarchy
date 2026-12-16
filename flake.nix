@@ -1410,7 +1410,7 @@
 
       # The overlay above, plus the cargo carry, which must see `prev` and not
       # sit inside that attrset (nixfmt would reindent all of it).
-      # Why: pkgs/AGENTS.md#cargo-system-libs-1722
+      # Why: docs/internals/pkgs/lessons.md#cargo-system-libs-1722
       overlays.default = lib.composeManyExtensions [
         self.overlays.nixarchy
         (
@@ -1806,7 +1806,7 @@
       # lint fails the build at three, and adding mkUserIso was the third.
       lib = {
 
-        # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
+        # Why: docs/internals/modules/nixos.md#built-from-your-nixpkgs-through-this-flakes-overla
         overlayPkgs =
           pkgs:
           if (pkgs.nixarchyOverlay or null) == self.outPath then pkgs else pkgs.extend self.overlays.default;
@@ -1858,6 +1858,10 @@
             "agent-instructions"
             # The contributor skill points only at paths and AGENTS.md sections that exist (#2194).
             "contribute-skill"
+            # Every always-loaded AGENTS.md fits whole in Codex and agy, alone and with the root (#2302).
+            "register-size"
+            # status.sh reports what is open, held and in flight in four requests (#2302).
+            "status-command"
             # The CI-cost collector replaces rows by job id and draws one bar per value (#2198).
             "ci-stats"
             "agent-local-memlock"
@@ -2153,7 +2157,7 @@
               if selected == "" then [ "omacut" ] else builtins.fromJSON selected;
           };
 
-          # Why: tests/AGENTS.md#a-test-script-over-128-kib-breaks-the-stable-driver
+          # Why: docs/internals/tests/vm-boot.md#a-test-script-over-128-kib-breaks-the-stable-driver
           session =
             let
               test = import ./tests/session.nix {
@@ -2648,6 +2652,10 @@
           claude-handoff = import ./tests/claude-handoff.nix {
             pkgs = pkgsFor.${system};
           };
+          # #2301: the daily own-inputs job holds, moves and arms only on its conditions.
+          own-inputs-job = import ./tests/own-inputs-job.nix {
+            pkgs = pkgsFor.${system};
+          };
           # #1384: a failed build job ends with the failing check and its error.
           # See tests/failure-digest.nix.
           failure-digest = import ./tests/failure-digest.nix {
@@ -2697,6 +2705,16 @@
             pkgs = pkgsFor.${system};
             omarchySrc = omarchy;
           };
+          # #2299: a missing row prints a FIXME proposal, which fails once pasted.
+          user-migrations-ledger-propose = import ./tests/user-migrations-ledger.nix {
+            pkgs = pkgsFor.${system};
+            omarchySrc = ./tests/fixtures/user-migrations-propose/src;
+            ledgerFile = ./tests/fixtures/user-migrations-propose/user-migrations.nix;
+            commandsFile = ./tests/fixtures/user-migrations-propose/user-migration-commands.nix;
+            expectFail = true;
+          };
+          # #2299: edge's merge of main resolves count-only conflicts and refuses the rest.
+          merge-counts = import ./tests/merge-counts.nix { pkgs = pkgsFor.${system}; };
           # #1381: no shipped plugin reads Color unqualified (Qt 6.12 shadows it). The
           # defaults come from defaultPluginSet; nixi and voice install through their own
           # Home Manager modules (modules/home.nix), so they are named here.

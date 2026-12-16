@@ -297,7 +297,7 @@ let
     hash = "sha256-4BGYncJ7a0/qHNTAs91x3C9ciEx+9/tioGMg5fR+siQ=";
   };
 
-  # Why: pkgs/AGENTS.md#chromium-reads-its-flags-through-our-launcher-1491
+  # Why: docs/internals/pkgs/patching.md#chromium-reads-its-flags-through-our-launcher-1491
   chromium-flags = symlinkJoin {
     name = "chromium-flags-${chromium.version}";
     paths = [ chromium ];
@@ -568,7 +568,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     )
   }( |$)";
   idleHelperPython = "${python3.withPackages (p: [ p.pygobject3 ])}/bin/python3";
-  # Why: pkgs/AGENTS.md#the-stock-themes-stills-are-their-own-package
+  # Why: docs/internals/pkgs/patching.md#the-stock-themes-stills-are-their-own-package
   packagedThemes = "${omarchy-themes-backgrounds}/share/omarchy/themes";
 
   # Not for linking -- this is what patchShebangs resolves against. With
@@ -604,7 +604,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
                     runHook preInstall
 
-                    # Why: pkgs/AGENTS.md#keep-the-vendored-omarchy-tree-together
+                    # Why: docs/internals/pkgs/lessons.md#keep-the-vendored-omarchy-tree-together
                     mkdir -p $out/share/omarchy
                     cp -r . $out/share/omarchy/
                     rm -rf $out/share/omarchy/{.git,.github,docs,manual,test,plans,agents}
@@ -613,7 +613,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     install -Dm644 ${./nixarchy-store-owned.sh} $out/share/omarchy/lib/nixarchy-store-owned.sh
                     . ${modelIconInstall}
 
-                    # Why: pkgs/AGENTS.md#osaka-jade-is-bundled-again-1698
+                    # Why: docs/internals/pkgs/patching.md#osaka-jade-is-bundled-again-1698
                     theme_dir=$out/share/omarchy/themes/osaka-jade
                     if [ -e "$theme_dir" ] || [ -L "$theme_dir" ]; then
                       echo "upstream ships osaka-jade again; drop the #1698 carry" >&2
@@ -627,7 +627,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # CARRIED (#1192): the panel Loader's error handler called a function Qt 6's Loader lacks.
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./1192-panel-loader-errorstring.patch}
 
-                    # Why: pkgs/AGENTS.md#the-keybindings-menu-drops-undescribed-submap-binds
+                    # Why: docs/internals/pkgs/patching.md#the-keybindings-menu-drops-undescribed-submap-binds
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-keybindings \
                       --replace-fail '      if (!seen) return' '      if (!seen) return
       if (f["submap"] != "" && f["description"] == "") { seen = 0; return }'
@@ -668,7 +668,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     install -Dm644 default/fonts/omarchy/omarchy.ttf \
                       $out/share/fonts/truetype/omarchy.ttf
 
-                    # Why: pkgs/AGENTS.md#theme-set-copies-from-the-store-writable
+                    # Why: docs/internals/pkgs/patching.md#theme-set-copies-from-the-store-writable
                     substituteInPlace $out/share/omarchy/bin/omarchy-theme-set \
                       --replace-fail \
                         'cp -r "$OMARCHY_THEMES_PATH/$THEME_NAME/"* "$NEXT_THEME_PATH/"' \
@@ -718,7 +718,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail 'set_theme "/usr/bin/cursor"' 'set_theme "cursor"'
 
                     # The Zed setter is appended after obsidian so --replace-fail catches an upstream -zed.
-                    # Why: pkgs/AGENTS.md#zed-theme-setter-has-no-upstream-equivalent
+                    # Why: docs/internals/pkgs/patching.md#zed-theme-setter-has-no-upstream-equivalent
                     substituteInPlace $out/share/omarchy/bin/omarchy-theme-set \
                       --replace-fail \
                         '  omarchy-theme-set-obsidian
@@ -760,7 +760,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       exit 1
                     }
 
-                    # Why: pkgs/AGENTS.md#every-web-app-failed-with
+                    # Why: docs/internals/pkgs/patching.md#every-web-app-failed-with
                     ${lib.optionalString (!isEdge) ''
                       substituteInPlace $out/share/omarchy/bin/omarchy-launch-webapp \
                         --replace-fail \
@@ -771,7 +771,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # No $BROWSER edit: quattro's omarchy-cmd-default-browser runs
                     # xdg-settings under `env -u BROWSER` itself.
 
-                    # Why: pkgs/AGENTS.md#launch-browser-refuses-to-launch-itself-1342
+                    # Why: docs/internals/pkgs/patching.md#launch-browser-refuses-to-launch-itself-1342
                     # quattro moved the MOZ_LOG probe into the --private branch; anchor above it (#1398).
                     substituteInPlace $out/share/omarchy/bin/omarchy-launch-browser \
                       --replace-fail 'private_flag="--private"' "$(sed '$d' ${./1342-launch-browser-self-call.sh})"$'\n'"private_flag=\"--private\""
@@ -830,7 +830,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     )}
 
                     # The channel splice goes in front of the FIRST pacman grep, not before the final comparison.
-                    # Why: pkgs/AGENTS.md#version-channel-reads-nixos-version
+                    # Why: docs/internals/pkgs/patching.md#version-channel-reads-nixos-version
                     substituteInPlace $out/share/omarchy/bin/omarchy-version-channel \
                       --replace-fail "# Arch Linux ARM's mirrors are the same hosts with an arm- prefix." 'version=$(nixos-version 2>/dev/null) || exit 1; version=$(printf "%s" "$version" | cut -d" " -f1); [ -n "$version" ] || exit 1; printf "%s\n" "$version"; exit 0; # Arch Linux ARM'"'"'s mirrors are the same hosts with an arm- prefix.'
 
@@ -938,12 +938,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                   'echo "The tuning limiter needs the LSP LV2 plugins, which are not installed." >&2
                   echo "Add pkgs.lsp-plugins to environment.systemPackages and rebuild." >&2'
 
-                # Why: pkgs/AGENTS.md#speaker-tuning-execstart
+                # Why: docs/internals/pkgs/patching.md#speaker-tuning-execstart
                 substituteInPlace $out/share/omarchy/default/systemd/user/omarchy-speaker-tuning.service \
                   --replace-fail 'ExecStart=/usr/bin/pipewire' \
                   'ExecStart=/run/current-system/sw/bin/pipewire'
 
-                # Why: pkgs/AGENTS.md#omarchy-apply-lock-resets-path-to-nothing
+                # Why: docs/internals/pkgs/patching.md#omarchy-apply-lock-resets-path-to-nothing
                 substituteInPlace $out/share/omarchy/bin/omarchy-apply-lock \
                   --replace-fail \
                   'export PATH=/usr/share/omarchy/bin:/usr/local/bin:/usr/bin:/bin' \
@@ -1052,13 +1052,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                 substituteInPlace $out/share/omarchy/bin/omarchy-theme-set-fcitx5 \
                   --replace-fail '/usr/share/fcitx5/themes/default' \
                   '/run/current-system/sw/share/fcitx5/themes/default'
-                # Why: pkgs/AGENTS.md#fcitx5-packaged-png-glyphs-1688
+                # Why: docs/internals/pkgs/patching.md#fcitx5-packaged-png-glyphs-1688
                 patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./1688-fcitx5-png-glyphs.patch}
 
                 # quattro routes both former tensaku-edit call sites through omasnap,
                 # which is in the runtime list above, so neither needs a patch.
 
-                # Why: pkgs/AGENTS.md#onepassword-extension-dir
+                # Why: docs/internals/pkgs/patching.md#onepassword-extension-dir
                 ${
                   if isEdge then
                     ''
@@ -1115,7 +1115,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       '      exit 1')"
                 ''}
 
-                # Why: pkgs/AGENTS.md#every-web-app-failed-with
+                # Why: docs/internals/pkgs/patching.md#every-web-app-failed-with
             ${
               if isEdge then
                 ''
@@ -1139,7 +1139,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
               --replace-fail 'HOST_PATH="$OMARCHY_PATH/bin/omarchy-chromium-ytdlp-host"' \
               'HOST_PATH=/run/current-system/sw/bin/omarchy-chromium-ytdlp-host'
 
-            # Why: pkgs/AGENTS.md#the-browser-theme-policy-and-why-402-broke-it
+            # Why: docs/internals/pkgs/patching.md#the-browser-theme-policy-and-why-402-broke-it
             substituteInPlace $out/share/omarchy/bin/omarchy-theme-set-browser \
               --replace-fail 'saw_any=false' \
               "$(cat ${./browser-theme-writable.sh})"$'\nsaw_any=false' \
@@ -1267,10 +1267,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       esac
                     done
 
-                    # Why: pkgs/AGENTS.md#the-agent-skills-upstream-writes-for-arch
+                    # Why: docs/internals/pkgs/patching.md#the-agent-skills-upstream-writes-for-arch
                     menu=$out/share/omarchy/default/omarchy/omarchy-menu.jsonc
                     # Each id is its own command; antigravity is the one that differs.
-                    # Why: pkgs/AGENTS.md#default-agent-menu-commands-use-the-id
+                    # Why: docs/internals/pkgs/patching.md#default-agent-menu-commands-use-the-id
                     # No Agent menu on quattro (#19785).
                     if grep -qF '== \"claude\" ]]' $menu; then
                       for a in agy amp claude codex commandcode copilot crush cursor-agent devin dsh freebuff grok hermes kilo kimi kiro-cli mcode muse omp openclaw opencode ori pi qwen; do
@@ -1307,11 +1307,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     ${python3}/bin/python3 ${./check-menu.py} $menu $out/share/omarchy/bin/omarchy-default-agent
 
                     # Antigravity has no upstream case.
-                    # Why: pkgs/AGENTS.md#omarchy-agent-gets-antigravity
+                    # Why: docs/internals/pkgs/patching.md#omarchy-agent-gets-antigravity
                     substituteInPlace $out/share/omarchy/bin/omarchy-agent \
                       --replace-fail 'omp)' 'antigravity) command=(agy --dangerously-skip-permissions) ;; omp)'
 
-                    # Why: pkgs/AGENTS.md#typed-agents-go-through-a-nix-dispatch-directory
+                    # Why: docs/internals/pkgs/patching.md#typed-agents-go-through-a-nix-dispatch-directory
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
                       if isEdge && hasAccountDispatch && hasStateDispatch then
                         ./1625-no-mise-edge.patch
@@ -1331,7 +1331,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         --replace-fail 'omarchy-cmd-missing "$agent" && !' 'PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$agent" && !' \
                         --replace-fail $'\nif [[ $inline == "true" ]]; then' $'\ncommand=(env "PATH=@omarchyDispatch@:$PATH" "''${command[@]}")\nif [[ $inline == "true" ]]; then'
                     ''}
-                    # Why: pkgs/AGENTS.md#power-actions-authorise-before-closing-windows-1659
+                    # Why: docs/internals/pkgs/patching.md#power-actions-authorise-before-closing-windows-1659
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
                       if hasExitCover then
                         ./1659-system-authorise-first-cover.patch
@@ -1370,7 +1370,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # cp --no-preserve=mode above drops the executable bit.
                     chmod +x $skills/ai-mirror/mirror-vm
 
-                    # Why: pkgs/AGENTS.md#the-agent-skills-upstream-writes-for-arch (#1406)
+                    # Why: docs/internals/pkgs/patching.md#the-agent-skills-upstream-writes-for-arch (#1406)
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${
                       if isEdge then ./1406-omarchy-app-nix-edge.patch else ./1406-omarchy-app-nix.patch
                     }
@@ -1559,7 +1559,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                           ': # nixarchy: not ~/.codex/skills; Codex reads ~/.agents/skills'
                     fi
 
-                    # Why: pkgs/AGENTS.md#chromium-browserdesktop-is-renamed-on-three-more-paths-that-name-it
+                    # Why: docs/internals/pkgs/patching.md#chromium-browserdesktop-is-renamed-on-three-more-paths-that-name-it
                     for f in ${
                       lib.optionalString (!isEdge) "omarchy-provision-user "
                     }omarchy-default-browser omarchy-remove-browser; do
@@ -1567,7 +1567,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         --replace-fail 'chromium.desktop' 'chromium-browser.desktop'
                     done
 
-                    # #1303: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+                    # #1303: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
                     for f in omarchy-default-browser omarchy-remove-browser; do
                       substituteInPlace $out/share/omarchy/bin/$f \
                         --replace-fail 'zen.desktop' 'zen-beta.desktop'
@@ -1605,12 +1605,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     install -Dm755 ${./superwhisper-first-run.sh} \
                       $out/share/omarchy/install/user/first-run/superwhisper.sh
 
-                    # #1303: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+                    # #1303: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
                     substituteInPlace $out/share/omarchy/bin/omarchy-launch-editor \
                       --replace-fail 'omarchy-cmd-present "$editor" || editor="nvim"' \
                         '[[ $editor == helix ]] && editor=hx; omarchy-cmd-present "$editor" || editor="nvim"'
 
-                    # #1303: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+                    # #1303: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
                     # The tag names the file; quattro (#1543) names it $RESUME_CONF_PATH, whose now
                     # unused default is dropped too. The grep stands in for --replace-fail.
                     canHibernate='[[ $(busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate 2>/dev/null) =~ ^s\ \"(yes|challenge)\"$ ]]'
@@ -1620,11 +1620,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-quiet 'RESUME_CONF_PATH="''${OMARCHY_RESUME_CONF_PATH:-/etc/mkinitcpio.conf.d/omarchy_resume.conf}"' ""
                     grep -qF CanHibernate $out/share/omarchy/bin/omarchy-hibernation-available
 
-                    # #1303: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+                    # #1303: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
                     substituteInPlace $out/share/omarchy/bin/omarchy-font-list \
                       --replace-fail "'emoji|signwriting|omarchy'" "'emoji|signwriting|omarchy|^cursor\.pcf$'"
 
-                    # Why: pkgs/AGENTS.md#nothing-may-sed-etcpamd
+                    # Why: docs/internals/pkgs/patching.md#nothing-may-sed-etcpamd
                     pambin=$out/share/omarchy/bin
                     for pair in \
                       omarchy-setup-security-fido2:setup_pam_config \
@@ -1787,7 +1787,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # and always names the current package -- see modules/nixos.nix.
                     substituteInPlace $out/share/omarchy/install/user/xcompose.sh       --replace-fail '/usr/share/omarchy/default/xcompose'         '/etc/omarchy/xcompose'
 
-                    # Why: pkgs/AGENTS.md#the-sddm-greeter-theme-and-why-it-is-not-omarchy-refresh-sddms-copy
+                    # Why: docs/internals/pkgs/patching.md#the-sddm-greeter-theme-and-why-it-is-not-omarchy-refresh-sddms-copy
                     install -d $out/share/plymouth/themes
                     cp -r ${src}/default/plymouth $out/share/plymouth/themes/omarchy
                     chmod -R u+w $out/share/plymouth/themes/omarchy
@@ -1812,7 +1812,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     chmod -R u+w $out/share/sddm/themes/omarchy
 
                     # Nothing seeds /var/lib/sddm/state.conf, so lastUser is "" without this.
-                    # Why: pkgs/AGENTS.md#sddm-lastuser-is-seeded-in-main-qml
+                    # Why: docs/internals/pkgs/patching.md#sddm-lastuser-is-seeded-in-main-qml
                     substituteInPlace $out/share/sddm/themes/omarchy/Main.qml \
                       --replace-fail 'property string currentUser: userModel.lastUser' \
                       'property string currentUser: userModel.lastUser || userModel.data(userModel.index(0, 0), Qt.UserRole + 1) || ""'
@@ -1840,7 +1840,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     install -Dm644 ${./fish-rc} $out/share/omarchy/default/fish/rc
 
                     # The rc fallback is this build's own path, not /usr/share/omarchy.
-                    # Why: pkgs/AGENTS.md#shell-rc-files-name-their-own-omarchy-path
+                    # Why: docs/internals/pkgs/patching.md#shell-rc-files-name-their-own-omarchy-path
                     for rc in bash zsh fish; do
                       substituteInPlace $out/share/omarchy/default/$rc/rc \
                         --replace-fail /usr/share/omarchy $out/share/omarchy
@@ -1856,12 +1856,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     magick -background none nixarchy-logo.svg -resize 800x       -fill '#a8cd76' -colorize 100       $out/share/sddm/themes/omarchy/logo.png
 
                     # The wordmark on the boot splash, and the theme's own name.
-                    # Why: pkgs/AGENTS.md#the-boot-splash-wears-the-nixarchy-wordmark
+                    # Why: docs/internals/pkgs/patching.md#the-boot-splash-wears-the-nixarchy-wordmark
                     magick -background none nixarchy-logo.svg -resize 800x       -fill '#a8cd76' -colorize 100       $out/share/plymouth/themes/omarchy/logo.png
 
                     substituteInPlace $out/share/plymouth/themes/omarchy/omarchy.plymouth                   --replace-fail 'Name=Omarchy' 'Name=nixarchy'                   --replace-fail 'Description=Omarchy splash screen.' 'Description=nixarchy splash screen.'
 
-                    # Why: pkgs/AGENTS.md#the-rest-of-the-lock-screen-theme-track-bar-passphrase-field-and-dots
+                    # Why: docs/internals/pkgs/patching.md#the-rest-of-the-lock-screen-theme-track-bar-passphrase-field-and-dots
                     python3 ${./nixarchy-plymouth-chrome.py} chrome
                     for asset in progress_bar progress_box entry lock bullet; do
                       magick -background none chrome/$asset.svg \
@@ -1869,7 +1869,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     done
 
                     # ttfx runs here as stills because Plymouth is not a terminal; the frame count is asserted.
-                    # Why: pkgs/AGENTS.md#boot-splash-animation-is-played-at-build-time
+                    # Why: docs/internals/pkgs/patching.md#boot-splash-animation-is-played-at-build-time
                     ttfx --parity-dump --seed 1 \
                       --canvas-width 84 --canvas-height 12 --ignore-terminal-dimensions \
                       --no-color expand \
@@ -2041,7 +2041,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       '[ "SystemSwitch", "PasswordlessSudo", "ScreenRecording", "RemoteSession", "Reminder", "NightLight", "Dnd", "StayAwake" ]'
 
                     # Carried, to be dropped once upstream has the verbs; the anchor is asserted before the insert.
-                    # Why: pkgs/AGENTS.md#shell-panel-open-verbs-are-carried
+                    # Why: docs/internals/pkgs/patching.md#shell-panel-open-verbs-are-carried
                     shellQml=$out/share/omarchy/shell/shell.qml
                     anchor='    function togglePanelAt(section: string, index: string): string {'
                     grep -qF "$anchor" "$shellQml" || {
@@ -2058,7 +2058,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       exit 1
                     }
 
-                    # Why: pkgs/AGENTS.md#a-keep-loaded-plugin-lost-its-shell-api-the-first-time-shelljson-changed
+                    # Why: docs/internals/pkgs/patching.md#a-keep-loaded-plugin-lost-its-shell-api-the-first-time-shelljson-changed
                     hasKindOld=$(printf '%s\n' \
                       '  function manifestHasKind(manifest, kind) {' \
                       '    return !!manifest && Array.isArray(manifest.kinds)' \
@@ -2074,7 +2074,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       '  }')
                     substituteInPlace "$shellQml" --replace-fail "$hasKindOld" "$hasKindNew"
 
-                    # Why: pkgs/AGENTS.md#omarchy-plugin-remove-rebuilt-every-plugin-twice-and-took-the-bar-with-it
+                    # Why: docs/internals/pkgs/patching.md#omarchy-plugin-remove-rebuilt-every-plugin-twice-and-took-the-bar-with-it
                     rescanOld=$(printf '%s\n' \
                       '    function rescanPlugins(): void {' \
                       '      shell.reloadPlugins()' \
@@ -2090,7 +2090,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       substituteInPlace "$shellQml" --replace-fail "$rescanOld" "$rescanNew"
                     fi
 
-                    # Why: pkgs/AGENTS.md#a-layout-only-shelljson-save-rebuilt-every-plugin-and-froze-the-bar
+                    # Why: docs/internals/pkgs/patching.md#a-layout-only-shelljson-save-rebuilt-every-plugin-and-froze-the-bar
 
                     # The helper, before computePanelEntries -- a single
                     # unique anchor, asserted by --replace-fail itself.
@@ -2142,7 +2142,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       '  }')
                     substituteInPlace "$shellQml" --replace-fail "$cfgOld" "$cfgNew"
 
-                    # Why: pkgs/AGENTS.md#refresh_shell_config-has-no-rescanplugins-fallback-901
+                    # Why: docs/internals/pkgs/patching.md#refresh_shell_config-has-no-rescanplugins-fallback-901
                     shellConfigHelper=$out/share/omarchy/bin/omarchy-shell-config
                     refreshOld=$(printf '%s\n' \
                       'refresh_shell_config() {' \
@@ -2159,7 +2159,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       '}')
                     substituteInPlace "$shellConfigHelper" --replace-fail "$refreshOld" "$refreshNew"
 
-                    # Why: pkgs/AGENTS.md#omarchy-shell-finds-its-instance-by-config-path-which-moves-here
+                    # Why: docs/internals/pkgs/patching.md#omarchy-shell-finds-its-instance-by-config-path-which-moves-here
                     textSizeBin=$out/share/omarchy/bin/omarchy-display-text-size
                     substituteInPlace "$textSizeBin" --replace-fail \
                       'set_terminal_size() {' \
@@ -2201,7 +2201,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       'while (( SECONDS < ready_deadline )); do')
                     substituteInPlace "$restartBin" --replace-fail "$readyOld" "$readyNew"
 
-                    # Why: pkgs/AGENTS.md#omarchy-menu-close-never-starts-dictation-1070
+                    # Why: docs/internals/pkgs/patching.md#omarchy-menu-close-never-starts-dictation-1070
                     menuBin=$out/share/omarchy/bin/omarchy-menu
                     menuCloseNew=$(printf '%s\n' \
                       '# nixarchy CARRIED patch (#1070): a scripted close must not start dictation.' \
@@ -2268,19 +2268,19 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         ./903-notification-delegate-pre-rc3.patch
                     }
 
-                    # Why: pkgs/AGENTS.md#notification-history-keeps-text-for-the-newest-rows-1663
+                    # Why: docs/internals/pkgs/patching.md#notification-history-keeps-text-for-the-newest-rows-1663
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./904-notification-history-text.patch}
 
-                    # Why: pkgs/AGENTS.md#user-file-migrations-1610
+                    # Why: docs/internals/pkgs/patching.md#user-file-migrations-1610
                     if [ -f "$out/share/omarchy/migrations/1795200237.sh" ] || [ -f "$out/share/omarchy/migrations/1795380483.sh" ]; then
                       patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./1975-local-models-bar-migration.patch}
                     fi
 
-                    # Why: pkgs/AGENTS.md#nixarchy-menu-loads-synchronously-1313
+                    # Why: docs/internals/pkgs/patching.md#nixarchy-menu-loads-synchronously-1313
                     substituteInPlace $out/share/omarchy/shell/shell.qml \
                       --replace-fail "$(cat ${./1313-panel-loader.old.qml})" "$(cat ${./1313-panel-loader.new.qml})"
 
-                    # Why: pkgs/AGENTS.md#the-watcher-reaper-checks-the-scan-1923
+                    # Why: docs/internals/pkgs/patching.md#the-watcher-reaper-checks-the-scan-1923
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${
                       if hasRescanQueue then ./1923-reaper-check-155.patch else ./1923-reaper-check.patch
                     }
@@ -2289,12 +2289,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./1923-rescan-guard.patch}
                     fi
 
-                    # Why: pkgs/AGENTS.md#the-menu-asks-pacman-and-ignores-disabled-1301
+                    # Why: docs/internals/pkgs/patching.md#the-menu-asks-pacman-and-ignores-disabled-1301
                     substituteInPlace $out/share/omarchy/shell/plugins/menu/MenuModel.js \
                       --replace-fail "$(cat ${./1301-pkg-has.old.js})" "$(cat ${./1301-pkg-has.new.js})"
 
                     # The menu's own bugs, carried until omacom/omarchy fixes them (#1305).
-                    # Why: pkgs/AGENTS.md#the-menus-own-bugs-1305
+                    # Why: docs/internals/pkgs/patching.md#the-menus-own-bugs-1305
                     # Bug 3: an override in the user's menu file copies only the keys it states.
                     substituteInPlace $out/share/omarchy/shell/plugins/menu/MenuModel.js \
                       --replace-fail '    out.push(normalizeItem(id, entry))' "$(cat ${./1305-menu-stated-keys.js})" \
@@ -2308,7 +2308,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail "  function openExistingMenu(initialMenu) {"$'\n'"${lib.optionalString hasMenuAltReset "    altHeld = false\n"}    requestSerial += 1" "$(cat ${./1305-menu-release-displaced.js})"$'\n\n'"  function openExistingMenu(initialMenu) {"$'\n'"${lib.optionalString hasMenuAltReset "    altHeld = false\n"}    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1" \
                       --replace-fail "  function openDmenu(payload) {"$'\n'"    requestSerial += 1" "  function openDmenu(payload) {"$'\n'"    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1"
 
-                    # Why: pkgs/AGENTS.md#the-menu-fits-its-widest-label-1339
+                    # Why: docs/internals/pkgs/patching.md#the-menu-fits-its-widest-label-1339
                     if grep -q 'root.wideMenus\[root.activeMenu\]' $out/share/omarchy/shell/plugins/menu/Menu.qml; then
                       substituteInPlace $out/share/omarchy/shell/plugins/menu/Menu.qml \
                         --replace-fail '  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : (root.wideMenus[root.activeMenu] === true ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)' "$(cat ${./1339-menu-fit-width-155.qml})"
@@ -2331,13 +2331,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # Hyprforge (#1059) saves to ~/.config/hypr/hyprforge.lua; the session
                     # runs this store hyprland.lua, so the optional require belongs here.
                     # Its exact text is what Hyprforge's Connect looks for.
-                    # Why: pkgs/AGENTS.md#hyprforge-s-hook-lives-in-the-store-hyprland-lua
+                    # Why: docs/internals/pkgs/patching.md#hyprforge-s-hook-lives-in-the-store-hyprland-lua
                     substituteInPlace $out/share/omarchy/config/hypr/hyprland.lua \
                       --replace-fail 'require("hypr.autostart")' \
                       $'require("hypr.autostart")\nrequire("default.hypr.require_optional").module("hypr.hyprforge") -- Hyprforge (Omarchy plugin)'
 
                     # Optional ~/.config/hypr/layouts.lua, loaded right after looknfeel (#1596).
-                    # Why: pkgs/AGENTS.md#layouts-load-point
+                    # Why: docs/internals/pkgs/patching.md#layouts-load-point
                     substituteInPlace $out/share/omarchy/config/hypr/hyprland.lua \
                       --replace-fail 'require("hypr.looknfeel")' \
                       $'require("hypr.looknfeel")\nrequire("default.hypr.require_optional").module("hypr.layouts") -- nixarchy: layout settings (#1596)'
@@ -2354,7 +2354,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       echo "default-plugin binds: upstream's seed bindings.lua no longer ends where it did" >&2
                       exit 1
                     }
-                    # printf, not a heredoc: pkgs/AGENTS.md#a-long-build-phase-is-one-indented-string-and-it-strips-one-indent
+                    # printf, not a heredoc: docs/internals/pkgs/lessons.md#a-long-build-phase-is-one-indented-string-and-it-strips-one-indent
                     printf '%s\n' "" \
                       "-- nixarchy's own plugins (#766). The helper says so if one is turned off." \
                       'o.bind("SUPER + ALT + N", "Packages", "nixarchy-plugin nixarchy.pkg")' \
@@ -2404,7 +2404,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       "$launcherTree/bin/omarchy-webapp-install" "$launcherTree/bin/omarchy-remove-launcher-entry" "''${removalCommands[@]}" \
       --replace-fail '@launcher-aliases@' '${launcherAliases}'
 
-    # Why: pkgs/AGENTS.md#the-greeter-follows-the-omarchy-theme-1927
+    # Why: docs/internals/pkgs/patching.md#the-greeter-follows-the-omarchy-theme-1927
     patch -d "$out/share/sddm/themes/omarchy" -p1 --forward --fuzz=0 < ${./1927-greeter-theme.patch}
     install -m644 ${./greeter/Tinted.qml} "$out/share/sddm/themes/omarchy/Tinted.qml"
     ln -s /var/lib/nixarchy-greeter/out/current/theme.conf "$out/share/sddm/themes/omarchy/theme.conf.user"

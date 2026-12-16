@@ -7,7 +7,7 @@ let
   hookFile = prev.path + "/pkgs/build-support/rust/hooks/cargo-setup-hook.sh";
   hasHook =
     builtins.pathExists hookFile && lib.hasInfix "cargoUseSystemLibs" (builtins.readFile hookFile);
-  # Why: pkgs/AGENTS.md#cargo-system-libs-1722
+  # Why: docs/internals/pkgs/lessons.md#cargo-system-libs-1722
   # A row is <pname> = [ libs ]; # NixOS/nixpkgs@<upstream-commit>.
   present = lib.filterAttrs (n: _: prev ? ${n}) needs;
   missing =

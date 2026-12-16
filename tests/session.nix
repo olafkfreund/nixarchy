@@ -980,7 +980,7 @@ pkgs.testers.runNixOSTest {
           + " && chown omarchy: " + forge)
       machine.succeed(on_desktop("hyprctl reload"))
 
-      # Parsed here, not `| grep -q`: tests/AGENTS.md#a-pipe-into-grep-q-can-fail-because-grep-matched
+      # Parsed here, not `| grep -q`: docs/internals/tests/shell-traps.md#a-pipe-into-grep-q-can-fail-because-grep-matched
       # jq reads the captured reply whole, so no pipe can close early.
       def border_size_is(n, what):
           return json.loads(ready(machine, what,
@@ -3659,12 +3659,12 @@ pkgs.testers.runNixOSTest {
       # none to add or remove), only a full shell restart -- the same
       # Instantiator re-registering every IpcHandler from scratch. If the
       # 1155 patch line is ever removed, CI's run of this check is the proof
-      # it goes red; pkgs/AGENTS.md#panel-loaders-survive-a-plugin-change-1155
+      # it goes red; docs/internals/pkgs/patching.md#panel-loaders-survive-a-plugin-change-1155
       # and checks.panel-loaders carry the actual bug/fix proof.
       #
       # Bar widgets are excluded ON PURPOSE, not an oversight: one IpcHandler
       # per monitor is a legitimate duplicate (one instance per output), and is
-      # a separate matter from #1155 -- see pkgs/AGENTS.md's #1155 section for
+      # a separate matter from #1155 -- see docs/internals/pkgs/patching.md's #1155 section for
       # why p620's own duplicate-handler counts are bar widgets, not this bug.
       # So the watched set below is built from entryPoints.panel/.overlay/.menu
       # only, never entryPoints.barWidget.

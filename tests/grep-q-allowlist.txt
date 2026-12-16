@@ -2,7 +2,7 @@
 # fail on a match. Read by checks.grep-q-pipefail (tests/grep-q-pipefail.nix).
 # Format: path<TAB>the line, trimmed<TAB>reason. One entry per occurrence:
 # a line that appears twice in one file is listed twice.
-# Why: tests/AGENTS.md#a-pipe-into-grep-q-can-fail-because-grep-matched
+# Why: docs/internals/tests/shell-traps.md#a-pipe-into-grep-q-can-fail-because-grep-matched
 
 .github/scripts/readme-counts.sh	printf '%s' "$llms_plugins" | grep -qiF -- "$name" || {	one write: one line taken with grep -m1
 .github/workflows/build.yml	printf '%s\n' "$allowed_ifs" | sed 's/^ *//' | grep -qxF "$cond" ||	step shell is bash -e, no pipefail; sed writes once, under 4 KiB

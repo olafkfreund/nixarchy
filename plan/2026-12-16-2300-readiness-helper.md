@@ -405,6 +405,19 @@ and leave no state behind.
   (1302's `grep -q idle`, 1624's count assert, 2863's `pgrep`; 1494's popup
   wait follows). An extra booted red, not in the plan, proves a probe sees
   the real state.
+- Step 6: O2's grep still lists `timeout=` arguments to `ready()`,
+  `aim_ready()` and `owe_wait()` (and the last two's defaults). `ready()`
+  scales them itself, so they already derive from the scale. The grep
+  finds no in-guest `*_TIMEOUT=N`, no `timeout N` command, and no driver
+  `timeout=N` outside `scaled()`.
+- Step 6, #2264's red proof: the first state-changing `on_desktop` call is
+  `omarchy-menu summon install` inside `wait_until_succeeds` (#1203's
+  retry), not a single `machine.succeed`. So it runs until its 60 s
+  budget, failing each time with the shell's own message, `cannot resolve
+  the running Omarchy shell`. That message is `omarchy-shell`'s session
+  lookup under `timeout "$ipc_timeout"` (`pkgs/omarchy/default.nix`, the
+  `ipcNew` block). The restore uses a saved copy, because
+  `git checkout HEAD` would drop step 6.
 
 ## Evidence
 
@@ -445,6 +458,12 @@ and leave no state behind.
 - 5 red (not planned): the 1302 probe inverted to `&& grep -q idle` (`git diff`: 1 line; the evaluated script lacks `&& ! grep -q idle <<<`), drv `4qp6h8my…`, alone under the gate → "RequestedAssertionFailed: not absent: a rebuild started by opening the panel appeared within 5s; output:"; restored from the saved copy, `git diff --quiet tests/session.nix`
 - 5 main pin (the branch), alone, gate clear: drv `ggh6rqss…`, `nix build '<drv>^*'` → rc 0, "test script finished in 535.42s"
 - 5 quattro (scratch tree plus this diff), alone, gate clear: drv `zlb3065g…`, `nix build '<drv>^*'` → rc 0, "test script finished in 563.54s"
+- 6: tests/session.nix, 18 lines: every `OMARCHY_*_TIMEOUT=Ns` and `timeout N` command now uses `f"{scaled(N):g}"` (the IPC prefix in five helpers, plugin-list ×5 and lock status ×2 at 10 s, row 30 s, system 5 s, gliff 120 s, qs probe 15 s, speedtest 20 s ×2)
+- 6 O2: `grep -nE '_TIMEOUT=[0-9]|\btimeout [0-9]|\btimeout=[0-9]' tests/session.nix` → no in-guest literal; only `ready()`-family arguments, which `ready()` scales (deviation above). The quattro tree gives 0 for the in-guest part
+- 6: `flock … nix build .#checks.x86_64-linux.grep-q-pipefail` and the session test driver → rc 0, "59 pipes into grep -q, each one allowlisted with its reason", "All checks passed!"
+- 6 red (#2264): only `on_desktop`'s budget set to `0.05s` (`git diff`: 1 line; the evaluated script holds `OMARCHY_SHELL_IPC_TIMEOUT=0.05s` once), drv `3ziw84zx…`, alone under the gate → the first state-changing `on_desktop` call, `omarchy-menu summon install` at 114 s, failed with the guest's "cannot resolve the running Omarchy shell" (the IPC budget firing), and the run ended "AssertionError: #1203: the shell did not answer IPC within 60 s of a hyprctl reload"; restored from the saved copy, `git diff --quiet tests/session.nix`
+- 6 main pin (the branch), alone, gate clear: drv `hndvr330…`, `nix build '<drv>^*'` → rc 0, "test script finished in 533.44s"
+- 6 quattro (scratch tree plus this diff), alone, gate clear: drv `k3mvps8w…`, `nix build '<drv>^*'` → rc 0, "test script finished in 561.56s"
 
 ## Review triage
 

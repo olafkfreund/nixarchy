@@ -711,7 +711,7 @@ pkgs.testers.runNixOSTest {
       # further down, so this block has its own.
       # Shell IPC gets 10s, as in on_desktop below (#2264).
       def seed220_user(cmd):
-          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
+          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(10):g}" + "s"
                   " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus " + cmd + "'")
       seed220_hfile = seed220_dir + "/history.json"
       seed220_lfile = seed220_dir + "/live.json"
@@ -926,7 +926,7 @@ pkgs.testers.runNixOSTest {
       # call that changes state cannot be retried (#2264). Same in seed220_user above and the helpers below.
       # Here and in as_user it is a prefix, so it reaches only cmd's first command: put shell IPC first.
       def on_desktop(cmd):
-          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
+          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(10):g}" + "s"
                   " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1) "
                   + cmd + "'")
 
@@ -954,7 +954,7 @@ pkgs.testers.runNixOSTest {
       machine.wait_until_succeeds(
           "out=$(ss -ltn); grep -q '127.0.0.1:9077' <<<\"$out\"", timeout=scaled(60))
       _, gliff_out = machine.execute(on_desktop(
-          "timeout 120 gliff-probe --video cpu serve-test --connect 127.0.0.1:9077 --frames 10 2>&1"))
+          "timeout " + f"{scaled(120):g}" + " gliff-probe --video cpu serve-test --connect 127.0.0.1:9077 --frames 10 2>&1"))
       # As root: a volatile journal keeps no per-user files for --user to read.
       _, gliff_log = machine.execute(
           "journalctl _SYSTEMD_USER_UNIT=gliff-probe-server.service --no-pager -o cat 2>&1")
@@ -1060,7 +1060,7 @@ pkgs.testers.runNixOSTest {
           # Retried: right after an enable the shell is still reloading its
           # plugins, and the list exits 1 with no output until it is back.
           plugins = json.loads(machine.wait_until_succeeds(on_desktop(
-              "OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json"), timeout=scaled(60)))
+              "OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(10):g}" + "s omarchy-plugin-list --json"), timeout=scaled(60)))
           on = {p["id"]: p["enabled"] for p in plugins}
           return on.get("omarchy.menu"), on.get("nixarchy.menu")
       def summon_draws(why):
@@ -1089,7 +1089,7 @@ pkgs.testers.runNixOSTest {
           action = rows[row]["action"]
           b64 = base64.b64encode(action.encode()).decode()
           machine.succeed(f"echo {b64} | base64 -d > /tmp/row.sh && chmod 755 /tmp/row.sh")
-          machine.succeed(on_desktop("OMARCHY_SHELL_IPC_TIMEOUT=30s bash /tmp/row.sh"))
+          machine.succeed(on_desktop("OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(30):g}" + "s bash /tmp/row.sh"))
       def quickshell_crashed(where):
           # #1313: a shell that crashed and restarted still fails. The journal
           # line is written at the crash; a stored core may never be.
@@ -1142,7 +1142,7 @@ pkgs.testers.runNixOSTest {
       # detach at a missing flake still proves the unit, its kept result and its
       # journal; a real unit of the same name proves the refusal.
       def as_user(cmd):
-          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
+          return ("su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(10):g}" + "s"
                   " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus " + cmd + "'")
       machine.succeed(as_user("NIXARCHY_FLAKE=/nonexistent nixarchy-apply --detach --yes"))
       machine.wait_until_succeeds(
@@ -1411,7 +1411,7 @@ pkgs.testers.runNixOSTest {
               "HOME=\"$probe/home\" XDG_RUNTIME_DIR=\"$probe/run\" XDG_STATE_HOME=\"$probe/home/state\" "
               "XDG_CONFIG_HOME=\"$probe/home/config\" XDG_CACHE_HOME=\"$probe/home/cache\" "
               "XDG_DATA_HOME=\"$probe/home/data\" QT_QPA_PLATFORM=offscreen "
-              "timeout 15 ${pkgs.dbus}/bin/dbus-run-session -- ${omarchyPkg.quickshell}/bin/qs -p \"$probe\"\n")
+              "timeout " + f"{scaled(15):g}" + " ${pkgs.dbus}/bin/dbus-run-session -- ${omarchyPkg.quickshell}/bin/qs -p \"$probe\"\n")
 
       # ---- the companion can take notifications over (#133) -------------------
       # While Nixi's snowflake holds a lease (`delegate <ms>`, renewed over the
@@ -2781,10 +2781,10 @@ pkgs.testers.runNixOSTest {
 
           # Negative control: the missing-client message the run half refuses must
           # still be upstream's wording, or that assertion would pass on anything.
-          rc, got = machine.execute(as_user("OMARCHY_SPEEDTEST_BINARY=/nonexistent timeout 20 omarchy-network-speedtest down 2>&1; echo rc=$?"))
+          rc, got = machine.execute(as_user("OMARCHY_SPEEDTEST_BINARY=/nonexistent timeout " + f"{scaled(20):g}" + " omarchy-network-speedtest down 2>&1; echo rc=$?"))
           assert "speed test client is missing" in got, f"the missing-client message changed; update this probe: {got}"
 
-          rc, got = machine.execute(as_user("timeout 20 omarchy-network-speedtest down 2>&1; echo rc=$?"))
+          rc, got = machine.execute(as_user("timeout " + f"{scaled(20):g}" + " omarchy-network-speedtest down 2>&1; echo rc=$?"))
           assert "speed test client is missing" not in got, f"speed test client is missing: {got}"
           m = re.search(r"rc=(\d+)", got)
           assert m, f"no rc= line: {got}"
@@ -3150,7 +3150,7 @@ pkgs.testers.runNixOSTest {
       # spec/2026-09-22-773-ai-mirror-default.md) -- and the kill switch block
       # below uses exactly that as its setup.
       def aim_cmd(cmd):
-          return ("su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
+          return ("su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(10):g}" + "s"
                   " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
                   " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1); "
                   + cmd + "'")
@@ -3167,7 +3167,7 @@ pkgs.testers.runNixOSTest {
       def aim_replies(out):
           return {r["id"]: r for r in (json.loads(l) for l in out.splitlines() if l.strip())}
 
-      aim_ready("OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json",
+      aim_ready("OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(10):g}" + "s omarchy-plugin-list --json",
                 'any(.[]; .id == "olafkfreund.ai-mirror" and .enabled)',
                 "the ai-mirror widget is an enabled plugin after first login",
                 timeout=120, interval=5)
@@ -3423,7 +3423,7 @@ pkgs.testers.runNixOSTest {
       # `omarchy-shell shell listPlugins`) sees it live. 10 s, not the default
       # 2 s: right after an owe hand-off the shell can be too busy to answer in
       # time (#1220), the same race #1189 fixed for the menu.
-      plugins = json.loads(aim("OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json"))
+      plugins = json.loads(aim("OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(10):g}" + "s omarchy-plugin-list --json"))
       background = next((p for p in plugins if p["id"] == "omarchy.background"), None)
       # quattro's background plugin takes `background setSuspended true`, which
       # owe tries first, so it stays enabled and hides its layer instead (#1278
@@ -3467,7 +3467,7 @@ pkgs.testers.runNixOSTest {
       # (shell.c: `omarchy-shell shell setPluginEnabled omarchy.background
       # true`) once the shell has the layer back. omarchy-plugin-list --json
       # is the CLI the menu and the doctor both already use to read this back.
-      plugins = json.loads(aim("OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json"))
+      plugins = json.loads(aim("OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(10):g}" + "s omarchy-plugin-list --json"))
       background = next((p for p in plugins if p["id"] == "omarchy.background"), None)
       assert background is not None and background["enabled"] and (
           background_drawn()), (
@@ -3500,7 +3500,7 @@ pkgs.testers.runNixOSTest {
       lock_reply = aim("omarchy-shell lock lock")
       assert lock_reply.strip() == "ok", f"omarchy-shell lock lock answered {lock_reply!r}"
       machine.wait_until_succeeds(
-          'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s; omarchy-shell lock status\'); '
+          'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=' + f"{scaled(10):g}" + 's; omarchy-shell lock status\'); '
           'python3 -c "import json,sys; sys.exit(0 if json.loads(sys.stdin.read())[\'locked\'] else 1)" <<<"$out"',
           timeout=scaled(20))
       print("owe: locked with a video background set")
@@ -3527,7 +3527,7 @@ pkgs.testers.runNixOSTest {
       # that only wakes it is lost, so a single send_chars timed out on one
       # probe run. Wake, clear the field, type, and retry.
       unlocked_cmd = (
-          'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s; omarchy-shell lock status\'); '
+          'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=' + f"{scaled(10):g}" + 's; omarchy-shell lock status\'); '
           'python3 -c "import json,sys; sys.exit(1 if json.loads(sys.stdin.read())[\'locked\'] else 0)" <<<"$out"')
       for attempt in range(scaled(4)):
           machine.send_key("shift")
@@ -3552,7 +3552,7 @@ pkgs.testers.runNixOSTest {
       # 90 s: a parked renderer stays warm for a minute, and this waits it out.
       ready(machine, "owe hands the still back after the lock test, background plugin enabled",
             "st=$(" + aim_cmd("owe status") + ") && "
-            "pl=$(" + aim_cmd("OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json") + ") && "
+            "pl=$(" + aim_cmd("OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(10):g}" + "s omarchy-plugin-list --json") + ") && "
             "printf '%s\\n' \"$st\" && "
             "${pkgs.jq}/bin/jq -e '.render_alive | not' <<<\"$st\" >/dev/null && "
             "${pkgs.jq}/bin/jq -e 'any(.[]; .id == \"omarchy.background\" and .enabled)' <<<\"$pl\" >/dev/null",
@@ -3813,7 +3813,7 @@ pkgs.testers.runNixOSTest {
       # export, not a prefix: a prefix reaches neither $(...), nor && and |, nor
       # the command's own $OMARCHY_PATH.
       def desktop_user(cmd):
-          return ("su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
+          return ("su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=" + f"{scaled(10):g}" + "s"
                   " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)"
                   " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
                   " OMARCHY_PATH=" + omarchy_path +
@@ -4116,7 +4116,7 @@ pkgs.testers.runNixOSTest {
                   + '\\")"'), timeout=scaled(30))
               machine.succeed(desktop_user("omarchy-state set reboot-required"))
               since = machine.succeed("date +%s").strip()
-              power_dispatch("OMARCHY_SYSTEM_TIMEOUT=5s omarchy-system " + verb,
+              power_dispatch("OMARCHY_SYSTEM_TIMEOUT=" + f"{scaled(5):g}" + "s omarchy-system " + verb,
                   "timeout-" + verb)
               machine.wait_until_succeeds(
                   "test -n \"$(systemctl list-units --no-legend"

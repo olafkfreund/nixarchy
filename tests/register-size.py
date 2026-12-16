@@ -8,7 +8,8 @@ AGENTS.md root-to-launch-directory combined, both without a warning. So:
 2. every AGENTS.md has a sibling CLAUDE.md symlink resolving to it (#836);
 3. the root carries the chain line, which is how Codex and agy reach a
    folder's AGENTS.md at all;
-4. the root plus any one directory AGENTS.md stay within 32,768 bytes.
+4. every chain, the root and each AGENTS.md above a register, stays within
+   32,768 bytes.
 
 Usage: register-size.py ROOT [--only PATH] | register-size.py --selftest
 """
@@ -36,10 +37,12 @@ def validate(root, only=None):
     root = Path(root)
     top = root / "AGENTS.md"
     regs = registers(root)
-    if only is not None:
-        regs = [p for p in regs if p == root / only or p == top]
-    errors = []
     sizes = {p: p.stat().st_size for p in regs}
+    errors = []
+    if only is not None:
+        if root / only not in regs:
+            return [f"{only}: no such register"]
+        regs = [p for p in regs if p == root / only or p == top]
     for p in regs:
         rel = p.relative_to(root)
         if sizes[p] > CAP:
@@ -54,9 +57,11 @@ def validate(root, only=None):
         if CHAIN_LINE not in top.read_text(encoding="utf-8"):
             errors.append("AGENTS.md: the chain line is missing: " + CHAIN_LINE)
         for p in regs:
-            if p != top and sizes[top] + sizes[p] > CHAIN:
-                errors.append(f"AGENTS.md + {p.relative_to(root)}: {sizes[top] + sizes[p]} bytes together, "
-                              f"over Codex's {CHAIN}-byte budget")
+            chain = [q for q in sizes if q.parent == p.parent or q.parent in p.parent.parents]
+            total = sum(sizes[q] for q in chain)
+            if p != top and total > CHAIN:
+                names = " + ".join(str(q.relative_to(root)) for q in sorted(chain, key=lambda q: len(q.parts)))
+                errors.append(f"{names}: {total} bytes together, over Codex's {CHAIN}-byte budget")
     else:
         errors.append("AGENTS.md: the root register is missing")
     return errors
@@ -67,7 +72,7 @@ def tree(base, root_bytes=1000, extra=None):
     (base / "AGENTS.md").write_text(CHAIN_LINE + "\n" + "x" * root_bytes)
     (base / "CLAUDE.md").symlink_to("AGENTS.md")
     for rel, n in (extra or {"tests": 1000}).items():
-        (base / rel).mkdir()
+        (base / rel).mkdir(parents=True)
         (base / rel / "AGENTS.md").write_text("y" * n)
         (base / rel / "CLAUDE.md").symlink_to("AGENTS.md")
     return base
@@ -84,6 +89,8 @@ CASES = [
      lambda b: (tree(b), (b / "AGENTS.md").write_text("x"))),
     ("a root and a register over 32,768 together", "together",
      lambda b: tree(b, root_bytes=19_000, extra={"tests": 16_000})),
+    ("a three-level chain over 32,768 together", "tests/vm/AGENTS.md: 3",
+     lambda b: tree(b, root_bytes=15_000, extra={"tests": 10_000, "tests/vm": 10_000})),
 ]
 
 
@@ -99,6 +106,9 @@ def self_test():
             errors = validate(base)
             assert any(expect in e for e in errors), f"{label}: expected '{expect}', got {errors}"
             print(f"PASS register-size: refuses {label}")
+        errors = validate(good, "nowhere/AGENTS.md")
+        assert any("no such register" in e for e in errors), f"--only on a missing path: got {errors}"
+        print("PASS register-size: refuses --only on a register that does not exist")
 
 
 def main(argv):

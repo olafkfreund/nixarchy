@@ -46,8 +46,8 @@ if [[ -n $graphql_reply ]]; then
     end),
     (if .pullRequests.pageInfo.hasNextPage then "  more open pull requests on GitHub" else empty end),
     "Edge issues",
-    ((.publishing.nodes + .held.nodes) | unique_by(.number) |
-      if length == 0 then "  none" else .[] | "  #\(.number) \(.title)" end),
+    ((.held.nodes | map(. + {held: true})) + .publishing.nodes | unique_by(.number) |
+      if length == 0 then "  none" else .[] | "  #\(.number) \(.title)\(if .held then " (held)" else "" end)" end),
     (if (.publishing.pageInfo.hasNextPage or .held.pageInfo.hasNextPage) then "  more open edge issues on GitHub" else empty end)' <<<"$graphql_reply"
 fi
 
@@ -88,7 +88,7 @@ fi
 
 artifacts() {
   local cutoff branches ref updated ahead paths artifact state found=0
-  git fetch -q origin || return
+  git fetch -q --prune origin || return
   cutoff=$(date -d '30 days ago' +%s) || return
   branches=$(git for-each-ref --format='%(refname) %(committerdate:unix)' refs/remotes/origin/) || return
   while read -r ref updated; do

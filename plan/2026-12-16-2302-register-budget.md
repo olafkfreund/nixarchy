@@ -389,6 +389,11 @@ runtime or user-facing behaviour changes.
   landing check are the manager's, with the push.
 
 - Step 8, the live `status.sh` run: it exited 2 on a healthy repository, because a remote branch with no merge base (`ci-stats`) made `git diff origin/main...` fail and abort the Artifacts section, and it listed every approved artifact rather than only drafts and approved intents with no spec. `status.sh` now skips a branch with no merge base and prints approved files only as "next: spec"; `check.sh` gained an orphan branch and an approved spec in its fixture, and git's "multiple merge bases" warnings are silenced (a real failure still aborts through `|| return`).
+- Diff review F3: `register-size` now sums every chain, the root and each
+  `AGENTS.md` above a register, against 32,768 bytes, instead of the root plus
+  one register. The pairwise rule let a nested register pass a 35,000-byte
+  chain; today's tree has no nested register, so the result here is unchanged.
+
 ## Evidence
 
 - 1: tests/register-size.py
@@ -431,6 +436,13 @@ runtime or user-facing behaviour changes.
 - 8: `bash .github/scripts/status.sh` live → rc 0; Pull requests, Edge issues, Latest edge run, CI in flight, Runners and Artifacts all answered; Artifacts lists only drafts ("waiting for approval")
 - 8 red: `nix build .#checks.x86_64-linux.status-command` with the new fixture against HEAD's `status.sh` → rc 1, "FAIL a: expected exit 0, got 2", "unexpected UNAVAILABLE: Artifacts", "unexpected zz-approved-spec.md"; with the fix → rc 0; shellcheck rc 0
 - 8: fresh Codex `kind: ask` (run 6260fbff) launched at the root, asked what a new VM check must wait for after `step` → answered "Wait for the `TAG-\d+-X` completion marker, then read the command's exit code … `step` truncates its capture file", citing tests/AGENTS.md:41, a rule that is in no other register
+- 4 red: `python3 -I tests/why-pointers.py` with flake.nix:1809's pointer reverted to `modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla` → rc 1, "no heading or anchor has that fragment", "226 pointers into 15 documents, 1 failures"; restored (cmp) → rc 0, "0 failures"
+- 5 red: the same with flake.nix:1413 reverted to `pkgs/AGENTS.md#cargo-system-libs-1722` → rc 1, "no heading or anchor has that fragment", 1 failure; restored → rc 0
+- 6 red: the same with flake.nix:2158 reverted to `tests/AGENTS.md#a-test-script-over-128-kib-breaks-the-stable-driver` → rc 1, "no heading or anchor has that fragment", 1 failure; restored → rc 0
+- review F1, F2 red: `nix build .#checks.x86_64-linux.status-command` with the new fixture (a held issue, a branch fetched then deleted on the remote) against HEAD's `status.sh` → rc 1, "FAIL a: missing zz-held-issue (held)", "FAIL a: unexpected [zz-gone]"; with the fix → rc 0, "cases a–d passed"
+- review F3 red: `python3 -I tests/register-size.py --selftest` with the chain back to `[top, p]` → rc 1, "a three-level chain over 32,768 together: expected 'tests/vm/AGENTS.md: 3', got []"; restored → rc 0
+- review F5 red: the same with the `--only` existence check removed → rc 1, "--only on a missing path: got []"; restored → rc 0; `register-size.py . --only nope/AGENTS.md` → rc 1, "nope/AGENTS.md: no such register"
+- review: `register-size`, `status-command`, `why-pointers` builds → rc 0; shellcheck, `nix fmt -- --ci`, statix, deadnix → 0; `register-size.py .` → "7 registers, each whole in every agent tool"
 
 ## Review triage
 
@@ -452,3 +464,9 @@ runtime or user-facing behaviour changes.
   paragraph; tier 2 reason updated)
 - codex-plan r1 F6 the landing condition is checked only before step 2 => fixed (summary and step 8: checked again
   on fresh refs immediately before the push)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 the status report merges held edge issues with ordinary ones, so it cannot say edge is held => fixed (a held issue prints "(held)"; status-command fixture asserts it)
+- codex-diff r1 F2 a branch deleted on GitHub lingers as a stale origin/<branch> ref and stays in the approval queue => fixed (`git fetch -q --prune origin`; fixture branch fetched, then deleted on the remote)
+- codex-diff r1 F3 the pairwise root+register rule misses a nested register's full chain => fixed (register-size sums every ancestor register; three-level selftest case)
+- codex-diff r1 F4 steps 4–6 record green runs only => fixed (one reverted-pointer red each, `- 4 red:` to `- 6 red:`)
+- codex-diff r1 F5 `--only` on a missing register silently checks the root only => fixed (refuses with "no such register"; selftest case)

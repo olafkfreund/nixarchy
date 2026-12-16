@@ -26,8 +26,13 @@ origin_git update-ref refs/heads/topic "$topic"
 # A branch with no history in common with main: skipped, never fatal.
 orphan=$(origin_git commit-tree "$tree" -m orphan)
 origin_git update-ref refs/heads/zz-orphan "$orphan"
+# Fetched once, then deleted on the remote: a stale ref the report must not list.
+gone=$(origin_git commit-tree "$tree" -p "$base" -m gone)
+origin_git update-ref refs/heads/zz-gone "$gone"
 git clone -q --single-branch "$PWD/origin.git" work
 git -C work config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+git -C work fetch -q origin
+origin_git update-ref -d refs/heads/zz-gone
 
 fails=0
 fail() { printf 'FAIL %s\n' "$*" >&2; fails=$((fails + 1)); }
@@ -44,7 +49,9 @@ run ''
 exit_is a 0
 has a '#23 zz-open-pr [zz-branch] draft, MERGEABLE, checks: SUCCESS, auto-merge: on'
 has a 'zz-edge-issue'
-has a 'zz-held-issue'
+has a 'zz-held-issue (held)'
+lacks a 'zz-edge-issue (held)'
+lacks a '[zz-gone]'
 has a 'zz-edge-run #10: success'
 has a 'zz-draft-intent.md [topic] waiting for approval'
 has a 'zz-approved-intent.md [topic] next: spec'

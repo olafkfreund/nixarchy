@@ -4107,6 +4107,21 @@ pkgs.testers.runNixOSTest {
               raise AssertionError("#1793: Folio portal chooser did not open and cancel with response 1: "
                   + machine.execute("cat /tmp/portal-probe.out")[1]) from exc
 
+      # ---- the agent desktop tool lists the person's windows (#2295) --------
+      if ${
+        if builtins.pathExists "${omarchyPkg.src}/bin/omarchy-agent-computer" then "True" else "False"
+      }:
+          open_typing_terminal()
+          shown = json.loads(machine.succeed(desktop_user(
+              "omarchy-agent-computer windows --foreground --json")))
+          clients = {c["address"] for c in json.loads(machine.succeed(desktop_user("hyprctl clients -j")))}
+          listed = {w["address"] for w in shown["windows"]}
+          machine.send_key("ctrl-c")
+          assert clients and clients <= listed, (
+              "#2295: omarchy-agent-computer windows does not list every window Hyprland has: "
+              + repr(sorted(clients - listed)))
+          print("#2295: omarchy-agent-computer lists the person's " + str(len(clients)) + " windows")
+
       # ---- power actions ask before closing windows (#1659) -----------------
       import shlex
       power_rule = "/etc/polkit-1/rules.d/00-test-power-1659.rules"

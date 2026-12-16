@@ -183,6 +183,18 @@
     class = "patch";
     reason = "Upstream installs Node and Playwright through mise on first use, and there is no mise here. Node and playwright-core come from nixpkgs; the browser is still Chrome or Chromium from PATH (#1886).";
   };
+  "omarchy-agent-computer" = {
+    class = "patch";
+    edge = "only";
+    upstreamFile = "bin/omarchy-agent-computer";
+    reason = "Upstream execs `python3` from the caller's PATH. Here it execs a store Python with PyGObject and the AT-SPI typelib; its package's /usr/lib/at-spi* launchers and bare libxkbcommon soname are store paths (#2295).";
+  };
+  "omarchy-agent-browser" = {
+    class = "patch";
+    edge = "only";
+    upstreamFile = "bin/omarchy-agent-browser";
+    reason = "Upstream execs `python3` from the caller's PATH. Here it execs the same store Python as omarchy-agent-computer; the browser is still the first Chromium on PATH (#2295).";
+  };
   "omarchy-apply-bluetooth-privacy" = {
     class = "patch";
     upstreamFile = "bin/omarchy-apply-bluetooth-privacy";

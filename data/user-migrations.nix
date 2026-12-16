@@ -783,4 +783,20 @@
     decision = "not-needed";
     reason = "rewrites the PATH DEFAULT line Omarchy's Arch installer wrote into /etc/security/pam_env.conf; NixOS generates that file and nixarchy never writes the line, so there is nothing to move";
   };
+  "1797201613" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "runs omarchy-agent-skills-link for the new omarchy-computer skill, which nixarchy does not ship while the agent desktop tool is refused (#2295); nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
+  };
+  "1797249403" = {
+    edge = "only";
+    decision = "ported";
+    run = "upstream";
+    reason = "on a laptop with Superwhisper, sets keepMicrophoneReady to false in ~/.config/superwhisper/preferences.json when the user never chose, and removes WirePlumber links into a superwhisper tree, so audio DSP can suspend; omarchy-pkg-present answers for superwhisper-bin by the superwhisper command, so it runs only where the user installed it (#2281)";
+  };
+  "1797258432" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "runs omarchy-agent-skills-link for the new omarchy-browser skill, which nixarchy does not ship while the agent desktop tool is refused (#2295); nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
+  };
 }

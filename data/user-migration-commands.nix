@@ -36,6 +36,11 @@
     follow = true;
     reason = "updates bar layout and widget settings in ~/.config/omarchy/shell.json via omarchy-shell-config and omarchy-shell IPC";
   };
+  "omarchy-apply-high-memory" = {
+    edge = "only";
+    follow = false;
+    reason = "writes app-graphical.slice's memory caps under /run/systemd/user as root, and writes no user files (#2281)";
+  };
   "omarchy-cmd-default-browser" = {
     edge = "only";
     follow = false;

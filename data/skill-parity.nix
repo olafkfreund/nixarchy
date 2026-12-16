@@ -51,12 +51,31 @@
     reason = "The existing guides remain, with contributing.md routing bugs between this port and upstream. Quattro 2eb7eb3 adds apps.md and system.md; both are ported here for NixOS. Our plugins.md link resolves to upstream's renamed shell.md in the built tree. The four omarchy-make-* skills and omarchy-contribute remain separate skills (#1847, #1882).";
   };
 
-  "## Critical Safety Rules" = {
+  # @agent-desktop: quattro's agent desktop verification rewrite (#23077) landed in the same
+  # range as bin/omarchy-agent-computer, which main's tag lacks; it tells the pins apart (#2281).
+  "## Critical Safety Rules@agent-desktop" = {
+    upstreamFile = "bin/omarchy-agent-computer";
+    class = "adapted";
+    upstream = "37d1a962dc24";
+    anchor = "Before any action that interrupts the session";
+    reason = "As in the row below, plus quattro's new rule to warn before an action that interrupts the session, ported without its Tiny example (Tiny's sign-out is quattro's own lock mode) (#2281).";
+  };
+
+  "## Critical Safety Rules@tag" = {
+    upstreamMissing = "bin/omarchy-agent-computer";
     class = "adapted";
     upstream = "355acc3bad25";
     tag_upstream = "a99ca335d725";
     anchor = "read-only `/nix/store` path";
     reason = "Upstream's rule is that /usr/share/omarchy is overwritten on update. Here the path is a store path mounted read-only, so the rule is stronger and stated as such: a write does not lose later, it fails now. Quattro also asks for a reason on pkexec's dialog; that advice is ported under Privilege Escalation (#1980).";
+  };
+
+  "## Verify Desktop Changes" = {
+    upstreamFile = "bin/omarchy-agent-computer";
+    class = "preserved";
+    upstream = "4593b7818860";
+    anchor = "Read the saved setting and check that it matches the running state";
+    reason = "Quattro's three verification steps, word for word: nothing in them is Arch-specific (#2281).";
   };
 
   "## Privilege Escalation" = {
@@ -243,7 +262,16 @@
     anchor = "## Safe Customization Patterns";
   };
 
-  "### Edit User Config Directly" = {
+  "### Edit User Config Directly@agent-desktop" = {
+    upstreamFile = "bin/omarchy-agent-computer";
+    class = "adapted";
+    upstream = "c56768a669ba";
+    anchor = "None of this needs a rebuild. That is the point of the boundary";
+    reason = "Quattro rewrote the loop into a guarded backup under $XDG_STATE_HOME/omarchy/agent-backups, an inode and content check before the edit, and an undo command checked against the edited file's checksum. Not ported yet: this port keeps the plain timestamped backup beside the file, with the same edit-apply steps; the rest of the row below holds (#2281).";
+  };
+
+  "### Edit User Config Directly@tag" = {
+    upstreamMissing = "bin/omarchy-agent-computer";
     class = "adapted";
     upstream = "98d4f7d16e60";
     anchor = "None of this needs a rebuild. That is the point of the boundary";

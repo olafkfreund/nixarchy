@@ -82,6 +82,10 @@ For privileged commands, follow the Privilege Escalation rules below: `sudo` whe
 terminal is available for the password prompt, `pkexec` when it is not. Do not wrap
 commands that already manage privilege elevation themselves.
 
+Before any action that interrupts the session, including sleep, locking, restarting
+the shell, or audio recovery, tell the user what will happen and wait for their
+go-ahead.
+
 **`$OMARCHY_PATH` is a read-only `/nix/store` path. Reading it is safe and
 encouraged; writing to it is impossible.**
 
@@ -423,6 +427,12 @@ omarchy refresh hyprland
 # 2. Copies default from $OMARCHY_PATH/config/
 # 3. Restarts the component where the refresh needs it (e.g. `refresh shell`)
 ```
+
+## Verify Desktop Changes
+
+- Read the running value or observe the requested behavior in the desktop.
+- Read the saved setting and check that it matches the running state and the user's request.
+- Report any mismatch or check you could not make.
 
 ## System Commands
 

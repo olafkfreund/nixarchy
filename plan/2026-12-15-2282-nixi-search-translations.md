@@ -182,6 +182,10 @@ independent of what nixarchy ships.
 - 2 red: `nix build .#checks.x86_64-linux.menu-translations` (nixi ceb093a, today's MenuSearch.qml) → exit 1: `PASS phase a English`, `FAIL phase b German: nixitest-alpha: expected 'Fernrohr', got 'Telescope' | nixitest-beta: expected 'Wiese', got 'Meadow'`
 - 3: nixi cab6126 (codex run daedfe22): `nix build .#checks.x86_64-linux.menu-translations` → exit 0, phases a, b (German, German query, English query), c and d PASS; all nine nixi checks → exit 0
 - 3 break: MenuSearch.qml without the `applyTranslations` call → exit 1, `FAIL phase b German: nixitest-alpha: expected 'Fernrohr', got 'Telescope'`; restored → green
+- 4: aa39369c, b57fc144: `tests/nixi-search-translations.nix`, `checks.nixi-search-translations`, nixi pinned to 105e270 (nixi PR #246 merged)
+- 4: `nix build --override-input nixi github:olafkfreund/nixi-nixarchy/cab6126 .#checks.x86_64-linux.nixi-search-translations` → exit 0, phases a, b, b English query and c PASS for install.package and install.search
+- 4 red: scratch derivation with the same tree and driver and only nixi 39af9e38's package → exit 1, `FAIL phase b German install.package: install.package: missing row (expected 'App-Auswahl bearbeiten')`
+- 4: `nix build --keep-going` of all 234 `generated-checks.sh generated` targets plus `nixi-search-translations` at b57fc144 → exit 0
 
 ## Review triage
 

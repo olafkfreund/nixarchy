@@ -179,8 +179,12 @@ def main(argv):
     try:
         {"gate": gate, "validate": validate, "publish": publish}[argv[1]]()
     except Refusal as exc:
-        # The gate declined: exit 0 with no outputs, so the run is green and propose skips.
         message = f"claude handoff refused: {exc}"
+        if argv[1] != "gate":
+            # Only the gate may decline quietly; a refusal later is a failed step.
+            print(message, file=sys.stderr)
+            return 1
+        # The gate declined: exit 0 with no outputs, so the run is green and propose skips.
         print(message)
         if os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:

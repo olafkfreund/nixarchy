@@ -212,11 +212,31 @@ own_only() { # BASE_LOCK NEW_LOCK BASE_FLAKE NEW_FLAKE OWNER
   o=$(own "$1" "$3" "$5") || return 2
   for n in $m; do
     case $'\n'"$o"$'\n' in
-      *$'\n'"$n commit"$'\n'*) ln=$(url_line "$3" "$n") && allowed+="$ln " ;;
+      *$'\n'"$n commit"$'\n'*)
+        ln=$(url_line "$3" "$n") && allowed+="$ln "
+        # The new pin is the new lock's rev: a lock-only or url-only move is half a move.
+        [ "$(sed -n "$(url_line "$4" "$n")p" "$4" | grep -oE '[0-9a-f]{40}')" = \
+          "$(jq -r --arg k "$n" "$JQ_RESOLVE"'. as $B | $B.nodes[$B.nodes.root.inputs[$k] | resolve($B)].locked.rev' "$2")" ] ||
+          { echo "own-only: refused $n: flake.nix pin does not match the new lock" >&2; return 1; } ;;
       *$'\n'"$n branch"$'\n'*) ;;
       *) echo "own-only: refused $n: not ours" >&2; return 1 ;;
     esac
   done
+  # Each moved input still comes from the same repository, and no node
+  # reachable from an unmoved root input changed (a moved root input is the
+  # only door a move may come through). Follows edges are skipped: they name a
+  # root input, which is checked on its own.
+  d=$(jq -r -n --slurpfile a "$1" --slurpfile b "$2" --arg m "$m" "$JQ_RESOLVE"'
+    def reach($L): . as $s | ($s + [$s[] | ($L.nodes[.].inputs // {}) | to_entries[] | .value | strings])
+      | unique | if length == ($s | length) then . else reach($L) end;
+    def src($L; $n): $L.nodes[$n] | [.locked.type, .locked.owner, .locked.repo, .original.type, .original.owner, .original.repo];
+    def sub($L; $keep): [$keep[] | $L.nodes.root.inputs[.] | resolve($L)] | reach($L) | map({key: ., value: $L.nodes[.]}) | from_entries;
+    $a[0] as $A | $b[0] as $B | ($m | split("\n") | map(select(. != ""))) as $mv
+    | ($A.nodes.root.inputs | keys - $mv) as $um
+    | ($mv[] | select(src($A; $A.nodes.root.inputs[.] | resolve($A)) != src($B; $B.nodes.root.inputs[.] | resolve($B)))
+        | "\(.): destination repository changed"),
+      ($um[] | select(sub($A; [.]) != sub($B; [.])) | "\(.): dependency tree changed outside the moved inputs")') || return 2
+  [ -z "$d" ] || { echo "own-only: refused ${d%%$'\n'*}" >&2; return 1; }
   # intact's nixpkgs count, once: the count is global, so name the new node.
   d=$(jq -r -n --slurpfile a "$1" --slurpfile b "$2" '
     def np($L): [$L.nodes | to_entries[] | select(.value.locked.repo? == "nixpkgs") | .key];

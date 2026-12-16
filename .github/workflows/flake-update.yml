@@ -785,7 +785,12 @@ jobs:
           done | ./.github/scripts/pin-fix.sh --sanitize > "$RUNNER_TEMP/own.body.md"
           {
             echo "changed=true"
-            echo "names=$(paste -sd' ' <<<"$moved")"
+            # A title holds 256 characters: name up to three, else count them.
+            if [ "$(wc -l <<<"$moved")" -le 3 ]; then
+              echo "names=$(paste -sd' ' <<<"$moved")"
+            else
+              echo "names=$(wc -l <<<"$moved") inputs"
+            fi
           } >> "$GITHUB_OUTPUT"
 
       - name: Open the own-inputs pull request

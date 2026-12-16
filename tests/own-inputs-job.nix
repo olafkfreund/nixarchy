@@ -84,5 +84,14 @@ pkgs.runCommand "nixarchy-own-inputs-job"
       *README.md*) echo "file guard refuses a third file: $msg" ;;
       *) echo "FAIL: the refusal does not name README.md: $msg" >&2; exit 1 ;;
     esac
+
+    # The title's names, run as written: three names at most, else a count.
+    awk '/# A title holds 256/ { c = 1 } c { l = $0; sub(/^            /, "", l); print l } c && /^            fi$/ { c = 0 }' \
+      "$workflows/flake-update.yml" > names.sh
+    grep -q '^fi$' names.sh || { echo "FAIL: the title's names block was not found" >&2; exit 1; }
+    names_of() { (moved=$(printf '%s\n' "$@" | sed '/^$/d'); . ./names.sh); }
+    [ "$(names_of nixi nixarchy-a)" = "names=nixi nixarchy-a" ] || { echo "FAIL: two names not listed: $(names_of nixi nixarchy-a)" >&2; exit 1; }
+    many=$(names_of $(for i in $(seq 18); do echo "nixarchy-input-number-$i"; done))
+    [ "$many" = "names=18 inputs" ] || { echo "FAIL: eighteen names not counted: $many" >&2; exit 1; }
     touch "$out"
   ''

@@ -255,6 +255,12 @@ pkgs.runCommand "nixarchy-pin-fix"
     oo "nixpkgs added" 1 "own-only: refused nixpkgs_2: nixpkgs added" "$mv_ours | .nodes.nixpkgs_2 = .nodes.nixpkgs | .nodes.nixi.inputs.nixpkgs = \"nixpkgs_2\""
     oo "root added" 2 "own-only: refused extra: root input added" "$mv_ours | .nodes.root.inputs.extra = \"nixi\""
     oo "held moved" 1 "own-only: refused held-one: not ours" "$mv_ours | .nodes[\"held-one\"].locked.rev = \"h2\""
+    oo "destination repository" 1 "own-only: refused nixi: destination repository changed" "$mv_ours | .nodes.nixi.locked.owner = \"evil\""
+    oo "lock-only commit move" 1 "own-only: refused nixarchy-a: flake.nix pin does not match the new lock" "$mv_ours" ob.lock ob.nix
+    jq '.nodes.third.inputs.dep = "dep" | .nodes.dep = {locked:{type:"github", owner:"t", repo:"dep", rev:"d1"}, original:{type:"github", owner:"t", repo:"dep"}}' ob.lock > obd.lock
+    oo "unmoved dependency" 1 "own-only: refused third: dependency tree changed outside the moved inputs" "$mv_ours | .nodes.dep.locked.rev = \"d2\"" obd.lock
+    jq '.nodes.third.inputs.nixi = ["nixi"]' ob.lock > obf.lock
+    oo "unmoved follows a moved one" 0 "" "$mv_ours" obf.lock
     sed 's/nixos-unstable/nixos-26.05/' on.nix > onx.nix
     oo "other flake.nix line" 1 "own-only: refused flake.nix: unexpected change at line 21" "$mv_ours" ob.lock onx.nix
 

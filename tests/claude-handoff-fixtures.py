@@ -116,6 +116,11 @@ class HandoffFixtures(unittest.TestCase):
             raise handoff.subprocess.CalledProcessError(1, ["gh"])
         self.assertNotEqual(self.run_main(gh=stub)[0], 0)
 
+    def test_publish_refusal_is_red(self):
+        def stub():
+            raise handoff.Refusal("need exactly one non-draft PR at the failed SHA")
+        self.assertNotEqual(self.run_main("publish", publish=stub)[0], 0)
+
     def test_validate_error_is_red(self):
         def stub():
             raise ValueError("patch touches a CI gate")

@@ -184,6 +184,7 @@ in #2160 can come back.
 - O3: owe build log → `mesonCheckPhase flags:` lists `shell-restart-handoff` (evidence 2)
 - O4: `nix build '/nix/store/sn92an9lj7a1a0mxprgii2w25khy0d5n-vm-test-run-nixarchy-plugin.drv^*'` → rc 0, test script finished in 374.48s
 - 2 (after review): owe drv rebuilt with both review fixes → `patching file src/daemon/shell.c` (no fuzz), `13/16 owe:shell-restart-handoff OK 0.30s`, `Ok: 14`
+- final tree: 239 generated checks and `vm-toplevel` → rc 0; statix, deadnix, fmt clean; `checks.plugin` (drv `rzs3d47r…`) → rc 0, 349.97 s
 
 ## Review triage
 

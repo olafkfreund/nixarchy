@@ -95,7 +95,9 @@ artifacts() {
     [[ $ref && $ref != refs/remotes/origin/HEAD && ${updated:-0} -ge $cutoff ]] || continue
     ahead=$(git rev-list --count "origin/main..$ref") || return
     [[ $ahead -gt 0 ]] || continue
-    paths=$(git -c core.quotePath=false diff --name-only --diff-filter=AM "origin/main...$ref" -- intent spec plan) || return
+    # An unrelated-history branch (no merge base) has no artifacts against main.
+    git merge-base origin/main "$ref" >/dev/null 2>&1 || continue
+    paths=$(git -c core.quotePath=false diff --name-only --diff-filter=AM "origin/main...$ref" -- intent spec plan 2>/dev/null) || return
     while IFS= read -r artifact; do
       [[ $artifact ]] || continue
       state=$(git show "$ref:$artifact" | awk '
@@ -105,9 +107,11 @@ artifacts() {
       case $state in
         draft) state='waiting for approval' ;;
         approved)
-          if [[ $artifact == intent/* ]] && ! git cat-file -e "$ref:spec/${artifact#intent/}" 2>/dev/null; then
-            state='next: spec'
+          # Approved and moving on: only an intent still waiting for its spec is news.
+          if [[ $artifact != intent/* ]] || git cat-file -e "$ref:spec/${artifact#intent/}" 2>/dev/null; then
+            continue
           fi
+          state='next: spec'
           ;;
         '') continue ;;
       esac

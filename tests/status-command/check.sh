@@ -19,9 +19,13 @@ origin_git update-ref refs/heads/main "$base"
 draft=$(printf '%s\n' '---' 'status: draft' '---' | origin_git hash-object -w --stdin)
 approved=$(printf '%s\n' '---' 'status: approved' '---' | origin_git hash-object -w --stdin)
 intents=$(printf '100644 blob %s\tzz-draft-intent.md\n100644 blob %s\tzz-approved-intent.md\n' "$draft" "$approved" | origin_git mktree)
-tree=$(printf '040000 tree %s\tintent\n' "$intents" | origin_git mktree)
+specs=$(printf '100644 blob %s\tzz-approved-spec.md\n' "$approved" | origin_git mktree)
+tree=$(printf '040000 tree %s\tintent\n040000 tree %s\tspec\n' "$intents" "$specs" | origin_git mktree)
 topic=$(origin_git commit-tree "$tree" -p "$base" -m artifacts)
 origin_git update-ref refs/heads/topic "$topic"
+# A branch with no history in common with main: skipped, never fatal.
+orphan=$(origin_git commit-tree "$tree" -m orphan)
+origin_git update-ref refs/heads/zz-orphan "$orphan"
 git clone -q --single-branch "$PWD/origin.git" work
 git -C work config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
 
@@ -44,6 +48,9 @@ has a 'zz-held-issue'
 has a 'zz-edge-run #10: success'
 has a 'zz-draft-intent.md [topic] waiting for approval'
 has a 'zz-approved-intent.md [topic] next: spec'
+lacks a 'zz-approved-spec.md'
+lacks a 'zz-orphan'
+lacks a 'UNAVAILABLE: Artifacts'
 has a 'zz-inflight-run'
 has a 'zz-busy-runner: busy'
 lacks a UNAVAILABLE

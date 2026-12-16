@@ -388,6 +388,7 @@ runtime or user-facing behaviour changes.
 - Step 8: the fresh Codex ask, the live `status.sh` run and the pre-push
   landing check are the manager's, with the push.
 
+- Step 8, the live `status.sh` run: it exited 2 on a healthy repository, because a remote branch with no merge base (`ci-stats`) made `git diff origin/main...` fail and abort the Artifacts section, and it listed every approved artifact rather than only drafts and approved intents with no spec. `status.sh` now skips a branch with no merge base and prints approved files only as "next: spec"; `check.sh` gained an orphan branch and an approved spec in its fixture, and git's "multiple merge bases" warnings are silenced (a real failure still aborts through `|| return`).
 ## Evidence
 
 - 1: tests/register-size.py
@@ -427,6 +428,9 @@ runtime or user-facing behaviour changes.
 - 8 red: `installer/AGENTS.md` padded to 22001 bytes → `register-size` rc 1, "installer/AGENTS.md: 22001 bytes, over the 22000-byte cap"
 - 8 red: `programs.nixarchy.inventedThing` added to a moved page → `doc-options` rc 1, "is not an option"
 - 8: `moved-text.py origin/main` over all four registers → "1485 paragraphs removed; 1 missing", the `services.X` → `services.<name>` placeholder (Deviations)
+- 8: `bash .github/scripts/status.sh` live → rc 0; Pull requests, Edge issues, Latest edge run, CI in flight, Runners and Artifacts all answered; Artifacts lists only drafts ("waiting for approval")
+- 8 red: `nix build .#checks.x86_64-linux.status-command` with the new fixture against HEAD's `status.sh` → rc 1, "FAIL a: expected exit 0, got 2", "unexpected UNAVAILABLE: Artifacts", "unexpected zz-approved-spec.md"; with the fix → rc 0; shellcheck rc 0
+- 8: fresh Codex `kind: ask` (run 6260fbff) launched at the root, asked what a new VM check must wait for after `step` → answered "Wait for the `TAG-\d+-X` completion marker, then read the command's exit code … `step` truncates its capture file", citing tests/AGENTS.md:41, a rule that is in no other register
 
 ## Review triage
 

@@ -189,6 +189,7 @@ independent of what nixarchy ships.
 - 4: `nix build --override-input nixi github:olafkfreund/nixi-nixarchy/cab6126 .#checks.x86_64-linux.nixi-search-translations` → exit 0, phases a, b, b English query and c PASS for install.package and install.search
 - 4 red: scratch derivation with the same tree and driver and only nixi 39af9e38's package → exit 1, `FAIL phase b German install.package: install.package: missing row (expected 'App-Auswahl bearbeiten')`
 - 4: `nix build --keep-going` of all 234 `generated-checks.sh generated` targets plus `nixi-search-translations` at b57fc144 → exit 0
+- 4: `nix build --keep-going --max-jobs 2 .#checks.x86_64-linux.{plugin,options-home,options-system,options-microvm,options-files}` at b57fc144 → exit 0
 
 ## Review triage
 

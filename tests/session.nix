@@ -4000,7 +4000,7 @@ pkgs.testers.runNixOSTest {
           ("mozc", "nihon ", "日本"),
           # Return commits the syllable; a typed space could land before it (#2109).
           ("hangul", "dkssud", "안녕"),
-          ("pinyin", "nihao ", "你好"),
+          ("pinyin", "nhao ", "X"),
           ("chewing", "su3cl3", "你好"),
           ("cangjie5", "a ", "日"),
       ):

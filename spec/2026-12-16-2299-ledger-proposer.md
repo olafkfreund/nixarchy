@@ -182,3 +182,7 @@ prose conflict (#1874 accepted that). See the owner question below.
   README.md as well, replacing today's take-edge's-side-of-anything branch.
   Recommended: yes. Today a prose change from main in a conflicting README hunk
   is dropped on edge without a word.
+
+## Owner decisions (2026-12-16)
+
+- README conflicts in edge's merge are also resolved only when the hunk differs in numbers alone; a hunk with prose stops the merge.

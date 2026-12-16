@@ -379,3 +379,35 @@ Stub scripts inside a check start with `#!${pkgs.bash}/bin/bash`, not
 `#!/bin/bash`: the build sandbox has no `/bin/bash`, and the failure is
 `bad interpreter`, from inside the script under test, which reads as the
 script being broken.
+
+## Waiting in a VM check: `ready()`, not a sleep (#2300)
+
+A bare `machine.sleep(5)` is a guess about how long something takes on the
+machine that wrote it. On a loaded host the guess is short and the check flakes;
+on an idle one it is long and every run pays for it. `tests/readiness.py`, which
+`session.nix` prepends to its test script, gives the two waits a check needs:
+
+- `ready(machine, what, cmd, timeout=60)` retries `cmd` until it succeeds, and
+  on timeout raises `not ready: <what> after Ns (k tries)` with the last exit
+  status and the tail of the last output, so the failure says what was being
+  waited for and what the guest last said.
+- `ready_absent(machine, what, cmd, hold)` asserts something stays absent for
+  `hold` seconds, which is the honest form of "sleep, then check nothing
+  happened".
+
+A budget is wall-clock time, not a number of tries: converting a loop that
+counted tries shortens its real budget by however long each try took, so
+re-derive it rather than copying the count.
+
+Some sleeps are not waits: a hold the product needs, a settling delay before a
+screenshot, the fake clock in `readiness.py`'s own self-test. Those keep the
+sleep and say so with `# why: <reason>` on the line or the line above.
+`checks.sleep-reasons` counts every bare `sleep(` in `tests/` against
+`data/sleep-allowance.nix` and fails both ways: above a file's allowance it
+names the new lines, and below it asks you to lower the number, so the
+allowance only ever falls. `session.nix` is held at zero.
+
+Every budget passes through `scaled()`, which multiplies by `readinessScale` in
+`tests/lib.nix` (1 by default). Raise it to run the checks on a loaded host; it
+changes every derivation that prepends `readiness.py`, so it costs a rebuild of
+each of those VM checks.

@@ -9,7 +9,7 @@ new=$PWD/'new "tree'
 touch "$old/shell/shell.qml" "$new/shell/shell.qml" "$new/bin/omarchy-system-sleep-lock"
 export TEST_LIST=$PWD/instances.json TEST_CALLS=$PWD/calls.jsonl
 export TEST_NOTICES=$PWD/notices.jsonl XDG_RUNTIME_DIR=$PWD/runtime NIX_STORE_DIR=$PWD
-printf '#!%s\ncat "$TEST_LIST"\n' "$TEST_BASH" > stub/qs
+printf '#!%s\n[[ -z ${TEST_QS_DEAF:-} ]] || trap "" TERM\nsleep "${TEST_QS_DELAY:-0}"\ncat "$TEST_LIST"\n' "$TEST_BASH" > stub/qs
 printf '#!%s\nprintf "%%s\\n" "${TEST_MANAGER_ENV:-}"\n' "$TEST_BASH" > stub/systemctl
 printf '#!%s\njq -nc --args '\''$ARGS.positional'\'' -- "$@" >> "$TEST_CALLS"\necho "${TEST_HYPR_REPLY:-ok}"\n' "$TEST_BASH" > stub/hyprctl
 printf '#!%s\njq -nc --args '\''$ARGS.positional'\'' -- "$@" >> "$TEST_CALLS"\n' "$TEST_BASH" > stub/dbus-update-activation-environment
@@ -37,6 +37,14 @@ echo 'PASS: stale caller resolves the live tree and PID'
 echo 'PASS: other display is ignored'
 [[ $(bash "$helper" tree --pid 99999999 --if-running) == '' ]]
 echo 'PASS: launch waits for its own PID'
+[[ $(TEST_QS_DELAY=3 bash "$helper" pid) == "$pid" ]]
+echo 'PASS: a qs list slower than the old 2 s budget still resolves (#2310)'
+if TEST_QS_DELAY=3 OMARCHY_SHELL_IPC_TIMEOUT=1s bash "$helper" pid >result 2>error; then exit 1; fi
+grep -q 'qs list did not answer within 1s' error
+echo 'PASS: a qs list past the budget says it timed out'
+if TEST_QS_DEAF=1 TEST_QS_DELAY=5 OMARCHY_SHELL_IPC_TIMEOUT=1s bash "$helper" pid >result 2>error; then exit 1; fi
+grep -q 'qs list did not answer within 1s' error
+echo 'PASS: a qs list that ignores TERM still says it timed out'
 TEST_MANAGER_ENV=WAYLAND_DISPLAY=wayland-test env -u WAYLAND_DISPLAY bash "$helper" pid > resolved
 [[ $(cat resolved) == "$pid" ]]
 if env -u WAYLAND_DISPLAY bash "$helper" pid >result 2>error; then exit 1; fi

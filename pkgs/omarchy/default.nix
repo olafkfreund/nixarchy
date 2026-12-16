@@ -119,6 +119,8 @@
   vips,
   file,
   libxkbcommon,
+  at-spi2-core,
+  gobject-introspection,
   xdg-user-dirs,
   satty,
   omasnap,
@@ -161,6 +163,20 @@ let
   '';
   isQuattro = import ./is-quattro.nix lib;
   isEdge = isQuattro version;
+  # The agent desktop tool's interpreter: PyGObject, with the AT-SPI typelib and the DBus one it needs (#2295).
+  agentComputerPython = writeShellScript "omarchy-agent-computer-python" ''
+    export GI_TYPELIB_PATH=${at-spi2-core}/lib/girepository-1.0:${gobject-introspection}/lib/girepository-1.0''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}
+    exec ${python3.withPackages (p: [ p.pygobject3 ])}/bin/python3 "$@"
+  '';
+  # Appended to an existing line, so a pin without the tool builds the same derivation.
+  agentComputerInstall = lib.optionalString (builtins.pathExists "${src}/bin/omarchy-agent-computer") "\n. ${
+    writeText "agent-computer.sh" (
+      builtins.replaceStrings
+        [ "@python@" "@atspi@" "@xkbcommon@" ]
+        [ "${agentComputerPython}" "${at-spi2-core}" "${libxkbcommon}" ]
+        (builtins.readFile ./agent-computer.sh)
+    )
+  }";
   launcherAliases = writeText "omarchy-launcher-aliases.sh" (
     builtins.replaceStrings
       [
@@ -642,6 +658,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # The script waits for the selection anyway, so a longer timeout costs nothing.
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-select \
                       --replace-fail 'omarchy-shell shell summon omarchy.menu' 'OMARCHY_SHELL_IPC_TIMEOUT="''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" omarchy-shell shell summon omarchy.menu'
+                    # A theme switch hands the new wallpaper over in one shell call under the
+                    # same 2 s, outside and inside omarchy-shell; past it, theme-set falls back
+                    # to colours only and the old wallpaper stays up (#2303).
+                    substituteInPlace $out/share/omarchy/bin/omarchy-theme-set \
+                      --replace-fail '  timeout 2 omarchy-shell "$@" >/dev/null 2>&1' '  OMARCHY_SHELL_IPC_TIMEOUT="''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" timeout "''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" omarchy-shell "$@" >/dev/null 2>&1'
 
                     # Quattro also discovers helpers through the system profile.
                     if grep -qF 'OMARCHY_SYSTEM_BIN_DIR=' "$out/share/omarchy/bin/omarchy"; then
@@ -978,7 +999,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                 substituteInPlace $out/share/omarchy/shell/plugins/bar/indicators/PasswordlessSudo.qml \
                   --replace-fail '  active: granted' '  visible: false; active: granted' \
                   --replace-fail '    if (!root.bar) return' '    return'
-                . ${./quattro-desktop-compat.sh} ${bash}/bin/bash ${jq}/bin/jq
+                . ${./quattro-desktop-compat.sh} ${bash}/bin/bash ${jq}/bin/jq${agentComputerInstall}
 
                 # quattro's /usr paths that a nixarchy session actually reaches (#1278).
                 # The input-method and font tools run stdlib-only Python helpers.

@@ -11,6 +11,8 @@
 #   pin-fix.sh --moved BASE_LOCK NEW_LOCK        root inputs whose lock differs
 #   pin-fix.sh --only-nixpkgs MAIN PR [FILES]   exit 0 iff only nixpkgs moved (and FILES is just flake.lock)
 #   pin-fix.sh --intact BASE_LOCK NEW_LOCK INPUT  exit 0 iff INPUT kept its follows and added no nixpkgs
+#   pin-fix.sh --own LOCK FLAKE_NIX OWNER         `<name> commit|branch` per own input (#2301)
+#   pin-fix.sh --own-only BASE_LOCK NEW_LOCK BASE_FLAKE NEW_FLAKE OWNER  exit 0 iff the move is ours alone
 #   pin-fix.sh --sanitize                        stdin to stdout
 #   pin-fix.sh --quote-subject                   stdin to stdout, one subject per line
 #   pin-fix.sh --owner FIXTURE_JSON              `writable <pr>` or `held <why>`
@@ -147,6 +149,94 @@ intact() {
        | all(. as $e | $B.nodes[$nb].inputs[$e.key] == $e.value))
       and ([$B.nodes[] | select(.locked.repo? == "nixpkgs")] | length)
        <= ([$A.nodes[] | select(.locked.repo? == "nixpkgs")] | length)' >/dev/null
+}
+
+# The held list of data/own-inputs.nix as a JSON object; PIN_FIX_HELD names a
+# JSON file instead (the sandboxed check cannot run `nix eval`).
+held_json() {
+  if [ -n "${PIN_FIX_HELD:-}" ]; then
+    jq -c . "$PIN_FIX_HELD"
+  else
+    nix eval --json --file "$here/../../data/own-inputs.nix" held
+  fi
+}
+
+# `<name> commit|branch` for each root GitHub input owned by OWNER and not
+# held, from its url in FLAKE_NIX: a 40-hex rev is `commit`, none is `branch`,
+# anything else (a tag, a branch name, a short rev) is refused (#2301).
+own() { # LOCK FLAKE_NIX OWNER
+  local held names n ln line found=""
+  held=$(held_json) || { echo "own: cannot read the held list" >&2; return 2; }
+  names=$(jq -r -n --slurpfile l "$1" --arg o "$3" --argjson h "$held" "$JQ_RESOLVE"'
+    $l[0] as $L | $L.nodes.root.inputs | to_entries[]
+    | .key as $k | (.value | resolve($L)) as $n
+    | select($L.nodes[$n].locked.type? == "github"
+        and ($L.nodes[$n].original.owner? // "" | ascii_downcase) == ($o | ascii_downcase))
+    | select($h | has($k) | not) | $k') || return 2
+  for n in $(sort <<<"$names"); do
+    ln=$(url_line "$2" "$n") && [ -n "$ln" ] || { echo "own: refused $n: no github url in its block" >&2; return 1; }
+    line=$(sed -n "${ln}p" "$2")
+    if [[ $line =~ url\ =\ \"github:[^/\"]+/[^/\"]+\" ]]; then
+      found+="$n branch"$'\n'
+    elif [[ $line =~ url\ =\ \"github:[^/\"]+/[^/\"]+/[0-9a-f]{40}\" ]]; then
+      found+="$n commit"$'\n'
+    else
+      echo "own: refused $n: pinned to a ref" >&2
+      return 1
+    fi
+  done
+  # Printed only once every input is classified: a refusal prints nothing on stdout.
+  printf '%s' "$found"
+}
+
+# The gate of the daily own-inputs bump: every moved root input is ours, no
+# root input's follows changed (moved or not, either direction), no nixpkgs was
+# added, and flake.nix changed only the moved commit inputs' url revs.
+own_only() { # BASE_LOCK NEW_LOCK BASE_FLAKE NEW_FLAKE OWNER
+  local d m o n changed ln allowed=" " kinds
+  d=$(jq -r -n --slurpfile a "$1" --slurpfile b "$2" '
+    ($a[0].nodes.root.inputs | keys) as $x | ($b[0].nodes.root.inputs | keys) as $y
+    | (($y - $x)[] | "\(.): root input added"), (($x - $y)[] | "\(.): root input removed")') || return 2
+  [ -z "$d" ] || { echo "own-only: refused ${d%%$'\n'*}" >&2; return 2; }
+  d=$(jq -r -n --slurpfile a "$1" --slurpfile b "$2" "$JQ_RESOLVE"'
+    def fol($L; $n): [($L.nodes[$n].inputs // {}) | to_entries[] | select(.value | type == "array")] | from_entries;
+    $a[0] as $A | $b[0] as $B
+    | ([$A.nodes.root.inputs | to_entries[] | select(.value | type == "array")] | from_entries) as $ra
+    | ([$B.nodes.root.inputs | to_entries[] | select(.value | type == "array")] | from_entries) as $rb
+    | if $ra != $rb then "root" else empty end,
+      ($A.nodes.root.inputs | keys[] as $k
+        | select(fol($A; $A.nodes.root.inputs[$k] | resolve($A)) != fol($B; $B.nodes.root.inputs[$k] | resolve($B)))
+        | $k)') || return 2
+  [ -z "$d" ] || { echo "own-only: refused ${d%%$'\n'*}: follows changed" >&2; return 1; }
+  m=$(moved "$1" "$2") || return 2
+  o=$(own "$1" "$3" "$5") || return 2
+  for n in $m; do
+    case $'\n'"$o"$'\n' in
+      *$'\n'"$n commit"$'\n'*) ln=$(url_line "$3" "$n") && allowed+="$ln " ;;
+      *$'\n'"$n branch"$'\n'*) ;;
+      *) echo "own-only: refused $n: not ours" >&2; return 1 ;;
+    esac
+  done
+  # intact's nixpkgs count, once: the count is global, so name the new node.
+  d=$(jq -r -n --slurpfile a "$1" --slurpfile b "$2" '
+    def np($L): [$L.nodes | to_entries[] | select(.value.locked.repo? == "nixpkgs") | .key];
+    if (np($b[0]) | length) > (np($a[0]) | length)
+    then (np($b[0]) - np($a[0]) | first // "a nixpkgs node") else empty end') || return 2
+  [ -z "$d" ] || { echo "own-only: refused $d: nixpkgs added" >&2; return 1; }
+  # The same line count, and each changed line is an allowed url line whose
+  # only difference is its 40-hex rev.
+  [ "$(wc -l <"$3")" = "$(wc -l <"$4")" ] || { echo "own-only: refused flake.nix: line count changed" >&2; return 1; }
+  changed=$(diff --old-line-format= --unchanged-line-format= --new-line-format='%dn
+' "$3" "$4"; [ $? -le 1 ]) || return 2
+  for ln in $changed; do
+    kinds=$(sed -n "${ln}p" "$3" | sed -E 's/[0-9a-f]{40}/R/')
+    if [[ $allowed != *" $ln "* ]] || [ "$kinds" != "$(sed -n "${ln}p" "$4" | sed -E 's/[0-9a-f]{40}/R/')" ]; then
+      echo "own-only: refused flake.nix: unexpected change at line $ln" >&2
+      return 1
+    fi
+  done
+  [ -n "$m" ] || echo "own-only: nothing moved"
+  return 0
 }
 
 only_nixpkgs() {
@@ -372,6 +462,11 @@ case "${1:-}" in
     only_nixpkgs "$@"
     ;;
   --intact) [ $# = 4 ] || die "usage: --intact BASE_LOCK NEW_LOCK INPUT"; intact "$2" "$3" "$4" ;;
+  --own) [ $# = 4 ] || die "usage: --own LOCK FLAKE_NIX OWNER"; own "$2" "$3" "$4" ;;
+  --own-only)
+    [ $# = 6 ] || die "usage: --own-only BASE_LOCK NEW_LOCK BASE_FLAKE NEW_FLAKE OWNER"
+    own_only "$2" "$3" "$4" "$5" "$6"
+    ;;
   --sanitize) sanitize ;;
   --quote-subject) quote_subject ;;
   --table) table ;;

@@ -211,6 +211,61 @@ pkgs.runCommand "nixarchy-pin-fix"
     jq '.nodes.nixpkgs_9 = .nodes.nixpkgs_2 | .nodes.spectrum.inputs = {nixpkgs: "nixpkgs_9"}' mvs.lock > deep.lock
     bash $P --intact $L deep.lock microvm;     expect "intact nixpkgs added below" "1" "$?"
 
+    # ---- --own: our own inputs and how each is pinned (#2301)
+    A1=$(printf 'a%.0s' $(seq 40)); A2=$(printf 'c%.0s' $(seq 40)); H1=$(printf 'd%.0s' $(seq 40)); T1=$(printf 'e%.0s' $(seq 40))
+    gh_node() { jq -n --arg o "$1" --arg r "$2" --arg rev "$3" --argjson orig "$4" --argjson in "$5" \
+      '{inputs:$in, locked:{type:"github", owner:$o, repo:$r, rev:$rev}, original:({type:"github", owner:$o, repo:$r} + $orig)}'; }
+    jq -n --argjson a "$(gh_node o nixarchy-a "$A1" "{\"rev\":\"$A1\"}" '{"nixpkgs":["nixpkgs"]}')" \
+      --argjson ni "$(gh_node o nixi-repo n1 '{}' '{}')" \
+      --argjson h "$(gh_node o held-one "$H1" "{\"rev\":\"$H1\"}" '{}')" \
+      --argjson t "$(gh_node t third "$T1" "{\"rev\":\"$T1\"}" '{"nixpkgs":["nixpkgs"]}')" \
+      --argjson np "$(gh_node NixOS nixpkgs p1 '{"ref":"nixos-unstable"}' '{}')" \
+      '{version:7, root:"root", nodes:{root:{inputs:{"nixarchy-a":"nixarchy-a", nixi:"nixi", "held-one":"held-one", third:"third", nixpkgs:"nixpkgs"}},
+        "nixarchy-a":$a, nixi:$ni, "held-one":$h, third:$t, nixpkgs:$np}}' > ob.lock
+    jq --argjson p "$(gh_node o pinned-tag p1 '{"ref":"v1"}' '{}')" \
+      '.nodes["pinned-tag"] = $p | .nodes.root.inputs["pinned-tag"] = "pinned-tag"' ob.lock > obt.lock
+    printf '%s\n' '{' '  inputs = {' '    nixarchy-a = {' "      url = \"github:o/nixarchy-a/$A1\";" \
+      '      inputs.nixpkgs.follows = "nixpkgs";' '    };' '    nixi = {' '      url = "github:o/nixi-repo";' '    };' \
+      '    held-one = {' "      url = \"github:o/held-one/$H1\";" '    };' '    pinned-tag = {' '      url = "github:o/pinned-tag/v1";' '    };' \
+      '    third = {' "      url = \"github:t/third/$T1\";" '      inputs.nixpkgs.follows = "nixpkgs";' '    };' \
+      '    nixpkgs = {' '      url = "github:NixOS/nixpkgs/nixos-unstable";' '    };' '  };' '}' > ob.nix
+    sed "s/$A1/$A2/" ob.nix > on.nix
+    printf '{"held-one":"fixture"}' > held.json
+    export PIN_FIX_HELD=$PWD/held.json
+    expect "own lists ours" "$(printf 'nixarchy-a commit\nnixi branch')" "$(bash $P --own ob.lock ob.nix o)"
+    msg=$(bash $P --own obt.lock ob.nix o 2>&1); rc=$?
+    expect "own refuses a tag (rc)" "1" "$rc"; expect "own refuses a tag" "own: refused pinned-tag: pinned to a ref" "$msg"
+
+    # ---- --own-only: every refusal names what it refused
+    mv_ours='.nodes["nixarchy-a"].locked.rev = $a2 | .nodes["nixarchy-a"].original.rev = $a2 | .nodes.nixi.locked.rev = "n2"'
+    oo() { # name, wanted rc, wanted message, new lock jq, [base lock], [new flake]
+      jq --arg a2 "$A2" "$4" "''${5:-ob.lock}" > oo.lock
+      msg=$(bash $P --own-only "''${5:-ob.lock}" oo.lock ob.nix "''${6:-on.nix}" o 2>&1); rc=$?
+      expect "own-only $1 (rc)" "$2" "$rc"; expect "own-only $1" "$3" "$msg"
+    }
+    oo "accepts ours" 0 "" "$mv_ours"
+    oo "nothing moved" 0 "own-only: nothing moved" "." ob.lock ob.nix
+    oo "nixpkgs too" 1 "own-only: refused nixpkgs: not ours" "$mv_ours | .nodes.nixpkgs.locked.rev = \"p2\""
+    oo "third" 1 "own-only: refused third: not ours" "$mv_ours | .nodes.third.locked.rev = \"t2\""
+    oo "pinned-tag moved" 2 "own: refused pinned-tag: pinned to a ref" "$mv_ours | .nodes[\"pinned-tag\"].locked.rev = \"p2\"" obt.lock
+    oo "pinned-tag present" 2 "own: refused pinned-tag: pinned to a ref" "$mv_ours" obt.lock
+    oo "moved follows changed" 1 "own-only: refused nixarchy-a: follows changed" "$mv_ours | .nodes[\"nixarchy-a\"].inputs.nixpkgs = [\"nixi\"]"
+    oo "unmoved follows changed" 1 "own-only: refused third: follows changed" "$mv_ours | .nodes.third.inputs.nixpkgs = [\"nixi\"]"
+    oo "follows added" 1 "own-only: refused nixi: follows changed" "$mv_ours | .nodes.nixi.inputs.nixpkgs = [\"nixpkgs\"]"
+    oo "nixpkgs added" 1 "own-only: refused nixpkgs_2: nixpkgs added" "$mv_ours | .nodes.nixpkgs_2 = .nodes.nixpkgs | .nodes.nixi.inputs.nixpkgs = \"nixpkgs_2\""
+    oo "root added" 2 "own-only: refused extra: root input added" "$mv_ours | .nodes.root.inputs.extra = \"nixi\""
+    oo "held moved" 1 "own-only: refused held-one: not ours" "$mv_ours | .nodes[\"held-one\"].locked.rev = \"h2\""
+    sed 's/nixos-unstable/nixos-26.05/' on.nix > onx.nix
+    oo "other flake.nix line" 1 "own-only: refused flake.nix: unexpected change at line 21" "$mv_ours" ob.lock onx.nix
+
+    # The real tree: no own input is pinned to a ref, and the held list holds.
+    printf '%s' '${builtins.toJSON (import ../data/own-inputs.nix).held}' > real-held.json
+    real=$(PIN_FIX_HELD=$PWD/real-held.json bash $P --own ${../flake.lock} ${../flake.nix} olafkfreund 2>&1); rc=$?
+    expect "own real tree (rc)" "0" "$rc"
+    expect "own real tree holds mcp-nixarchy and nix-skills" "" "$(grep -E '^(mcp-nixarchy|nix-skills) ' <<<"$real")"
+    expect "own real tree: nixi follows a branch" "nixi branch" "$(grep '^nixi ' <<<"$real")"
+    unset PIN_FIX_HELD
+
     # ---- --sanitize and --quote-subject. The markers are built from parts so
     # this file never holds one (AGENTS.md section 8).
     s1="[ Ski""p  CI ]"; s2="[CI sk""ip]"; s3="[No ""Ci]"; s4="[skip ""ACTIONS]"; s5="[actions ""skip]"

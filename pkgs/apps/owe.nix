@@ -75,6 +75,10 @@ stdenv.mkDerivation (finalAttrs: {
   # owed now uses that toggle only when the shell answers "not found", and the
   # added shell-restart-handoff test holds it. Drop when omacom/owe#71 ships it.
   patches = [ ./owe-shell-release.patch ];
+  patchFlags = [
+    "-p1"
+    "--fuzz=0"
+  ];
 
   # "daemon" (test/daemon.py) starts owed for real and waits for it to spawn
   # owe-render, which needs a live Wayland display -- there is none in the

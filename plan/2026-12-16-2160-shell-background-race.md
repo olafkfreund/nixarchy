@@ -146,7 +146,13 @@ in #2160 can come back.
 
 ## Deviations
 
-None.
+- codex-diff r1 F1: the guard now covers a release only. An enable that times
+  out keeps upstream's `setPluginEnabled` fallback: if it runs late it saves
+  the state owed wants, and at shutdown (`src/daemon/main.c`) there is no
+  later retry to recover a skipped enable.
+- codex-diff r1 F2: `patchFlags = [ "-p1" "--fuzz=0" ]`, so an owe bump that
+  moves the context fails the patch instead of applying it loosely
+  (pkgs/AGENTS.md).
 
 ## Evidence
 
@@ -177,7 +183,10 @@ None.
 - O2: dev-shell run with the fallback forced off → `FAIL: a video takes over from a shell with no background plugin` (evidence 1)
 - O3: owe build log → `mesonCheckPhase flags:` lists `shell-restart-handoff` (evidence 2)
 - O4: `nix build '/nix/store/sn92an9lj7a1a0mxprgii2w25khy0d5n-vm-test-run-nixarchy-plugin.drv^*'` → rc 0, test script finished in 374.48s
+- 2 (after review): owe drv rebuilt with both review fixes → `patching file src/daemon/shell.c` (no fuzz), `13/16 owe:shell-restart-handoff OK 0.30s`, `Ok: 14`
 
 ## Review triage
 
-None yet.
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 [blocker] the guard also drops the enable fallback, so a shutdown during a shell restart can leave the background off => fixed (deviation)
+- codex-diff r1 F2 the carried patch applies with stdenv's default fuzz => fixed (deviation)

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2302
 spec: spec/2026-12-16-2302-register-budget.md
 coders:

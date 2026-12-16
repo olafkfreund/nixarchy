@@ -167,6 +167,8 @@ independent of what nixarchy ships.
 
 ## Deviations
 
+- Step 2's merge-order break fails at phase b, not d: the fixture's override is already in place in phase b, so the overwritten label shows on the first German result. Phase d keeps its own assertion (override plus an unoverridden German row in one result).
+
 - Step 2: with a caller's tree (`--tree`, nixarchy's step 4), the driver writes
   no user rows. It searches each `--require` row by its own label and checks
   that row only, without failing on neighbours that share label words; phase d
@@ -180,6 +182,7 @@ independent of what nixarchy ships.
 - 1: nixi cfa7a7f: `nix build` of all eight nixi checks (hm-companion-echo-cancel, hm-companion-peers, hm-companion-shared, hm-companion-whatsapp, hm-module-eval, package, qml-syntax, selfcheck) on Omarchy v4.6.1 → exit 0, no other change needed
 - 2: nixi ceb093a: `tools/menu_translation_check.py`, `tools/fixtures/menu-translations/`, `checks.menu-translations`
 - 2 red: `nix build .#checks.x86_64-linux.menu-translations` (nixi ceb093a, today's MenuSearch.qml) → exit 1: `PASS phase a English`, `FAIL phase b German: nixitest-alpha: expected 'Fernrohr', got 'Telescope' | nixitest-beta: expected 'Wiese', got 'Meadow'`
+- 2 red: translate after the merge (nixi 105e270's `MenuSearch.qml`, merged rows translated in order and re-merged) → exit 1, `PASS phase a English`, `FAIL phase b German: nixitest-gamma: expected 'My own menu label', got 'Laterne'`
 - 3: nixi cab6126 (codex run daedfe22): `nix build .#checks.x86_64-linux.menu-translations` → exit 0, phases a, b (German, German query, English query), c and d PASS; all nine nixi checks → exit 0
 - 3 break: MenuSearch.qml without the `applyTranslations` call → exit 1, `FAIL phase b German: nixitest-alpha: expected 'Fernrohr', got 'Telescope'`; restored → green
 - 4: aa39369c, b57fc144: `tests/nixi-search-translations.nix`, `checks.nixi-search-translations`, nixi pinned to 105e270 (nixi PR #246 merged)
@@ -197,3 +200,6 @@ independent of what nixarchy ships.
 - codex-plan r2: 2 findings
 - codex-plan r2 F1 [blocker] phase d could pass before German loaded, since the override already shows in English => fixed (plan: d needs the override and an unoverridden German row in one result, with its own break)
 - codex-plan r2 F2 step 4 named the wrong model for reaching the VM tree => fixed (plan: `inputs.self.nixosConfigurations.vm.config.programs.nixarchy.tree`, as in tests/options.nix)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 step 2's translate-after-merge break was never run; the recorded reds show only untranslated rows => fixed (Evidence `2 red` translate after the merge; Deviations: caught at phase b)
+- agy-diff r1: not obtained (agent-mcp run 8ca27208: `denied_actions`, `read_file` refused as `read_only`)

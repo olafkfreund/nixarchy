@@ -2699,6 +2699,16 @@
             pkgs = pkgsFor.${system};
             omarchySrc = omarchy;
           };
+          # #2299: a missing row prints a FIXME proposal, which fails once pasted.
+          user-migrations-ledger-propose = import ./tests/user-migrations-ledger.nix {
+            pkgs = pkgsFor.${system};
+            omarchySrc = ./tests/fixtures/user-migrations-propose/src;
+            ledgerFile = ./tests/fixtures/user-migrations-propose/user-migrations.nix;
+            commandsFile = ./tests/fixtures/user-migrations-propose/user-migration-commands.nix;
+            expectFail = true;
+          };
+          # #2299: edge's merge of main resolves count-only conflicts and refuses the rest.
+          merge-counts = import ./tests/merge-counts.nix { pkgs = pkgsFor.${system}; };
           # #1381: no shipped plugin reads Color unqualified (Qt 6.12 shadows it). The
           # defaults come from defaultPluginSet; nixi and voice install through their own
           # Home Manager modules (modules/home.nix), so they are named here.

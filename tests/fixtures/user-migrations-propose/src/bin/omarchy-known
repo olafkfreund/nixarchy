@@ -1,0 +1,2 @@
+#!/bin/bash
+cp theme.conf "$HOME/.config/fixture/k.conf"

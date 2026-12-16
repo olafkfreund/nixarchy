@@ -1620,8 +1620,10 @@ names the current package -- see modules/nixos.nix.
 <a id="web-app-desktop-files-are-prefixed"></a>
 ## Web-app desktop files are prefixed
 
-Every desktop file but `omarchy-*` is installed as `omarchy-<name>`. These
-are Omarchy's web apps, and their names are the names of real programs: a
+The install phase skips `foot.desktop`, `imv.desktop` and `mpv.desktop`, which
+those packages already ship. Every other desktop file but `omarchy-*` is
+installed as `omarchy-<name>`. These are Omarchy's web apps, and their names
+are the names of real programs: a
 machine with the zoom package installed has its own
 share/applications/Zoom.desktop, and buildEnv refuses to build a profile
 containing both -- which is a rebuild that fails for having installed a

@@ -62,3 +62,5 @@ None yet.
 ## Review triage
 - 1: `checks.install-phase-budget` → rc 0, 119627 bytes; `checks.why-pointers` → rc 0
 - 1: `git diff -U0 origin/main -- pkgs/omarchy/default.nix | grep -E '^[-+] ' | grep -vcE '^[-+]\s*#'` → 0
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 the web-app section no longer says foot, imv and mpv are skipped before the prefix => fixed (docs/internals/pkgs/patching.md)

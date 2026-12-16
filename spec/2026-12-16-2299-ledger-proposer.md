@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2299
 intent: intent/2026-12-16-2299-ledger-proposer.md
 ---

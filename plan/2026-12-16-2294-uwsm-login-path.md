@@ -132,6 +132,11 @@ run 49741734474.
   there, and `tests/AGENTS.md` got a one-line entry. `origin/main` was merged
   into the branch first, because the bump branch predated #2302.
 
+- The diagnosis in `## Why` was corrected by the diff review (codex-diff r1). uwsm 0.27.3 skips `/etc/profile` because
+  `uwsm start` saves its own environment as `env_login` (`main.py`), not because tty1 autologin saved one. greetd here
+  is not a login shell either (`source_profile = false`, `modules/greetd.nix`); its service `PATH` has coreutils. The
+  code change is unchanged; the test comments and both docs entries now say this.
+
 ## Evidence
 
 - 1: tests/coexist.nix
@@ -146,3 +151,6 @@ run 49741734474.
 - O3: `grep -n 'bash -lc' tests/coexist.nix tests/plugin.nix` → one launch each, `{shlex.quote(exec)}`, the `sed -n 's/^Exec=//p'` read unchanged
 
 ## Review triage
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 the docs and test comments present `bash -lc` as how greetd starts a session, but greetd here runs the launcher with `source_profile = false` => fixed (writing-checks.md, tests/AGENTS.md and both test comments say the login shell only supplies a PATH)
+- codex-diff r1 F2 uwsm 0.27.3 skips the profile because `uwsm start` saves its own environment, not because of tty1 autologin; `rm` at line 151 runs before the profile step => fixed (diagnosis corrected in the docs, comments and plan Deviations)

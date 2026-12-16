@@ -236,8 +236,8 @@ pkgs.testers.runNixOSTest rec {
     def start_session():
         session = "/run/current-system/sw/share/wayland-sessions/omarchy.desktop"
         exec = machine.succeed(f"sed -n 's/^Exec=//p' {session}").strip()
-        # Inside a login shell, as a greeter runs Exec: uwsm >= 0.27.3 skips /etc/profile
-        # once tty1 autologin has saved login variables, and systemd-run has no PATH (#2294).
+        # systemd-run gives the unit no usable PATH, and uwsm >= 0.27.3 never sources
+        # /etc/profile under `uwsm start`; a login shell supplies the PATH (#2294).
         import shlex
         machine.succeed(
             "systemd-run --uid=1000 --setenv=XDG_RUNTIME_DIR=/run/user/1000 "

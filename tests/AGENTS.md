@@ -1694,6 +1694,12 @@ input and types `y` as `z`: the flip itself has a break (removing
 `Hotkey/AltTriggerKeys`), while the German output after the flip has no break
 in our code and is a report of what Fcitx does rather than a check.
 
+Each typed case logs the keys `libinput debug-events` saw from the start of
+typing to Return, lists them in the assertion message on a mismatch, and
+prints the count when it passes (#2290). That separates a key lost before the
+guest kernel from a wrong candidate; a key lost after evdev, in Hyprland or on
+the way to fcitx5, does not show in that list.
+
 What stays hardware-only: physical 한/영 (`Hangul`) and 全角/半角
 (`Zenkaku_Hankaku`) keys, and composition inside real GTK, Qt and Electron
 toolkit apps. `pkgs/verify.sh` checks that the running `fcitx5` daemon lists

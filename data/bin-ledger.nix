@@ -1093,6 +1093,12 @@
     class = "replace";
     reason = "Upstream's updater prunes pacman packages, takes a snapper snapshot and refreshes the keyring, demanding 10 GiB before it starts. This moves the flake inputs forward with `nh os switch --update`.";
   };
+  "omarchy-update-memory" = {
+    class = "patch";
+    edge = "only";
+    upstreamFile = "bin/omarchy-update-memory";
+    reason = "Upstream retunes zram, reclaim, memory floors, Chromium's low-memory policy and the AMD GPU memory kernel argument for the installed RAM, writing /etc and the boot command line with sudo. On NixOS those are configuration (zramSwap.*, boot.kernel.sysctl, boot.kernelParams), so it refuses and names them (#2281).";
+  };
   "omarchy-update-aur-pkgs" = {
     class = "vendor";
     reason = "Vendored unchanged. This row exists only to record why an Arch-only package path is carried and unreachable -- see `pacman` below.";

@@ -2576,6 +2576,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       substituteInPlace "$tree/default/hypr/apps.lua" --replace-fail '  "agent",' ""
     ''}
 
+    # Memory tuning writes /etc, Chromium policy and the kernel command line with sudo;
+    # here it is configuration (#2281).
+    ${lib.optionalString (builtins.pathExists "${src}/bin/omarchy-update-memory") ''
+      printf '%s\n' '#!/bin/bash' '# omarchy:summary=Not used on NixOS: memory tuning is part of your configuration (#2281)' \
+        'echo "omarchy-update-memory: on NixOS, zram and memory tuning come from your configuration (zramSwap.*, boot.kernel.sysctl, boot.kernelParams). Change it there, then apply it with nixarchy-apply." >&2' \
+        'exit 1' > "$out/share/omarchy/bin/omarchy-update-memory"
+    ''}
+
     ${lib.optionalString hasOnePasswordBrowserRestart ''
       substituteInPlace "$out/share/omarchy/bin/omarchy-install-service-1password" \
         --replace-fail "$(printf '%s\n' \

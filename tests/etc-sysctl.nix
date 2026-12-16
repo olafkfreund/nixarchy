@@ -74,9 +74,10 @@ let
       # An edge-only decision on an older quattro pin that still agrees (#1940).
       else if decision.edge or "" == "only" && have == want then
         [ ]
-      else if decision.upstream != want then
+      # A list: one decision made against each value the pins in use say (#2281).
+      else if !(builtins.elem want (lib.toList decision.upstream)) then
         [
-          "${key}: the decision in data/etc-overlay.nix was about upstream's ${decision.upstream}, and upstream now says ${want}. Decide again."
+          "${key}: the decision in data/etc-overlay.nix was about upstream's ${lib.concatStringsSep " or " (lib.toList decision.upstream)}, and upstream now says ${want}. Decide again."
         ]
       else if have == want then
         [

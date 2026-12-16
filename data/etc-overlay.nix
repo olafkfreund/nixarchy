@@ -481,9 +481,13 @@
     reason = "BBR and fq, plus desktop memory and writeback tuning: tcp_mtu_probing, default_qdisc fq, tcp_congestion_control bbr, swappiness 150 for the zramSwap modules/nixos.nix enables, vfs_cache_pressure, page-cluster, watermarks and dirty bytes. modules/nixos.nix sets each through boot.kernel.sysctl at priority 1250, so a machine's own value wins, its own mkDefault included. checks.etc-sysctl compares each with upstream's file.";
     differs."vm.swappiness" = {
       # Quattro since 3642699; an older quattro fallback still agrees (#1940).
+      # main's tag says 1, quattro since 71f8737 says 60 (#2281).
       edge = "only";
-      upstream = "1";
-      reason = "Keep 150 with zram: preferring cheap compressed swap preserves file cache. Upstream's 1 suits its capped zram plus disk swapfile, but would delay using zram here until memory is nearly full.";
+      upstream = [
+        "1"
+        "60"
+      ];
+      reason = "Keep 150 with zram: preferring cheap compressed swap preserves file cache. Upstream's 1 suited its capped zram plus disk swapfile and would delay using zram here until memory is nearly full; its 60 still prefers dropping file cache ahead of compressing cold app pages, while zram is all the swap here and nixarchy pins no session.slice memory floor.";
     };
   };
 
@@ -722,7 +726,7 @@
   };
   "udev/rules.d/60-omarchy-io-scheduler.rules" = {
     class = "divergent";
-    reason = "Kyber on every whole disk. Not ported: a udev rule cannot be mkDefault, so it would silently override a host's own scheduler (p620 runs bfq). The owner declined it on 2026-10-20, recorded in #1386.";
+    reason = "Kyber on whole SATA, MMC and virtual disks (quattro since 71f8737 leaves NVMe on the kernel default; main's tag also sets it on NVMe). Not ported: a udev rule cannot be mkDefault, so it would silently override a host's own scheduler (p620 runs bfq). The owner declined it on 2026-10-20, recorded in #1386.";
   };
 
   "udev/rules.d/60-omarchy-nvme-tuning.rules" = {

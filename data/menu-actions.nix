@@ -33,6 +33,14 @@
     reason = "unreached: omarchy-voice effect writes ~/.config/omarchy/voice.json and messages the shell; omarchy-voice calls omarchy-models only from its setup subcommand, and the voice package never calls share (the branch that sets up sshd)";
     edge = "only";
   };
+  "setup.default.voice-brain" = {
+    reason = "session: omarchy-voice brain --menu saves the brain choice in ~/.config/omarchy/voice.json and an API key with secret-tool; a local brain may start an already set-up model's user unit through omarchy-models, and the voice package never calls share (the branch that sets up sshd)";
+    edge = "only";
+  };
+  "setup.default.voice.install" = {
+    reason = "session: omarchy-voice language --install runs omarchy-voice setup, which runs omarchy-models use best voice: the model lands in the user's home and its user unit starts, after the same Podman preflight as any omarchy-models use (programs.nixarchy.services.agent-local); it never calls share (the branch that sets up sshd)";
+    edge = "only";
+  };
   "setup.default.voice.man" = {
     reason = "session: omarchy-voice voice saves the choice and plays a preview, which may start an already set-up voice model's user unit through omarchy-models start and hold; the built-in preview never calls share (the branch that sets up sshd), and a same-named executable in the user's own voice plugin directory runs the user's code instead";
     edge = "only";

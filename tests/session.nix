@@ -6,6 +6,7 @@
   doctor,
 }:
 let
+  inherit (import ./lib.nix { }) readinessScale;
   omarchyPkg = (inputs.self.lib.overlayPkgs pkgs).omarchy;
   greetdDefault =
     inputs.self.nixosConfigurations.vm.config.programs.nixarchy.displayManagerBackend == "greetd";
@@ -340,7 +341,9 @@ pkgs.testers.runNixOSTest {
 
   testScript =
     { nodes, ... }:
-    builtins.readFile ./session-journal.py
+    builtins.replaceStrings [ "READINESS_SCALE = 1" ] [ "READINESS_SCALE = ${toString readinessScale}" ]
+      (builtins.readFile ./readiness.py)
+    + builtins.readFile ./session-journal.py
     + ''
       import os
       import re
@@ -638,7 +641,7 @@ pkgs.testers.runNixOSTest {
               # The restart is queued with --no-block, after the hook has exited.
               machine.wait_until_succeeds(
                   "j=$(systemctl list-jobs --no-legend) && [[ $j != *display-manager.service* ]]",
-                  timeout=30)
+                  timeout=scaled(30))
               after = machine.succeed(
                   "systemctl show -p InvocationID --value display-manager.service").strip()
               machine.succeed("systemctl is-active --quiet display-manager.service")
@@ -717,7 +720,7 @@ pkgs.testers.runNixOSTest {
       # A cut writes the file (the row count changed), so wait for it.
       machine.wait_until_succeeds(
           "test -s " + seed220_hfile + " && " + seed220_jq
-          + " -e 'all(.[]; .key != \"s220-stale\")' " + seed220_hfile, timeout=60)
+          + " -e 'all(.[]; .key != \"s220-stale\")' " + seed220_hfile, timeout=scaled(60))
       machine.succeed(
           seed220_jq + " -e '[.[] | select(.key | IN(\"s220-6\", \"s220-7\", \"s220-8\", \"s220-9\"))]"
           + " | length == 4 and all(" + seed220_empty + ")' " + seed220_hfile)
@@ -726,7 +729,7 @@ pkgs.testers.runNixOSTest {
           + seed220_empty + "))' " + seed220_hfile)
       machine.wait_until_succeeds(
           "test -s " + seed220_lfile + " && " + seed220_jq
-          + " -e 'all(.[]; .key != \"live-220-stale\")' " + seed220_lfile, timeout=30)
+          + " -e 'all(.[]; .key != \"live-220-stale\")' " + seed220_lfile, timeout=scaled(30))
       machine.succeed(seed220_jq + " -e 'all(.[]; .key != \"live-220-stale\")' " + seed220_hfile)
       assert machine.succeed(seed220_user(
           "omarchy-shell notifications dismissKey live-220-fresh")).strip() == "ok", (
@@ -743,7 +746,7 @@ pkgs.testers.runNixOSTest {
       for unit in ["omarchy-sleep-lock", "omarchy-crash-watch"]:
           machine.wait_until_succeeds(
               "su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000"
-              f" systemctl --user is-active {unit}'", timeout=60)
+              f" systemctl --user is-active {unit}'", timeout=scaled(60))
 
       print("=========== hyprland ===========")
       print(machine.succeed("journalctl -b _UID=1000 -t Hyprland --no-pager || true"))
@@ -821,7 +824,7 @@ pkgs.testers.runNixOSTest {
           try:
               machine.wait_until_succeeds(
                   "test -n \"$(systemctl list-units --no-legend 'polkit-agent-helper@*')\"",
-                  timeout=90)
+                  timeout=scaled(90))
           except Exception:
               dispatch = machine.succeed(
                   f"cat /tmp/pkexec-{label}.dispatch 2>/dev/null "
@@ -847,7 +850,7 @@ pkgs.testers.runNixOSTest {
               "su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000"
               " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)"
               " hyprctl layers -j' > /tmp/pkexec-layers.json;"
-              " grep -q omarchy-polkit /tmp/pkexec-layers.json", timeout=30)
+              " grep -q omarchy-polkit /tmp/pkexec-layers.json", timeout=scaled(30))
           machine.sleep(1)
 
           # Stage 4: the password, and the command it authorises.
@@ -855,7 +858,7 @@ pkgs.testers.runNixOSTest {
           machine.send_chars("omarchy\n")
           try:
               machine.wait_until_succeeds(
-                  f'test "$(stat -c %U {ok_file})" = root', timeout=60)
+                  f'test "$(stat -c %U {ok_file})" = root', timeout=scaled(60))
           except Exception:
               pam = machine.succeed(
                   f"journalctl -b --since=@{typed_at} --no-pager -o cat"
@@ -909,7 +912,7 @@ pkgs.testers.runNixOSTest {
       # `pkexec touch`, not `env`: #776's rule keeps an `env` authorisation, and
       # a kept one would pass without a dialog.
       machine.wait_until_succeeds(
-          "! systemctl list-units --no-legend 'polkit-agent-helper@*' | grep -q .", timeout=60)
+          "! systemctl list-units --no-legend 'polkit-agent-helper@*' | grep -q .", timeout=scaled(60))
 
       def launch_systemd_run_pkexec(label):
           runner = write_pkexec_runner(
@@ -956,7 +959,7 @@ pkgs.testers.runNixOSTest {
           " systemd-run --user --unit=gliff-probe-server " + gliff_env
           + " gliff-server --listen 127.0.0.1:9077 --headless --video cpu"))
       machine.wait_until_succeeds(
-          "out=$(ss -ltn); grep -q '127.0.0.1:9077' <<<\"$out\"", timeout=60)
+          "out=$(ss -ltn); grep -q '127.0.0.1:9077' <<<\"$out\"", timeout=scaled(60))
       _, gliff_out = machine.execute(on_desktop(
           "timeout 120 gliff-probe --video cpu serve-test --connect 127.0.0.1:9077 --frames 10 2>&1"))
       # As root: a volatile journal keeps no per-user files for --user to read.
@@ -1049,7 +1052,7 @@ pkgs.testers.runNixOSTest {
       # Retried (#1203): after the reload above, Quickshell rebuilds its windows
       # and IPC can miss the client's 2 s timeout. Safe: summon is idempotent.
       try:
-          machine.wait_until_succeeds(on_desktop("omarchy-menu summon install"), timeout=60)
+          machine.wait_until_succeeds(on_desktop("omarchy-menu summon install"), timeout=scaled(60))
       except Exception as e:
           raise AssertionError(
               "#1203: the shell did not answer IPC within 60 s of a hyprctl reload") from e
@@ -1086,11 +1089,11 @@ pkgs.testers.runNixOSTest {
           # Retried: right after an enable the shell is still reloading its
           # plugins, and the list exits 1 with no output until it is back.
           plugins = json.loads(machine.wait_until_succeeds(on_desktop(
-              "OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json"), timeout=60))
+              "OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json"), timeout=scaled(60)))
           on = {p["id"]: p["enabled"] for p in plugins}
           return on.get("omarchy.menu"), on.get("nixarchy.menu")
       def summon_draws(why):
-          machine.wait_until_succeeds(on_desktop("omarchy-menu summon install"), timeout=60)
+          machine.wait_until_succeeds(on_desktop("omarchy-menu summon install"), timeout=scaled(60))
           for _ in range(30):
               if "namespace: omarchy-menu" in machine.succeed(on_desktop("hyprctl layers")):
                   break
@@ -1178,7 +1181,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("NIXARCHY_FLAKE=/nonexistent nixarchy-apply --detach --yes"))
       machine.wait_until_succeeds(
           as_user("systemctl --user show -p Result --value nixarchy-rebuild | grep -qx exit-code"),
-          timeout=60)
+          timeout=scaled(60))
       missing_inv = machine.succeed(
           as_user("systemctl --user show -p InvocationID --value nixarchy-rebuild")).strip()
       assert missing_inv, "the missing-flake unit has no InvocationID"
@@ -1204,7 +1207,7 @@ pkgs.testers.runNixOSTest {
           machine.succeed(as_user(env + " NIXARCHY_FLAKE=/tmp/bg nixarchy-apply --detach --yes"))
           machine.wait_until_succeeds(
               as_user("systemctl --user show -p Result --value nixarchy-rebuild | grep -qx exit-code"),
-              timeout=60)
+              timeout=scaled(60))
           inv = machine.succeed(
               as_user("systemctl --user show -p InvocationID --value nixarchy-rebuild")).strip()
           assert inv, "the detached unit has no InvocationID"
@@ -1235,7 +1238,7 @@ pkgs.testers.runNixOSTest {
       # test's OCR and had to stop matching on the dialog's text. A panel drawn
       # in the same palette is no more readable.
       machine.wait_until_succeeds(
-          as_user("nixarchy-rebuild-state") + " | grep -q running", timeout=60)
+          as_user("nixarchy-rebuild-state") + " | grep -q running", timeout=scaled(60))
       print("nixarchy-rebuild-state reads a live unit as running")
 
       # A row that opens a plugin the machine has not installed, or has not
@@ -1246,7 +1249,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("nixarchy-plugin nixarchy.rebuild"))
       machine.wait_until_succeeds(
           as_user("omarchy-shell nixarchy.rebuild.bar status") + " | grep -q running",
-          timeout=30)
+          timeout=scaled(30))
       print("Install > Apply's row opens the rebuild panel over the running unit")
 
       # ---- the panel's buttons, over IPC (#896) ------------------------------
@@ -1269,7 +1272,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("omarchy-shell nixarchy.rebuild.bar open"))
       machine.wait_until_succeeds(
           as_user("omarchy-shell nixarchy.rebuild.bar status") + " | grep -q running",
-          timeout=30)
+          timeout=scaled(30))
       print("a reopened panel reattaches to the running rebuild")
 
       # Open full log in terminal is NOT asserted, and tests/AGENTS.md says why.
@@ -1291,7 +1294,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("systemctl --user stop nixarchy-rebuild || true"))
       machine.succeed(as_user("systemctl --user reset-failed nixarchy-rebuild || true"))
       machine.wait_until_succeeds(
-          as_user("nixarchy-rebuild-state") + " | grep -q idle", timeout=30)
+          as_user("nixarchy-rebuild-state") + " | grep -q idle", timeout=scaled(30))
 
       # Opening the panel must start NOTHING. Install > Apply used to offer a
       # preview and then ask; a panel that rebuilt on the click would have turned
@@ -1309,7 +1312,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("omarchy-shell nixarchy.rebuild.bar rebuild"))
       machine.wait_until_succeeds(
           as_user("systemctl --user show -p LoadState --value nixarchy-rebuild")
-          + " | grep -qx loaded", timeout=60)
+          + " | grep -qx loaded", timeout=scaled(60))
       print("Rebuild now starts the nixarchy-rebuild unit")
 
       # ---- a notification its sender closes leaves the screen (#1032) --------
@@ -1332,7 +1335,7 @@ pkgs.testers.runNixOSTest {
       nid = machine.succeed(as_user(
           "${pkgs.libnotify}/bin/notify-send -u critical -p -a nixarchy-probe"
           " -- close-me-1032 body")).strip()
-      machine.wait_until_succeeds(live_has, timeout=30)
+      machine.wait_until_succeeds(live_has, timeout=scaled(30))
       machine.succeed(as_user(
           "busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications"
           " org.freedesktop.Notifications CloseNotification u " + nid))
@@ -1340,11 +1343,11 @@ pkgs.testers.runNixOSTest {
       # the card stayed (the bug) or left without reaching history (the
       # decision reversed), and could not say which. 60 s and 30 s are floors
       # for a loaded runner, not measurements of the shell.
-      machine.wait_until_succeeds("! (" + live_has + ")", timeout=60)
+      machine.wait_until_succeeds("! (" + live_has + ")", timeout=scaled(60))
       machine.wait_until_succeeds(
           "test -s " + state + "/history.json && " + jq
           + " -e 'any(.[]; .summary == \"close-me-1032\" and .closed_reason == \"closed\")' "
-          + state + "/history.json", timeout=30)
+          + state + "/history.json", timeout=scaled(30))
       print("a critical notification closed by its sender left the screen, into history")
 
       # A sender default action only needs the key. An --exec hint needs the row,
@@ -1367,19 +1370,19 @@ pkgs.testers.runNixOSTest {
               + " --exec ${pkgs.bash}/bin/bash " + activation_target + " " + kind))
           key_filter = " | " + jq + " -er '.[] | select(.summary == \"" + summary + "\") | .key'"
           if kind == "visible":
-              key = machine.wait_until_succeeds("cat " + state + "/live.json" + key_filter, timeout=30).strip()
+              key = machine.wait_until_succeeds("cat " + state + "/live.json" + key_filter, timeout=scaled(30)).strip()
           else:
-              key = machine.wait_until_succeeds(as_user(activation_lease) + key_filter, timeout=30).strip()
+              key = machine.wait_until_succeeds(as_user(activation_lease) + key_filter, timeout=scaled(30)).strip()
               machine.succeed(jq + " -e 'all(.[]; .key != " + json.dumps(key) + ")' " + state + "/live.json")
               assert machine.succeed(as_user("omarchy-shell notifications count")).strip() == "0", (
                   "the delegated key also had a toast")
           assert key and key not in activation_keys, "activation did not get a distinct live key"
           activation_keys.append(key)
           assert machine.succeed(as_user(activate_key + key)).strip() == "ok", kind + " activation"
-          machine.wait_until_succeeds("grep -qx " + kind + " " + activation_log, timeout=30)
+          machine.wait_until_succeeds("grep -qx " + kind + " " + activation_log, timeout=scaled(30))
           if kind == "visible":
               machine.wait_until_succeeds(
-                  jq + " -e 'all(.[]; .key != " + json.dumps(key) + ")' " + state + "/live.json", timeout=30)
+                  jq + " -e 'all(.[]; .key != " + json.dumps(key) + ")' " + state + "/live.json", timeout=scaled(30))
           assert machine.succeed(as_user(activate_key + key)).strip() == "none", kind + " key was still live"
       assert machine.succeed("cat " + activation_log).splitlines() == ["visible", "delegated"]
       machine.succeed(as_user("omarchy-shell notifications delegate 0"))
@@ -1460,11 +1463,11 @@ pkgs.testers.runNixOSTest {
           + " -e -r '.[] | select(.summary == \"delegated-133\" and .category == \"chat\""
           + " and (has(\"actions\") | not) and (has(\"image\") | not)"
           + " and (has(\"rich\") | not)) | .key'",
-          timeout=30).strip()
+          timeout=scaled(30)).strip()
       # In history (batched write: wait), and never on screen.
       machine.wait_until_succeeds(
           "test -s " + state + "/history.json && grep -q delegated-133 " + state + "/history.json",
-          timeout=30)
+          timeout=scaled(30))
       machine.fail(live_mentions("delegated-133"))
       # Drained and never shown, its live slot expires like a card's would (else
       # 100 of them would make the shell drop new notifications). One probe, after
@@ -1481,10 +1484,10 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user(
           "${pkgs.libnotify}/bin/notify-send -a teams-for-linux -- giveback-133 hi"))
       back = machine.wait_until_succeeds(as_user(delegate) + " | " + jq
-          + " -e -r '.[] | select(.summary == \"giveback-133\") | .key'", timeout=30).strip()
+          + " -e -r '.[] | select(.summary == \"giveback-133\") | .key'", timeout=scaled(30)).strip()
       assert machine.succeed(as_user("omarchy-shell notifications showKey " + back)).strip() == "ok"
       machine.wait_until_succeeds(
-          "test \"$(" + as_user("omarchy-shell notifications count") + ")\" -ge 1", timeout=30)
+          "test \"$(" + as_user("omarchy-shell notifications count") + ")\" -ge 1", timeout=scaled(30))
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
       # Lapse: a lease, a row nobody collects, and the row appears as a popup.
       # Long enough that the row is queued first, not shown because the lease was already gone.
@@ -1494,7 +1497,7 @@ pkgs.testers.runNixOSTest {
       machine.sleep(3)    # (live.json is a batched write: give a popup time to land)
       machine.fail(live_mentions("lapse-133"))
       machine.sleep(5)
-      machine.wait_until_succeeds(live_mentions("lapse-133"), timeout=30)
+      machine.wait_until_succeeds(live_mentions("lapse-133"), timeout=scaled(30))
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
       # A sender's update replaces its queued row (one row, the new text), and a row
       # its sender withdraws before the companion polls never reaches it.
@@ -1516,7 +1519,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user(delegate))
       machine.succeed(as_user(
           "${pkgs.libnotify}/bin/notify-send -u critical -a teams-for-linux -- crit-133 x"))
-      machine.wait_until_succeeds(live_mentions("crit-133"), timeout=30)
+      machine.wait_until_succeeds(live_mentions("crit-133"), timeout=scaled(30))
       # #1558: one with a named action keeps its card, since the companion can
       # only fire "default"; a plain one in the same lease is still handed over.
       # -A waits for a reply, so it is backgrounded with every fd redirected.
@@ -1524,11 +1527,11 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user(
           "${pkgs.libnotify}/bin/notify-send -t 3000 -a teams-for-linux -A more=More -- actions-1558 hi"
           + " >/dev/null 2>&1 </dev/null &"))
-      machine.wait_until_succeeds(live_mentions("actions-1558"), timeout=30)
+      machine.wait_until_succeeds(live_mentions("actions-1558"), timeout=scaled(30))
       machine.succeed(as_user(
           "${pkgs.libnotify}/bin/notify-send -a teams-for-linux -- plain-1558 hi"))
       for_companion = machine.wait_until_succeeds(as_user(delegate) + " | " + jq
-          + " -e -c '[.[] | .summary] | select(index(\"plain-1558\"))'", timeout=30).strip()
+          + " -e -c '[.[] | .summary] | select(index(\"plain-1558\"))'", timeout=scaled(30)).strip()
       assert "actions-1558" not in for_companion, "a row with buttons went to the companion: " + for_companion
       machine.succeed(as_user("omarchy-shell notifications delegate 0"))
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
@@ -1544,14 +1547,14 @@ pkgs.testers.runNixOSTest {
       rich_key = machine.wait_until_succeeds(as_user(rich) + " | " + jq
           + " -e -r '.[] | select(.summary == \"rich-214\" and .actions == [{\"id\":\"more\",\"text\":\"More\"}]"
           + " and .image == \"\" and .rich == \"hi\") | .key'",
-          timeout=30).strip()
+          timeout=scaled(30)).strip()
       assert machine.succeed(as_user("omarchy-shell notifications invokeKey " + rich_key + " unknown")).strip() == "none"
       assert machine.succeed(as_user("omarchy-shell notifications invokeKey missing-214 more")).strip() == "none"
       # The hand-over, rather than the most recent lease renewal, starts this clock. No -t: the
       # row's own duration must not mask the 30 s hold (the plain floor is 12 s).
       machine.sleep(20)
       assert machine.succeed(as_user("omarchy-shell notifications invokeKey " + rich_key + " more")).strip() == "ok"
-      machine.wait_until_succeeds("test -s /tmp/rich-214-action && grep -qx more /tmp/rich-214-action", timeout=30)
+      machine.wait_until_succeeds("test -s /tmp/rich-214-action && grep -qx more /tmp/rich-214-action", timeout=scaled(30))
       assert machine.succeed(as_user("omarchy-shell notifications invokeKey " + rich_key + " more")).strip() == "none"
 
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
@@ -1559,7 +1562,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user(
           "${pkgs.libnotify}/bin/notify-send -t 30000 -a teams-for-linux -A more=More -- plain-214 hi"
           + " >/dev/null 2>&1 </dev/null &"))
-      machine.wait_until_succeeds(live_mentions("plain-214"), timeout=30)
+      machine.wait_until_succeeds(live_mentions("plain-214"), timeout=scaled(30))
       assert machine.succeed(as_user(delegate)).strip() == "[]", "a plain lease took a buttoned row"
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
 
@@ -1568,7 +1571,7 @@ pkgs.testers.runNixOSTest {
           "${pkgs.libnotify}/bin/notify-send -t 30000 -a teams-for-linux"
           " -A one=One -A two=Two -A three=Three -A four=Four -- four-214 hi"
           + " >/dev/null 2>&1 </dev/null &"))
-      machine.wait_until_succeeds(live_mentions("four-214"), timeout=30)
+      machine.wait_until_succeeds(live_mentions("four-214"), timeout=scaled(30))
       assert machine.succeed(as_user(rich)).strip() == "[]", "four actions were handed over"
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
 
@@ -1577,7 +1580,7 @@ pkgs.testers.runNixOSTest {
           "${pkgs.libnotify}/bin/notify-send -a teams-for-linux"
           " -h \"string:omarchy-actions:[{\\\"label\\\":\\\"Run\\\",\\\"argv\\\":[\\\"true\\\"]}]\""
           " -- exec-214 hi"))
-      machine.wait_until_succeeds(live_mentions("exec-214"), timeout=30)
+      machine.wait_until_succeeds(live_mentions("exec-214"), timeout=scaled(30))
       assert machine.succeed(as_user(rich)).strip() == "[]", "execActions were handed over"
       machine.succeed(as_user("omarchy-shell notifications delegate 0"))
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
@@ -1590,14 +1593,14 @@ pkgs.testers.runNixOSTest {
       assert machine.succeed(as_user("omarchy-shell notifications isDnd")).strip() == "on"
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
       machine.wait_until_succeeds(
-          "test \"$(" + as_user("omarchy-shell notifications count") + ")\" = 0", timeout=30)
+          "test \"$(" + as_user("omarchy-shell notifications count") + ")\" = 0", timeout=scaled(30))
       keys220 = {}
       for i220 in range(1, 9):
           machine.succeed(as_user(
               "${pkgs.libnotify}/bin/notify-send -a nixarchy-probe -- hist-220-" + str(i220) + " body-" + str(i220)))
           machine.wait_until_succeeds(
               "test -s " + state + "/history.json && test \"$(" + jq + " -r '.[0].summary' "
-              + state + "/history.json)\" = hist-220-" + str(i220), timeout=30)
+              + state + "/history.json)\" = hist-220-" + str(i220), timeout=scaled(30))
           keys220[i220] = machine.succeed(
               jq + " -r '.[0].key' " + state + "/history.json").strip()
       for i220 in range(3, 9):
@@ -1612,7 +1615,7 @@ pkgs.testers.runNixOSTest {
               + state + "/history.json")
       machine.succeed(as_user("omarchy-shell notifications setDnd off"))
       machine.wait_until_succeeds(
-          "test \"$(" + as_user("omarchy-shell notifications isDnd") + ")\" = off", timeout=30)
+          "test \"$(" + as_user("omarchy-shell notifications isDnd") + ")\" = off", timeout=scaled(30))
       print("quiet mode keeps text on the newest 6 history rows only (#1663)")
 
       # ---- the replay shows the rows that have text (#1663) -------------------
@@ -1620,7 +1623,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
       machine.succeed(as_user("omarchy-shell notifications showHistory"))
       machine.wait_until_succeeds(
-          "test \"$(" + as_user("omarchy-shell notifications count") + ")\" = 6", timeout=30)
+          "test \"$(" + as_user("omarchy-shell notifications count") + ")\" = 6", timeout=scaled(30))
       machine.sleep(2)
       assert machine.succeed(as_user("omarchy-shell notifications count")).strip() == "6", (
           "the replay did not stay at 6 cards")
@@ -2099,7 +2102,7 @@ pkgs.testers.runNixOSTest {
               "targets=$(curl -s localhost:9223/json/list) && "
               "grep -q chrome-extension://bgpiichlckmfanooecilcjemknkcpngb/ <<<\"$targets\" && "
               "grep -q chrome-extension://dedjgknigfeelejglamclffonmophnfl/ <<<\"$targets\"",
-              timeout=90)
+              timeout=scaled(90))
       except Exception:
           print(machine.execute("tail -20 /tmp/chromium-1491.log; curl -s localhost:9223/json/list")[1])
           raise AssertionError(
@@ -2118,7 +2121,7 @@ pkgs.testers.runNixOSTest {
       if hard == "0":
           raise AssertionError(f"#1498: quickshell hard RLIMIT_RTTIME is {hard!r}")
       print(f"#1498: quickshell hard RLIMIT_RTTIME: {hard}")
-      machine.wait_until_succeeds("systemctl is-active rtkit-daemon", timeout=60)
+      machine.wait_until_succeeds("systemctl is-active rtkit-daemon", timeout=scaled(60))
 
       # ---- the gaming rows --------------------------------------------------
       # Three rows, three different shapes. Battle.net and GeForce NOW route
@@ -2439,7 +2442,7 @@ pkgs.testers.runNixOSTest {
       # editor state and omarchy-launch-editor resolves upstream's plain.
       if ${if omarchyPkg.passthru.hasPlain then "True" else "False"}:
           machine.wait_until_succeeds(
-              "test -e /home/omarchy/.local/state/omarchy/migrations/1794341736.sh", timeout=120)
+              "test -e /home/omarchy/.local/state/omarchy/migrations/1794341736.sh", timeout=scaled(120))
           machine.fail("test -e /home/omarchy/.local/state/omarchy/defaults/editor")
       for flag, launcher, cls in [
               (${
@@ -2470,7 +2473,7 @@ pkgs.testers.runNixOSTest {
               "</dev/null\n"
               "PROBE_EOF")
           machine.succeed(f"su omarchy -c 'bash /tmp/resolve-{cls}.sh'")
-          machine.wait_until_succeeds(f"test -s /tmp/resolve-{cls}.txt", timeout=30)
+          machine.wait_until_succeeds(f"test -s /tmp/resolve-{cls}.txt", timeout=scaled(30))
           resolved = machine.succeed(f"cat /tmp/resolve-{cls}.txt").strip()
           assert resolved == "${nodes.machine.programs.nixarchy.tree}/bin/" + launcher, (
               f"Hyprland resolves {launcher} to {resolved!r}, not the Omarchy tree's")
@@ -2481,7 +2484,7 @@ pkgs.testers.runNixOSTest {
           try:
               machine.wait_until_succeeds(
                   clients + f" && ${pkgs.jq}/bin/jq -e 'any(.[]; .class == \"{cls}\")' /tmp/clients-{cls}.json",
-                  timeout=60)
+                  timeout=scaled(60))
           except Exception:
               print(f"{launcher} stderr: " + machine.execute(f"cat /tmp/launch-{cls}.err")[1])
               raise
@@ -2550,7 +2553,7 @@ pkgs.testers.runNixOSTest {
       # one only because pkgs/omarchy/default.nix rewrites it.
       machine.succeed(on_desktop("omarchy-hyprland-workspace-layout-toggle back"))
       machine.wait_until_succeeds(
-          on_desktop("hyprctl plugin list | grep hyprbars >/dev/null"), timeout=60)
+          on_desktop("hyprctl plugin list | grep hyprbars >/dev/null"), timeout=scaled(60))
       # Back to tiling, so what follows sees the layout it always saw.
       machine.succeed(on_desktop("omarchy-hyprland-workspace-layout-toggle"))
       print("hype, signed, monologue, cards, checkmate, omacalc, omacut, omawrite, aether and disktree are on PATH; dua, obs, kdenlive and xournalpp are absent; PDF, MP4 and plain-text handlers are unchanged; a floating workspace loads hyprbars")
@@ -2785,7 +2788,7 @@ pkgs.testers.runNixOSTest {
           # The import starts this detached, and it writes under the state removed
           # below. The brackets stop pgrep's own shell wrapper matching.
           machine.wait_until_fails(
-              "pgrep -u omarchy -f '[o]marchy-agent-usage-update'", timeout=120)
+              "pgrep -u omarchy -f '[o]marchy-agent-usage-update'", timeout=scaled(120))
           machine.succeed(
               "cd /home/omarchy && rm -rf .local/state/omarchy/agents/accounts "
               ".local/state/omarchy/agents/usage .ssh/id_ed25519 "
@@ -2854,7 +2857,7 @@ pkgs.testers.runNixOSTest {
               # the poll rather than read as "the layer is gone".
               try:
                   machine.wait_until_succeeds(
-                      layers_cmd + f" && grep -q '{ns_re}' /tmp/screensaver-layers.json", timeout=30)
+                      layers_cmd + f" && grep -q '{ns_re}' /tmp/screensaver-layers.json", timeout=scaled(30))
               except Exception:
                   print("screensaver stderr: " + machine.execute("cat /tmp/screensaver.err")[1])
                   raise
@@ -2874,7 +2877,7 @@ pkgs.testers.runNixOSTest {
               else:
                   raise Exception(f"{ns} was still mapped after five Esc presses")
               machine.wait_until_fails(
-                  "pgrep -f [l]ib/omarchy-screensaver/omarchy-screensaver", timeout=15)
+                  "pgrep -f [l]ib/omarchy-screensaver/omarchy-screensaver", timeout=scaled(15))
               print("the native screensaver maps its overlay and leaves on a key")
       else:
           print("skipped: screensaver maps its overlay (#1485): this pin ships no native "
@@ -2951,7 +2954,7 @@ pkgs.testers.runNixOSTest {
       before = machine.succeed(user % "omarchy theme current").strip()
 
       print(machine.succeed(
-          user % "omarchy theme install file:///srv/lumon 2>&1", timeout=300))
+          user % "omarchy theme install file:///srv/lumon 2>&1", timeout=scaled(300)))
 
       # Cloned where the CLI and the menu both look for user themes.
       machine.succeed("test -f /home/omarchy/.config/omarchy/themes/lumon/colors.toml")
@@ -3321,12 +3324,12 @@ pkgs.testers.runNixOSTest {
           "meta_l-ctrl-z", baseline, f"zoom > 1, scale = {start_scale}",
           lambda factor, scale: factor > 1 and scale == start_scale)
       zoom_factor = zoomed[0]
-      scaled = press_zoom_or_scale(
+      rescaled = press_zoom_or_scale(
           "meta_l-slash", zoomed, f"zoom = {zoom_factor}, scale > {start_scale}",
           lambda factor, scale: factor == zoom_factor and scale > start_scale)
-      higher_scale = scaled[1]
+      higher_scale = rescaled[1]
       reset = press_zoom_or_scale(
-          "meta_l-ctrl-alt-z", scaled, f"zoom = 1, scale = {higher_scale}",
+          "meta_l-ctrl-alt-z", rescaled, f"zoom = 1, scale = {higher_scale}",
           lambda factor, scale: factor == 1 and scale == higher_scale)
       press_zoom_or_scale(
           "meta_l-alt-slash", reset, f"zoom = 1, scale < {higher_scale}",
@@ -3412,7 +3415,7 @@ pkgs.testers.runNixOSTest {
 
       # 1. owed is a user unit (modules/home.nix), gated on programs.nixarchy
       # .owe.enable, which the installer-managed reference turns on by default.
-      machine.wait_until_succeeds(as_user("systemctl --user is-active owed"), timeout=30)
+      machine.wait_until_succeeds(as_user("systemctl --user is-active owed"), timeout=scaled(30))
       print("owe: owed is active")
 
       # The still this theme booted with, read back before owe touches
@@ -3576,7 +3579,7 @@ pkgs.testers.runNixOSTest {
       machine.wait_until_succeeds(
           'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s; omarchy-shell lock status\'); '
           'python3 -c "import json,sys; sys.exit(0 if json.loads(sys.stdin.read())[\'locked\'] else 1)" <<<"$out"',
-          timeout=20)
+          timeout=scaled(20))
       print("owe: locked with a video background set")
 
       # The lock screen blanks the display about 5s after locking, which can land
@@ -3699,7 +3702,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("cat /tmp/shell.json.bak > ~/.config/omarchy/shell.json"))  # 847-allow
       machine.sleep(4)
       machine.succeed(as_user("omarchy-restart-shell"))
-      machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=60)
+      machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=scaled(60))
       # cmp, because a recovery that silently rewrote the user's file would be a
       # worse bug than the one this is about.
       machine.succeed(as_user("cmp /tmp/shell.json.bak ~/.config/omarchy/shell.json"))
@@ -3728,10 +3731,10 @@ pkgs.testers.runNixOSTest {
       assert pins_after[0] == "chromium-browser", f"the dock-pins hook left {pins_after}"
       unpinned = [p for p in dock_unpinned() if p]
       assert not unpinned, f"after the hook, the dock still drops {unpinned}"
-      machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=60)
+      machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=scaled(60))
       machine.succeed(as_user("omarchy-dock pinned " + " ".join(f"\"{p}\"" for p in pins_before)))
       machine.succeed(as_user("omarchy-restart-shell"))
-      machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=60)
+      machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=scaled(60))
       print(f"every dock pin resolves, and a stale chromium pin is repaired: {pins_after}")
 
       # ---- panel loaders survive a plugin change (#1155) --------------------
@@ -3798,7 +3801,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("logger -t omarchy-shell " + marker))
 
       machine.succeed(as_user("omarchy-restart-shell"))
-      machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=60)
+      machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=scaled(60))
 
       # Settle: poll for the journal to go quiet, capped at 20s -- not a bare
       # sleep, since a loaded runner's restart can still be registering
@@ -3870,7 +3873,7 @@ pkgs.testers.runNixOSTest {
           agents_marker = "nixarchy-1760-marker-" + agents_since
           machine.succeed(as_user("logger -t omarchy-shell " + agents_marker))
           machine.succeed(as_user("omarchy-shell shell toggle omarchy.agents"))
-          machine.wait_until_succeeds(agents_layer, timeout=30)
+          machine.wait_until_succeeds(agents_layer, timeout=scaled(30))
           machine.sleep(2)  # Let the Tailscale fallback's asynchronous work log errors.
           agents_journal = machine.succeed(as_user(
               "journalctl --since=@" + agents_since
@@ -3888,7 +3891,7 @@ pkgs.testers.runNixOSTest {
           assert not agents_errors, (
               "#1760: agents or Tailscale QML errors:\n" + "\n".join(agents_errors))
           machine.succeed(as_user("omarchy-shell shell toggle omarchy.agents"))
-          machine.wait_until_fails(agents_layer, timeout=30)
+          machine.wait_until_fails(agents_layer, timeout=scaled(30))
           print("#1760: agents panel draws and closes with Tailscale stopped")
 
       # ---- live input methods, through compositor keys (#1614) -------------
@@ -3957,7 +3960,7 @@ pkgs.testers.runNixOSTest {
       # apply restarts fcitx5: retry until the focused context holds the method.
       def select_method(method):
           machine.wait_until_succeeds(desktop_user(
-              'fcitx5-remote -s ' + method + ' && test "$(fcitx5-remote -n)" = ' + method), timeout=60)
+              'fcitx5-remote -s ' + method + ' && test "$(fcitx5-remote -n)" = ' + method), timeout=scaled(60))
 
       def type_keys(keys, expected, label, method):
           open_typing_terminal()
@@ -3965,7 +3968,7 @@ pkgs.testers.runNixOSTest {
           finish_typing(keys, expected, label)
 
       unitctl = "systemctl --user "
-      machine.wait_until_succeeds(desktop_user(unitctl + "is-active omarchy-fcitx5"), timeout=60)
+      machine.wait_until_succeeds(desktop_user(unitctl + "is-active omarchy-fcitx5"), timeout=scaled(60))
       for engine, keys, expected in (
           ("mozc", "nihon ", "日本"),
           # Return commits the syllable; a typed space could land before it (#2109).
@@ -3985,20 +3988,20 @@ pkgs.testers.runNixOSTest {
       before = machine.succeed(desktop_user("fcitx5-remote -n")).strip()
       machine.succeed(desktop_user("omarchy-input-method cycle"))
       machine.wait_until_succeeds(desktop_user(
-          "test $(fcitx5-remote -n) != " + before), timeout=30)
+          "test $(fcitx5-remote -n) != " + before), timeout=scaled(30))
       machine.send_key("ctrl-c")
       print("#1614: the shell input reader cycles the focused terminal")
 
       input_driver("keyboard", "de")
       machine.wait_until_succeeds(desktop_user(
-          "hyprctl -j getoption input:kb_layout | grep de"), timeout=30)
+          "hyprctl -j getoption input:kb_layout | grep de"), timeout=scaled(30))
       type_keys("y", "z", "German keyboard picker", "keyboard-de")
       open_typing_terminal()
       select_method("mozc")
       active = machine.succeed(desktop_user("fcitx5-remote -n")).strip()
       machine.send_key("shift")
       machine.wait_until_succeeds(desktop_user(
-          "test $(fcitx5-remote -n) != " + active), timeout=30)
+          "test $(fcitx5-remote -n) != " + active), timeout=scaled(30))
       finish_typing("y", "z", "German keys after leaving Mozc")
       print("#1614: Shift returns from Mozc to German keyboard input")
 
@@ -4006,7 +4009,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(desktop_user(unitctl + "stop omarchy-fcitx5"))
       input_driver("stock-profile")
       machine.succeed(desktop_user(unitctl + "start omarchy-fcitx5"))
-      machine.wait_until_succeeds(desktop_user("fcitx5-remote -q"), timeout=60)
+      machine.wait_until_succeeds(desktop_user("fcitx5-remote -q"), timeout=scaled(60))
       assert group()[1] == "de", "ExecStartPre did not align the stock profile to de: " + repr(group())
       input_driver("input", "hangul")
       machine.succeed(desktop_user("grep -qx Layout=us ~/.config/fcitx5/profile"))
@@ -4021,7 +4024,7 @@ pkgs.testers.runNixOSTest {
           "'ExecStart=${pkgs.qt6Packages.fcitx5-with-addons}/bin/fcitx5 --disable notificationitem' "
           "> " + dropin + "/stale.conf")
       machine.succeed(desktop_user(unitctl + "daemon-reload && " + unitctl + "restart omarchy-fcitx5"))
-      machine.wait_until_succeeds(desktop_user("fcitx5-remote -q"), timeout=60)
+      machine.wait_until_succeeds(desktop_user("fcitx5-remote -q"), timeout=scaled(60))
       stale_exec = machine.succeed(desktop_user(unitctl + "show -p ExecStart --value omarchy-fcitx5"))
       assert "${pkgs.qt6Packages.fcitx5-with-addons}/bin/fcitx5" in stale_exec, (
           "the stale unit did not load the addon-less daemon: " + stale_exec)
@@ -4043,7 +4046,7 @@ pkgs.testers.runNixOSTest {
       machine.succeed(desktop_user("hyprctl reload"))
       input_driver("stock-profile")
       machine.succeed(desktop_user(unitctl + "start omarchy-fcitx5"))
-      machine.wait_until_succeeds(desktop_user("fcitx5-remote -q"), timeout=60)
+      machine.wait_until_succeeds(desktop_user("fcitx5-remote -q"), timeout=scaled(60))
       theme_dir = "/home/omarchy/.local/share/fcitx5/themes/omarchy"
 
       def check_fcitx5_images(label):
@@ -4094,7 +4097,7 @@ pkgs.testers.runNixOSTest {
           folio_clients = (desktop_user("hyprctl clients -j")
               + " | ${pkgs.jq}/bin/jq -e 'any(.[]; (.class // \"\" | ascii_downcase | contains(\"folio\")))'")
           try:
-              machine.wait_until_succeeds(folio_clients, timeout=60)
+              machine.wait_until_succeeds(folio_clients, timeout=scaled(60))
               folio_addr = machine.succeed(desktop_user("hyprctl clients -j")
                   + " | ${pkgs.jq}/bin/jq -r 'first(.[] | select((.class // \"\" | ascii_downcase | contains(\"folio\"))) | .address)'").strip()
               assert re.fullmatch(r"0x[0-9a-f]+", folio_addr), (
@@ -4102,7 +4105,7 @@ pkgs.testers.runNixOSTest {
               # Hyprland's dispatch takes Lua; close by address as omarchy-hyprland-window-close-all does.
               machine.succeed(desktop_user(
                   'hyprctl dispatch "hl.dsp.window.close({ window = \\"address:' + folio_addr + '\\" })"'))
-              machine.wait_until_succeeds("grep -qx 'response 1' /tmp/portal-probe.out", timeout=60)
+              machine.wait_until_succeeds("grep -qx 'response 1' /tmp/portal-probe.out", timeout=scaled(60))
           except Exception as exc:
               raise AssertionError("#1793: Folio portal chooser did not open and cancel with response 1: "
                   + machine.execute("cat /tmp/portal-probe.out")[1]) from exc
@@ -4130,7 +4133,7 @@ pkgs.testers.runNixOSTest {
               "test -s " + power_live + " && ${pkgs.jq}/bin/jq -e --arg title "
               + shlex.quote(title) + " 'any(.[]; .summary == $title and .urgency == 2)' "
               + power_live,
-              timeout=30)
+              timeout=scaled(30))
 
       def power_window(label):
           machine.succeed(desktop_user(
@@ -4180,7 +4183,7 @@ pkgs.testers.runNixOSTest {
               machine.wait_until_succeeds(desktop_user(
                   "hyprctl clients -j | ${pkgs.jq}/bin/jq -e "
                   '"any(.[]; .class == \\"power-1659-denied-' + verb
-                  + '\\")"'), timeout=30)
+                  + '\\")"'), timeout=scaled(30))
               machine.succeed(desktop_user("omarchy-state set reboot-required"))
               status, output = machine.execute(desktop_user(
                   "omarchy-system " + verb + " --execute 2>&1"))
@@ -4202,19 +4205,19 @@ pkgs.testers.runNixOSTest {
               machine.wait_until_succeeds(desktop_user(
                   "hyprctl clients -j | ${pkgs.jq}/bin/jq -e "
                   '"any(.[]; .class == \\"power-1659-timeout-' + verb
-                  + '\\")"'), timeout=30)
+                  + '\\")"'), timeout=scaled(30))
               machine.succeed(desktop_user("omarchy-state set reboot-required"))
               since = machine.succeed("date +%s").strip()
               power_dispatch("OMARCHY_SYSTEM_TIMEOUT=5s omarchy-system " + verb,
                   "timeout-" + verb)
               machine.wait_until_succeeds(
                   "test -n \"$(systemctl list-units --no-legend"
-                  " 'polkit-agent-helper@*')\"", timeout=4)
+                  " 'polkit-agent-helper@*')\"", timeout=scaled(4))
               machine.wait_until_succeeds(
                   desktop_user("journalctl --user --since=@" + since
                       + " --no-pager -o cat")
                   + " | grep -E \"run-[^: ]+\\.service: Failed with result 'timeout'\"",
-                  timeout=45)
+                  timeout=scaled(45))
               power_notification(verb)
               power_window("timeout-" + verb)
               machine.succeed("test -e " + power_marker)
@@ -4227,7 +4230,7 @@ pkgs.testers.runNixOSTest {
               # No test rule: the real session's default logind policy decides.
               power_dispatch("omarchy-system " + verb, "allowed-" + verb)
               machine.wait_until_succeeds(
-                  power_schedule + " | grep -F '\"" + action + "\"'", timeout=4)
+                  power_schedule + " | grep -F '\"" + action + "\"'", timeout=scaled(4))
           finally:
               power_cleanup(action)
           assert power_empty(), f"{verb}: the scheduled action was not cancelled"

@@ -333,6 +333,32 @@ and leave no state behind.
 - Step 1: `checks.readiness` is an explicit entry in `flake.nix` beside
   `text-size-managed`, not in `uniformChecks`, because uniform names map to
   `tests/<name>.nix` and the file is `tests/readiness-check.nix`.
+- Step 2: the branch carries `main`'s tag pin (`omarchyVersion = "4.6.1"`),
+  so the branch itself is the main-pin run, and the second tree is the
+  quattro one: `git worktree add --detach` at `origin/edge`, this task's
+  staged diff applied (`git apply -3`, clean), a scratch commit never pushed.
+- Step 2: edge's `tests/session.nix` has one `timeout=` that `main` lacks
+  (`timeout=90` at its line 4334). It stays literal in the quattro scratch
+  tree; edge's next merge of `main` has to route it through `scaled(`.
+- Step 2: `tests/readiness.py` binds `_Failed` once with a type annotation
+  and overwrites it from the driver import, instead of a `try`/`except` that
+  binds it to two classes, because session's test script is type-checked by
+  the driver. The selftest and `checks.readiness` pass on the new form; the
+  old form was not put through the type checker on its own.
+- Step 2: the driver type-checks the whole prepended file, the selftest's
+  fake machine included. The first `session` runs on both pins failed there,
+  before any VM booted: `missing-union-attribute: total_seconds … on None`
+  at the fake's `execute(self, cmd, timeout=None)`. The fake's `timeout` is
+  now a required `datetime.timedelta` (one line); `ready()` always passes it.
+- Step 2: `tests/session.nix` bound its own `scaled` (the zoom-and-scale
+  block, then line 3327) to a tuple, so every `timeout=scaled(…)` after it
+  raised `TypeError: 'tuple' object is not callable`. That stopped both pins'
+  runs at about 391 s, past every earlier `scaled()` use. The local is now
+  `rescaled` (three lines). The driver's type checker accepted the
+  rebinding, so only a booted run could see it. Later steps that prepend
+  `readiness.py` elsewhere need a search for `scaled`, `ready` and
+  `ready_absent` bound as names in that script. On 2026-12-16 nothing under
+  `tests/` other than this line bound one of them.
 
 ## Evidence
 
@@ -345,6 +371,16 @@ and leave no state behind.
 - 1 red: `python3 -I tests/readiness.py selftest` with ready_absent() returning at once (git diff: 1 line) → "AssertionError: 0.0"
 - 1 red: `python3 -I tests/readiness.py selftest` with ready_absent() sleeping out the hold without polling (git diff: 2 lines) → "ready_absent missed a success midway"
 - 1: `cmp` against the saved copy after each red, `nix eval --raw .#checks.x86_64-linux.readiness.drvPath` → the built xdmdiblm…-nixarchy-readiness.drv, output valid; `nix fmt -- --ci` → 0
+- 2: tests/lib.nix (`readinessScale = 1;`), tests/session.nix, tests/readiness.py
+- 2 before: `grep -n 'timeout=' tests/session.nix` → 77 lines, every one a literal (`timeout=30` ×40, `=60` ×27, `=90` ×2, `=4` ×2, `=120` ×2, `=45`, `=300`, `=20`, `=15`); none inside a longer word or flag
+- 2 after: `grep -n 'timeout=' tests/session.nix` → 77 lines, `grep -vc 'timeout=scaled('` → 0, `grep -cE 'timeout=[0-9]'` → 0. Every value became `scaled(N)` with the same N (each is a single-execution or driver-wait budget; retries are steps 3-6)
+- 2: the evaluated test-script derivation (`dhzpbyi4…-test-script.drv`) carries `READINESS_SCALE = 1`, `def ready(` and 77 `timeout=scaled(`
+- 2 O2: `readinessScale = 2` → `nix eval` gives a different drv (`igzvagd1…`) whose test script reads `READINESS_SCALE = 2`; restored from a saved copy, `git diff --quiet tests/lib.nix`, drv back to `j7r4g9ig…`
+- 2: `flock … nix build .#checks.x86_64-linux.readiness .#checks.x86_64-linux.test-registration` → rc 0, "readiness selftest: all cases hold", "test registration: 262 imports, 266 files, 4 exempt"; `nix fmt -- --ci` → 0
+- 2 red (both pins, run together): the driver's type check → `missing-union-attribute: total_seconds … on None` (the fake machine's `timeout=None`); then `TypeError: 'tuple' object is not callable` at about 391 s (session's own `scaled` variable); then `omarchy-restart-shell` exit 1, "cannot list Quickshell instances", at about 470 s on both pins, host load 431 during a p620 build. That last one is `nixarchy-shell-session`'s 2 s `qs list` limit, filed by the coordinator and outside this plan
+- 2: session test-driver build (type check and lint, no VM) → "All checks passed!"
+- 2 main pin (the branch, `omarchyVersion = "4.6.1"`), alone, gate clear, load 13: `nix eval --raw .#checks.x86_64-linux.session.drvPath` → `ffa0b7vn…`, `nix build '<drv>^*'` → rc 0, "test script finished in 538.14s"
+- 2 quattro (scratch tree at `origin/edge` plus this diff, `edge-20261216-02e7623`), alone, gate clear, load 14: drv `yaljqcxb…`, `nix build '<drv>^*'` → rc 0, "test script finished in 582.98s"
 
 ## Review triage
 

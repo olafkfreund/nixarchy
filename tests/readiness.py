@@ -10,10 +10,13 @@ READINESS_SCALE = 1
 _now = time.monotonic
 _sleep = time.sleep
 
+_Failed: type[AssertionError] = AssertionError  # the selftest runs outside the driver
 try:
-    from test_driver.errors import RequestedAssertionFailed as _Failed
-except ImportError:  # the selftest runs outside the driver
-    _Failed = AssertionError
+    from test_driver.errors import RequestedAssertionFailed
+
+    _Failed = RequestedAssertionFailed
+except ImportError:
+    pass
 
 
 def scaled(seconds):
@@ -76,7 +79,7 @@ def _selftest():
         def __init__(self, ok_from=None, cost=1.0):
             self.ok_from, self.cost, self.calls, self.timeouts = ok_from, cost, 0, []
 
-        def execute(self, cmd, timeout=None):
+        def execute(self, cmd, timeout: datetime.timedelta):
             self.calls += 1
             if self.calls > 1000:
                 raise RuntimeError("polled past the deadline")

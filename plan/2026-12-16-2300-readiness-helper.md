@@ -393,6 +393,18 @@ and leave no state behind.
   state that arrives promptly, so wall time against tries only shortens
   how long they take to fail.
 - Step 2 rewrote four allowlisted `grep -q` lines in `tests/session.nix` (`timeout=N` to `timeout=scaled(N)`), and `tests/grep-q-allowlist.txt` keys entries by line text, so `checks.grep-q-pipefail` failed with four NEW and four STALE entries from step 2's commit on. Found at step 3; the four entries now carry the new text with their reasons unchanged. `tests/grep-q-allowlist.txt` is outside the plan's `files:`.
+- Step 5, 1494: `ready_absent()` scales its hold, and that hold has to end
+  inside the 8 s lease taken just before it. At scale 3 a 9 s hold would
+  outlast the lease, and the popup would appear for the right reason. The
+  lease is now `delegate scaled(8000)`. The wait for the popup afterwards is
+  already `scaled(30)`.
+- Step 5: each `ready_absent()` command succeeds only when its state was
+  read and is the regression (`out=$(…) && ! grep -q idle`,
+  `n=$(…) && test "$n" != 6`). A failed read counts as still absent, so the
+  positive line after each hold stays to prove the state was readable
+  (1302's `grep -q idle`, 1624's count assert, 2863's `pgrep`; 1494's popup
+  wait follows). An extra booted red, not in the plan, proves a probe sees
+  the real state.
 
 ## Evidence
 
@@ -427,6 +439,12 @@ and leave no state behind.
 - 4: `flock … nix build .#checks.x86_64-linux.grep-q-pipefail` and the session test driver → rc 0, "59 pipes into grep -q, each one allowlisted with its reason", "All checks passed!"
 - 4 main pin (the branch), alone, gate clear: drv `0b1xb46g…`, `nix build '<drv>^*'` → rc 0, "test script finished in 543.65s"
 - 4 quattro (scratch tree plus this diff), alone, gate clear: drv `w3is5dj8…`, `nix build '<drv>^*'` → rc 0, "test script finished in 572.21s"
+- 5: tests/session.nix: 1302, 1494, 1624 and 2863 (base numbering) are `ready_absent()` with holds 5, 3, 2 and 2; the lease at base 1491 is `scaled(8000)`
+- 5: `grep -nE '\bsleep\(' tests/session.nix` → 20 matches, every one with `# why:` on its line or the line above (checked by script)
+- 5: `flock … nix build .#checks.x86_64-linux.grep-q-pipefail` and the session test driver → rc 0, "59 pipes into grep -q, each one allowlisted with its reason", "All checks passed!"
+- 5 red (not planned): the 1302 probe inverted to `&& grep -q idle` (`git diff`: 1 line; the evaluated script lacks `&& ! grep -q idle <<<`), drv `4qp6h8my…`, alone under the gate → "RequestedAssertionFailed: not absent: a rebuild started by opening the panel appeared within 5s; output:"; restored from the saved copy, `git diff --quiet tests/session.nix`
+- 5 main pin (the branch), alone, gate clear: drv `ggh6rqss…`, `nix build '<drv>^*'` → rc 0, "test script finished in 535.42s"
+- 5 quattro (scratch tree plus this diff), alone, gate clear: drv `zlb3065g…`, `nix build '<drv>^*'` → rc 0, "test script finished in 563.54s"
 
 ## Review triage
 

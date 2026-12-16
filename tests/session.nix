@@ -1268,7 +1268,9 @@ pkgs.testers.runNixOSTest {
       # still passes if that regressed, which is why this one exists.
       machine.succeed(as_user("omarchy-shell nixarchy.rebuild.bar close"))
       machine.succeed(as_user("omarchy-shell nixarchy.rebuild.bar open"))
-      machine.sleep(5)  # a regression would need a moment to start the unit
+      # A regression would need a moment to start the unit. The state must read.
+      ready_absent(machine, "a rebuild started by opening the panel",
+                   "out=$(" + as_user("nixarchy-rebuild-state") + ") && ! grep -q idle <<<\"$out\"", hold=5)
       machine.succeed(as_user("nixarchy-rebuild-state") + " | grep -q idle")
       print("opening the rebuild panel starts no rebuild")
 
@@ -1457,11 +1459,12 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
       # Lapse: a lease, a row nobody collects, and the row appears as a popup.
       # Long enough that the row is queued first, not shown because the lease was already gone.
-      machine.succeed(as_user("omarchy-shell notifications delegate 8000"))
+      # Scaled with the hold below, which must end inside it.
+      machine.succeed(as_user("omarchy-shell notifications delegate " + str(scaled(8000))))
       machine.succeed(as_user(
           "${pkgs.libnotify}/bin/notify-send -a teams-for-linux -- lapse-133 hi"))
-      machine.sleep(3)    # (live.json is a batched write: give a popup time to land)
-      machine.fail(live_mentions("lapse-133"))
+      # live.json is a batched write: give a popup time to land.
+      ready_absent(machine, "a lapse-133 popup while its lease holds", live_mentions("lapse-133"), hold=3)
       machine.sleep(5)  # why: the 8 s lease has to lapse; the time is the point
       machine.wait_until_succeeds(live_mentions("lapse-133"), timeout=scaled(30))
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
@@ -1590,7 +1593,8 @@ pkgs.testers.runNixOSTest {
       machine.succeed(as_user("omarchy-shell notifications showHistory"))
       machine.wait_until_succeeds(
           "test \"$(" + as_user("omarchy-shell notifications count") + ")\" = 6", timeout=scaled(30))
-      machine.sleep(2)
+      ready_absent(machine, "the replay leaving 6 cards",
+                   "n=$(" + as_user("omarchy-shell notifications count") + ") && test \"$n\" != 6", hold=2)
       assert machine.succeed(as_user("omarchy-shell notifications count")).strip() == "6", (
           "the replay did not stay at 6 cards")
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
@@ -2829,7 +2833,8 @@ pkgs.testers.runNixOSTest {
                   raise
               # Still running once mapped, so a client that maps and then crashes
               # cannot pass for one that left because of the key.
-              machine.sleep(2)
+              ready_absent(machine, "the screensaver client exiting before any key",
+                           "! pgrep -f [l]ib/omarchy-screensaver/omarchy-screensaver", hold=2)
               machine.succeed("pgrep -f [l]ib/omarchy-screensaver/omarchy-screensaver")
               # A key sent before the overlay takes keyboard focus can be lost, so
               # it is resent; the probe fails only if none of them dismisses it.

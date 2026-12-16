@@ -2061,6 +2061,8 @@
             "update-launch"
             # What Omarchy's autostart runs at every login ships system-wide (#1956).
             "autostart-runtime"
+            # Quattro's agent desktop tool runs on NixOS; inert on a pin without it (#2295).
+            "agent-computer"
             # The watchdog that starts a scheduled run GitHub skipped, over fixtures (#1942).
             "schedule-watchdog"
             # Adds a real third-party plugin from a real repo. The plugin system

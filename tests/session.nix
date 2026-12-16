@@ -4046,6 +4046,23 @@ pkgs.testers.runNixOSTest {
               raise AssertionError("#1793: Folio portal chooser did not open and cancel with response 1: "
                   + machine.execute("cat /tmp/portal-probe.out")[1]) from exc
 
+      # ---- the agent desktop tool lists the person's windows (#2295) --------
+      if ${
+        if builtins.pathExists "${omarchyPkg.src}/bin/omarchy-agent-computer" then "True" else "False"
+      }:
+          open_typing_terminal()
+          # The terminal just took focus, so it is mapped: the tool lists mapped
+          # windows only, and another client may come or go between two reads.
+          term = json.loads(machine.succeed(desktop_user("hyprctl activewindow -j")))["address"]
+          shown = json.loads(machine.succeed(desktop_user(
+              "omarchy-agent-computer windows --foreground --json")))
+          listed = {w["address"] for w in shown["windows"]}
+          machine.send_key("ctrl-c")
+          assert term in listed, (
+              "#2295: omarchy-agent-computer windows does not list the focused terminal "
+              + term + ": " + repr(sorted(listed)))
+          print("#2295: omarchy-agent-computer lists the focused terminal among " + str(len(listed)) + " windows")
+
       # ---- power actions ask before closing windows (#1659) -----------------
       import shlex
       power_rule = "/etc/polkit-1/rules.d/00-test-power-1659.rules"

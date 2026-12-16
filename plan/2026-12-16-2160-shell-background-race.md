@@ -170,8 +170,13 @@ None.
 
   The patch was then restored, and `cmp` matched the saved copy. The drv is back to `dl95vv79…`.
 - statix, deadnix, `nix fmt -- --ci`: clean. No `generated-checks.sh` target reads owe.
-- O4 not yet run: `checks.plugin` is `/nix/store/sn92an9lj7a1a0mxprgii2w25khy0d5n-vm-test-run-nixarchy-plugin.drv`.
-  The VM gate was closed, with 3 `vm-test-run-` processes already running on p620.
+- 2 (manager rerun): `nix build <owe drv>^* --rebuild` → `13/16 owe:shell-restart-handoff OK 0.25s`, `Ok: 14 Fail: 0`;
+  in a scratch worktree with the shell.c hunk removed → rc 1, `FAIL: a timed-out release saved the background plugin
+  as off for the next shell` after `shell setPluginEnabled omarchy.background false`
+- O1: owe build log → `owe:shell-restart-handoff OK` (evidence 2), red without the shell.c hunk (2 red)
+- O2: dev-shell run with the fallback forced off → `FAIL: a video takes over from a shell with no background plugin` (evidence 1)
+- O3: owe build log → `mesonCheckPhase flags:` lists `shell-restart-handoff` (evidence 2)
+- O4: `nix build '/nix/store/sn92an9lj7a1a0mxprgii2w25khy0d5n-vm-test-run-nixarchy-plugin.drv^*'` → rc 0, test script finished in 374.48s
 
 ## Review triage
 

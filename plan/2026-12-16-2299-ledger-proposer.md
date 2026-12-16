@@ -325,9 +325,45 @@ README-only branch when reverted.
 
 ## Deviations
 
-None yet.
+- Step 2: the command proposal's `# touches:` holds the command's own matching lines, as the
+  decisions say; the calling migration's line is in a `# called by <id> line <n>:` comment.
+  Step 2's text put the migration's line in `# touches:`.
+- Step 2: the fixture has four migrations, not three, and its ledger carries `predates = [ ]`.
+  The check refuses an empty triage grep and reads `.predates[]`, so it needs one direct hit
+  (`1000000000`) and the key. `1000000003` is also reported as an extra row, because its
+  command has no row; the assertions name the lines they test, so that noise is harmless.
+- Step 2: `expectFail` runs the check body as a subshell function `check`, with the two ledger
+  paths in `ledger_json`/`commands_json`, so the fixture run calls it three times; each pasted
+  proposal is evaluated with `nix-instantiate --eval --strict --json` in the sandbox, as
+  `tests/explain.nix` does.
+- Step 3: the bin seed header reads `every reason is FIXME: read the command, decide, then
+  paste`, because a bin row has a reason and no decision.
+- Steps 1-3 "both pins": this branch is cut from `main`, so the tree already builds under
+  main's tag (v4.6.1). The second pin is edge's quattro (`edge-20261216-02e7623`): a scratch
+  worktree of `origin/edge`, whose copies of the three ledger files equal `HEAD`'s, with this
+  branch's three files copied in.
+- Step 4: `git merge-file`'s negative status reaches Python as an exit status above 127, so
+  exit 3 is taken on that.
 
 ## Evidence
+
+- 1: `nix build /nix/store/d0p8wpmq…-nixarchy-user-migrations-ledger.drv^out` → `194 user-file migrations, every one decided`; under edge's pin → `201 user-file migrations, every one decided`
+- 2: `nix build …user-migrations-ledger-propose` (`s5sgvb2f…`) → `user-migrations-ledger-propose: both proposals printed, and each fails once pasted`
+- 2 red: the `propose_migration` loop deleted (`git diff --stat`: 1 deletion) → `no '  "1000000002" = {' in out1: Proposed rows (every decision is FIXME: …`
+- 2 red: the `propose_command` loop deleted (1 deletion) → `no '  "omarchy-unknown" = {' in out1: Proposed rows (every decision is FIXME: …`
+- 3: `nix build …bin-ledger` (`9gb5ls1b…`) → `bin-ledger selftest: 6 assertions hold`, `713 commands: … 260 rows, all true.`; under edge's pin (`xgp3m1dl…`) → `bin-ledger selftest: 6 assertions hold`, `743 commands: … 267 rows, all true.`
+- 3 red: `gate` set to `""` in `seed()` (grep: 0 `upstreamFile = "bin/{name}"`), `python3 -I check-bin-ledger.py selftest` → `bin-ledger selftest failed: a gated seed row for the upstream command`, exit 1
+- 4: covered by step 5's check, which runs `edge-merge-main.sh` and `merge-counts.py` on real merges
+- 5: `nix build …merge-counts` (`9z188l47…`) → `merge-counts: 5 cases hold`
+- 5 red: normalisation removed (`return lambda line: line`) → `count-only: exit 1: … docs/a.md: not only a count: It ships 735 commands and Twenty-one skills.`
+- 5 red: the refusal turned off (`if False:`), so prose takes stage 2 → `merge-counts: prose: expected a refusal, got exit 0`
+- 5 red: operands swapped to stages 1, 2, 3 → `count-only: resolved file is not edge's count plus main's edit`
+- 6: `nix run nixpkgs#actionlint -- .github/workflows/omarchy-edge.yml` → exit 0, no output; `grep -c 'git show :2:README.md'` → 0
+- 6 red: the old workflow restored (16 insertions, 6 deletions) → `merge-counts: omarchy-edge.yml does not call edge-merge-main.sh`
+- 7: `grep -c` in tests/AGENTS.md: `user-migrations-ledger-propose` 1 (HEAD 0), `merge-counts` 1 (HEAD 0); `nix build …contribute-skill` → `contribute-skill: 10 files, every reference resolves`
+- O4: `generated-checks.sh generated` lists `bin-ledger`, `merge-counts`, `user-migrations-ledger`, `user-migrations-ledger-propose`
+- Tests: the 51 other generated checks that read a touched path (mostly `../.github/scripts`), each evaluated then built by drvPath under the lock → 51 of 51 rc=0 (`aarch64-eval` … `why-pointers`); the other generated checks were not built locally
+- Tests: `nix fmt -- --ci` → `formatted 397 files (0 changed)`; statix, deadnix `--fail`, shellcheck on `edge-merge-main.sh` → exit 0; `checks.grep-q-pipefail` → `59 pipes into grep -q, each one allowlisted with its reason`; `checks.options-shards` → exit 0
 
 ## Review triage
 

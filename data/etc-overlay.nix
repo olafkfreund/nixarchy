@@ -73,6 +73,11 @@
     reason = "wifi.powersave = 2 turns the driver's power saving off, which stops the latency spikes and dropped links on idle wifi. modules/nixos.nix sets networking.networkmanager.wifi.powersave = false at mkDefault, which NetworkManager's module writes as that same value.";
   };
 
+  "NetworkManager/dispatcher.d/95-omarchy-captive-dns" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Not installed (#2281). It hands omarchy-network-captive-dns a fallback to DHCP DNS when omarchy-dns has pinned global DNS in /etc/NetworkManager/conf.d/20-omarchy-dns.conf and a captive portal blocks it. omarchy-dns refuses here and names networking.nameservers (#1304), so that file never exists and the helper would have nothing to undo. A user who pins DNS through networking.nameservers behind a captive portal is not covered; that is recorded on #2281.";
+  };
   "cups/cups-browsed.conf" = {
     class = "covered";
     reason = "services.printing.browsed.enable = false in modules/nixos.nix, so cups-browsed never runs and has no configuration to read. Discovery is avahi's here, enabled in the same block with nssmdns4.";

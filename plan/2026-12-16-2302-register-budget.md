@@ -362,6 +362,10 @@ runtime or user-facing behaviour changes.
   step 3, since `--only` checks the chain with the root; at step 2 it names
   only the root (94,503 bytes, no chain line), and nothing about
   `.github/AGENTS.md` itself.
+- Step 3: §10 and §11 are carried over verbatim; the §6 tier table too. The
+  task table names `bash .github/scripts/status.sh`, which step 7 adds.
+- Step 3: the red proofs restore from saved copies (`cp` then `cmp`), not
+  `git checkout HEAD --`, because they ran before the green commit.
 
 ## Evidence
 
@@ -372,6 +376,13 @@ runtime or user-facing behaviour changes.
 - 2: docs/internals/lessons/06-running-the-checks.md
 - 2: `nix build .#checks.x86_64-linux.contribute-skill .#checks.x86_64-linux.why-pointers` → rc 0, "contribute-skill: 12 files, every reference resolves", "226 pointers into 6 documents, 0 failures"
 - 2: `python3 -I tests/register-size.py . --only .github/AGENTS.md` → names only the root (94503 bytes; chain line missing; root + .github/AGENTS.md 100942 bytes); .github/AGENTS.md is 6,439 bytes with its CLAUDE.md symlink
+- 3: `wc -c AGENTS.md` → 15995 (under 22,000 and the 16,000 working target)
+- 3: `grep -c '^## [0-9]*\. ' AGENTS.md` → 14; `diff <(grep '^## [0-9]' AGENTS.md) <(git show origin/main:AGENTS.md | grep '^## [0-9]')` → empty
+- 3: `nix build .#checks.x86_64-linux.contribute-skill .#checks.x86_64-linux.why-pointers` → rc 0, "contribute-skill: 12 files, every reference resolves", "226 pointers into 6 documents, 0 failures"
+- 3: `python3 -I tests/register-size.py .` → names only modules/, pkgs/ and tests/ (steps 4-6) and their pairs with the root; neither the root alone nor .github/AGENTS.md
+- 3: `moved-text.py origin/main AGENTS.md` (one-off, scratchpad) → "160 paragraphs removed from AGENTS.md; 0 missing", rc 0
+- 3 red: `nix build .#checks.x86_64-linux.contribute-skill` with §3's heading renamed to "Vary the variable" → rc 1, "SKILL.md: §3 (Vary the variable that matters) does not match AGENTS.md (Vary the variable)"
+- 3 red: `moved-text.py origin/main AGENTS.md` with the `find` paragraph deleted from docs/internals/lessons/05-git-and-flake-mechanics.md → rc 1, "paragraph not found anywhere the branch adds: - **`find` does not follow the `result` symlink.**", "1 missing"
 
 ## Review triage
 

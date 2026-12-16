@@ -696,3 +696,158 @@ jobs:
       - name: Say so when there was nothing to do
         if: steps.bump.outputs.changed != 'true'
         run: echo "nixpkgs was already current; no pull request opened" >> "$GITHUB_STEP_SUMMARY"
+
+  # Our own tools, moved together once a day (#2301): one pull request instead
+  # of one per input, each a full CI run and an install slot. Inputs come from
+  # flake.nix and flake.lock (`pin-fix.sh --own`); data/own-inputs.nix holds the
+  # ones moved by hand. After the other jobs, from a fresh main, because the
+  # workflow's concurrency group serialises runs, not the jobs inside one.
+  own-inputs:
+    needs: [pin-proposal, bump]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+
+      # An open PR keeps its tested head; one created today, merged or not,
+      # means a dispatch later in the day opens no second one.
+      - name: Hold an open or same-day own-inputs PR
+        id: hold
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prs=$(gh pr list --head update/own-inputs --state all --json number,state,createdAt,isCrossRepository) || exit 1
+          today=$(date -u +%F)
+          pr=$(jq -r --arg d "$today" 'map(select(.isCrossRepository == false
+            and (.state == "OPEN" or (.createdAt | startswith($d)))))[0].number // empty' <<<"$prs") || exit 1
+          if [ -n "$pr" ]; then
+            echo "held=true" >> "$GITHUB_OUTPUT"
+            echo "Holding: own-inputs PR #$pr is open or was created today ($today)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: ./.github/actions/setup-nix
+        if: ${{ steps.hold.outputs.held != 'true' }}
+
+      - name: Move our own inputs
+        id: move
+        if: ${{ steps.hold.outputs.held != 'true' }}
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          cp flake.lock "$RUNNER_TEMP/base.lock"
+          cp flake.nix "$RUNNER_TEMP/base.nix"
+          own=$(./.github/scripts/pin-fix.sh --own flake.lock flake.nix "$OWNER") || exit 1
+          if [ -z "$own" ]; then
+            echo "no own inputs in the lock" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branches=
+          while read -r name kind; do
+            if [ "$kind" = branch ]; then
+              branches+=" $name"
+              continue
+            fi
+            ref=$(./.github/scripts/pin-fix.sh --url-of flake.nix "$name") || exit 1
+            repo=$(cut -d/ -f2 <<<"$ref")
+            old=${ref##*/}
+            head=$(git ls-remote "https://github.com/$OWNER/$repo" HEAD) || exit 1
+            new=${head%%[[:space:]]*}
+            [[ $new =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no HEAD for $OWNER/$repo"; exit 1; }
+            [ "$new" = "$old" ] || ./.github/scripts/pin-fix.sh --replace flake.nix "$name" "$old" "$new"
+          done <<<"$own"
+          nix flake lock
+          # Word-split on purpose: the names are flake identifiers.
+          # shellcheck disable=SC2086
+          [ -z "$branches" ] || nix flake update $branches
+          moved=$(./.github/scripts/pin-fix.sh --moved "$RUNNER_TEMP/base.lock" flake.lock) || exit 1
+          if [ -z "$moved" ]; then
+            echo "our own inputs are current" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! msg=$(./.github/scripts/pin-fix.sh --own-only "$RUNNER_TEMP/base.lock" flake.lock \
+            "$RUNNER_TEMP/base.nix" flake.nix "$OWNER" 2>&1); then
+            echo "::error::$msg"
+            exit 1
+          fi
+          for name in $moved; do
+            jq -r --arg n "$name" '.nodes[.nodes.root.inputs[$n]].locked as $l
+              | "\($n) \($l.rev[0:12])"' "$RUNNER_TEMP/base.lock" > "$RUNNER_TEMP/old" || exit 1
+            jq -r --arg n "$name" '.nodes[.nodes.root.inputs[$n]].locked
+              | "\(.rev[0:12]) https://github.com/\(.owner)/\(.repo)/compare/"' flake.lock > "$RUNNER_TEMP/new" || exit 1
+            read -r _ o < "$RUNNER_TEMP/old"
+            read -r n link < "$RUNNER_TEMP/new"
+            echo "- \`$name\` $o -> $n: $link$o...$n"
+          done | ./.github/scripts/pin-fix.sh --sanitize > "$RUNNER_TEMP/own.body.md"
+          {
+            echo "changed=true"
+            echo "names=$(paste -sd' ' <<<"$moved")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Open the own-inputs pull request
+        id: pr
+        if: ${{ steps.move.outputs.changed == 'true' }}
+        uses: peter-evans/create-pull-request@v8
+        with:
+          # BUMP_TOKEN, so the PR's checks run (see the bump job's PR step).
+          token: ${{ secrets.BUMP_TOKEN }}
+          branch: update/own-inputs
+          title: "Bump our own inputs (${{ steps.move.outputs.names }})"
+          commit-message: |
+            Bump our own inputs (${{ steps.move.outputs.names }})
+
+            Generated by .github/workflows/flake-update.yml.
+          body-path: ${{ runner.temp }}/own.body.md
+          labels: dependencies
+          delete-branch: true
+
+      - name: Arm auto-merge on the own-inputs PR
+        if: ${{ steps.pr.outputs.pull-request-number != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.BUMP_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          PR: ${{ steps.pr.outputs.pull-request-number }}
+          SHA: ${{ steps.pr.outputs.pull-request-head-sha }}
+        run: |
+          set -euo pipefail
+          pr=$PR
+          sha=$SHA
+          # Judged by what the PR holds, against its merge base, as the bump job does.
+          cmp=$(gh api "repos/$GH_REPO/compare/main...$sha") || exit 1
+          mb=$(jq -r .merge_base_commit.sha <<<"$cmp")
+          # flake.lock always; flake.nix only when a commit-pinned input moved.
+          files=$(jq -r '.files[].filename' <<<"$cmp" | sort | paste -sd' ')
+          case "$files" in
+            "flake.lock" | "flake.lock flake.nix") ;;
+            *) echo "::error::#$pr changes $files; only flake.lock and flake.nix may, so auto-merge is not armed."; exit 1 ;;
+          esac
+          git fetch --no-tags --depth=1 origin "$mb" "$sha"
+          for f in lock nix; do
+            git show "$mb:flake.$f" > "$RUNNER_TEMP/m.$f"
+            git show "$sha:flake.$f" > "$RUNNER_TEMP/p.$f"
+          done
+          if ! msg=$(./.github/scripts/pin-fix.sh --own-only "$RUNNER_TEMP/m.lock" "$RUNNER_TEMP/p.lock" \
+            "$RUNNER_TEMP/m.nix" "$RUNNER_TEMP/p.nix" "$OWNER" 2>&1); then
+            echo "::error::#$pr moves more than our own inputs, so auto-merge is not armed: $msg"
+            exit 1
+          fi
+          if ! gh pr merge "$pr" --auto --squash --delete-branch --match-head-commit "$sha"; then
+            echo "::error::could not arm auto-merge on #$pr; it is open, merge it by hand once its checks pass."
+            exit 1
+          fi
+          n=0
+          for _ in 1 2 3 4 5 6; do
+            sleep 20
+            n=$(gh api "repos/$GH_REPO/commits/$sha/check-runs" --jq .total_count)
+            [ "$n" -gt 0 ] && break
+          done
+          if [ "$n" -eq 0 ]; then
+            echo "::error::no checks started on #$pr after two minutes; run them and merge it by hand."
+            exit 1
+          fi
+          echo "auto-merge armed for our own inputs (#$pr, $n check runs under way)" >> "$GITHUB_STEP_SUMMARY"

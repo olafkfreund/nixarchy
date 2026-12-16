@@ -61,7 +61,7 @@ pkgs.runCommand "nixarchy-manifest-has-kind"
     probe() {
       fn=$(extract "$1")
       # Not `printf | grep -q`: under pipefail that can fail on a match (#1058).
-      # Why: tests/AGENTS.md#a-pipe-into-grep-q-can-fail-because-grep-matched
+      # Why: docs/internals/tests/shell-traps.md#a-pipe-into-grep-q-can-fail-because-grep-matched
       [[ $fn == *'function manifestHasKind'* ]] || {
         echo "FAIL: manifestHasKind not found in $1; upstream moved or renamed it"
         exit 1

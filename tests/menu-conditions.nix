@@ -1,6 +1,6 @@
 { inputs, pkgs }:
 # Menu conditions that must answer for the NixOS machine, not Arch (#1303).
-# Why: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+# Why: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
 let
   inherit (pkgs) lib;
   inherit (pkgs.stdenv.hostPlatform) system;

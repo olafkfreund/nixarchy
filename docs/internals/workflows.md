@@ -610,3 +610,27 @@ had ever closed one — six features were complete and still open, some for
 weeks — because nothing asked. The check names each one rather than counting
 them, and exempts `Keeping the lights on`, which sits at zero open issues
 whenever the queue is briefly clear and has no end by design (`AGENTS.md` §12).
+
+## The board's own behaviour
+
+Moved from the root `AGENTS.md` §12 (#2302), which keeps the short form.
+
+### What the board does on its own
+
+- **"Auto-add sub-issues" is on.** Adding a tracked epic pulls in its
+  children, and new sub-issues join by themselves. The board grows without
+  anyone touching it — expect that rather than discover it.
+- Items stay when they close, which is what makes the *Shipped* view mean
+  anything.
+
+### What the API cannot do, so a human must
+
+`createProjectV2View` takes a name, a layout and a filter. Its `configuration`
+accepts **only** `visibleFieldIds` — there is no group-by, no sort. So an
+agent can create and filter a view and **cannot** group it. If a view should
+be grouped by Milestone, say so and let a human click it once; do not leave an
+ungrouped table looking like the intended result.
+
+Changing the board's **visibility** is a repository setting under §11: it is
+outward-facing, and public means every issue title and every piece of
+half-finished work is readable by anyone. Ask.

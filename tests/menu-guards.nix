@@ -4,7 +4,7 @@
 # was dropped by stable's normalizeItem; the old check ran each condition
 # with bash -c and so could see neither. Two worlds differ only in what is
 # on PATH. Menu.qml is not exercised: dimming and blocked clicks are QML.
-# Why: tests/AGENTS.md#menu-guards-runs-the-menu-s-model-not-the-strings
+# Why: docs/internals/tests/menu.md#menu-guards-runs-the-menu-s-model-not-the-strings
 let
   cfg = inputs.self.nixosConfigurations.reference.config.programs.nixarchy;
   basePath = pkgs.lib.makeBinPath [

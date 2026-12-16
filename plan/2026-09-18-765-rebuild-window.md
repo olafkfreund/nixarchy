@@ -71,7 +71,7 @@ spec: spec/2026-09-18-765-rebuild-window.md
    - `security.polkit.extraConfig` with the rule. It is a string, and NixOS
      concatenates polkit `extraConfig` strings, so this is plain assignment
      and a user's rules still merge in.
-   - A one-line `# Why: modules/AGENTS.md#the-rebuild-asks-through-polkit`.
+   - A one-line `# Why: docs/internals/modules/lessons.md#the-rebuild-asks-through-polkit`.
 
    - **gpu-screen-recorder side effect.** `modules/nixos.nix:866` says that
      recorder has no fallback because its fallback is pkexec, "which wants a

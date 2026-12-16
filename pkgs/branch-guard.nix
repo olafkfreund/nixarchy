@@ -1,6 +1,6 @@
 # One answer to "may this checkout be rebuilt?", shared by nixarchy-apply,
 # omarchy-update and autoUpdate so the three cannot disagree (#1037).
-# Why: pkgs/AGENTS.md#a-rebuild-built-whatever-branch-the-checkout-was-on
+# Why: docs/internals/pkgs/lessons.md#a-rebuild-built-whatever-branch-the-checkout-was-on
 {
   writeShellApplication,
   git,

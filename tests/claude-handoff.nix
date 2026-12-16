@@ -15,6 +15,8 @@ let
         event = doc.get("on", doc.get(True))
         run = event["workflow_run"]
         assert run["workflows"] == ["build"] and run["types"] == ["completed"]
+        # #2301: only bump branches start a run, and a gate refusal ends it there.
+        assert run["branches"] == ["update/**"]
         assert doc["permissions"] == {}
         jobs = doc["jobs"]
         gate, propose, validate, publish = (jobs[name] for name in ("gate", "propose", "validate", "publish"))
@@ -24,6 +26,9 @@ let
         assert "github.event.workflow_run.head_repository.full_name == github.repository" in condition
         assert "gate" in propose["needs"] and "gate" in validate["needs"]
         assert "validate" in publish["needs"]
+        assert propose.get("if") == "''${{ needs.gate.outputs.pr != ''' }}"
+        upload = [s for s in gate["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
+        assert upload and all(s.get("if") == "''${{ steps.gate.outputs.pr != ''' }}" for s in upload)
         for job in (gate, propose):
             checkout = [s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/checkout@")]
             assert checkout and all(s.get("with", {}).get("persist-credentials") is False for s in checkout)
@@ -37,6 +42,10 @@ let
     for name, mutate in (
         ("same repository", lambda d: d["jobs"]["gate"].update({"if": d["jobs"]["gate"]["if"].replace("github.event.workflow_run.head_repository.full_name == github.repository", "true")})),
         ("bump checkout in OAuth job", lambda d: d["jobs"]["propose"]["steps"].append({"uses": "actions/checkout@v5", "with": {"ref": "bump"}})),
+        ("no branch filter", lambda d: d.get("on", d.get(True))["workflow_run"].pop("branches")),
+        ("propose without a gate result", lambda d: d["jobs"]["propose"].pop("if")),
+        ("inverted propose condition", lambda d: d["jobs"]["propose"].update({"if": "''${{ needs.gate.outputs.pr == ''' }}"})),
+        ("upload without a gate result", lambda d: [s.pop("if", None) for s in d["jobs"]["gate"]["steps"]]),
     ):
         broken = copy.deepcopy(workflow)
         mutate(broken)

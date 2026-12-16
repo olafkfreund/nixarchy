@@ -1,0 +1,20 @@
+{
+  "data": {
+    "repository": {
+      "pullRequests": {
+        "pageInfo": {"hasNextPage": false},
+        "nodes": [{
+          "number": 23,
+          "title": "zz-open-pr",
+          "isDraft": true,
+          "headRefName": "zz-branch",
+          "mergeable": "MERGEABLE",
+          "autoMergeRequest": {"enabledAt": "2026-12-16T00:00:00Z"},
+          "commits": {"nodes": [{"commit": {"statusCheckRollup": {"state": "SUCCESS"}}}]}
+        }]
+      },
+      "publishing": {"nodes": [{"number": 24, "title": "zz-edge-issue"}]},
+      "held": {"nodes": [{"number": 25, "title": "zz-held-issue"}]}
+    }
+  }
+}

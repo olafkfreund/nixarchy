@@ -96,7 +96,7 @@ evidence is suggestive, not a verdict. On `BootHang`, `_diagnose` in
    reading guide has to say so. A guest that resumes still fails the check
    (see Constraints).
 
-The log states the outcome in one line per poke. `tests/AGENTS.md#boot-hang-detect`
+The log states the outcome in one line per poke. `docs/internals/tests/vm-boot.md#boot-hang-detect`
 gains a reading guide for it, the same way it has one for the registers.
 
 This doesn't fix the hang. It makes the next occurrence say where to look.
@@ -107,7 +107,7 @@ This doesn't fix the hang. It makes the next occurrence say where to look.
   `wait_for_multi_user`: install, free-space, install-iso, install-iso-net,
   reinstall-vm, the install gate.
 - `checks.boot-hang-detect`, which has to prove the new output appears.
-- `tests/AGENTS.md#boot-hang-detect`.
+- `docs/internals/tests/vm-boot.md#boot-hang-detect`.
 - CI's install job on p620. No module, package or shipped closure changes.
 
 ## Constraints

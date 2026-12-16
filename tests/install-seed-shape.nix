@@ -7,7 +7,7 @@
 # tests/install-encrypted.nix carry (tests/lib/installed-target.nix) describe
 # the SAME machine the real installer writes?
 #
-# Why: tests/AGENTS.md#the-install-checks-seed-is-the-installer-templates-shape-depth-for-depth
+# Why: docs/internals/tests/install.md#the-install-checks-seed-is-the-installer-templates-shape-depth-for-depth
 let
   helper = import ./lib/installed-target.nix { inherit inputs pkgs; };
 

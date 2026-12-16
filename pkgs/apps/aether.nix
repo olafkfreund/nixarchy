@@ -17,13 +17,13 @@
 }:
 let
   pname = "aether";
-  version = "5.0.2";
+  version = "5.1.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "aether";
     tag = "v${version}";
-    hash = "sha256-BHcOtRcE/vTvNV+T6ObV/tl9cYdIbq1UhiXVoNaSRHU=";
+    hash = "sha256-qUvH3NOFWjc0VUjU2q6ZBVtGxGKkJ+MSBmbrVU6UfJs=";
   };
 
   # The Svelte frontend, built on its own and handed to the Go build finished.
@@ -40,7 +40,7 @@ let
   # Upstream's package-lock.json used to be out of sync with its package.json,
   # so `npm ci` refused and a corrected lock was carried here as a patch. It
   # came off at 4.29.9, which is what the note here always said would happen.
-  # If it has to come back: Why: pkgs/AGENTS.md#aethers-lockfile
+  # If it has to come back: Why: docs/internals/pkgs/patching.md#aethers-lockfile
   frontend = buildNpmPackage {
     pname = "${pname}-frontend";
     inherit version;

@@ -353,6 +353,10 @@ None yet.
 
 ## Evidence
 
+- 1: tests/register-size.py
+- 1: `python3 -I tests/register-size.py --selftest` → rc 0, "PASS register-size: the valid fixture passes" and five "refuses" lines (22,001-byte register, copied CLAUDE.md, missing CLAUDE.md, no chain line, root+register over 32,768)
+- 1 red: `python3 -I tests/register-size.py .` on the unsplit tree → rc 1, "AGENTS.md: 94503 bytes, over the 22000-byte cap", modules/ 132653, pkgs/ 98108, tests/ 158952, "the chain line is missing", five pairs over 32768
+
 ## Review triage
 
 - codex-plan r1: 6 findings

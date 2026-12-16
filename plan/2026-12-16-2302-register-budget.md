@@ -6,10 +6,10 @@ coders:
   4: "claude — independent: touches only modules/AGENTS.md, docs/internals/modules/ and the Why: pointers into modules/AGENTS.md; passes why-pointers and register-size's walk of its own file alone"
   5: "claude — independent: touches only pkgs/AGENTS.md, docs/internals/pkgs/ and the pointers into pkgs/AGENTS.md; same checks"
   6: "claude — independent: touches only tests/AGENTS.md, docs/internals/tests/ and the pointers into tests/AGENTS.md; same checks"
-  7: "codex — independent (no dependency on the split) and small tricky logic (API capture, exit codes); the manager runs the nix check, since codex-implement cannot build"
+  7: "codex — independent (no dependency on the split, and it no longer edits flake.nix) and small tricky logic (API capture, exit codes); the manager runs the nix check, since codex-implement cannot build"
 tiers:
   1: "standard — a new check script with a self-test; its red run is today's tree"
-  2: "standard — verbatim moves out of the root into ~15 new files; the critical invariant (no reason lost) is checked by git diff --color-moved and the review, not by a check"
+  2: "standard — verbatim moves out of the root into ~15 new files; the critical invariant (no reason lost) is checked mechanically by moved-text.py, with a red proof"
   3: "standard — rewrites the root's rules to fit 22,000 bytes; contribute-skill and register-size are its checks"
   4: "standard — verbatim move of ~110 KB plus a scripted rewrite of 108 Why: pointers; why-pointers is the regression check"
   5: "standard — same shape as step 4, 85 pointers"
@@ -40,13 +40,13 @@ files:
   - .agents/skills/nixarchy-contribute/testing.md
   - .agents/skills/nixarchy-contribute/environment.md
   - .agents/skills/nixarchy-contribute/lessons.md
-  - "**/*.nix, **/*.sh, **/*.py, .github/**  # only the path inside existing `Why:` pointers (steps 4-6)"
+  - "any tracked file that references a moved register anchor (`git grep -l` for `modules/AGENTS.md#`, `pkgs/AGENTS.md#` and `tests/AGENTS.md#`, extensionless launchers and `.txt` allowlists included)  # only the path inside each reference (steps 4-6)"
   - tests/register-size.py  # new
   - tests/register-size.nix  # new
   - .github/scripts/status.sh  # new
   - tests/status-command.nix  # new
   - tests/status-command/  # new fixtures
-  - flake.nix  # two uniformChecks entries
+  - flake.nix  # pointer paths (steps 4-6, each its own register's lines) and two uniformChecks entries (step 8)
 dependencies: []
 ---
 
@@ -57,11 +57,17 @@ Decisions carried over from the approved spec (and the owner's decisions):
 - **The premise.** Claude Code loads `CLAUDE.md` from the launch directory up
   and a folder's `CLAUDE.md` when it opens a file there (hence the symlinks,
   #836). Codex loads `AGENTS.md` root-to-launch-directory once, capped at 32
-  KiB (`project_doc_max_bytes`). agy loads `AGENTS.md`/`GEMINI.md` at start,
+  KiB (`project_doc_max_bytes`) for the files **combined**, so a launch in
+  `tests/` reads the root and `tests/AGENTS.md` within one 32 KiB budget. agy loads `AGENTS.md`/`GEMINI.md` at start,
   24,000 bytes per file. Neither Codex nor agy loads a folder's file on
   demand. `@path` imports are eager; a plain link is read only if the agent
   chooses to.
-- **The cap is 22,000 bytes for every `AGENTS.md`** (owner-accepted). Today:
+- **The cap is 22,000 bytes for every `AGENTS.md`** (owner-accepted), **and
+  the root plus any one register together stay under 32,768 bytes**, so a
+  Codex session launched in that folder reads both whole. This second rule
+  serves O1 and adds to the owner's per-file cap without replacing it; it
+  sets the working targets at about 16,000 bytes for the root and 16,000 for
+  each directory register. Today:
   root 94,503, `tests/` 158,952, `modules/` 132,653, `pkgs/` 98,108;
   `installer/` 11,798 and `docs/` 9,898 already fit and are not touched.
 - **Three destinations.** The rule stays in its register in a line or two
@@ -70,7 +76,7 @@ Decisions carried over from the approved spec (and the owner's decisions):
   `docs/_config.yml`; `checks.why-pointers` already resolves pointers there).
   Task-type lessons become subfiles of the existing `nixarchy-contribute`
   skill (`carries.md`, `ci.md`), not new skills (owner-accepted).
-- **The root (about 18–20 KB)** gains: the register table with
+- **The root (at most 16,000 bytes)** gains: the register table with
   `.github/AGENTS.md`; the line **"Before editing under a folder, read every
   `AGENTS.md` from the root down to it."**; a task → file table (carry →
   skill `carries.md`; CI or a workflow → `.github/AGENTS.md` and skill
@@ -133,9 +139,13 @@ Decisions carried over from the approved spec (and the owner's decisions):
   `.git`, `intent`, `spec`, `plan`, `result`, and fails naming the file when
   (1) an `AGENTS.md` exceeds 22,000 bytes, (2) an `AGENTS.md` has no sibling
   `CLAUDE.md` symlink resolving to it, (3) the root lacks the chain line
-  (fixed-string match). Self-test fixtures, like `contribute-skill.py`: a
-  22,001-byte register, a copied `CLAUDE.md`, a missing `CLAUDE.md`, a root
-  without the line, and one passing tree.
+  (fixed-string match), (4) the root plus any one directory `AGENTS.md` exceed
+  32,768 bytes together (naming the pair). Self-test fixtures, like
+  `contribute-skill.py`: a 22,001-byte register, a copied `CLAUDE.md`, a
+  missing `CLAUDE.md`, a root without the line, a 19,000-byte root with a
+  16,000-byte `tests/AGENTS.md` (each under 22,000, together over 32,768),
+  and one passing tree. `--only <path>` checks one register and its chain
+  with the root, for steps 4-6.
 - **The status command** `.github/scripts/status.sh`, read-only, one screen,
   **exactly four API requests**: (1) one GraphQL query for open PRs (number,
   title, draft, head branch, `mergeable`, auto-merge, head
@@ -154,19 +164,32 @@ Decisions carried over from the approved spec (and the owner's decisions):
 - **`checks.status-command`** (`tests/status-command.nix`, in
   `uniformChecks`): the real script against a stub `gh` serving fixture JSON
   (the `tests/edge-report.nix` pattern) and a scratch git repo whose `origin`
-  has one branch with a draft intent. Cases: (a) prints the PR row, edge
-  state and draft intent; (b) the GraphQL call fails → `UNAVAILABLE` and exit
-  2; (c) the stub logs calls, at most four.
+  has one branch with a draft intent. The fixtures carry distinctive rows: an
+  in-flight run named `zz-inflight-run` and a busy runner `zz-busy-runner`.
+  Cases: (a) prints the PR row, edge state, the draft intent, the in-flight
+  run and the busy runner (each required by name); (b) the GraphQL call fails
+  → its sections print `UNAVAILABLE`, the REST sections still print, exit 2;
+  (c) the stub logs each request's identity (`graphql`, the edge-runs path,
+  `actions/runs?status=in_progress`, `actions/runners`), and the log must
+  hold exactly those four, once each; (d) the runners request fails → only
+  that section is `UNAVAILABLE`, the rest print, exit 2.
 - **Landing condition.** The split lands only when `edge-candidate` holds no
   waiting carry touching the registers; edge's next merge of `main` takes
-  `main`'s side for these files.
+  `main`'s side for these files. It is checked at step 2 and again, against
+  freshly fetched refs, immediately before the push in step 8.
+- **No reason lost, checked.** A one-off `moved-text.py` (kept in the
+  scratchpad, its output recorded in Evidence) splits the text removed from
+  each register in `git diff origin/main...HEAD` into paragraphs and fails
+  naming any paragraph that does not appear verbatim, whitespace-normalised,
+  in the text the same diff adds. The only exceptions are duplicates merged
+  on purpose, each listed in Evidence with the paragraph that now carries it.
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 every always-loaded instruction file fits under 22 KB, checked | `checks.register-size` green; red on today's tree (four files named) and on a one-byte pad of `installer/AGENTS.md` | pre-merge |
-| O2 root holds rules, the task table and the chain line; histories and task-type lessons moved; no reason lost; references valid | `checks.why-pointers` and `checks.contribute-skill` green, each red on a reverted rewrite or renamed heading; `git diff --color-moved` review; a fresh Codex ask at the root follows the chain line | pre-merge |
+| O1 every always-loaded instruction file fits under 22 KB, checked | `checks.register-size` green; red on today's tree (four files named), on a one-byte pad of `installer/AGENTS.md`, and on a root-plus-register pair over 32,768 bytes | pre-merge |
+| O2 root holds rules, the task table and the chain line; histories and task-type lessons moved; no reason lost; references valid | `checks.why-pointers` and `checks.contribute-skill` green, each red on a reverted rewrite or renamed heading; `moved-text.py` over the whole branch, red on one omitted paragraph; a fresh Codex ask at the root follows the chain line | pre-merge |
 | O3 a status command prints the work's state in one screen | `checks.status-command` case (a); one live run, output in the PR | pre-merge |
 | O4 the status command spends a fixed number of requests and reports API failure honestly | `checks.status-command` cases (b) and (c), each red on its break | pre-merge |
 
@@ -176,7 +199,7 @@ Decisions carried over from the approved spec (and the owner's decisions):
    three rules above, with `--selftest` running the five fixture trees built
    in a temporary directory by the script itself (no fixture files to keep in
    step). Do **not** add it to `uniformChecks` yet: the tree is red until
-   step 6. Verify: `python3 -I tests/register-size.py --selftest` passes;
+   steps 3-6 have all landed, so the whole-tree run waits for step 8. Verify: `python3 -I tests/register-size.py --selftest` passes;
    `python3 -I tests/register-size.py .` fails naming `AGENTS.md`,
    `tests/AGENTS.md`, `modules/AGENTS.md`, `pkgs/AGENTS.md` (the red proof,
    recorded as `1 red:`).
@@ -197,11 +220,11 @@ Decisions carried over from the approved spec (and the owner's decisions):
    `MAX_LINES` in `tests/contribute-skill.py`); `testing.md`,
    `environment.md`, `lessons.md` link the moved pages. The root itself is
    not edited here: the move is copy (this step) then delete (step 3), and
-   the pair is reviewed with `git diff --color-moved`. Verify: `nix build .#checks.x86_64-linux.contribute-skill`
-   and `.#checks.x86_64-linux.why-pointers` green; `python3 -I
-   tests/register-size.py .` names only the three directory registers and
-   the root, not `.github/AGENTS.md`.
-   Deps: none. Traps: before starting, `git fetch origin && git log
+   the pair is checked by `moved-text.py` after step 3. Verify:
+   `nix build .#checks.x86_64-linux.contribute-skill` and
+   `.#checks.x86_64-linux.why-pointers` green; `python3 -I
+   tests/register-size.py --only .github/AGENTS.md` passes.
+   Deps: 1 (it runs `register-size.py`). Traps: before starting, `git fetch origin && git log
    --oneline origin/edge..origin/edge-candidate --not origin/main --
    '*AGENTS.md'` prints nothing (the landing condition; if not, stop and
    report); §-references in moved text stay `§N (Title)` with the exact
@@ -216,10 +239,12 @@ Decisions carried over from the approved spec (and the owner's decisions):
    `contribute-skill` and `why-pointers` green; `grep -c '^## [0-9]*\. '
    AGENTS.md` prints 14; every heading matches `git show
    origin/main:AGENTS.md`'s (`diff <(grep '^## [0-9]' AGENTS.md) <(git show
-   origin/main:AGENTS.md | grep '^## [0-9]')` empty). Red for O2: rename one
-   heading → `contribute-skill` fails naming it; restore with `git checkout
-   HEAD -- AGENTS.md` after committing the green state (§5: `checkout --`
-   restores the index).
+   origin/main:AGENTS.md | grep '^## [0-9]')` empty); `moved-text.py` over
+   the root's removed text passes. Red for O2: rename one heading →
+   `contribute-skill` fails naming it; delete one moved paragraph from its
+   `docs/internals/lessons/` page → `moved-text.py` fails naming it; restore
+   each with `git checkout HEAD -- <file>` after committing the green state
+   (§5: `checkout --` restores the index).
    Deps: 2. Traps: the §N references in `build.yml`, `omarchy.yml`,
    `tests/bus-mcp.nix` and the PR template must still name a section that
    says what they cite — grep each and read the target; do not insert or
@@ -228,15 +253,25 @@ Decisions carried over from the approved spec (and the owner's decisions):
 4. `modules/AGENTS.md` → `docs/internals/modules/{nixos,home,apps,lessons}.md`
    (verbatim, own commit), then shorten the register to Intent, Working here
    and one paragraph per remaining section with its link, under 22,000
-   bytes. Rewrite the 108 `Why: modules/AGENTS.md#<anchor>` pointers with a
-   one-off script mapping each anchor to its new file (not committed; run
-   `grep -rn 'Why: modules/AGENTS.md#' --include='*.nix' --include='*.sh'
-   --include='*.py' .` before and after). Verify: `why-pointers` green;
-   `register-size.py .` no longer names `modules/AGENTS.md`. Red: revert one
-   pointer → `why-pointers` fails naming it.
+   bytes. Rewrite every reference to a moved anchor with a one-off script
+   mapping each anchor to its new file (not committed). The inventory is all
+   tracked files, whatever their extension: `git grep -n
+   'modules/AGENTS.md#'` before and after, which includes `Why:` pointers in
+   extensionless launchers (`pkgs/omarchy/nix-bin/omarchy-update`), `.txt`
+   allowlists (`tests/grep-q-allowlist.txt`) and bare anchors without `Why:`
+   in comments (`tests/session.nix` line 987 cites a `tests/` one), which
+   `why-pointers` does not see. In `flake.nix`, edit only the pointer lines
+   for this register (steps 5 and 6 own theirs; the manager merges them).
+   Verify: `why-pointers` green; after the rewrite, `git grep -c` for each
+   moved `modules/AGENTS.md#<anchor>` is 0 and the new paths resolve to a
+   heading; `register-size.py --only modules/AGENTS.md` passes (the file and
+   its chain with the root); `moved-text.py` over this register passes. Red:
+   revert one pointer → `why-pointers` fails naming it; delete one moved
+   paragraph → `moved-text.py` fails naming it.
    Deps: 1. Traps: a pointer rewrite touches `.nix` files — run `nix fmt` and
    read `git diff --stat` (the nixpkgs-fmt hook can rewrite whole files, §5);
-   `nix fmt -- --ci` must pass.
+   `nix fmt -- --ci` must pass. The register must also fit the chain rule
+   with the root (about 16,000 bytes), not only 22,000.
    Skills: none.
 5. `pkgs/AGENTS.md` → `docs/internals/pkgs/{patching,lessons}.md`, the same
    shape as step 4 (85 pointers). Verify and red as step 4.
@@ -245,16 +280,20 @@ Decisions carried over from the approved spec (and the owner's decisions):
    Skills: none.
 6. `tests/AGENTS.md` → `docs/internals/tests/<topic>.md`, the same shape (31
    pointers), with the check → covers → notes table. Verify and red as step
-   4, plus `python3 -I tests/register-size.py .` now passes (all registers
-   under the cap).
+   4 (`--only tests/AGENTS.md`); the bare anchor at `tests/session.nix` line
+   987 is in this step's inventory.
    Deps: 1. Traps: as step 4; `tests/AGENTS.md` anchors are cited from many
    check comments, so the pointer grep before/after must match in count.
    Skills: none.
-7. `.github/scripts/status.sh` (new), `tests/status-command.nix` (new) with
-   fixtures under `tests/status-command/`, and its `uniformChecks` entry.
-   Verify: `nix build .#checks.x86_64-linux.status-command` green. Reds:
-   replace one `unavailable` guard with `|| true` → case (b) fails; add a
-   fifth `gh` call → case (c) fails; record both.
+7. `.github/scripts/status.sh` (new) and `tests/status-command.nix` (new)
+   with fixtures under `tests/status-command/`. It does not edit `flake.nix`:
+   the check is registered in step 8. Verify, with the check called directly
+   (`nix build --impure --expr` on `tests/status-command.nix`, the way
+   `uniformChecks` calls it): green. Reds: replace one `unavailable` guard
+   with `|| true` → case (b) fails; add a fifth `gh` call → case (c) fails;
+   drop the in-flight request → case (c) fails naming the missing identity
+   and case (a) fails on `zz-inflight-run`; make the runners failure exit 0
+   → case (d) fails; record all four.
    Deps: none. Traps: §4 — `out=$(cmd) || …`, never `mapfile < <(cmd)`; §5 —
    `set -e` does not reach inside `$(…)`, no variable named `out`, a reply
    over 128 KiB in one fixture is not needed (replies stay in variables, not
@@ -262,15 +301,18 @@ Decisions carried over from the approved spec (and the owner's decisions):
    cannot survive `read` with a whitespace IFS, so split by expansion;
    `#!/usr/bin/env bash`; no heredoc in the `.nix` string.
    Skills: none.
-8. `flake.nix`: add `"register-size"` to `uniformChecks` (status-command was
-   added in step 7). Then run every target `.github/scripts/generated-checks.sh`
+8. `flake.nix`: merge the pointer edits from steps 4-6 and add
+   `"register-size"` and `"status-command"` to `uniformChecks`. Run
+   `python3 -I tests/register-size.py .` on the whole tree (passes). Then run every target `.github/scripts/generated-checks.sh`
    prints plus `contribute-skill`, `why-pointers`, `register-size`,
    `status-command`, `nix fmt -- --ci`, `statix`, `deadnix` (§6: before every
    push). Red for O1: pad `installer/AGENTS.md` one byte past 22,000 →
    `register-size` fails naming it; restore. Then one fresh Codex `kind: ask`
    launched at the root, asking a question whose rule lives only in
    `tests/AGENTS.md`, and one live `bash .github/scripts/status.sh` (output in
-   the PR, no tokens).
+   the PR, no tokens). Immediately before the push, `git fetch origin` and
+   run the landing check from step 2 again; if a carry has arrived, stop and
+   report.
    Deps: 1–7. Traps: one cheap build at a time under `flock
    /mnt/data/vmtest/codex-build.lock`; commit before a long batch evaluates
    (§5, #2270); an eval error aborts the whole batch (§13).
@@ -289,11 +331,14 @@ Decisions carried over from the approved spec (and the owner's decisions):
 Every check builds with
 `flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.<name> --print-build-logs`:
 
-- `register-size` — green after step 6; red on the pre-split tree and on a
-  one-byte pad.
+- `register-size` — green after step 8; red on the pre-split tree, on a
+  one-byte pad and on a root-plus-register pair over 32,768 bytes.
+- `moved-text.py` (one-off) — passes over the branch; red on one omitted
+  paragraph.
 - `contribute-skill` — green; red on a renamed heading.
 - `why-pointers` — green; red on one reverted pointer per register.
-- `status-command` — green; red per case (b) and (c).
+- `status-command` — green; red per case (b), (c) and (d), and (a) on a
+  dropped request.
 - every generated-checks target, `nix fmt -- --ci`, statix, deadnix.
 
 ## Rollback
@@ -309,3 +354,22 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 6 findings
+- codex-plan r1 F1 [blocker] Codex's 32 KiB budget is for the root-to-launch-directory files combined, so two
+  files each under 22,000 bytes can still be cut => fixed (summary: a chain rule, root plus any register under
+  32,768 bytes, with a 19,000 + 16,000 fixture; working targets about 16,000 each; Done when O1 and Tests)
+- codex-plan r1 F2 [blocker] the pointer rewrite is limited to `.nix`, `.sh` and `.py` and to `Why:` markers, but
+  real references sit in an extensionless launcher, a `.txt` allowlist and a bare anchor => fixed (files: every
+  tracked file that references a moved anchor; steps 4-6 inventory with `git grep`, zero stale anchors after)
+- codex-plan r1 F3 [blocker] dependencies do not hold: step 2 runs step 1's script, step 6 asserts the whole tree,
+  and steps 4-7 share `flake.nix` => fixed (step 2 Deps 1; per-register `--only` checks; the whole-tree run in
+  step 8; each of steps 4-6 owns only its own pointer lines and step 7 no longer edits `flake.nix`)
+- codex-plan r1 F4 [blocker] the status fixtures pass with two required requests and sections dropped => fixed
+  (summary and step 7: four request identities, exactly once each; distinctive in-flight and runner rows required
+  in the output; case (d) for a REST failure; red proofs for each)
+- codex-plan r1 F5 [blocker] "no reason lost" rests on visual review while the tier says standard => fixed
+  (summary "No reason lost, checked": `moved-text.py` over every register's removed text, red on an omitted
+  paragraph; tier 2 reason updated)
+- codex-plan r1 F6 the landing condition is checked only before step 2 => fixed (summary and step 8: checked again
+  on fresh refs immediately before the push)

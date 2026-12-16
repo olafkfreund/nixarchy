@@ -2646,6 +2646,10 @@
           claude-handoff = import ./tests/claude-handoff.nix {
             pkgs = pkgsFor.${system};
           };
+          # #2301: the daily own-inputs job holds, moves and arms only on its conditions.
+          own-inputs-job = import ./tests/own-inputs-job.nix {
+            pkgs = pkgsFor.${system};
+          };
           # #1384: a failed build job ends with the failing check and its error.
           # See tests/failure-digest.nix.
           failure-digest = import ./tests/failure-digest.nix {

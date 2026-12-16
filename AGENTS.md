@@ -911,6 +911,8 @@ on every host, the desktop's own pollers, and the schedule watchdog on p620
 minute. Pass `--interval 60` or more; fleet-guard refuses either below 30
 (nixos_config #3227). A loop around `gh pr view` wants minutes between
 iterations, not seconds. `gh api rate_limit` shows what is left.
+Our own tools arrive in the daily `update/own-inputs` pull request (#2301);
+open a single-input bump by hand only when a fix cannot wait a day.
 
 ## 7. Code rules the repo has already written down
 

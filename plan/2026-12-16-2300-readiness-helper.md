@@ -423,6 +423,10 @@ and leave no state behind.
 - 3 quattro (scratch tree plus this diff), alone, gate clear: drv `q4ah02l3…`, `nix build '<drv>^*'` → rc 0, "test script finished in 567.03s"
 
 - 3: `nix build .#checks.x86_64-linux.grep-q-pipefail` → rc 0 after the allowlist follows step 2 (red before: 4 NEW, 4 STALE)
+- 4: tests/session.nix, 11 lines: a `# why:` on 703, 1473, 1496, 1552, 851, 3642, 3672, 3700, 3874, 4157 and 4164 (base numbering), each from the comment already there; no value changed, and 703's `machine.sleep(75)` stays unscaled. `git diff --stat` → 11 insertions, 11 deletions
+- 4: `flock … nix build .#checks.x86_64-linux.grep-q-pipefail` and the session test driver → rc 0, "59 pipes into grep -q, each one allowlisted with its reason", "All checks passed!"
+- 4 main pin (the branch), alone, gate clear: drv `0b1xb46g…`, `nix build '<drv>^*'` → rc 0, "test script finished in 543.65s"
+- 4 quattro (scratch tree plus this diff), alone, gate clear: drv `w3is5dj8…`, `nix build '<drv>^*'` → rc 0, "test script finished in 572.21s"
 
 ## Review triage
 

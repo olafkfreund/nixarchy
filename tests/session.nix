@@ -703,7 +703,7 @@ pkgs.testers.runNixOSTest {
 
       # Long enough for omarchy-launch-shell to exhaust its supervision budget:
       # it gives up after 5 relaunches inside one minute.
-      machine.sleep(75)
+      machine.sleep(75)  # why: the supervisor's own minute must elapse; never scaled
 
       # ---- the first start cut the seeded files (#1663) ----------------------
       # Before any block that sends notifications. By key, not by position: rows
@@ -844,7 +844,7 @@ pkgs.testers.runNixOSTest {
               " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)"
               " hyprctl layers -j' > /tmp/pkexec-layers.json;"
               " grep -q omarchy-polkit /tmp/pkexec-layers.json", timeout=scaled(30))
-          machine.sleep(1)
+          machine.sleep(1)  # why: the dialog's Qt.callLater(refocus) has nothing to observe
 
           # Stage 4: the password, and the command it authorises.
           typed_at = machine.succeed("date +%s").strip()
@@ -1439,7 +1439,7 @@ pkgs.testers.runNixOSTest {
       # 100 of them would make the shell drop new notifications). One probe, after
       # the 12 s deadline: activateKey closes a live row, so polling it would
       # pass with expiry broken.
-      machine.sleep(16)
+      machine.sleep(16)  # why: one probe after the 12 s expiry; polling activateKey closes the row
       assert machine.succeed(as_user("omarchy-shell notifications activateKey " + key)).strip() == "none", \
           "a drained row's live slot never expired"
       # (The lease ran out during that wait: take it again.)
@@ -1462,7 +1462,7 @@ pkgs.testers.runNixOSTest {
           "${pkgs.libnotify}/bin/notify-send -a teams-for-linux -- lapse-133 hi"))
       machine.sleep(3)    # (live.json is a batched write: give a popup time to land)
       machine.fail(live_mentions("lapse-133"))
-      machine.sleep(5)
+      machine.sleep(5)  # why: the 8 s lease has to lapse; the time is the point
       machine.wait_until_succeeds(live_mentions("lapse-133"), timeout=scaled(30))
       machine.succeed(as_user("omarchy-shell notifications dismissAll"))
       # A sender's update replaces its queued row (one row, the new text), and a row
@@ -1518,7 +1518,7 @@ pkgs.testers.runNixOSTest {
       assert machine.succeed(as_user("omarchy-shell notifications invokeKey missing-214 more")).strip() == "none"
       # The hand-over, rather than the most recent lease renewal, starts this clock. No -t: the
       # row's own duration must not mask the 30 s hold (the plain floor is 12 s).
-      machine.sleep(20)
+      machine.sleep(20)  # why: 20 s into the 30 s hold; an early probe would not test the hold
       assert machine.succeed(as_user("omarchy-shell notifications invokeKey " + rich_key + " more")).strip() == "ok"
       machine.wait_until_succeeds("test -s /tmp/rich-214-action && grep -qx more /tmp/rich-214-action", timeout=scaled(30))
       assert machine.succeed(as_user("omarchy-shell notifications invokeKey " + rich_key + " more")).strip() == "none"
@@ -3552,7 +3552,7 @@ pkgs.testers.runNixOSTest {
             "${pkgs.jq}/bin/jq -e '.render_alive | not' <<<\"$st\" >/dev/null && "
             "${pkgs.jq}/bin/jq -e 'any(.[]; .id == \"omarchy.background\" and .enabled)' <<<\"$pl\" >/dev/null",
             timeout=90, interval=2)
-      machine.sleep(3)  # the shell's own debounced save of shell.json
+      machine.sleep(3)  # why: the shell's own debounced save of shell.json
       print("owe: restored the original still, and the shell has it back")
 
       # ---- a WebP background draws (#1284) -----------------------------------
@@ -3582,7 +3582,7 @@ pkgs.testers.runNixOSTest {
           f"#1284: a WebP background never drew (moved {moved} from the previous screen) (delta {delta} after 60s); check the "
           "shell log for 'Unsupported image format' -- the shell's Qt has no WebP decoder")
       aim(f"omarchy-theme-bg-set {original_background}")
-      machine.sleep(3)
+      machine.sleep(3)  # why: the theme set settles, with nothing to observe
       print("a WebP background draws (#1284)")
 
       # ---- writing shell.json under a running shell, and getting back (#847) --
@@ -3610,7 +3610,7 @@ pkgs.testers.runNixOSTest {
       # check below. build.yml's "Nothing we ship writes shell.json" step honours
       # this marker and nothing else does.
       machine.succeed(as_user("cat /tmp/shell.json.bak > ~/.config/omarchy/shell.json"))  # 847-allow
-      machine.sleep(4)
+      machine.sleep(4)  # why: the write's reload lands before the restart under test
       machine.succeed(as_user("omarchy-restart-shell"))
       machine.wait_until_succeeds(as_user("omarchy-shell shell ping"), timeout=scaled(60))
       # cmp, because a recovery that silently rewrote the user's file would be a
@@ -3784,7 +3784,7 @@ pkgs.testers.runNixOSTest {
           machine.succeed(as_user("logger -t omarchy-shell " + agents_marker))
           machine.succeed(as_user("omarchy-shell shell toggle omarchy.agents"))
           machine.wait_until_succeeds(agents_layer, timeout=scaled(30))
-          machine.sleep(2)  # Let the Tailscale fallback's asynchronous work log errors.
+          machine.sleep(2)  # why: the Tailscale fallback's asynchronous work logs its errors
           agents_journal = machine.succeed(as_user(
               "journalctl --since=@" + agents_since
               + " -t omarchy-shell --no-pager -o cat"))
@@ -4060,14 +4060,14 @@ pkgs.testers.runNixOSTest {
               "});\n")
           machine.succeed("printf '%s' " + shlex.quote(rule) + " > "
               + power_rule + ".tmp && mv " + power_rule + ".tmp " + power_rule)
-          machine.sleep(1)  # polkit reloads changed rules asynchronously
+          machine.sleep(1)  # why: polkit reloads changed rules asynchronously
 
       def power_cleanup(action):
           try:
               power_cancel(action)
           finally:
               machine.succeed("rm -f " + power_rule)
-              machine.sleep(1)
+              machine.sleep(1)  # why: polkit reloads changed rules asynchronously
 
       def power_agent_registered():
           # The shell may have restarted since the earlier pkexec probe.

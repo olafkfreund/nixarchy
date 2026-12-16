@@ -1,0 +1,167 @@
+diff --git a/src/daemon/shell.c b/src/daemon/shell.c
+--- a/src/daemon/shell.c
++++ b/src/daemon/shell.c
+@@ -55,8 +55,13 @@ int owed_shell_plugin_set(bool enabled) {
+     /* Prevent any fallback to qs ipc from blocking on qtengine/xdg-desktop-portal. */
+     setenv("QT_QPA_PLATFORMTHEME", "", 1);
+     setenv("QT_NO_XDG_DESKTOP_PORTAL", "1", 1);
++    /* setPluginEnabled is saved to shell.json, so a call that times out and runs
++     * late outlives the shell it reached: the next shell starts with no
++     * background while owed believes it draws one. Use it only when the shell
++     * said the background plugin is not loaded, never after a timeout. */
+     if (owe_spawn_capture(command, suspend, log, sizeof(log), 5000) != 0 &&
+-        owe_spawn_capture(command, argv, log, sizeof(log), 5000) != 0) {
++        (!strstr(log, "not found") ||
++         owe_spawn_capture(command, argv, log, sizeof(log), 5000) != 0)) {
+         OWE_WARN("shell background %s failed: %s", enabled ? "enable" : "disable",
+                  log[0] ? log : "command failed");
+         return -1;
+diff --git a/test/meson.build b/test/meson.build
+--- a/test/meson.build
++++ b/test/meson.build
+@@ -74,6 +74,10 @@ test('busy-shell-handoff', find_program('python3'),
+   args : [files('busy_shell_handoff.py'), owed.full_path()],
+   depends : owed, timeout : 90)
+ 
++test('shell-restart-handoff', find_program('python3'),
++  args : [files('shell_restart_handoff.py'), owed.full_path()],
++  depends : owed, timeout : 90)
++
+ feed_test = executable('owe-feed-test',
+   files('feed.c', '../src/common/common_ipc.c', '../src/common/xdg.c', '../src/common/log.c'),
+   include_directories : [common_inc, include_directories('../src/render')],
+diff --git a/test/shell_restart_handoff.py b/test/shell_restart_handoff.py
+new file mode 100644
+--- /dev/null
++++ b/test/shell_restart_handoff.py
+@@ -0,0 +1,130 @@
++"""A release that times out must not outlive the shell it reached.
++
++The stub shell keeps two kinds of state, as Omarchy's does: setSuspended lives
++in memory and dies with the shell, setPluginEnabled is saved and read by the
++next shell. While busy, it applies every call but reports "not responding", as
++omarchy-shell does when its IPC timeout expires. A video then fails to take the
++still from a busy shell. When that shell is replaced, the new one must start
++with its background plugin on, or a later handoff leaves nothing drawing.
++"""
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++import tempfile
++import time
++
++from daemon import MOCK, call
++
++owed = Path(sys.argv[1]).resolve()
++assert MOCK.startswith('#!/usr/bin/env python3\n')
++
++# The build sandbox has neither /bin/bash nor /usr/bin/env.
++SHELL = '#!' + shutil.which('bash') + r"""
++run=$XDG_RUNTIME_DIR
++echo "$*" >>"$run/shell.log"
++busy=0; [[ -e $run/busy ]] && busy=1
++case "$*" in
++  "background setSuspended "*)
++    if [[ $(cat "$run/saved") == off ]]; then echo 'Target not found.' >&2; exit 1; fi
++    [[ $3 == true ]] && touch "$run/suspended" || rm -f "$run/suspended" ;;
++  "shell setPluginEnabled omarchy.background true") echo on >"$run/saved" ;;
++  "shell setPluginEnabled omarchy.background false") echo off >"$run/saved" ;;
++esac
++if (( busy )); then echo 'omarchy-shell is not responding' >&2; exit 1; fi
++exit 0
++"""
++
++
++def wait(condition, seconds):
++    deadline = time.monotonic() + seconds
++    while time.monotonic() < deadline:
++        if condition():
++            return True
++        time.sleep(0.05)
++    return condition()
++
++
++def fail(message, root):
++    print(f"FAIL: {message}", file=sys.stderr)
++    for name in ('daemon.log', 'shell.log'):
++        path = root / name
++        if path.exists():
++            print(f"--- {name}\n{path.read_text()}", file=sys.stderr)
++    sys.exit(1)
++
++
++with tempfile.TemporaryDirectory(prefix='owe-restart-') as directory:
++    root = Path(directory)
++    shutil.copy2(owed, root / 'owed')
++    (root / 'owe-render').write_text(MOCK.replace('#!/usr/bin/env python3', '#!' + sys.executable, 1))
++    (root / 'owe-render').chmod(0o755)
++    current = root / 'omarchy/current'
++    current.mkdir(parents=True)
++    for name in ('still.png', 'clip.mp4'):
++        (root / name).write_bytes(b'clip')
++    (current / 'background').symlink_to(root / 'still.png')
++    (root / 'bin').mkdir()
++    (root / 'bin/omarchy-shell').write_text(SHELL)
++    (root / 'bin/omarchy-shell').chmod(0o755)
++    saved = root / 'saved'
++    saved.write_text('on\n')
++    env = os.environ.copy()
++    env.update(XDG_RUNTIME_DIR=str(root), XDG_STATE_HOME=str(root), XDG_CONFIG_HOME=str(root), XDG_CACHE_HOME=str(root),
++               DBUS_SYSTEM_BUS_ADDRESS=f'unix:path={root}/no-system-bus', OWE_DRM_DPMS='0',
++               PATH=str(root / 'bin') + ':' + env['PATH'])
++    env.pop('HYPRLAND_INSTANCE_SIGNATURE', None)
++    env.pop('OMARCHY_PATH', None)
++    sock = root / 'owe/owed.sock'
++    shell_log = root / 'shell.log'
++
++    with (root / 'daemon.log').open('w') as log:
++        process = subprocess.Popen([str(root / 'owed')], env=env, stdout=log, stderr=log)
++        try:
++            if not wait(lambda: sock.exists() and call(sock, 'status').get('engine') == 'shell', 8):
++                fail('the shell takes the still at startup', root)
++
++            # The shell turns busy and the background becomes a video: owed's
++            # release reaches the shell but times out.
++            (root / 'busy').touch()
++            if call(sock, 'set', path=str(root / 'clip.mp4')).get('status') != 'ok':
++                fail('the daemon accepts the video', root)
++            if not wait(lambda: 'disable failed' in (root / 'daemon.log').read_text(), 20):
++                fail('the release times out against a busy shell (test precondition)', root)
++
++            # The busy shell is replaced: what it kept in memory is gone, and
++            # the new one reads only what was saved.
++            (root / 'busy').unlink()
++            (root / 'suspended').unlink(missing_ok=True)
++            if saved.read_text().strip() != 'on':
++                fail('a timed-out release saved the background plugin as off for the next shell', root)
++            print('ok: a timed-out release leaves nothing saved for the next shell')
++
++            # A still again: the new shell takes it and draws it.
++            if call(sock, 'set', path=str(root / 'still.png')).get('status') != 'ok':
++                fail('the daemon accepts the still', root)
++            if not wait(lambda: call(sock, 'status').get('engine') == 'shell', 40):
++                fail('the new shell takes the still', root)
++            if saved.read_text().strip() != 'on' or (root / 'suspended').exists():
++                fail('the new shell draws the still owed handed it', root)
++            print('ok: the new shell draws the still after a timed-out release')
++
++            # A shell whose background plugin was saved off answers "Target not
++            # found."; only then does owed switch the plugin itself, both ways.
++            saved.write_text('off\n')
++            if call(sock, 'set', path=str(root / 'clip.mp4')).get('status') != 'ok':
++                fail('the daemon accepts the video', root)
++            if not wait(lambda: call(sock, 'status').get('engine') == 'renderer', 20):
++                fail('a video takes over from a shell with no background plugin', root)
++            if call(sock, 'set', path=str(root / 'still.png')).get('status') != 'ok':
++                fail('the daemon accepts the still', root)
++            if not wait(lambda: call(sock, 'status').get('engine') == 'shell', 20) or saved.read_text().strip() != 'on':
++                fail('owed turns the background plugin on to hand a still to the shell', root)
++            print('ok: a shell without its background plugin gets it back for a still')
++        finally:
++            process.terminate()
++            try:
++                process.wait(timeout=8)
++            except subprocess.TimeoutExpired:
++                process.kill()

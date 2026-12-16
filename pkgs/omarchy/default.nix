@@ -888,20 +888,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     substituteInPlace $out/share/omarchy/bin/omarchy-hw-vulkan \
                       --replace-fail '/usr/share/vulkan/icd.d' '/run/opengl-driver/share/vulkan/icd.d'
 
-                    # RetroArch was configured to look in /usr/share/libretro for everything
-                # except its cores.
-                #
-                # The cores path is patched above; the other eight settings this script
-                # writes into retroarch.cfg were not, so a RetroArch installed through the
-                # selection came up with no core descriptions, no shaders and no controller
-                # profiles -- each one a silent absence rather than an error.
-                #
-                # Three have real packages in the system profile. The rest --
-                # overlays, the on-screen-keyboard overlays, and the three databases --
-                # have none, so they point into the user's own data directory instead of a
-                # directory that cannot exist. That is where RetroArch's own online updater
-                # downloads them to, which turns "permanently empty" into "empty until you
-                # fetch them".
+                    # Why: docs/internals/pkgs/patching.md#retroarchs-data-paths
                 substituteInPlace $out/share/omarchy/bin/omarchy-install-gaming-retroarch \
                   --replace-fail '"/usr/share/libretro/info"' \
                   '"/run/current-system/sw/share/retroarch/cores"' \
@@ -1502,18 +1489,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         foot.desktop | imv.desktop | mpv.desktop) continue ;;
                       esac
 
-                      # Everything else is prefixed. These are Omarchy's web apps, and their
-                      # names are the names of real programs: a machine with the zoom package
-                      # installed has its own share/applications/Zoom.desktop, and buildEnv
-                      # refuses to build a profile containing both -- which is a rebuild that
-                      # fails for having installed a desktop, with no way to tell why from the
-                      # message. Prefixing makes a collision impossible with any package,
-                      # including ones that do not exist yet.
-                      #
-                      # Only the filename changes; Name= still reads "Zoom", so the launcher
-                      # shows what upstream shows.
-                      # Entries named omarchy-* keep their name: no package ships one, and
-                      # mimeapps lists and the dock's pins name them unprefixed.
+                      # Why: docs/internals/pkgs/patching.md#web-app-desktop-files-are-prefixed
                       case "$base" in
                         omarchy-*.desktop) install -m644 "$desktop" "$out/share/applications/$base" ;;
                         *) install -m644 "$desktop" "$out/share/applications/omarchy-$base" ;;
@@ -1793,19 +1769,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       fi
                     done
 
-                    # install/user/xcompose.sh writes ~/.XCompose at first login with a
-                    # hardcoded include of /usr/share/omarchy/default/xcompose, which does not
-                    # exist here -- so xkbcommon failed to parse the file and every compose
-                    # sequence the manual documents (CapsLock m s for an emoji) was silently
-                    # dead:
-                    #
-                    #   .XCompose:4:9: failed to open included Compose file
-                    #   warn: failed to instantiate compose table; dead keys will not work
-                    #
-                    # Pointed at /etc rather than at this store path: ~/.XCompose is written
-                    # once and never rewritten, so a store path would go stale the first time
-                    # the old generation is collected. /etc/omarchy is rebuilt with the system
-                    # and always names the current package -- see modules/nixos.nix.
+                    # Why: docs/internals/pkgs/patching.md#xcompose-includes-etc-omarchy
                     substituteInPlace $out/share/omarchy/install/user/xcompose.sh       --replace-fail '/usr/share/omarchy/default/xcompose'         '/etc/omarchy/xcompose'
 
                     # Why: docs/internals/pkgs/patching.md#the-sddm-greeter-theme-and-why-it-is-not-omarchy-refresh-sddms-copy

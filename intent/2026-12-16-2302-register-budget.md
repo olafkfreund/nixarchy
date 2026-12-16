@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2302
 author: x
 ---
@@ -24,13 +24,22 @@ waiting for approval.
 
 ## Proposed outcome
 
-- **O1.** The root `CLAUDE.md` states a word budget for itself and for each
-  directory register, and a check fails when one exceeds it.
-- **O2.** The "write back" rule says a new lesson replaces, merges with, or
-  turns into a check for an existing one before it is appended. The
-  register's own text is brought under the budget once, with lessons
-  merged and duplicates removed, and every section number and anchor still
-  referenced elsewhere keeps working.
+- **O1.** Every always-loaded instruction file fits whole in every agent tool
+  that reads it: the root `AGENTS.md` (which `CLAUDE.md` links to) and each
+  directory register stay under 22 KB, below agy's 24,000-byte and Codex's
+  32 KiB defaults. Today the root is 94,503 bytes, so Codex reads about its
+  first third and agy about a quarter, with no warning. A cheap check fails
+  when a file exceeds the cap.
+- **O2.** The root keeps the hard rules in a line or two each, a table that
+  says which file or skill to read for which task, and an instruction to read
+  every `AGENTS.md` from the root down to a folder before editing in it (the
+  only way Codex and agy, which do not load a subfolder's file on demand, see
+  it). Long incident histories move to linked reference docs; task-type
+  lessons (carries, CI, VM checks) move into skills, which every tool loads
+  on demand. The "write back" rule says a new lesson replaces, merges with,
+  or becomes a check for an existing one before anything is appended. No
+  lesson's reason is lost, and every `§N` section number or anchor referenced
+  elsewhere keeps working or is updated in the same change.
 - **O3.** A `status` command (a script in the repository) prints in one
   screen: open PRs with their check states, auto-merge and conflicts; the
   newest `omarchy-edge` run and whether edge is held; runs in flight on the
@@ -64,4 +73,9 @@ waiting for approval.
   register: the root about a fifth smaller, `tests/` about 40% smaller, the
   small registers untouched. That is enough to force merging without deleting
   reasons.
-  Decided by the owner (2026-12-16): 12,000 words for the root and 15,000 for each directory register. The owner also asked to split the registers further into on-demand files, linked from the root; the spec designs that split.
+  Decided by the owner (2026-12-16), then revised the same day after a Codex
+  and agy review of how each tool loads these files: a 22 KB cap per
+  always-loaded file instead of a word budget, since 12,000 words (about 75 KB)
+  would still be cut by Codex and agy; and the split into linked docs and
+  skills described in O2. At most one new directory register,
+  `.github/AGENTS.md`, is in scope.

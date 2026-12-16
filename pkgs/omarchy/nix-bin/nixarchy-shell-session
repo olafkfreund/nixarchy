@@ -58,7 +58,8 @@ resolve() {
   local -a fields
   selected_pid='' selected_tree='' selected_instance='' selected_path=''
   listing=$(run qs list --all --json) || {
-    [[ $? != 124 ]] || fail "qs list did not answer within $budget"
+    # 137: it ignored TERM and run's --kill-after ended it.
+    case $? in 124 | 137) fail "qs list did not answer within $budget" ;; esac
     fail 'cannot list Quickshell instances'
   }
   # Quickshell 0.3.1 prints this non-JSON sentinel even with --json.

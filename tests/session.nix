@@ -3904,11 +3904,14 @@ pkgs.testers.runNixOSTest {
           ("cangjie5", "a ", "日"),
       ):
           input_driver("input", engine)
+          open_typing_terminal()
+          select_method(engine)
           try:
-              type_keys(keys, expected, engine, engine)
+              finish_typing(keys, expected, engine)
           except AssertionError as first:
-              # One retry, in a fresh terminal and said aloud: a ranking change
-              # fails both, a key lost to a starved guest does not (#2290).
+              # One retry of the typing alone, in a fresh terminal and said aloud:
+              # a ranking change fails both, a key lost to a starved guest does
+              # not (#2290). A terminal or method that never comes up is not retried.
               machine.send_key("ctrl-c")
               print(f"#2290: {engine}: first attempt failed, typing again: {first}")
               type_keys(keys, expected, engine, engine)

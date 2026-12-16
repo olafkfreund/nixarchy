@@ -643,10 +643,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-select \
                       --replace-fail 'omarchy-shell shell summon omarchy.menu' 'OMARCHY_SHELL_IPC_TIMEOUT="''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" omarchy-shell shell summon omarchy.menu'
                     # A theme switch hands the new wallpaper over in one shell call under the
-                    # same 2 s; past it, theme-set falls back to colours only and the old
-                    # wallpaper stays up (#2303).
+                    # same 2 s, outside and inside omarchy-shell; past it, theme-set falls back
+                    # to colours only and the old wallpaper stays up (#2303).
                     substituteInPlace $out/share/omarchy/bin/omarchy-theme-set \
-                      --replace-fail '  timeout 2 omarchy-shell "$@" >/dev/null 2>&1' '  timeout "''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" omarchy-shell "$@" >/dev/null 2>&1'
+                      --replace-fail '  timeout 2 omarchy-shell "$@" >/dev/null 2>&1' '  OMARCHY_SHELL_IPC_TIMEOUT="''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" timeout "''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" omarchy-shell "$@" >/dev/null 2>&1'
 
                     # Quattro also discovers helpers through the system profile.
                     if grep -qF 'OMARCHY_SYSTEM_BIN_DIR=' "$out/share/omarchy/bin/omarchy"; then

@@ -6,7 +6,7 @@
 # at the store's 444 once left files the next run could not rewrite, which aborted
 # provisioning under set -euo pipefail before finalize-user was marked. The fix is to
 # skip existing files, and this check runs the refresh call twice. See
-# tests/AGENTS.md#provision-launchers-runs-two-calls-not-provisioning.
+# docs/internals/tests/desktop.md#provision-launchers-runs-two-calls-not-provisioning.
 let
   shipped = pkgs.nixarchy-omarchy or pkgs.omarchy;
 in

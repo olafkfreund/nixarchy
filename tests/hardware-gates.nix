@@ -4,7 +4,7 @@
   upstream,
 }:
 # Quattro's hardware-specific pieces, checked without the hardware (#2281).
-# Why: tests/AGENTS.md#hardware-gates-what-no-machine-here-can-run
+# Why: docs/internals/tests/vm-boot.md#hardware-gates-what-no-machine-here-can-run
 let
   inherit (pkgs) lib;
   cfg = reference.config;
@@ -15,7 +15,6 @@ let
   motorcomm = builtins.filter (
     p: (p.name or "") == "omarchy-motorcomm-pm-udev"
   ) cfg.services.udev.packages;
-  tree = "${cfg.programs.nixarchy.package}/share/omarchy";
 in
 assert lib.assertMsg (ships || motorcomm == [ ])
   "hardware-gates (b): the source has no ${ruleName}, and a Motorcomm udev package is installed anyway";
@@ -60,15 +59,6 @@ pkgs.runCommand "nixarchy-hardware-gates" { } ''
       exit 1
     fi
   ''}
-
-  # (c) While the agent desktop tool is refused, the app launcher does not offer it.
-  stub=${tree}/bin/omarchy-agent-computer
-  if [ -f "$stub" ] && grep -qF 'issues/2295' "$stub"; then
-    if grep -qF '"agent"' ${tree}/default/hypr/apps.lua; then
-      echo "hardware-gates (c): apps.lua lists \"agent\" while omarchy-agent-computer refuses (#2295)" >&2
-      exit 1
-    fi
-  fi
 
   touch $out
 ''

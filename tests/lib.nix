@@ -5,6 +5,10 @@
   inputs ? null,
 }:
 {
+  # Every readiness budget in the VM checks is multiplied by this (#2300); raise
+  # it for a loaded host. It rebuilds every check that prepends readiness.py.
+  readinessScale = 1;
+
   # The vm's copy of a package, by pname. The system is evaluated, not built.
   vmPackage =
     name:

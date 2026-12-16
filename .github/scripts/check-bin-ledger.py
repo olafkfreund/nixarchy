@@ -423,24 +423,100 @@ def problems(ledger, derived, upstream, shipped, shipped_bin, matched, edge):
     return found
 
 
-def seed(ledger, derived, matched):
+def seed(ledger, derived, matched, upstream_dir, names=None):
     """Skeleton rows for everything unclassified, class filled, reason not."""
     rows = []
     for name in sorted(derived):
-        if name in ledger:
+        if name in ledger or (names is not None and name not in names):
             continue
         groups = sorted(matched.get(name, ()))
         if derived[name] == "vendor" and not groups:
             continue
         allow = f'    allow = "{" ".join(groups)}";\n' if groups else ""
+        # The §8 gate: a row for an upstream command holds only where the source
+        # has it, so the seed is right on main's tag and edge's pin alike (#2299).
+        gate = (
+            f'    upstreamFile = "bin/{name}";\n'
+            if os.path.isfile(os.path.join(upstream_dir, "bin", name))
+            else ""
+        )
         rows.append(
             f'  "{name}" = {{\n'
             f'    class = "{derived[name]}";\n'
             f'    reason = "FIXME";\n'
             f"{allow}"
+            f"{gate}"
             f"  }};"
         )
     return rows
+
+
+SEED_HEADER = (
+    "Proposed rows (every reason is FIXME: read the command, decide, then paste):"
+)
+
+
+def selftest():
+    """A small fixture tree: a missing row is named and seeded with its gate."""
+    import contextlib
+    import io
+    import tempfile
+
+    global MIN_UPSTREAM, MIN_SHIPPED, MIN_VENDOR, MIN_MATCHES
+    # The floors guard a scan of the real tree; this fixture is deliberately small.
+    MIN_UPSTREAM = MIN_SHIPPED = MIN_VENDOR = 1
+    MIN_MATCHES = 0
+    with tempfile.TemporaryDirectory() as root:
+        dirs = {d: os.path.join(root, d) for d in ("upstream/bin", "shipped/bin", "nixbin")}
+        for d in dirs.values():
+            os.makedirs(d)
+
+        def write(d, name, text):
+            with open(os.path.join(dirs[d], name), "w", encoding="utf-8") as handle:
+                handle.write("#!/bin/sh\n" + text)
+
+        write("upstream/bin", "omarchy-same", "echo same\n")
+        write("shipped/bin", "omarchy-same", "echo same\n")
+        rows = []
+        for i in range(MIN_ROWS):
+            write("upstream/bin", f"omarchy-p{i}", "echo upstream\n")
+            write("shipped/bin", f"omarchy-p{i}", "echo patched\n")
+            rows.append(f'  "omarchy-p{i}" = {{ class = "patch"; reason = "fixture"; }};')
+        write("upstream/bin", "omarchy-missing", "echo upstream\n")
+        write("shipped/bin", "omarchy-missing", "echo patched\n")
+        write("nixbin", "omarchy-nixonly", "# nixarchy:new\necho new\n")
+        write("shipped/bin", "omarchy-nixonly", "# nixarchy:new\necho new\n")
+        ledger = os.path.join(root, "bin-ledger.nix")
+        with open(ledger, "w", encoding="utf-8") as handle:
+            handle.write("{\n" + "\n".join(rows) + "\n}\n")
+        out, err = io.StringIO(), io.StringIO()
+        argv = sys.argv
+        sys.argv = [argv[0], "--upstream", os.path.join(root, "upstream"),
+                    "--shipped", os.path.join(root, "shipped"),
+                    "--nix-bin", dirs["nixbin"], "--ledger", ledger]
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                status = main()
+        finally:
+            sys.argv = argv
+    out, err = out.getvalue(), err.getvalue()
+    checks = {
+        "the check fails": status == 1,
+        "the missing command's own finding": "omarchy-missing: shipped as `patch` and has no row." in err,
+        "the seed header": SEED_HEADER in out,
+        "a gated seed row for the upstream command":
+            '"omarchy-missing" = {\n    class = "patch";\n    reason = "FIXME";\n    upstreamFile = "bin/omarchy-missing";\n  };' in out,
+        "an ungated seed row for the nix-bin-only command":
+            '"omarchy-nixonly" = {\n    class = "new";\n    reason = "FIXME";\n  };' in out,
+        "no seed row for a command with a row": '"omarchy-p0"' not in out,
+    }
+    failed = [name for name, ok in checks.items() if not ok]
+    if failed:
+        print("bin-ledger selftest failed: " + "; ".join(failed), file=sys.stderr)
+        print("--- stdout\n" + out + "--- stderr\n" + err, file=sys.stderr)
+        return 1
+    print(f"bin-ledger selftest: {len(checks)} assertions hold")
+    return 0
 
 
 def main():
@@ -563,7 +639,7 @@ def main():
             del ledger[n]
 
     if args.seed:
-        rows = seed(ledger, derived, matched)
+        rows = seed(ledger, derived, matched, args.upstream)
         print(f"# {len(rows)} rows need writing. reason = FIXME will not pass.")
         print("\n".join(rows))
         return 0
@@ -600,6 +676,12 @@ def main():
             "does.",
             file=sys.stderr,
         )
+        # The same condition problems() names as "has no row".
+        missing = {n for n, c in derived.items() if n not in ledger and c != "vendor"}
+        rows = seed(ledger, derived, matched, args.upstream, missing) if missing else []
+        if rows:
+            print(SEED_HEADER)
+            print("\n".join(rows))
         return 1
 
     counts = {}
@@ -616,4 +698,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(selftest() if sys.argv[1:] == ["selftest"] else main())

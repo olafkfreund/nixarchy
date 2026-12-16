@@ -28,7 +28,7 @@ let
   # where the devenv service is -- the same shape as podmanEnabled.
   devenvEnabled = cfg.enable && cfg.services.devenv.enable;
 
-  # Why: modules/AGENTS.md#the-command-each-app-puts-on-path-so-the-menu-can-
+  # Why: docs/internals/modules/apps.md#the-command-each-app-puts-on-path-so-the-menu-can-
   #
   # `binary` first, and until #942 it was read NOWHERE. The field existed, was
   # documented, had exactly one user, and did nothing: the derivation below
@@ -226,7 +226,7 @@ let
     )
   );
 
-  # Why: modules/AGENTS.md#the-curated-list-as-search-rows
+  # Why: docs/internals/modules/apps.md#the-curated-list-as-search-rows
   optionsJsonPath =
     let
       manual = config.system.build.manual.optionsJSON or null;
@@ -290,7 +290,7 @@ let
   );
   flatpakCatalogue = import ../data/flatpaks.nix;
 
-  # Why: modules/AGENTS.md#flatpaks-go-in-services-nix-rather-than-a-fourth-f
+  # Why: docs/internals/modules/apps.md#flatpaks-go-in-services-nix-rather-than-a-fourth-f
   flatpakIndexRows = pkgs.writeText "nixarchy-flatpak-rows.tsv" (
     lib.concatStrings (
       lib.mapAttrsToList (name: fp: ''
@@ -374,7 +374,7 @@ let
     header + lib.concatStrings (lib.mapAttrsToList serviceRow rows) + "\n";
 
   servicesTemplate = pkgs.writeText "nixarchy-services.nix" ''
-    # Why: modules/AGENTS.md#services-and-system-settings-as-nixos-configuratio
+    # Why: docs/internals/modules/apps.md#services-and-system-settings-as-nixos-configuratio
     { ... }:
     {
     ${lib.concatStrings (map serviceCategoryBlock serviceCategories)}${flatpakBlock}}
@@ -382,14 +382,14 @@ let
 
   # No catalogue, on purpose.
   advancedTemplate = pkgs.writeText "nixarchy-advanced.nix" ''
-    # Why: modules/AGENTS.md#anything-at-all
+    # Why: docs/internals/modules/apps.md#anything-at-all
     { ... }:
     {
     }
   '';
 
   appsTemplate = pkgs.writeText "nixarchy-apps.nix" ''
-    # Why: modules/AGENTS.md#applications-available-through-the-omarchy-menu-as
+    # Why: docs/internals/modules/apps.md#applications-available-through-the-omarchy-menu-as
     { ... }:
     {
       programs.nixarchy.apps = {
@@ -438,7 +438,7 @@ let
     action = "true";
     description = "Not available on NixOS — use `languages.${lang}` in a project's devenv.nix";
   };
-  # Why: modules/AGENTS.md#the-menu-defaults
+  # Why: docs/internals/modules/apps.md#the-menu-defaults
   overrideSpec = pkgs.writeText "nixarchy-menu-overrides.json" (
     builtins.toJSON (
       {
@@ -659,7 +659,7 @@ let
           description = "Open the encrypted store in your editor";
         };
 
-        # Why: modules/AGENTS.md#backup-and-recovery-one-menu-542
+        # Why: docs/internals/modules/apps.md#backup-and-recovery-one-menu-542
         "system.recovery" = {
           icon = "󰁯";
           label = "Backup and recovery";
@@ -681,7 +681,7 @@ let
           description = "Switch to an earlier system generation. Your home directory is not touched";
         };
 
-        # Why: modules/AGENTS.md#the-off-disk-half-beside-the-on-disk-one
+        # Why: docs/internals/modules/apps.md#the-off-disk-half-beside-the-on-disk-one
         "system.recovery.home-backup.restore" = {
           icon = "󰇚";
           label = "Restore desktop config";
@@ -699,7 +699,7 @@ let
           description = "Push your bar, keybindings and themes to a private git repository. Survives the disk";
         };
 
-        # Why: modules/AGENTS.md#beside-roll-back-because-they-are-the-two-halves-o
+        # Why: docs/internals/modules/apps.md#beside-roll-back-because-they-are-the-two-halves-o
         "system.recovery.backup" = {
           icon = "󰆔";
           label = "Back up configuration";
@@ -1001,7 +1001,7 @@ let
         };
       }
       // lib.optionalAttrs cfg.enable {
-        # Why: modules/AGENTS.md#the-sandboxes-group-226
+        # Why: docs/internals/modules/apps.md#the-sandboxes-group-226
         # The panel is the Sandbox group now (#766): its five child rows are
         # gone -- each called a verb with no name, so none could succeed (#781).
         "trigger.vm" = {
@@ -1175,7 +1175,7 @@ let
           description = "Save your home directory as it is now. Instant, and costs nothing until files change";
         };
       }
-      # Why: modules/AGENTS.md#the-default-plugins-are-on-from-the-first-login
+      # Why: docs/internals/modules/home.md#the-default-plugins-are-on-from-the-first-login
       //
         lib.optionalAttrs
           (
@@ -1234,7 +1234,7 @@ let
                 else
                   {
                     action = "nixarchy-app-enable ${name}";
-                    # Why: modules/AGENTS.md#dim-when-the-app-is-in-the-selection-or-already-on
+                    # Why: docs/internals/modules/apps.md#dim-when-the-app-is-in-the-selection-or-already-on
                     disabled =
                       "grep -qE '^[[:space:]]*${name}\\.enable' $HOME/.config/nixarchy/apps.nix"
                       + " || command -v ${appBinary name app} >/dev/null 2>&1";
@@ -1248,7 +1248,7 @@ let
             lib.filterAttrs (_: a: a ? menuId && (a.edge or null) != (if isEdge then "absent" else "only")) apps
           )
       )
-      # Why: modules/AGENTS.md#the-services-catalogue-as-menu-rows
+      # Why: docs/internals/modules/apps.md#the-services-catalogue-as-menu-rows
       // lib.listToAttrs (
         lib.mapAttrsToList (
           name: fp:
@@ -1520,7 +1520,7 @@ let
         PY
       '';
 
-  # Why: modules/AGENTS.md#the-tree-omarchy-path-points-at
+  # Why: docs/internals/modules/apps.md#the-tree-omarchy-path-points-at
   # The fields a user sets through menu.extraEntries, by id: no catalog may
   # translate those back. A renamed AI id is listed under both names, since
   # only one exists on a given pin (#2260).
@@ -1562,7 +1562,7 @@ let
         esac
       done
 
-      # Why: modules/AGENTS.md#menu-translations-are-merged-into-the-tree
+      # Why: docs/internals/modules/apps.md#menu-translations-are-merged-into-the-tree
       for dir in "$src"/default/i18n/*; do
         if [ ! -d "$dir" ]; then
           ln -s "$dir" $out/default/i18n/
@@ -1884,7 +1884,7 @@ in
           # are lowPrio too, even when picked by hand; other picks stay normal.
           environment.systemPackages =
             map lib.lowPrio [
-              # Why: modules/AGENTS.md#the-doctor-and-verify-which-until-now-were-flake-a
+              # Why: docs/internals/modules/apps.md#the-doctor-and-verify-which-until-now-were-flake-a
               nixarchyPkgs.nixarchy-doctor
               nixarchyPkgs.nixarchy-verify
               nixarchyPkgs.nixarchy-explain
@@ -1925,7 +1925,7 @@ in
             )
             ++ map lib.lowPrio [
 
-              # Why: modules/AGENTS.md#uncomments-one-app-in-config-nixarchy-apps-nix
+              # Why: docs/internals/modules/apps.md#uncomments-one-app-in-config-nixarchy-apps-nix
               (pkgs.writeShellApplication {
                 name = "nixarchy-catalogue-diff";
                 runtimeInputs = [
@@ -3205,7 +3205,7 @@ in
                 '';
               })
 
-              # Why: modules/AGENTS.md#the-answer-to-i-want-a-package-the-menu-does-not-o
+              # Why: docs/internals/modules/apps.md#the-answer-to-i-want-a-package-the-menu-does-not-o
               (pkgs.writeShellApplication {
                 name = "nixarchy-pkg-add";
                 runtimeInputs = [
@@ -3839,7 +3839,7 @@ in
                 );
               })
 
-              # Why: modules/AGENTS.md#search-everything-this-machine-could-install-and-r
+              # Why: docs/internals/modules/apps.md#search-everything-this-machine-could-install-and-r
               (pkgs.writeShellApplication {
                 name = "nixarchy-search";
                 runtimeInputs = [
@@ -4287,7 +4287,7 @@ in
                     fi
                   }
 
-                  # Why: modules/AGENTS.md#ask-flathub-org-directly
+                  # Why: docs/internals/modules/apps.md#ask-flathub-org-directly
                   flathub_search() {
                     local query hits picked id line
                     # /dev/tty, because stdin here is the picker's selection --
@@ -4447,7 +4447,7 @@ in
               # call. Its own file so tests/options.nix runs the real command.
               (pkgs.callPackage ../pkgs/nixarchy-plugin.nix { omarchy = cfg.package; })
 
-              # Why: modules/AGENTS.md#one-name-for-the-commands-this-repo-adds-and-a-way
+              # Why: docs/internals/modules/apps.md#one-name-for-the-commands-this-repo-adds-and-a-way
               (pkgs.writeShellApplication {
                 name = "nixarchy";
                 runtimeInputs = [
@@ -4749,7 +4749,7 @@ in
                   file="''${XDG_CONFIG_HOME:-$HOME/.config}/nixarchy/apps.nix"
                   flake="''${NIXARCHY_FLAKE:-${cfg.flake}}"
 
-                  # Why: modules/AGENTS.md#the-rebuild-asks-through-polkit
+                  # Why: docs/internals/modules/lessons.md#the-rebuild-asks-through-polkit
                   # A supervised user unit, so a closed window or a shell restart
                   # cannot kill a switch halfway; its state and log are the unit's.
                   # The detached rebuild's state, for callers (#979).
@@ -4912,7 +4912,7 @@ in
                     exit 0
                   fi
 
-                  # Why: modules/AGENTS.md#where-the-selection-lands
+                  # Why: docs/internals/modules/apps.md#where-the-selection-lands
                   base="$flake"
                   # uname -n, not hostname(1): the latter would depend on the
                   # caller's PATH. uname is already supplied by coreutils and
@@ -4923,7 +4923,7 @@ in
                   fi
                   dest="$base/nixarchy-apps.nix"
 
-                  # Why: modules/AGENTS.md#a-flake-cannot-read-a-file-outside-its-own-tree-so
+                  # Why: docs/internals/modules/apps.md#a-flake-cannot-read-a-file-outside-its-own-tree-so
                   srcdir="''${XDG_CONFIG_HOME:-$HOME/.config}/nixarchy"
 
                   select_home_src() {
@@ -5392,7 +5392,7 @@ in
                     echo "$base is already up to date."
                   fi
 
-                  # Why: modules/AGENTS.md#stage-what-was-written-or-a-flake-in-a-git-worktre
+                  # Why: docs/internals/modules/apps.md#stage-what-was-written-or-a-flake-in-a-git-worktre
                   if [ -e "$flake/.git" ]; then
                     # -C "$base", not "$flake": the copies went to whichever
                     # directory base names, and staging the root staged nothing on
@@ -5407,7 +5407,7 @@ in
                     }
                   fi
 
-                  # Why: modules/AGENTS.md#whether-anything-in-the-flake-actually-imports-it
+                  # Why: docs/internals/modules/apps.md#whether-anything-in-the-flake-actually-imports-it
                   # Uncommented mentions only: a `# imports = [ ./nixarchy-apps.nix ];`
                   # left in a file used to silence this warning.
                   # Each mention is RESOLVED against the file it appears in and
@@ -5506,7 +5506,7 @@ in
                     # another is a failure that looks like nothing happening.
                     [yY]*)
                       rc=0
-                      # Why: modules/AGENTS.md#the-rebuild-asks-through-polkit
+                      # Why: docs/internals/modules/lessons.md#the-rebuild-asks-through-polkit
                       export NH_ELEVATION_STRATEGY="''${NH_ELEVATION_STRATEGY:-/run/wrappers/bin/pkexec}"
                       # nom draws with escape codes, unreadable in a journal or a pipe.
                       nomflag=""

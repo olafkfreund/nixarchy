@@ -111,7 +111,7 @@ let
         {
           boot.kernelParams = [
             "sysrq_always_enabled"
-            # Why: tests/AGENTS.md#lapic-notscdeadline (#1889)
+            # Why: docs/internals/tests/vm-boot.md#lapic-notscdeadline (#1889)
             "lapic=notscdeadline"
           ];
         }
@@ -202,7 +202,7 @@ let
                   ]
                   # A store file, not a derivation (no IFD), byte-identical to
                   # what the real install writes.
-                  # Why: tests/AGENTS.md#byte-identical-instrumentation
+                  # Why: docs/internals/tests/install.md#byte-identical-instrumentation
                   ++ pkgs.lib.optional instrumented (
                     import (builtins.toFile "test-instrumentation.nix" etcInstrumentation)
                   );
@@ -244,13 +244,13 @@ let
     in
     # Old shape (`.toplevel`, `.diskoScript`, `.initialRamdisk`, `.etc`)
     # plus `.path` beside it, for tests/install-seed-shape.nix.
-    # Why: tests/AGENTS.md#why-systempath-not-toplevel
+    # Why: docs/internals/tests/install.md#why-systempath-not-toplevel
     sys.build // { inherit (sys) path; };
 in
 {
   inherit targetSystemFor etcInstrumentation instrumentScript;
 
   # Exposed for tests/install-seed-shape.nix's specialArgs re-use.
-  # Why: tests/AGENTS.md#one-source-for-hardwareconfig-and-initrdpin
+  # Why: docs/internals/tests/install.md#one-source-for-hardwareconfig-and-initrdpin
   inherit hardwareConfig initrdPin;
 }

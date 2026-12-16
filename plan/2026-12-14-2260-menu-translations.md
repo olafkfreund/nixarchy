@@ -170,7 +170,7 @@ dependencies: []
    - the tree is package tier: check the §6 gates first (no install or edge
      `verify` job, load below 48, no p620 system build);
    - `--no-preserve=mode`, or `mv` into a read-only copy fails;
-   - modules/AGENTS.md#the-tree-omarchy-path-points-at.
+   - docs/internals/modules/apps.md#the-tree-omarchy-path-points-at.
    Skills: none
 
 3. pkgs/omarchy/i18n/{ar,bg,bn,ca,cs,da,de,el,es-MX,et,fa,fi,fil,fr,ga,he}.json: translations.

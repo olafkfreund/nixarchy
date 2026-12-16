@@ -8,7 +8,7 @@
 # Upstream's own measurement (#13439): two OSDs running at once in 1 of 5
 # busy-session runs, each registering its own IpcHandler. p620's own
 # duplicate-handler counts are a separate matter -- bar widgets, one per
-# monitor -- and are not evidence for this bug; see pkgs/AGENTS.md's #1155
+# monitor -- and are not evidence for this bug; see docs/internals/pkgs/patching.md's #1155
 # section. Carries omacom/omarchy@0066ea216b (#13439): the panel list lives
 # in a ListModel synced in place, so an entry whose plugin still loads the
 # same way keeps its Loader.

@@ -2,7 +2,7 @@
 # agent-local `use` block, $3 our preflight, $4 hostname guidance, $5 Bluetooth patch, $6 coreutils true, $7 iw. Each patch knows every text a pin
 # can carry (the tag, older edge pins, the current one) and fails loudly on any
 # other, because a skipped patch reads as a working script.
-# Why: pkgs/AGENTS.md#quattro-script-ports
+# Why: docs/internals/pkgs/patching.md#quattro-script-ports
 
 # Queue the same app selections as the Remove menu without touching game data.
 for game in heroic lutris minecraft moonlight retroarch steam; do

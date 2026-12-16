@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the dock-pins hook body ($1) against stub shells (#2068).
-# Why: modules/AGENTS.md#dock-pins-2068
+# Why: docs/internals/modules/lessons.md#dock-pins-2068
 set -euo pipefail
 hook=$1
 here=$(cd "$(dirname "$0")" && pwd)

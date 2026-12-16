@@ -2,7 +2,7 @@
 # or through a `follow = true` command in `data/user-migration-commands.nix`)
 # has a row here or is in `predates`; `checks.user-migrations-ledger` (tests/user-migrations-ledger.nix)
 # compares this file with the pinned source, and a bump adds a row for each new hit it names.
-# See pkgs/AGENTS.md#user-file-migrations-1610.
+# See docs/internals/pkgs/patching.md#user-file-migrations-1610.
 {
   "1786719479" = {
     decision = "ported";
@@ -104,7 +104,7 @@
   };
   "1791345484" = {
     decision = "not-needed";
-    reason = "handled in the package and runtimeDeps; see pkgs/AGENTS.md (Disktree)";
+    reason = "handled in the package and runtimeDeps; see docs/internals/pkgs/patching.md (Disktree)";
   };
   "1791376887" = {
     decision = "ported";
@@ -786,7 +786,7 @@
   "1797201613" = {
     edge = "only";
     decision = "not-needed";
-    reason = "runs omarchy-agent-skills-link for the new omarchy-computer skill, which nixarchy does not ship while the agent desktop tool is refused (#2295); nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
+    reason = "runs omarchy-agent-skills-link for the new omarchy-computer skill, which ships with the agent desktop tool (#2295); nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
   };
   "1797249403" = {
     edge = "only";
@@ -797,6 +797,6 @@
   "1797258432" = {
     edge = "only";
     decision = "not-needed";
-    reason = "runs omarchy-agent-skills-link for the new omarchy-browser skill, which nixarchy does not ship while the agent desktop tool is refused (#2295); nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
+    reason = "runs omarchy-agent-skills-link for the new omarchy-browser skill, which ships with the agent desktop tool (#2295); nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
   };
 }

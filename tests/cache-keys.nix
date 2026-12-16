@@ -4,7 +4,7 @@
 # <cache>.cachix.org-1: key in the tree must be one value per cache, and the
 # hyprland and nixarchy keys must verify a real signature from their cache.
 # intent/, spec/ and plan/ are left out of the source: they quote the old key.
-# Why: tests/AGENTS.md#a-trust-key-is-checked-by-a-signature-not-by-comparing-it-with-itself
+# Why: docs/internals/tests/evaluation.md#a-trust-key-is-checked-by-a-signature-not-by-comparing-it-with-itself
 let
   inherit (pkgs) lib;
   src = lib.fileset.toSource {

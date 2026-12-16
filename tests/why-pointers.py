@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every `Why: <path>.md#<fragment>` opens the section it names (#2065).
 
-Run from the repository root. Rules and their reasons: tests/AGENTS.md#why-pointers-2065
+Run from the repository root. Rules and their reasons: docs/internals/tests/evaluation.md#why-pointers-2065
 """
 import os
 import re

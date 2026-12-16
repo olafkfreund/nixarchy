@@ -673,7 +673,7 @@ the five ship in one release, so all five are in the one #762 PR.
    `Model.js:988` path. `tests/plugin.nix` sets `microvm = false` beside
    PR B's `pkg = false` (the tests use stand-ins). → verify by (i).
 7. `tests/AGENTS.md`: the verb-versus-arity lesson.
-   `modules/AGENTS.md#the-sandboxes-group-226`: the group is now the panel;
+   `docs/internals/modules/apps.md#the-sandboxes-group-226`: the group is now the panel;
    the CLI stays for the terminal. `docs/manual/sandboxes.md`: the menu section.
    README feature row, and `readme-counts.sh --check`.
 8. Before pushing, rebase onto main with #780 and #762 in. menu-verbs and the

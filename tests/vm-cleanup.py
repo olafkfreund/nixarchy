@@ -170,7 +170,7 @@ def _diagnose(machine, probe_timeout, poke_watch=None, quiet=3, task_max=90):
             for command in ("info pic", "info irq"):
                 send(command)
             reply = send("info virtio")
-            # Never `info virtio-status`: it segfaults QEMU 11.1.2 (tests/AGENTS.md#boot-hang-detect).
+            # Never `info virtio-status`: it segfaults QEMU 11.1.2 (docs/internals/tests/vm-boot.md#boot-hang-detect).
             # Walk queues until the monitor says the index is past the last one.
             for path in re.findall(r"^(/\S+) \[", reply, re.M):
                 for queue in range(64):

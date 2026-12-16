@@ -2,7 +2,7 @@
 # fail on a match. Read by checks.grep-q-pipefail (tests/grep-q-pipefail.nix).
 # Format: path<TAB>the line, trimmed<TAB>reason. One entry per occurrence:
 # a line that appears twice in one file is listed twice.
-# Why: tests/AGENTS.md#a-pipe-into-grep-q-can-fail-because-grep-matched
+# Why: docs/internals/tests/shell-traps.md#a-pipe-into-grep-q-can-fail-because-grep-matched
 
 .github/scripts/readme-counts.sh	printf '%s' "$llms_plugins" | grep -qiF -- "$name" || {	one write: one line taken with grep -m1
 .github/workflows/build.yml	printf '%s\n' "$allowed_ifs" | sed 's/^ *//' | grep -qxF "$cond" ||	step shell is bash -e, no pipefail; sed writes once, under 4 KiB
@@ -47,15 +47,15 @@ tests/plugin.nix	machine.succeed(f"readlink {decl} | grep -q '^/nix/store/'")	on
 tests/qml.nix	if ! lint ${broken} | grep -q '\[syntax\]'; then	|| true absorbs 141: a race cannot reach the if
 tests/session.nix	patchelf --print-needed $out/bin/loader-probe | grep -qx libGL.so.1	one write: patchelf --print-needed, a few lines
 tests/session.nix	machine.wait_until_succeeds("loginctl list-sessions | grep -q greeter")	one write: loginctl list-sessions, a few lines
-tests/session.nix	"! systemctl list-units --no-legend 'polkit-agent-helper@*' | grep -q .", timeout=60)	one write: systemctl list-units of one glob, a few lines
+tests/session.nix	"! systemctl list-units --no-legend 'polkit-agent-helper@*' | grep -q .", timeout=scaled(60))	one write: systemctl list-units of one glob, a few lines
 tests/session.nix	as_user("systemctl --user show -p Result --value nixarchy-rebuild | grep -qx exit-code"),	inside su -c: no pipefail
 tests/session.nix	as_user("systemctl --user show -p Result --value nixarchy-rebuild | grep -qx exit-code"),	inside su -c: no pipefail
-tests/session.nix	as_user("nixarchy-rebuild-state") + " | grep -q running", timeout=60)	one write: the command prints one short line
+tests/session.nix	as_user("nixarchy-rebuild-state") + " | grep -q running", timeout=scaled(60))	one write: the command prints one short line
 tests/session.nix	as_user("omarchy-shell nixarchy.rebuild.bar status") + " | grep -q running",	one write: the command prints one short line
 tests/session.nix	as_user("omarchy-shell nixarchy.rebuild.bar status") + " | grep -q running",	one write: the command prints one short line
-tests/session.nix	as_user("nixarchy-rebuild-state") + " | grep -q idle", timeout=30)	one write: the command prints one short line
+tests/session.nix	as_user("nixarchy-rebuild-state") + " | grep -q idle", timeout=scaled(30))	one write: the command prints one short line
 tests/session.nix	machine.succeed(as_user("nixarchy-rebuild-state") + " | grep -q idle")	one write: the command prints one short line
-tests/session.nix	+ " | grep -qx loaded", timeout=60)	one write: systemctl show prints one word
+tests/session.nix	+ " | grep -qx loaded", timeout=scaled(60))	one write: systemctl show prints one word
 tests/session.nix	" | grep -q prefer-dark")	inside su -c: no pipefail
 tests/session.nix	"  head -1 \"$f\" 2>/dev/null | grep -q bash || continue\n"	one write: head -1, in a probe script
 tests/wifi-hwsim.nix	machine.succeed("iw dev | grep -q wlan0")	one write: iw dev, under 4 KiB

@@ -12,7 +12,7 @@
   "omarchy-local-ai": {"kind": "manual", "reason": "model runner needs Podman and a startup probe"},
   "omarchy-screensaver": {"kind": "manual", "reason": "screensaver entry point is installed under lib"},
   "omarchy-speedtest": {"kind": "manual", "reason": "startup needs an external speed-test service"},
-  "omasnap": {"kind": "cli", "args": ["--version"]},
+  "omasnap": {"kind": "cli", "args": ["-platform", "offscreen", "--version"]},
   "omaview": {"kind": "manual", "reason": "edge-only Qt app; window signature not yet verified"},
   "omawrite": {"kind": "gui", "class": "omawrite"},
   "once": {"kind": "cli", "args": ["--help"]},

@@ -1235,6 +1235,10 @@
           hyprland.packages.${final.stdenv.hostPlatform.system}.hyprland.overrideAttrs
             (o: {
               patches = (o.patches or [ ]) ++ [ ./pkgs/hyprland-xwayland-fds.patch ];
+              patchFlags = [
+                "-p1"
+                "--fuzz=0"
+              ];
             });
 
         nixarchy-apps =

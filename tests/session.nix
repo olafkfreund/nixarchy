@@ -3940,8 +3940,27 @@ pkgs.testers.runNixOSTest {
       # Return commits Mozc's and Chewing's conversion. Committed text and raw keys
       # are not ordered against each other, so the terminal is non-canonical (each
       # byte lands at once), newlines are ignored, and ctrl-c ends it (#1715).
+      # libinput logs what evdev saw, so a lost key reads apart from a wrong
+      # candidate (#2290). A key lost after the guest kernel is not seen here.
       def finish_typing(keys, expected, label):
+          import re
           import time
+          slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
+          log = f"/tmp/keys-{slug}"
+
+          def read_log():
+              machine.copy_from_machine(log, "keylog")
+              return (machine.out_dir / "keylog" / f"keys-{slug}").read_text()
+
+          machine.succeed(
+              f"systemd-run --unit=nixarchy-keylog-{slug} --property=StandardOutput=file:{log} "
+              "${pkgs.coreutils}/bin/stdbuf -oL ${pkgs.libinput}/bin/libinput debug-events --show-keycodes")
+          try:
+              machine.wait_until_succeeds(
+                  f"grep -qE 'DEVICE_ADDED.*AT Translated Set 2 keyboard' {log}", timeout=30)
+          except Exception:
+              added = [line for line in read_log().splitlines() if "DEVICE_ADDED" in line]
+              raise AssertionError(f"{label}: libinput never added the keyboard; devices: {added}")
           machine.send_chars(keys)
           machine.send_key("ret")
           deadline = time.monotonic() + 30
@@ -3949,9 +3968,16 @@ pkgs.testers.runNixOSTest {
               if time.monotonic() > deadline:
                   break
               time.sleep(0.5)
+          # Ended before ctrl-c, so cleanup keys never reach the log.
+          machine.succeed(f"systemctl stop nixarchy-keylog-{slug}")
+          pressed = re.findall(r"(KEY_\w+) \(\d+\) pressed", read_log())
+          if "KEY_ENTER" in pressed:
+              pressed = pressed[: pressed.index("KEY_ENTER") + 1]
           machine.send_key("ctrl-c")
           typed = machine.succeed("cat /tmp/typed").replace("\n", "")
-          assert typed == expected, f"{label}: expected {expected!r}, got {typed!r}"
+          assert typed == expected, (
+              f"{label}: expected {expected!r}, got {typed!r}; keys pressed: {pressed}")
+          return len(pressed)
 
       # The new terminal has no input context until it is focused, and a picker
       # apply restarts fcitx5: retry until the focused context holds the method.
@@ -3962,7 +3988,11 @@ pkgs.testers.runNixOSTest {
       def type_keys(keys, expected, label, method):
           open_typing_terminal()
           select_method(method)
-          finish_typing(keys, expected, label)
+          return finish_typing(keys, expected, label)
+
+      def type_and_report(keys, expected, label, method):
+          n = type_keys(keys, expected, label, method)
+          print(f"#1614: {label} composed {expected} ({n} key presses)")
 
       unitctl = "systemctl --user "
       machine.wait_until_succeeds(desktop_user(unitctl + "is-active omarchy-fcitx5"), timeout=60)
@@ -3975,8 +4005,7 @@ pkgs.testers.runNixOSTest {
           ("cangjie5", "a ", "日"),
       ):
           input_driver("input", engine)
-          type_keys(keys, expected, engine, engine)
-          print(f"#1614: {engine} composed {expected}")
+          type_and_report(keys, expected, engine, engine)
 
       # With the terminal focused, cycle through the shell's QML input reader.
       input_driver("input", "mozc")
@@ -3992,14 +4021,15 @@ pkgs.testers.runNixOSTest {
       input_driver("keyboard", "de")
       machine.wait_until_succeeds(desktop_user(
           "hyprctl -j getoption input:kb_layout | grep de"), timeout=30)
-      type_keys("y", "z", "German keyboard picker", "keyboard-de")
+      type_and_report("y", "z", "German keyboard picker", "keyboard-de")
       open_typing_terminal()
       select_method("mozc")
       active = machine.succeed(desktop_user("fcitx5-remote -n")).strip()
       machine.send_key("shift")
       machine.wait_until_succeeds(desktop_user(
           "test $(fcitx5-remote -n) != " + active), timeout=30)
-      finish_typing("y", "z", "German keys after leaving Mozc")
+      n = finish_typing("y", "z", "German keys after leaving Mozc")
+      print(f"#1614: German keys after leaving Mozc composed z ({n} key presses)")
       print("#1614: Shift returns from Mozc to German keyboard input")
 
       # The daemon writes its profile on exit; seed a stock one only while stopped.
@@ -4010,8 +4040,8 @@ pkgs.testers.runNixOSTest {
       assert group()[1] == "de", "ExecStartPre did not align the stock profile to de: " + repr(group())
       input_driver("input", "hangul")
       machine.succeed(desktop_user("grep -qx Layout=us ~/.config/fcitx5/profile"))
-      type_keys("dkssud", "안녕", "Hangul with profile alignment", "hangul")
-      type_keys("dy", "요", "Hangul layout override on German keys", "hangul")
+      type_and_report("dkssud", "안녕", "Hangul with profile alignment", "hangul")
+      type_and_report("dy", "요", "Hangul layout override on German keys", "hangul")
       print("#1614: a stock profile aligns to de and keeps Hangul on us")
 
       # A rebuild changes PATH before it restarts this unit: reproduce that stale unit.

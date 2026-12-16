@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2294
 tiers:
   1: "light — two VM tests launch the session through a login shell, a few lines each; checked by checks.coexist and checks.plugin on the bump's nixpkgs"

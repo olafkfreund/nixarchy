@@ -2525,6 +2525,11 @@
             registerScript = ./share/agent-bus/register.sh;
           };
 
+          hyprland-xwayland-fd = import ./tests/hyprland-xwayland-fd.nix {
+            pkgs = pkgsFor.${system};
+            lock = ./flake.lock;
+          };
+
           installer-lock = import ./tests/installer-lock.nix {
             pkgs = pkgsFor.${system};
             flakeTemplate = self.packages.${system}.flake-template;

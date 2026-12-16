@@ -236,11 +236,14 @@ pkgs.testers.runNixOSTest rec {
     def start_session():
         session = "/run/current-system/sw/share/wayland-sessions/omarchy.desktop"
         exec = machine.succeed(f"sed -n 's/^Exec=//p' {session}").strip()
+        # Inside a login shell, as a greeter runs Exec: uwsm >= 0.27.3 skips /etc/profile
+        # once tty1 autologin has saved login variables, and systemd-run has no PATH (#2294).
+        import shlex
         machine.succeed(
             "systemd-run --uid=1000 --setenv=XDG_RUNTIME_DIR=/run/user/1000 "
             "--setenv=WLR_RENDERER_ALLOW_SOFTWARE=1 --setenv=XDG_SESSION_TYPE=wayland "
             "--setenv=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "
-            f"--unit=omarchy-session --collect {exec}")
+            f"--unit=omarchy-session --collect /run/current-system/sw/bin/bash -lc {shlex.quote(exec)}")
 
     # Probes go through a file rather than su -c '...'. Nested single quotes
     # inside su -c have broken three separate probes in this repo already, and

@@ -119,6 +119,9 @@ pkgs.testers.runNixOSTest {
       exec = machine.succeed(f"sed -n 's/^Exec=//p' {session}").strip()
       print(f"session Exec: {exec}")
 
+      # Inside a login shell, as a greeter runs Exec: uwsm >= 0.27.3 skips /etc/profile
+      # once tty1 autologin has saved login variables, and systemd-run has no PATH (#2294).
+      import shlex
       machine.succeed(
           "systemd-run --uid=1000 --setenv=XDG_RUNTIME_DIR=/run/user/1000 "
           "--setenv=WLR_RENDERER_ALLOW_SOFTWARE=1 --setenv=XDG_SESSION_TYPE=wayland "
@@ -133,7 +136,7 @@ pkgs.testers.runNixOSTest {
           # which is the useful kind of flake, since the fix is the same either
           # way.
           "--setenv=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "
-          f"--unit=omarchy-session --collect {exec}")
+          f"--unit=omarchy-session --collect /run/current-system/sw/bin/bash -lc {shlex.quote(exec)}")
 
       # The compositor, then the shell it is supposed to start.
       # -u 1000, and not merely -f. `pgrep -f quickshell` run as root matches the

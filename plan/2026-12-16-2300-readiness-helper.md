@@ -359,6 +359,40 @@ and leave no state behind.
   `readiness.py` elsewhere need a search for `scaled`, `ready` and
   `ready_absent` bound as names in that script. On 2026-12-16 nothing under
   `tests/` other than this line bound one of them.
+- Step 3, 2873: the screensaver loop sends one Esc per attempt (a key sent
+  before the overlay has focus is lost), which `ready()` cannot do, so it is
+  a kept loop like 3613: `range(scaled(5))` and a `# why:`.
+- Step 3, 3379 (`shot_series`): it has no deadline. Its count and interval
+  are the span the video's colour is sampled over, which is what the check
+  measures, so neither is scaled; the sleep has a `# why:`.
+- Step 3, 680 and 3620: each poll sits inside an attempt loop that retypes
+  the password. The poll is a `ready()` inside `try`/`except
+  AssertionError` (`RequestedAssertionFailed` subclasses it) that goes on to
+  the next attempt, and 3613's attempt count is `scaled(4)`.
+- Step 3, 791-810: one `ready()` succeeds on either log line, and the
+  "not registered" refusal still raises at once. The per-pid "watching"
+  print became one print of the pid that answered.
+- Step 3: the asserts after each converted poll were its timeout branch, so
+  they went and their wording moved into `what`. Asserts on anything outside
+  the poll's own condition stay (`render_alive` after 3500, the background
+  plugin after 3438). `aim()` is split into `aim_cmd()` and `aim()` so a
+  command can go to `ready()`. `aim_ready()` and `owe_wait()` put the reply
+  in the last output, `border_size_is()` replaces `border_size()`, and
+  `owe_status()` and two `import time` lines became unused and went (the
+  driver's lint failed on the imports).
+- Step 3: the red run is restored from a saved copy, not with
+  `git checkout HEAD -- tests/session.nix`, because HEAD is step 2 and would
+  drop step 3. The break was never staged: the flake reads a tracked file
+  from the working tree.
+- Step 3, 3639: a loop counted in tries ran longer than its sleeps add up
+  to, by the time each try took, while `ready()` counts wall time. This poll
+  waits for a parked renderer to go cold, which takes a minute by design: the
+  old 30 tries took about 69 s and passed, and `ready()` at 60 s failed at
+  417 s (`render_alive: true`; owed parked it at guest time 359 s). It now
+  has `timeout=90` with that reason. The other converted polls wait for a
+  state that arrives promptly, so wall time against tries only shortens
+  how long they take to fail.
+- Step 2 rewrote four allowlisted `grep -q` lines in `tests/session.nix` (`timeout=N` to `timeout=scaled(N)`), and `tests/grep-q-allowlist.txt` keys entries by line text, so `checks.grep-q-pipefail` failed with four NEW and four STALE entries from step 2's commit on. Found at step 3; the four entries now carry the new text with their reasons unchanged. `tests/grep-q-allowlist.txt` is outside the plan's `files:`.
 
 ## Evidence
 
@@ -381,6 +415,14 @@ and leave no state behind.
 - 2: session test-driver build (type check and lint, no VM) → "All checks passed!"
 - 2 main pin (the branch, `omarchyVersion = "4.6.1"`), alone, gate clear, load 13: `nix eval --raw .#checks.x86_64-linux.session.drvPath` → `ffa0b7vn…`, `nix build '<drv>^*'` → rc 0, "test script finished in 538.14s"
 - 2 quattro (scratch tree at `origin/edge` plus this diff, `edge-20261216-02e7623`), alone, gate clear, load 14: drv `yaljqcxb…`, `nix build '<drv>^*'` → rc 0, "test script finished in 582.98s"
+- 3: tests/session.nix (28 edits from the table, then `owe_status()` and two `import time` removed)
+- 3: session test-driver build (type check and lint, no VM) → "All checks passed!" on both pins
+- 3 red: `border_size_is(7,` → `border_size_is(77,` (`git diff`: 1 line; the evaluated test script holds `border_size_is(77,`), drv `3d5fwk44…`, alone under the gate → "RequestedAssertionFailed: not ready: #1059: general:border_size 7 from the saved ~/.config/hypr/hyprforge.lua (saved but never loaded) after 30s (27 tries); last exit 1; last output: {"option": "general:border_size", "int": 7, "set": true }"; restored from the saved copy, `git diff --quiet tests/session.nix`
+- 3 red (not planned): the first green attempt on the main pin, drv `qm3wnj1j…` → "not ready: owe hands the still back after the lock test, background plugin enabled after 60s (26 tries); last exit 1; last output: …"render_alive":true…"engine":"shell"…"; fixed as the deviation above
+- 3 main pin (the branch), alone, gate clear: drv `0jd1vywj…`, `nix build '<drv>^*'` → rc 0, "test script finished in 531.69s"
+- 3 quattro (scratch tree plus this diff), alone, gate clear: drv `q4ah02l3…`, `nix build '<drv>^*'` → rc 0, "test script finished in 567.03s"
+
+- 3: `nix build .#checks.x86_64-linux.grep-q-pipefail` → rc 0 after the allowlist follows step 2 (red before: 4 NEW, 4 STALE)
 
 ## Review triage
 

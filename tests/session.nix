@@ -659,8 +659,8 @@ pkgs.testers.runNixOSTest {
       # the machine is; the same guess was wrong in tests/coexist.nix for the
       # same reason. Retrying still fails if it never draws.
       drawn = ""
-      for attempt in range(10):
-          machine.sleep(4)
+      for attempt in range(scaled(10)):
+          machine.sleep(4)  # why: screenshots are observed on the host
           machine.screenshot("greeter")
           drawn = machine.get_screen_text().strip()
           print(f"attempt {attempt}: greeter OCR {drawn!r}")
@@ -677,11 +677,11 @@ pkgs.testers.runNixOSTest {
               for _ in range(12):
                   machine.send_key("backspace")
               machine.send_chars("omarchy\n")
-              for _ in range(10):
-                  if machine.execute("loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" && $4 == \"seat0\" { found = 1 } END { exit !found }'")[0] == 0:
-                      break
-                  machine.sleep(1)
-              else:
+              try:
+                  ready(machine, "an omarchy session on seat0 after typing the password",
+                        "loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" && $4 == \"seat0\" { found = 1 } END { exit !found }'",
+                        timeout=10)
+              except AssertionError:
                   continue
               break
           else:
@@ -790,27 +790,20 @@ pkgs.testers.runNixOSTest {
 
       def pkexec_probe(launch, label, ok_file):
           # Stage 1: the agent registered for the shell running right now.
-          pid = ""
-          deadline = time.monotonic() + 120
-          while True:
-              new_pid = machine.succeed("pgrep -o quickshell").strip()
-              if new_pid != pid:
-                  pid = new_pid
-                  print(f"{label}: watching omarchy-shell[{pid}] for its polkit agent")
-              out = machine.succeed(
-                  f"journalctl -b -t omarchy-shell _PID={pid} -o cat --no-pager")
-              if "not registered; another agent may be running" in out:
-                  raise Exception(
-                      f"{label}: stage 1 -- omarchy-shell[{pid}] logged "
-                      "'omarchy polkit agent is not registered; another "
-                      "agent may be running'")
-              if "omarchy polkit agent registered" in out:
-                  break
-              if time.monotonic() > deadline:
-                  raise Exception(
-                      f"{label}: stage 1 timed out after 120s waiting for "
-                      f"omarchy-shell[{pid}] to register its polkit agent")
-              machine.sleep(2)
+          out = ready(
+              machine, f"{label}: stage 1, the running omarchy-shell registers its polkit agent",
+              "pid=$(pgrep -o quickshell) && echo \"omarchy-shell[$pid]\" && "
+              "out=$(journalctl -b -t omarchy-shell _PID=$pid -o cat --no-pager) && "
+              "grep -F -e 'not registered; another agent may be running'"
+              " -e 'omarchy polkit agent registered' <<<\"$out\"",
+              timeout=120, interval=2)
+          pid = out.splitlines()[0]
+          print(f"{label}: {pid} answered about its polkit agent")
+          if "not registered; another agent may be running" in out:
+              raise Exception(
+                  f"{label}: stage 1 -- {pid} logged "
+                  "'omarchy polkit agent is not registered; another "
+                  "agent may be running'")
 
           # Stage 2: launch, checked -- `launch` raises itself if what it
           # measures (a dispatch reply, say) was not "ok".
@@ -988,17 +981,17 @@ pkgs.testers.runNixOSTest {
       machine.succeed(on_desktop("hyprctl reload"))
 
       # Parsed here, not `| grep -q`: tests/AGENTS.md#a-pipe-into-grep-q-can-fail-because-grep-matched
-      def border_size():
-          return json.loads(machine.succeed(on_desktop("hyprctl getoption general:border_size -j")))
+      # jq reads the captured reply whole, so no pipe can close early.
+      def border_size_is(n, what):
+          return json.loads(ready(machine, what,
+              "out=$(" + on_desktop("hyprctl getoption general:border_size -j") + ") && "
+              "printf '%s\\n' \"$out\" && "
+              + "${pkgs.jq}/bin/jq -e 'any(.[]; . == " + str(n) + ")' <<<\"$out\" >/dev/null",
+              timeout=30))
 
-      for _ in range(30):
-          seen = border_size()
-          if 7 in seen.values():
-              break
-          time.sleep(1)
-      assert 7 in seen.values(), (
-          "#1059: ~/.config/hypr/hyprforge.lua was written but the session never loaded it"
-          " -- saved but never loaded. general:border_size reads " + str(seen))
+      seen = border_size_is(7,
+          "#1059: general:border_size 7 from the saved ~/.config/hypr/hyprforge.lua"
+          " (saved but never loaded)")
       print("Hyprforge's saved file is loaded by the session:", seen)
       machine.succeed("rm -f " + forge)
       machine.succeed(on_desktop("hyprctl reload"))
@@ -1016,27 +1009,13 @@ pkgs.testers.runNixOSTest {
       machine.succeed(
           "printf '\\nhl.config({ general = { border_size = 5 } })\\n' >> " + looknfeel)
       machine.succeed(on_desktop("hyprctl reload"))
-      for _ in range(30):
-          seen = border_size()
-          if 5 in seen.values():
-              break
-          time.sleep(1)
-      assert 5 in seen.values(), (
-          "#1596 stage 1: looknfeel.lua did not set general:border_size to 5 -- reads "
-          + str(seen))
+      border_size_is(5, "#1596 stage 1: general:border_size 5 from looknfeel.lua")
 
       machine.succeed(
           "printf '%s\\n' 'hl.config({ general = { border_size = 9 } })' > " + layouts
           + " && chown omarchy: " + layouts)
       machine.succeed(on_desktop("hyprctl reload"))
-      for _ in range(30):
-          seen = border_size()
-          if 9 in seen.values():
-              break
-          time.sleep(1)
-      assert 9 in seen.values(), (
-          "#1596: layouts.lua did not load after looknfeel -- general:border_size reads "
-          + str(seen))
+      border_size_is(9, "#1596: general:border_size 9 from layouts.lua, loaded after looknfeel")
       machine.succeed(
           "cp -p /tmp/looknfeel.lua.bak " + looknfeel
           + " && rm -f /tmp/looknfeel.lua.bak " + layouts)
@@ -1056,26 +1035,18 @@ pkgs.testers.runNixOSTest {
       except Exception as e:
           raise AssertionError(
               "#1203: the shell did not answer IPC within 60 s of a hyprctl reload") from e
-      for _ in range(30):
-          layers = machine.succeed(on_desktop("hyprctl layers"))
-          if "namespace: omarchy-menu" in layers:
-              break
-          time.sleep(1)
-      assert "namespace: omarchy-menu" in layers, (
-          "#1069: omarchy-menu summon install did not open a menu -- no "
-          "omarchy-menu layer after 30 s. Check the journal for "
-          "'MenuModel.js unavailable'.")
+      def menu_layer(present):
+          return ("out=$(" + on_desktop("hyprctl layers") + ") && "
+                  + ("" if present else "! ") + "grep -qF 'namespace: omarchy-menu' <<<\"$out\"")
+      ready(machine, "#1069: an omarchy-menu layer after omarchy-menu summon install"
+            " (check the journal for 'MenuModel.js unavailable')", menu_layer(True), timeout=30)
       # Closed over IPC: omarchy-menu close -> shell call omarchy.menu dismiss
       # (#1070), falling back to hide.
       # Not wtype (on_desktop sets no WAYLAND_DISPLAY) and not a qemu Escape:
       # a menu summoned over IPC did not hold keyboard focus for it.
       machine.succeed(on_desktop("omarchy-menu close"))
-      for _ in range(10):
-          if "namespace: omarchy-menu" not in machine.succeed(on_desktop("hyprctl layers")):
-              break
-          time.sleep(1)
-      else:
-          raise AssertionError("#1069: the menu did not close on Escape, and would sit over every later section")
+      ready(machine, "#1069: the menu closes (it would sit over every later section)",
+            menu_layer(False), timeout=10)
       # dismiss is nixarchy-menu's own close (#1070); the stock menu, the default
       # since #1283, has none and omarchy-menu close falls back to hide. It is
       # asserted in the #1283 probe below, while nixarchy-menu is the one on.
@@ -1094,12 +1065,7 @@ pkgs.testers.runNixOSTest {
           return on.get("omarchy.menu"), on.get("nixarchy.menu")
       def summon_draws(why):
           machine.wait_until_succeeds(on_desktop("omarchy-menu summon install"), timeout=scaled(60))
-          for _ in range(30):
-              if "namespace: omarchy-menu" in machine.succeed(on_desktop("hyprctl layers")):
-                  break
-              time.sleep(1)
-          else:
-              raise AssertionError(f"#1283: no omarchy-menu layer {why}")
+          ready(machine, f"#1283: an omarchy-menu layer {why}", menu_layer(True), timeout=30)
           machine.succeed(on_desktop("omarchy-menu close"))
       # The rows' own action strings, read out of the menu this machine
       # generated, so the probe runs exactly what a click runs (marker included).
@@ -2867,15 +2833,15 @@ pkgs.testers.runNixOSTest {
               machine.succeed("pgrep -f [l]ib/omarchy-screensaver/omarchy-screensaver")
               # A key sent before the overlay takes keyboard focus can be lost, so
               # it is resent; the probe fails only if none of them dismisses it.
-              for _ in range(5):
+              for _ in range(scaled(5)):
                   machine.send_key("esc")
                   gone, _ = machine.execute(
                       layers_cmd + f" && ! grep -q '{ns_re}' /tmp/screensaver-layers.json")
                   if gone == 0:
                       break
-                  machine.sleep(2)
+                  machine.sleep(2)  # why: one Esc per attempt; a key sent before focus is lost
               else:
-                  raise Exception(f"{ns} was still mapped after five Esc presses")
+                  raise Exception(f"{ns} was still mapped after {scaled(5)} Esc presses")
               machine.wait_until_fails(
                   "pgrep -f [l]ib/omarchy-screensaver/omarchy-screensaver", timeout=scaled(15))
               print("the native screensaver maps its overlay and leaves on a key")
@@ -3151,8 +3117,8 @@ pkgs.testers.runNixOSTest {
       # the bar and any toast tint the average, and the point is to catch black,
       # not to grade colour accuracy.
       delta = None
-      for attempt in range(12):
-          machine.sleep(5)
+      for attempt in range(scaled(12)):
+          machine.sleep(5)  # why: screenshots are observed on the host
           machine.screenshot("desktop")
           shot = os.path.join(os.environ["out"], "desktop.png")
           s_r, s_g, s_b = avg(shot)
@@ -3178,25 +3144,28 @@ pkgs.testers.runNixOSTest {
       # shell CAN answer through the CLI -- accepted and documented (Decision A,
       # spec/2026-09-22-773-ai-mirror-default.md) -- and the kill switch block
       # below uses exactly that as its setup.
+      def aim_cmd(cmd):
+          return ("su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
+                  " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
+                  " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1); "
+                  + cmd + "'")
       def aim(cmd):
-          return machine.succeed(
-              "su omarchy -c 'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s"
-              " DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"
-              " HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1); "
-              + cmd + "'")
+          return machine.succeed(aim_cmd(cmd))
+      # The reply is printed first, so a timeout's last output shows it.
+      def aim_ready(cmd, jq_filter, what, timeout=60, interval=2):
+          return json.loads(ready(machine, what,
+              "out=$(" + aim_cmd(cmd) + ") && printf '%s\\n' \"$out\" && "
+              + "${pkgs.jq}/bin/jq -e '" + jq_filter + "' <<<\"$out\" >/dev/null",
+              timeout=timeout, interval=interval))
       def aim_owner():
           return json.loads(aim("cat /run/user/1000/ai-mirror/state.json"))["owner"]
       def aim_replies(out):
           return {r["id"]: r for r in (json.loads(l) for l in out.splitlines() if l.strip())}
 
-      enabled = False
-      for _ in range(24):
-          rows = json.loads(aim("OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json"))
-          enabled = any(r["id"] == "olafkfreund.ai-mirror" and r["enabled"] for r in rows)
-          if enabled:
-              break
-          machine.sleep(5)
-      assert enabled, "the ai-mirror widget is not an enabled plugin after first login"
+      aim_ready("OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json",
+                'any(.[]; .id == "olafkfreund.ai-mirror" and .enabled)',
+                "the ai-mirror widget is an enabled plugin after first login",
+                timeout=120, interval=5)
 
       # ai-mirror 4.x drops queued requests at stdin EOF, so stdin stays open
       # until the replies are out (#2152).
@@ -3308,15 +3277,15 @@ pkgs.testers.runNixOSTest {
           assert observed == before, (
               f"{chord}: (zoom, scale) changed from {before} to {observed} before the key")
           machine.send_key(chord)
-          deadline = time.monotonic() + 10
+          deadline = time.monotonic() + scaled(10)
           while time.monotonic() < deadline:
               _, _, observed = observe_zoom_and_scale(chord, output)
               if matches(*observed) and time.monotonic() <= deadline:
                   print(f"cursor and scale {chord} on {output}: observed (zoom, scale) {observed}")
                   return observed
-              time.sleep(0.2)
+              time.sleep(0.2)  # why: zoom and scale are compared in Python, read through the cursor plugin
           raise AssertionError(
-              f"{chord} on {output} timed out after 10s: from (zoom, scale) {before} "
+              f"{chord} on {output} timed out after {scaled(10)}s: from (zoom, scale) {before} "
               f"expected {expected}; last observed (zoom, scale) {observed}")
 
       start_scale = baseline[1]
@@ -3346,8 +3315,11 @@ pkgs.testers.runNixOSTest {
       # resolves the store path.
       owe_video_path = "${oweTestVideo}/loop.mp4"
 
-      def owe_status():
-          return json.loads(aim("owe status"))
+      owe_video = '(.source_kind == "video" or .source_kind == "gif") and .render_alive and .engine == "renderer"'
+      owe_still = '(.source_kind == "video" or .source_kind == "gif" | not) and .engine == "shell"'
+
+      def owe_wait(jq_filter, what, timeout=60, interval=2):
+          return aim_ready("owe status", jq_filter, "owe: " + what, timeout=timeout, interval=interval)
 
       def near_black(rgb):
           return sum(rgb) < 30
@@ -3356,14 +3328,14 @@ pkgs.testers.runNixOSTest {
       # hand-over from the still passes through a fade and a black frame, which
       # are not failures (CI on #1156 caught exactly those two, then red).
       def settle(prefix):
-          for i in range(20):
+          for i in range(scaled(20)):
               machine.screenshot(f"{prefix}-settle")
               rgb = avg(os.path.join(os.environ["out"], f"{prefix}-settle.png"))
               if max(rgb) > 150 and max(rgb) - min(rgb) > 100:
                   print(f"{prefix}: video frame on screen after {i} polls: {rgb}")
                   return
-              time.sleep(0.5)
-          raise AssertionError(f"{prefix}: no saturated video frame within 10s (last {rgb})")
+              time.sleep(0.5)  # why: screenshots are observed on the host
+          raise AssertionError(f"{prefix}: no saturated video frame within {scaled(10)}s (last {rgb})")
 
       # Eight readings 0.4s apart span 2.8s, more than one 2s loop, so at
       # least one pair straddles a colour change even if software decoding
@@ -3379,7 +3351,7 @@ pkgs.testers.runNixOSTest {
               readings.append((r, g, b))
               print(f"{prefix} shot {i}: #{r:02X}{g:02X}{b:02X}")
               if i < n - 1:
-                  time.sleep(interval)
+                  time.sleep(interval)  # why: the video's colour is sampled over a fixed span
           return readings
 
       def spread(readings):
@@ -3432,22 +3404,9 @@ pkgs.testers.runNixOSTest {
 
       # owe >= 0.2.11 keeps the shell's still until the video's first frame,
       # then sets engine (omacom/owe#17), so the poll waits for that too.
-      status = None
-      for _ in range(30):
-          status = owe_status()
-          if (status.get("source_kind") in ("video", "gif") and status.get("render_alive")
-                  and status.get("engine") == "renderer"):
-              break
-          machine.sleep(2)
-      assert status is not None and status.get("source_kind") in ("video", "gif"), (
-          f"owe status never reported a video/gif source after setting one: {status}")
-      assert status.get("render_alive"), (
-          f"owe status reports a video source but no live renderer: {status}")
-      assert status.get("engine") == "renderer", (
-          f"owe status reports a video source and a live renderer but engine "
-          f"is {status.get('engine')!r}, not 'renderer' -- owed has not "
-          "actually taken the layer from the shell (main.c's activate_renderer "
-          "sets engine only after disabling the background plugin)")
+      # engine is set only after activate_renderer (main.c) disables the
+      # shell's background plugin, so it proves owed took the layer.
+      status = owe_wait(owe_video, "a video source, a live renderer, and engine 'renderer'")
       print(f"owe: video source accepted and rendering ({status.get('source_kind')})")
 
       # activate_renderer() disables the background plugin itself (shell.c:
@@ -3495,16 +3454,7 @@ pkgs.testers.runNixOSTest {
       # 3. Back to the still this theme started with. OWE 0.2.10 keeps the
       # renderer warm for a minute after handing the layer back to the shell.
       aim(f"omarchy-theme-bg-set {original_background}")
-      status = None
-      for _ in range(30):
-          status = owe_status()
-          if status.get("source_kind") not in ("video", "gif") and status.get("engine") == "shell":
-              break
-          machine.sleep(2)
-      assert status is not None and status.get("source_kind") not in ("video", "gif"), (
-          f"owe status still reports a video/gif source after setting a still back: {status}")
-      assert status.get("engine") == "shell", (
-          f"owe's renderer still owns the layer after switching back to a still: {status}")
+      status = owe_wait(owe_still, "a still source, with the layer back to engine 'shell'")
       assert status.get("render_alive"), (
           f"owe did not keep its renderer warm after switching back to a still: {status}")
 
@@ -3524,36 +3474,15 @@ pkgs.testers.runNixOSTest {
       # 3b. A video set within 0.2 s of owed handing the layer back to the shell
       # takes the layer. owe 0.2.11 parked such a renderer (#1359, omacom/owe#18),
       # but only when its first frame came after the park; this cannot force that.
-      def owe_wait(want, what):
-          status = None
-          for _ in range(30):
-              status = owe_status()
-              if want(status):
-                  return status
-              machine.sleep(2)
-          raise AssertionError(f"owe never reached {what}: {status}")
-
-      def owe_on_video(st):
-          return (st.get("source_kind") in ("video", "gif") and st.get("render_alive")
-                  and st.get("engine") == "renderer")
-
-      def owe_on_still(st):
-          return st.get("source_kind") not in ("video", "gif") and st.get("engine") == "shell"
-
       aim(f"omarchy-theme-bg-set {owe_video_path}")
-      owe_wait(owe_on_video, "the renderer for the video")
+      owe_wait(owe_video, "the renderer for the video")
       aim(f"omarchy-theme-bg-set {original_background}")
-      for _ in range(50):
-          if owe_on_still(owe_status()):
-              break
-          time.sleep(0.2)
-      else:
-          raise AssertionError(f"owe never handed the still back to the shell: {owe_status()}")
+      owe_wait(owe_still, "the still handed back to the shell", timeout=10, interval=0.2)
       aim(f"omarchy-theme-bg-set {owe_video_path}")
-      owe_wait(owe_on_video, "the renderer for a video set right after a still (#1359)")
+      owe_wait(owe_video, "the renderer for a video set right after a still (#1359)")
       print("owe: a video set straight after a still takes the layer")
       aim(f"omarchy-theme-bg-set {original_background}")
-      owe_wait(lambda st: owe_on_still(st) and st.get("render_alive"),
+      owe_wait("(" + owe_still + ") and .render_alive",
                "the still again, renderer warm, before step 4")
 
       # 4. Lock with a video background set. Since quattro 1381fa0 (#15289) the
@@ -3561,18 +3490,7 @@ pkgs.testers.runNixOSTest {
       aim(f"omarchy-theme-bg-set {owe_video_path}")
       # Locking before the first frame cancels owe >= 0.2.11's handoff (the lock
       # pauses the renderer), so wait for engine as the first poll does.
-      for _ in range(30):
-          status = owe_status()
-          if (status.get("source_kind") in ("video", "gif") and status.get("render_alive")
-                  and status.get("engine") == "renderer"):
-              break
-          machine.sleep(2)
-      assert status.get("source_kind") in ("video", "gif"), (
-          f"owe status does not report the video set before locking: {status}")
-      assert status.get("render_alive"), f"video did not re-arm before locking: {status}"
-      assert status.get("engine") == "renderer", (
-          f"owe's renderer is alive but engine is {status.get('engine')!r} -- the "
-          f"handoff did not finish before locking: {status}")
+      owe_wait(owe_video, "the video re-armed, its handoff finished, before locking")
 
       lock_reply = aim("omarchy-shell lock lock")
       assert lock_reply.strip() == "ok", f"omarchy-shell lock lock answered {lock_reply!r}"
@@ -3598,12 +3516,7 @@ pkgs.testers.runNixOSTest {
       # "locked" field is OR'd from logind and Hyprland. Read after the series,
       # which has only until the display blanks; this poll took 2.4s of that
       # on a hosted runner (#2174).
-      for _ in range(15):
-          status = owe_status()
-          if status.get("locked"):
-              break
-          machine.sleep(2)
-      assert status.get("locked"), f"owed does not see the session as locked: {status}"
+      owe_wait(".locked", "owed sees the session as locked", timeout=30)
 
       # Unlock. The lock screen blanks after a few seconds, and a keystroke
       # that only wakes it is lost, so a single send_chars timed out on one
@@ -3611,17 +3524,15 @@ pkgs.testers.runNixOSTest {
       unlocked_cmd = (
           'out=$(su omarchy -c \'export XDG_RUNTIME_DIR=/run/user/1000 OMARCHY_SHELL_IPC_TIMEOUT=10s; omarchy-shell lock status\'); '
           'python3 -c "import json,sys; sys.exit(1 if json.loads(sys.stdin.read())[\'locked\'] else 0)" <<<"$out"')
-      for attempt in range(4):
+      for attempt in range(scaled(4)):
           machine.send_key("shift")
-          machine.sleep(1)
+          machine.sleep(1)  # why: one key press per attempt; it wakes the blanked lock screen
           for _ in range(12):
               machine.send_key("backspace")
           machine.send_chars("omarchy\n")
-          for _ in range(10):
-              if machine.execute(unlocked_cmd)[0] == 0:
-                  break
-              machine.sleep(1)
-          else:
+          try:
+              ready(machine, f"owe: unlock attempt {attempt}", unlocked_cmd, timeout=10)
+          except AssertionError:
               print(f"owe: unlock attempt {attempt} did not take, retrying")
               continue
           break
@@ -3633,15 +3544,14 @@ pkgs.testers.runNixOSTest {
       # owed re-enables the background plugin asynchronously, and the shell
       # saves that to shell.json. The #847 block below copied the file before
       # that write landed and failed its cmp (#1156 CI).
-      for _ in range(30):
-          status = owe_status()
-          plugins = json.loads(aim("OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json"))
-          background = next((p for p in plugins if p["id"] == "omarchy.background"), None)
-          if not status.get("render_alive") and background and background["enabled"]:
-              break
-          machine.sleep(2)
-      assert not status.get("render_alive") and background and background["enabled"], (
-          f"owe did not hand the still back after the lock test: {status}, {background}")
+      # 90 s: a parked renderer stays warm for a minute, and this waits it out.
+      ready(machine, "owe hands the still back after the lock test, background plugin enabled",
+            "st=$(" + aim_cmd("owe status") + ") && "
+            "pl=$(" + aim_cmd("OMARCHY_SHELL_IPC_TIMEOUT=10s omarchy-plugin-list --json") + ") && "
+            "printf '%s\\n' \"$st\" && "
+            "${pkgs.jq}/bin/jq -e '.render_alive | not' <<<\"$st\" >/dev/null && "
+            "${pkgs.jq}/bin/jq -e 'any(.[]; .id == \"omarchy.background\" and .enabled)' <<<\"$pl\" >/dev/null",
+            timeout=90, interval=2)
       machine.sleep(3)  # the shell's own debounced save of shell.json
       print("owe: restored the original still, and the shell has it back")
 
@@ -3659,8 +3569,8 @@ pkgs.testers.runNixOSTest {
       # previous wallpaper nor a black screen can pass for it.
       want = (0xFF, 0xFF, 0x00)
       delta = None
-      for attempt in range(12):
-          machine.sleep(5)
+      for attempt in range(scaled(12)):
+          machine.sleep(5)  # why: screenshots are observed on the host
           machine.screenshot("webp-background")
           s_r, s_g, s_b = avg(os.path.join(os.environ["out"], "webp-background.png"))
           delta = abs(s_r - want[0]) + abs(s_g - want[1]) + abs(s_b - want[2])
@@ -3810,13 +3720,13 @@ pkgs.testers.runNixOSTest {
           "journalctl --since=@" + since + " -t omarchy-shell --no-pager -o cat"
       )
       prev_len = None
-      settle_deadline = time.time() + 20
+      settle_deadline = time.time() + scaled(20)
       while time.time() < settle_deadline:
           journal = machine.succeed(as_user(journal_cmd))
           if len(journal) == prev_len:
               break
           prev_len = len(journal)
-          time.sleep(2)
+          time.sleep(2)  # why: compares two successive reads
       journal = machine.succeed(as_user(journal_cmd))
 
       assert marker in journal, (
@@ -3923,7 +3833,6 @@ pkgs.testers.runNixOSTest {
       # /tmp/typed proves cat opened its file, not that its terminal holds focus;
       # keys sent before Hyprland focuses it go to another window (#1699).
       def open_typing_terminal():
-          import time
           machine.succeed("rm -f /tmp/typed")
           before = {c["address"] for c in json.loads(
               machine.succeed(desktop_user("hyprctl clients -j")))}
@@ -3931,27 +3840,21 @@ pkgs.testers.runNixOSTest {
           machine.wait_for_file("/tmp/typed")
           # Parsed here, not by jq inside desktop_user: its su -c '...' wrapper
           # cannot carry a quoted jq program (#1699).
-          deadline = time.monotonic() + 30
-          while True:
-              win = json.loads(machine.succeed(desktop_user("hyprctl activewindow -j")) or "{}")
-              if win.get("address") and win["address"] not in before:
-                  break
-              assert time.monotonic() < deadline, (
-                  "the new typing terminal never took focus; focused: " + repr(win.get("class")))
-              time.sleep(0.5)
+          ready(machine, "the new typing terminal takes focus",
+                "out=$(" + desktop_user("hyprctl activewindow -j") + ") && printf '%s\\n' \"$out\" && "
+                "${pkgs.jq}/bin/jq -e '.address as $a | $a != null and ($a | IN("
+                + json.dumps(sorted(before)) + "[]) | not)' <<<\"$out\" >/dev/null",
+                timeout=30, interval=0.5)
 
       # Return commits Mozc's and Chewing's conversion. Committed text and raw keys
       # are not ordered against each other, so the terminal is non-canonical (each
       # byte lands at once), newlines are ignored, and ctrl-c ends it (#1715).
       def finish_typing(keys, expected, label):
-          import time
           machine.send_chars(keys)
           machine.send_key("ret")
-          deadline = time.monotonic() + 30
-          while machine.succeed("cat /tmp/typed").replace("\n", "") != expected:
-              if time.monotonic() > deadline:
-                  break
-              time.sleep(0.5)
+          ready(machine, f"{label}: {expected!r} typed",
+                "out=$(tr -d '\\n' < /tmp/typed) && printf '%s' \"$out\" && test \"$out\" = "
+                + shlex.quote(expected), timeout=30, interval=0.5)
           machine.send_key("ctrl-c")
           typed = machine.succeed("cat /tmp/typed").replace("\n", "")
           assert typed == expected, f"{label}: expected {expected!r}, got {typed!r}"

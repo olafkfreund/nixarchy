@@ -137,6 +137,7 @@ hey-cli	pkgs/apps/hey-cli.nix	basecamp/hey-cli
 omacalc	pkgs/apps/omacalc.nix	omacom/omacalc
 omacut	pkgs/apps/omacut.nix	omacom/omacut
 omawrite	pkgs/apps/omawrite.nix	omacom/omawrite
+omasnap	pkgs/apps/omasnap.nix	omacom/omasnap
 owe	pkgs/apps/owe.nix	omacom/owe
 folio	pkgs/apps/folio.nix	omacom/folio
 omaview	pkgs/apps/omaview.nix	omacom/omaview

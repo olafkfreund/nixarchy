@@ -13,16 +13,18 @@
   kdePackages,
   tesseract,
   wl-clipboard,
+  nix-update,
+  writeShellApplication,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "omasnap";
-  version = "1.24.0";
+  version = "1.27.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omasnap";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ntlb7Nwrg7nuvBsTsbv9Va3TOSyPLqzEimP4tGb5rAE=";
+    hash = "sha256-filquoTe+UG0OrttEuFKhk8AxXJWe11Ju9olR57BYnA=";
   };
 
   # Omarchy's screenshot tool from quattro on: omarchy-capture-screenshot,
@@ -58,6 +60,20 @@ stdenv.mkDerivation (finalAttrs: {
       ]
     }"
   ];
+
+  # The source/ unpack has neither .git nor a versioned directory name, so
+  # CMakeLists would report "dev" (omasnap 166b1f7).
+  cmakeFlags = [ (lib.cmakeFeature "OMASNAP_VERSION" finalAttrs.version) ];
+
+  # Same shape as omacalc's, and the reasoning lives in omawrite.
+  passthru.updateScript = writeShellApplication {
+    name = "update-omasnap";
+    runtimeInputs = [ nix-update ];
+    text = ''
+      [ -f flake.nix ] || { echo "omasnap: run from the repo root" >&2; exit 1; }
+      nix-update --flake omasnap
+    '';
+  };
 
   meta = {
     description = "Omarchy's screenshot, annotation and OCR tool";

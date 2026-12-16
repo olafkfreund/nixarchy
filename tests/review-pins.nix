@@ -21,6 +21,7 @@ let
     "omacalc"
     "omacut"
     "omawrite"
+    "omasnap"
     "owe"
     "folio"
     "omaview"

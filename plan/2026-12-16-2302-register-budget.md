@@ -367,6 +367,27 @@ runtime or user-facing behaviour changes.
 - Step 3: the red proofs restore from saved copies (`cp` then `cmp`), not
   `git checkout HEAD --`, because they ran before the green commit.
 
+- Step 4: the pointer rewrite covered every tracked file, as the step says,
+  older `plan/`, `intent/` and `spec/` files included; step 6's anchor map
+  was then applied the same way, so `git grep` for a moved anchor of any of
+  the three registers finds only placeholders (`<anchor>`, `…`).
+- Step 6: its rewrites inside the old `modules/` and `pkgs/` registers
+  conflicted with steps 4 and 5, which had moved that text. The short
+  registers were kept and step 6's own anchor map applied to every tracked
+  file, the moved pages included.
+- Steps 4-8: `moved-text.py` compares anchors, not the path before them: a
+  moved pointer must follow its anchor to the new page, so the plan's script
+  reported four pkgs paragraphs missing that differ only in that path. Text
+  is still compared verbatim.
+- Step 8: moving the registers under `docs/` put them in `checks.doc-options`'
+  reach for the first time. It refused the bare root `programs.nixarchy`,
+  which `walk` never names as a group (fixed in `tests/doc-options.nix` by
+  listing both roots), and the placeholder `programs.nixarchy.services.X`,
+  written now as `services.<name>`. That one token is the only change to
+  moved text, and the one paragraph `moved-text.py` reports.
+- Step 8: the fresh Codex ask, the live `status.sh` run and the pre-push
+  landing check are the manager's, with the push.
+
 ## Evidence
 
 - 1: tests/register-size.py
@@ -383,6 +404,29 @@ runtime or user-facing behaviour changes.
 - 3: `moved-text.py origin/main AGENTS.md` (one-off, scratchpad) → "160 paragraphs removed from AGENTS.md; 0 missing", rc 0
 - 3 red: `nix build .#checks.x86_64-linux.contribute-skill` with §3's heading renamed to "Vary the variable" → rc 1, "SKILL.md: §3 (Vary the variable that matters) does not match AGENTS.md (Vary the variable)"
 - 3 red: `moved-text.py origin/main AGENTS.md` with the `find` paragraph deleted from docs/internals/lessons/05-git-and-flake-mechanics.md → rc 1, "paragraph not found anywhere the branch adds: - **`find` does not follow the `result` symlink.**", "1 missing"
+- 3: the §N citations in `.github/workflows/build.yml` (§4, §6, §12, §14) checked against the shortened root → each still names a section covering what it cites
+- 4: f574dc5d
+- 4: `nix build .#checks.x86_64-linux.why-pointers` → rc 0; `python3 -I tests/register-size.py . --only modules/AGENTS.md` → rc 0; `wc -c modules/AGENTS.md` → 6696
+- 4: `moved-text.py origin/main modules/AGENTS.md` → "527 paragraphs removed; 0 missing"
+- 5: 75ddabec
+- 5: `nix build .#checks.x86_64-linux.why-pointers .#checks.x86_64-linux.install-phase-budget` → rc 0; `register-size.py . --only pkgs/AGENTS.md` → rc 0; `wc -c pkgs/AGENTS.md` → 8354
+- 5: `moved-text.py origin/main pkgs/AGENTS.md` → "342 paragraphs removed; 0 missing" (anchors compared, see Deviations)
+- 6: 575f8bb9
+- 6: `nix build` of `why-pointers`, `contribute-skill`, `install-phase-budget` → rc 0; `register-size.py . --only tests/AGENTS.md` → rc 0; `wc -c tests/AGENTS.md` → 10103
+- 6: `moved-text.py origin/main tests/AGENTS.md` → "456 paragraphs removed; 0 missing"
+- 7: 61b2b843
+- 7: `nix build --impure --expr` on `tests/status-command.nix` → rc 0, "status-command: cases a–d passed"; shellcheck → rc 0
+- 7 red: the GraphQL `unavailable` guard replaced with `true` → rc 1, "FAIL b: expected exit 2, got 0"
+- 7 red: a fifth `gh api rate_limit` call → rc 1, "FAIL c: expected exactly one request of each identity"
+- 7 red: the in-flight request replaced by a canned empty reply → rc 1, "FAIL c: …" and "FAIL a: missing zz-inflight-run"
+- 7 red: the Runners failure printed without setting the exit → rc 1, "FAIL d: expected exit 2, got 0"
+- 8: tests/doc-options.nix
+- 8: `python3 -I tests/register-size.py .` → rc 0, "7 registers, each whole in every agent tool"; root 15995, .github 6439, installer 11798, modules 6696, pkgs 8354, tests 10103, docs 9898 bytes
+- 8: `nix build` of `register-size`, `status-command`, `contribute-skill`, `why-pointers`, `install-phase-budget`, `doc-options` → rc 0; `nix fmt -- --ci`, statix, deadnix → rc 0
+- 8: every target `generated-checks.sh` prints (236) in one `nix build --keep-going` → rc 0
+- 8 red: `installer/AGENTS.md` padded to 22001 bytes → `register-size` rc 1, "installer/AGENTS.md: 22001 bytes, over the 22000-byte cap"
+- 8 red: `programs.nixarchy.inventedThing` added to a moved page → `doc-options` rc 1, "is not an option"
+- 8: `moved-text.py origin/main` over all four registers → "1485 paragraphs removed; 1 missing", the `services.X` → `services.<name>` placeholder (Deviations)
 
 ## Review triage
 

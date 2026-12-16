@@ -1,16 +1,16 @@
 { pkgs, ... }:
 pkgs.runCommand "status-command"
-{
-  nativeBuildInputs = with pkgs; [
-    bash
-    coreutils
-    diffutils
-    gawk
-    git
-    gnugrep
-    jq
-  ];
-}
+  {
+    nativeBuildInputs = with pkgs; [
+      bash
+      coreutils
+      diffutils
+      gawk
+      git
+      gnugrep
+      jq
+    ];
+  }
   ''
     cp ${./status-command/gh.sh} gh
     chmod +x gh

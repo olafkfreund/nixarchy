@@ -1858,6 +1858,10 @@
             "agent-instructions"
             # The contributor skill points only at paths and AGENTS.md sections that exist (#2194).
             "contribute-skill"
+            # Every always-loaded AGENTS.md fits whole in Codex and agy, alone and with the root (#2302).
+            "register-size"
+            # status.sh reports what is open, held and in flight in four requests (#2302).
+            "status-command"
             # The CI-cost collector replaces rows by job id and draws one bar per value (#2198).
             "ci-stats"
             "agent-local-memlock"

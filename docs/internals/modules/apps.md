@@ -128,7 +128,7 @@ then run
 
 Two kinds of line appear below and the difference is deliberate:
 
-  programs.nixarchy.services.X   nixarchy bundles several options here,
+  programs.nixarchy.services.<name>   nixarchy bundles several options here,
                                  because turning the thing on usefully
                                  takes more than one.
 

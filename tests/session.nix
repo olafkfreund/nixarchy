@@ -3871,7 +3871,9 @@ pkgs.testers.runNixOSTest {
       # are not ordered against each other, so the terminal is non-canonical (each
       # byte lands at once), newlines are ignored, and ctrl-c ends it (#1715).
       def finish_typing(keys, expected, label):
-          machine.send_chars(keys)
+          # 50 ms a key, not the driver's 10: a key lost on a loaded host turns
+          # pinyin's nihao into nhao, where 您好 ranks first (#2290).
+          machine.send_chars(keys, delay=datetime.timedelta(milliseconds=50))
           machine.send_key("ret")
           ready(machine, f"{label}: {expected!r} typed",
                 "out=$(tr -d '\\n' < /tmp/typed) && printf '%s' \"$out\" && test \"$out\" = "
@@ -3902,7 +3904,14 @@ pkgs.testers.runNixOSTest {
           ("cangjie5", "a ", "日"),
       ):
           input_driver("input", engine)
-          type_keys(keys, expected, engine, engine)
+          try:
+              type_keys(keys, expected, engine, engine)
+          except AssertionError as first:
+              # One retry, in a fresh terminal and said aloud: a ranking change
+              # fails both, a key lost to a starved guest does not (#2290).
+              machine.send_key("ctrl-c")
+              print(f"#2290: {engine}: first attempt failed, typing again: {first}")
+              type_keys(keys, expected, engine, engine)
           print(f"#1614: {engine} composed {expected}")
 
       # With the terminal focused, cycle through the shell's QML input reader.

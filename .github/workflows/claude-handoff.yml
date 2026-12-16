@@ -4,6 +4,7 @@ on:
   workflow_run:
     workflows: [build]
     types: [completed]
+    branches: ['update/**']
 permissions: {}
 concurrency:
   group: claude-handoff-${{ github.event.workflow_run.head_branch }}
@@ -37,7 +38,8 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
           REPO: ${{ github.repository }}
         run: python3 .github/scripts/claude-handoff.py gate
-      - uses: actions/upload-artifact@v4
+      - if: ${{ steps.gate.outputs.pr != '' }}
+        uses: actions/upload-artifact@v4
         with:
           name: claude-handoff-context
           path: |
@@ -46,6 +48,7 @@ jobs:
           retention-days: 1
   propose:
     needs: [gate]
+    if: ${{ needs.gate.outputs.pr != '' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:

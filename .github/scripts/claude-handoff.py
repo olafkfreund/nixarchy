@@ -8,6 +8,10 @@ import subprocess
 import sys
 
 
+class Refusal(ValueError):
+    """The gate declining a run it was never meant to repair: green, not red (#2301)."""
+
+
 def gh(*args, data=None):
     result = subprocess.run(
         ["gh", *args], input=json.dumps(data) if data is not None else None,
@@ -22,7 +26,7 @@ def pr_state(repo, branch, sha):
     matches = [p for p in prs if not p["draft"] and p["head"]["repo"]["full_name"] == repo
                and p["head"]["ref"] == branch and p["head"]["sha"] == sha]
     if len(matches) != 1:
-        raise ValueError("need exactly one non-draft PR at the failed SHA")
+        raise Refusal("need exactly one non-draft PR at the failed SHA")
     return matches[0]
 
 
@@ -30,25 +34,25 @@ def check_name(jobs):
     failed = [(j, s) for j in jobs for s in j["steps"]
               if j["name"] != "system" and s["conclusion"] == "failure"]
     if not failed or any(j["conclusion"] == "cancelled" for j in jobs):
-        raise ValueError("cancelled or no failed non-aggregator step")
+        raise Refusal("cancelled or no failed non-aggregator step")
     names = set()
     for job, step in failed:
         if job["name"].startswith("options (") and step["name"] == "Check the options shard":
             shard = job["name"].split("(", 1)[1].split(",", 1)[0].rstrip(")")
             if shard not in {"system", "home", "microvm", "files"}:
-                raise ValueError("unknown options shard")
+                raise Refusal("unknown options shard")
             names.add("options-" + shard)
         elif job["name"] == "lint":
             name = {"Check formatting": "fmt", "statix": "statix", "deadnix": "deadnix"}.get(step["name"])
             if name is None:
-                raise ValueError("unknown failed lint step")
+                raise Refusal("unknown failed lint step")
             names.add(name)
         elif job["name"] == "omarchy" and step["name"] == "Every command this port changes, classified":
             names.add("bin-ledger")
         else:
-            raise ValueError(f"no cheap reproducer for {job['name']}: {step['name']}")
+            raise Refusal(f"no cheap reproducer for {job['name']}: {step['name']}")
     if len(names) != 1:
-        raise ValueError("failure needs more than one reproducer")
+        raise Refusal("failure needs more than one reproducer")
     return names.pop(), [f"{j['name']}: {s['name']}" for j, s in failed]
 
 
@@ -64,9 +68,9 @@ def gate():
     marks = [c["body"] for c in comments if c["user"]["login"] == login
              and "<!-- claude-handoff sha=" in c["body"]]
     if any(f"<!-- claude-handoff sha={sha} -->" in body for body in marks):
-        raise ValueError("this SHA was already handed off")
+        raise Refusal("this SHA was already handed off")
     if len(marks) >= 2:
-        raise ValueError("two handoffs already attempted on this PR")
+        raise Refusal("two handoffs already attempted on this PR")
     diff = subprocess.check_output(
         ["gh", "pr", "diff", str(pr["number"]), "--repo", repo], text=True,
     )[:30000]
@@ -150,7 +154,7 @@ def publish():
     number = pr["number"]
     if number != int(os.environ["PR"]):
         raise ValueError("PR number changed")
-    if branch.startswith("update/nixpkgs-") or branch == "update/pinned-packages":
+    if branch.startswith("update/nixpkgs-") or branch in {"update/pinned-packages", "update/own-inputs"}:
         details = gh("api", f"repos/{repo}/pulls/{number}")
         if "auto_merge" not in details:
             raise ValueError("cannot read auto-merge state")
@@ -171,8 +175,22 @@ def publish():
         raise ValueError("GitHub did not create the commit")
 
 
-if __name__ == "__main__":
+def main(argv):
     try:
-        {"gate": gate, "validate": validate, "publish": publish}[sys.argv[1]]()
+        {"gate": gate, "validate": validate, "publish": publish}[argv[1]]()
+    except Refusal as exc:
+        # The gate declined: exit 0 with no outputs, so the run is green and propose skips.
+        message = f"claude handoff refused: {exc}"
+        print(message)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                summary.write(message + "\n")
+        return 0
     except (ValueError, subprocess.CalledProcessError, KeyError) as exc:
-        sys.exit(f"claude handoff refused: {exc}")
+        print(f"claude handoff refused: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

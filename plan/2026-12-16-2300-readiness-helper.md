@@ -325,9 +325,26 @@ and leave no state behind.
 
 ## Deviations
 
-None yet.
+- Step 1, red 3: the planned break (`ready_absent()` returning at once) fails
+  the "keeps failing → returns" case first, not "succeeds midway". A second
+  break (wait out the hold without polling) fails "succeeds midway" alone, so
+  both are recorded. The red runs call the selftest directly, the same
+  command `checks.readiness` runs.
+- Step 1: `checks.readiness` is an explicit entry in `flake.nix` beside
+  `text-size-managed`, not in `uniformChecks`, because uniform names map to
+  `tests/<name>.nix` and the file is `tests/readiness-check.nix`.
 
 ## Evidence
+
+- 1: tests/readiness.py
+- 1: tests/readiness-check.nix
+- 1: `flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.readiness .#checks.x86_64-linux.test-registration --print-build-logs` → rc 0, "readiness selftest: all cases hold", "test registration: 262 imports, 266 files, 4 exempt"
+- 1: `grep -n 'def execute' -A6 nixos/lib/test-driver/src/test_driver/machine/__init__.py` (the flake's nixpkgs) → `timeout: Duration | None = dt.timedelta(minutes=15)`; a bare number warns, so the helper passes a timedelta
+- 1 red: `python3 -I tests/readiness.py selftest` with the deadline comparison replaced by `if False:` (git diff: 1 line) → "RuntimeError: polled past the deadline"
+- 1 red: `python3 -I tests/readiness.py selftest` with execute given a fixed 900 s timeout (git diff: 1 line) → "AssertionError: (0.0, 900.0)"
+- 1 red: `python3 -I tests/readiness.py selftest` with ready_absent() returning at once (git diff: 1 line) → "AssertionError: 0.0"
+- 1 red: `python3 -I tests/readiness.py selftest` with ready_absent() sleeping out the hold without polling (git diff: 2 lines) → "ready_absent missed a success midway"
+- 1: `cmp` against the saved copy after each red, `nix eval --raw .#checks.x86_64-linux.readiness.drvPath` → the built xdmdiblm…-nixarchy-readiness.drv, output valid; `nix fmt -- --ci` → 0
 
 ## Review triage
 

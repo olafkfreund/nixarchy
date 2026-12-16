@@ -2813,6 +2813,9 @@
             uniform = uniformChecks;
           };
 
+          # The VM checks' readiness helper, on a fake machine and clock (#2300).
+          readiness = import ./tests/readiness-check.nix { pkgs = pkgsFor.${system}; };
+
           text-size-managed = import ./tests/text-size-managed.nix {
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;

@@ -718,12 +718,14 @@ pkgs.testers.runNixOSTest {
       # it gives up after 5 relaunches inside one minute.
       machine.sleep(75)
 
-      # ---- greetd's session reaches the user manager as class user (#2281) -----
+      # ---- greetd's session reaches Hyprland as class user (#2281) ------------
       if greetd_default and ${if sessionClassUser then "True" else "False"}:
-          env = machine.succeed(
-              "su omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 systemctl --user show-environment'")
-          classes = [line for line in env.splitlines() if line.startswith("XDG_SESSION_CLASS=")]
-          assert classes == ["XDG_SESSION_CLASS=user"], f"user manager's XDG_SESSION_CLASS: {classes}"
+          # Copied, never printed: the environment can hold secrets.
+          pid = machine.succeed("pgrep -u omarchy -o Hyprland").strip()
+          machine.copy_from_machine(f"/proc/{pid}/environ", "hyprland-env")
+          env = (machine.out_dir / "hyprland-env" / "environ").read_bytes().split(b"\0")
+          classes = [v.decode() for v in env if v.startswith(b"XDG_SESSION_CLASS=")]
+          assert classes == ["XDG_SESSION_CLASS=user"], f"Hyprland's XDG_SESSION_CLASS: {classes}"
 
       # ---- the first start cut the seeded files (#1663) ----------------------
       # Before any block that sends notifications. By key, not by position: rows

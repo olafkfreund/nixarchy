@@ -1937,6 +1937,8 @@
             "gliff-runpath"
             # Every pipe into grep -q is rewritten or allowlisted with a reason (#1060).
             "grep-q-pipefail"
+            # Every sleep in a VM check is a wait or says why, within its allowance (#2300).
+            "sleep-reasons"
             # Every Why: pointer opens the section it names (#2065).
             "why-pointers"
             # The pinned theme engine renders every terminal's colors right (#2071).

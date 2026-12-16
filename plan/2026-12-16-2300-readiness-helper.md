@@ -418,6 +418,14 @@ and leave no state behind.
   lookup under `timeout "$ipc_timeout"` (`pkgs/omarchy/default.nix`, the
   `ipcNew` block). The restore uses a saved copy, because
   `git checkout HEAD` would drop step 6.
+- Step 7: `tests/readiness.py` held one match, its selftest's fake
+  `def sleep(s):`, which is not a wait. The spec gives the file 0, so that
+  line now carries `# why: the fake clock's sleep, not a wait`, and the
+  selftest still holds.
+- Step 7: the check also fails on an allowance row for a file not in
+  `tests/`, and refuses when it finds fewer than 50 files, so a scan of
+  nothing cannot pass. Only top-level `tests/*.nix` and `tests/*.py` are
+  read, as specified.
 
 ## Evidence
 
@@ -464,6 +472,10 @@ and leave no state behind.
 - 6 red (#2264): only `on_desktop`'s budget set to `0.05s` (`git diff`: 1 line; the evaluated script holds `OMARCHY_SHELL_IPC_TIMEOUT=0.05s` once), drv `3ziw84zx…`, alone under the gate → the first state-changing `on_desktop` call, `omarchy-menu summon install` at 114 s, failed with the guest's "cannot resolve the running Omarchy shell" (the IPC budget firing), and the run ended "AssertionError: #1203: the shell did not answer IPC within 60 s of a hyprctl reload"; restored from the saved copy, `git diff --quiet tests/session.nix`
 - 6 main pin (the branch), alone, gate clear: drv `hndvr330…`, `nix build '<drv>^*'` → rc 0, "test script finished in 533.44s"
 - 6 quattro (scratch tree plus this diff), alone, gate clear: drv `k3mvps8w…`, `nix build '<drv>^*'` → rc 0, "test script finished in 561.56s"
+- 7: tests/sleep-reasons.nix, data/sleep-allowance.nix (generated from the tree: 28 files with 85 bare sleeps, plus `session.nix` and `readiness.py` at 0; `greetd.nix` = 9), flake.nix (`sleep-reasons` in the uniform list), tests/readiness.py (one `# why:`)
+- 7: `flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.sleep-reasons .#checks.x86_64-linux.readiness .#checks.x86_64-linux.test-registration --print-build-logs` → rc 0, "sleep reasons: 295 files, 85 bare sleeps, each within its allowance", "readiness selftest: all cases hold", "test registration: 263 imports, 267 files, 4 exempt"; `nix fmt -- --ci` → 0, statix (tree) → 0, deadnix → 0
+- 7 red 1: a bare `machine.sleep(3)` added to `session.nix` (`git diff`: 1 line; drv `nj03wl8r…` → `6igk6n2z…`) → rc 1, "tests/session.nix: 1 bare sleeps, allowance 0. … 1275: machine.sleep(3)"; restored from the saved copy, `git diff --quiet`
+- 7 red 2: `# why: x` on `greetd.nix:193`'s `node.sleep(2)` (`git diff`: 1 line; drv `b4nv1vsz…` → `jk1gravs…`) → rc 1, "tests/greetd.nix: 8 bare sleeps, allowance 9: lower it to 8 in data/sleep-allowance.nix"; restored, `git diff --quiet`, the green drv rebuilt → rc 0
 
 ## Review triage
 

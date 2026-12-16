@@ -89,7 +89,7 @@ def _selftest():
                 return 0, f"ok on try {self.calls}"
             return 3, f"no, try {self.calls}"
 
-    def sleep(s):
+    def sleep(s):  # why: the fake clock's sleep, not a wait
         Clock.t += s
 
     _now, _sleep = (lambda: Clock.t), sleep

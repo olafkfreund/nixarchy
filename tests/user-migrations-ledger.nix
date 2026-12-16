@@ -1,4 +1,9 @@
-{ pkgs, omarchySrc }:
+{
+  pkgs,
+  omarchySrc,
+  ledgerFile ? ../data/user-migrations.nix,
+  commandsFile ? ../data/user-migration-commands.nix,
+}:
 # Every Omarchy migration that touches a user's files has a decision in
 # data/user-migrations.nix, or is listed there as predating v4.0.6 (#1610),
 # including migrations calling a `follow = true` command in data/user-migration-commands.nix (#1763).
@@ -7,11 +12,9 @@ let
   # is-quattro.nix, true for edge's `edge-` pins and main's 4.6.x tag alike; rows may be marked edge = "only" or "absent".
   isEdge =
     if import ../pkgs/omarchy/is-quattro.nix pkgs.lib pkgs.omarchy.version then "true" else "false";
-  ledger = pkgs.writeText "user-migrations.json" (
-    builtins.toJSON (import ../data/user-migrations.nix)
-  );
+  ledger = pkgs.writeText "user-migrations.json" (builtins.toJSON (import ledgerFile));
   commandsLedger = pkgs.writeText "user-migration-commands.json" (
-    builtins.toJSON (import ../data/user-migration-commands.nix)
+    builtins.toJSON (import commandsFile)
   );
 in
 pkgs.runCommand "nixarchy-user-migrations-ledger"
@@ -67,6 +70,60 @@ pkgs.runCommand "nixarchy-user-migrations-ledger"
       echo "the command scan found callers but no commands" >&2
       exit 1
     }
+    # #2299: a "no row" finding also prints a proposal on stdout. Every proposal
+    # is FIXME, which this check rejects, so a pasted row fails until decided.
+    header_done=
+    propose_header() {
+      [ -z "$header_done" ] || return 0
+      header_done=1
+      printf '%s\n' 'Proposed rows (every decision is FIXME: read the migration, decide, then paste):'
+    }
+    touches() { # file
+      grep -nE 'HOME|XDG_CONFIG|\.config|shell\.json|~/' "$1" | head -5 | cut -c1-100 \
+        | sed 's/^\([0-9]*\):/    # touches: line \1: /' || true
+    }
+    propose_migration() { # id
+      local id=$1 f=${omarchySrc}/migrations/$1.sh cmds c follow like=0 g other row
+      propose_header
+      printf '  "%s" = {\n' "$id"
+      printf '    decision = "FIXME"; # ported | partial | not-needed | declined\n'
+      printf '    reason = "FIXME";\n'
+      touches "$f"
+      cmds=$(grep -oE 'omarchy-[a-z0-9-]+' "$f" | sort -u) || cmds=
+      for c in $cmds; do
+        follow=$(jq -r --arg c "$c" '.[$c] | select(. != null) | .follow' active-commands) || return 1
+        [ -n "$follow" ] || continue
+        printf '    # runs: %s (data/user-migration-commands.nix: follow = %s)\n' "$c" "$follow"
+        [ "$like" -lt 2 ] || continue
+        for g in ${omarchySrc}/migrations/*.sh; do
+          other=''${g##*/}
+          other=''${other%.sh}
+          [ "$other" != "$id" ] || continue
+          grep -qE "(^|[^a-z0-9-])$c([^a-z0-9-]|\$)" "$g" || continue
+          row=$(jq -r --arg k "$other" '.[$k] // empty | "\(.decision)/\(.run // "-") -- \(.reason)"' active-ledger) || return 1
+          [ -n "$row" ] || continue
+          printf '    # like %s (also runs %s): %s\n' "$other" "$c" "$(printf '%s' "$row" | cut -c1-120)"
+          like=$((like + 1))
+          break
+        done
+      done
+      printf "    # pin: on an edge carry, add edge = \"only\" if main's tag has no migrations/%s.sh\n" "$id"
+      printf '  };\n'
+    }
+    propose_command() { # command
+      local c=$1 callers id
+      propose_header
+      printf '  "%s" = {\n' "$c"
+      printf '    follow = "FIXME"; # true when what it writes counts for the migrations that run it\n'
+      printf '    reason = "FIXME";\n'
+      touches ${omarchySrc}/bin/$c
+      callers=$(awk -F '\t' -v c="$c" '$1 == c { print $2 }' command-callers | sort -u | head -3) || callers=
+      for id in $callers; do
+        grep -nF "$c" ${omarchySrc}/migrations/$id.sh | head -1 | cut -c1-100 \
+          | sed "s/^\([0-9]*\):/    # called by $id line \1: /" || true
+      done
+      printf '  };\n'
+    }
     ids=$(jq -r '(del(.predates) | keys[]), .predates[]' ${ledger}) || exit 1
     printf '%s\n' "$ids" | sort >ledger
     status=0
@@ -120,6 +177,7 @@ pkgs.runCommand "nixarchy-user-migrations-ledger"
     if [ -n "$missing_commands" ]; then
       echo "commands a migration runs with no row in data/user-migration-commands.nix:" >&2
       printf '  %s\n' $missing_commands >&2
+      for c in $missing_commands; do propose_command "$c" || exit 1; done
       status=1
     fi
     if [ -n "$extra_commands" ]; then
@@ -145,6 +203,7 @@ pkgs.runCommand "nixarchy-user-migrations-ledger"
     if [ -n "$missing" ]; then
       echo "migrations that touch user files with no row in data/user-migrations.nix:" >&2
       printf '  %s\n' $missing >&2
+      for id in $missing; do propose_migration "$id" || exit 1; done
       status=1
     fi
     if [ -n "$extra" ]; then

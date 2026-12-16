@@ -846,13 +846,29 @@ pkgs.testers.runNixOSTest {
               " grep -q omarchy-polkit /tmp/pkexec-layers.json", timeout=scaled(30))
           machine.sleep(1)  # why: the dialog's Qt.callLater(refocus) has nothing to observe
 
-          # Stage 4: the password, and the command it authorises.
-          typed_at = machine.succeed("date +%s").strip()
-          machine.send_chars("omarchy\n")
-          try:
-              machine.wait_until_succeeds(
-                  f'test "$(stat -c %U {ok_file})" = root', timeout=scaled(60))
-          except Exception:
+          # Stage 4: the password, and the command it authorises. The field takes
+          # focus one Qt.callLater after the layer maps, so keys typed in between
+          # reach the dialog's key catcher and PAM gets a short password (#2309).
+          # A refusal is logged and the dialog re-prompts with the field focused,
+          # so wait for either outcome and retype once on a refusal, saying so.
+          authorised = f'test "$(stat -c %U {ok_file})" = root'
+          for attempt in (1, 2):
+              typed_at = machine.succeed("date +%s").strip()
+              machine.send_chars("omarchy\n")
+              refused = ("[[ $(journalctl -b --since=@" + typed_at + " --no-pager -o cat"
+                         " -t polkit-agent-helper-1) == *'pam_authenticate failed'* ]]")
+              try:
+                  ready(machine, f"{label}: pkexec authorised or PAM refused the password",
+                        authorised + " || " + refused, timeout=60)
+              except AssertionError:
+                  break
+              if machine.execute(authorised)[0] == 0:
+                  break
+              if attempt == 1:
+                  print(f"{label}: stage 4: PAM refused the first password, typed before"
+                        " the field had focus (#2309); typing it again")
+                  machine.sleep(2)  # why: the failure shake and Qt.callLater(refocus) have nothing to observe
+          if machine.execute(authorised)[0] != 0:
               pam = machine.succeed(
                   f"journalctl -b --since=@{typed_at} --no-pager -o cat"
                   " -t polkit-agent-helper-1 || true")

@@ -211,8 +211,15 @@ jobs:
           # rewrite commits users' locks already name.
           # A conflict only in counts readme-counts.sh derives takes edge's side and
           # commits; edge-build.sh rewrites the counts after (#1537, #1874, #2299).
+          # The checkout is edge now, which may predate the helpers: run them from
+          # the commit this workflow runs from (#2299 review).
+          helper="$RUNNER_TEMP/merge-helper"
+          mkdir -p "$helper"
+          for f in edge-merge-main.sh merge-counts.py; do
+            git show "$GITHUB_SHA:.github/scripts/$f" > "$helper/$f" || fail bootstrap "cannot read .github/scripts/$f at $GITHUB_SHA"
+          done
           files=""
-          if ! unresolved=$(.github/scripts/edge-merge-main.sh origin/main); then
+          if ! unresolved=$(bash "$helper/edge-merge-main.sh" origin/main); then
             mapfile -t paths <<<"$unresolved"
             files="${paths[*]}"
             files=${files:-"(edge-merge-main.sh failed without naming a path)"}

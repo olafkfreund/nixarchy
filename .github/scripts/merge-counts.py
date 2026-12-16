@@ -55,8 +55,9 @@ def counted(script):
 
 def normaliser(words):
     alternation = "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
-    word = re.compile(rf"(?<![\w-])(?:{alternation})(?![\w-])", re.I)
-    return lambda line: word.sub("N", COUNT.sub("N", line))
+    count = re.compile(rf"{COUNT.pattern}|(?<![\w-])(?i:{alternation})(?![\w-])")
+    # The literal text between counts, so no literal (say `N`) can pass for one.
+    return lambda line: count.split(line)
 
 
 def resolve(path, norm):
@@ -76,8 +77,9 @@ def resolve(path, norm):
             "merge-file", "-p", "-L", "edge", "-L", "base", "-L", "main",
             stages["2"], stages["1"], stages["3"], check=False,
         )
-    # Positive is the number of conflicts; above 127 is git's negative error.
-    if merged.returncode > 127:
+    # Positive is the number of conflicts; above 127 is git's negative error, and
+    # below 0 a signal, whose output is partial or empty.
+    if merged.returncode < 0 or merged.returncode > 127:
         die(3, f"git merge-file failed on {path}: {merged.stderr.decode(errors='replace').strip()}")
     out, ours, theirs, state = [], [], [], None
     for line in merged.stdout.decode("utf-8").splitlines(keepends=True):

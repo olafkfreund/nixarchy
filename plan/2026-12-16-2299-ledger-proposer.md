@@ -347,6 +347,13 @@ README-only branch when reverted.
 
 ## Evidence
 
+- F1: before the fix, `git ls-tree origin/edge origin/edge-candidate .github/scripts/` → 0 helpers, so line 215's `.github/scripts/edge-merge-main.sh` did not exist after `git switch -C candidate`; fixed, `nix build …merge-counts` (`wxr3vzvc…`) → `merge-counts: 8 cases hold`
+- F1 red: the committed workflow restored (`git diff --stat`: 1 insertion, 8 deletions) → `merge-counts: omarchy-edge.yml has no helper bootstrap from GITHUB_SHA`
+- F2: before the fix, a `git` stub killing `merge-file` (`kill -9 $$`) → `rc=0 merged=yes bytes=0`: an empty `docs/a.md` committed; fixed → case 7 refused, `8 cases hold`
+- F2 red: `merged.returncode < 0 or` removed (1 insertion, 1 deletion) → `merge-counts: signal: expected a refusal, got exit 0`
+- F3: before the fix, main `Press N to start.` against edge `Press 3 to start.` → `rc=0 merged=yes file=Press 3 to start.`; fixed → case 6 refused, `8 cases hold`
+- F3 red: `count.sub("N", line)` back in place of `count.split(line)` (1 insertion, 1 deletion) → `merge-counts: literal: expected a refusal, got exit 0`
+- F lint: actionlint exit 0; `nix fmt -- --ci` → `formatted 397 files (0 changed)`; statix, deadnix `--fail`, shellcheck exit 0; `checks.grep-q-pipefail` → `59 pipes into grep -q, each one allowlisted with its reason`
 - 1: `nix build /nix/store/d0p8wpmq…-nixarchy-user-migrations-ledger.drv^out` → `194 user-file migrations, every one decided`; under edge's pin → `201 user-file migrations, every one decided`
 - 2: `nix build …user-migrations-ledger-propose` (`s5sgvb2f…`) → `user-migrations-ledger-propose: both proposals printed, and each fails once pasted`
 - 2 red: the `propose_migration` loop deleted (`git diff --stat`: 1 deletion) → `no '  "1000000002" = {' in out1: Proposed rows (every decision is FIXME: …`
@@ -367,6 +374,10 @@ README-only branch when reverted.
 
 ## Review triage
 
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 [blocker] omarchy-edge.yml:215 ran edge-merge-main.sh from the edge checkout, which predates it => fixed (the Merge main step writes both helpers from `$GITHUB_SHA` with `git show` into `$RUNNER_TEMP/merge-helper` and runs them from there; case 8 runs the workflow's own bootstrap lines on an edge without the helpers)
+- codex-diff r1 F2 [blocker] merge-counts.py:79-81 took a signal-killed `git merge-file` (negative returncode) as success and committed an empty file => fixed (a returncode below 0 refuses with exit 3, like above 127; case 7 kills `merge-file` through a `git` stub)
+- codex-diff r1 F3 normalising counts to `N` let a literal `N` match a count => fixed (the normaliser splits on counts and compares the literal text between them; case 6 refuses `Press N` against `Press 3`)
 - codex-plan r1: 6 findings
 - codex-plan r1 F1 [blocker] normalising every digit run would take edge's side of a real change such as README's `nixos-26.05` channel => fixed (decisions: only plain counts and number words normalise, a version, date or identifier refuses; step 5 case 5 refuses a channel-version conflict; the residual — an unowned plain integer — and the stricter owned-pattern rule are flagged to the owner)
 - codex-plan r1 F2 [blocker] stage order must be 2, 1, 3 for `git merge-file`, a positive status is a count, and the fixture could not catch a resolver that overwrites with stage 2 => fixed (decisions and step 4: operand order, status handling; step 5 case 1 keeps a non-conflicting main edit and compares byte for byte; red 3 swaps the operands; Post-merge compares content, not --stat)

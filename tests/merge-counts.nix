@@ -102,12 +102,53 @@ pkgs.runCommand "nixarchy-merge-counts"
     run
     refused readme-version README.md "not only a count: Install with nixos-26.05 today."
 
-    # The workflow runs this script, and the old README-only branch is gone.
-    grep -qF '.github/scripts/edge-merge-main.sh origin/main' "$workflow" \
-      || fail "omarchy-edge.yml does not call edge-merge-main.sh"
+    # 6. A literal that is not a count (`N`) against a count: refused (#2299 review F3).
+    fresh
+    side main 's/Middle\./Press N to go./' docs/a.md
+    side edge 's/Middle\./Press 3 to go./' docs/a.md
+    run
+    refused literal docs/a.md "not only a count: Press 3 to go."
+
+    # 7. git merge-file killed by a signal: refused, not an empty file committed (F2).
+    mkdir -p "$TMPDIR/killgit"
+    printf '%s\n' '#!${pkgs.runtimeShell}' '[ "$1" != merge-file ] || kill -9 $$' 'exec ${pkgs.git}/bin/git "$@"' \
+      >"$TMPDIR/killgit/git"
+    chmod +x "$TMPDIR/killgit/git"
+    fresh
+    side main 's/700/705/' docs/a.md
+    side edge 's/700/735/' docs/a.md
+    PATH=$TMPDIR/killgit:$PATH run
+    refused signal docs/a.md "git merge-file failed on docs/a.md"
+
+    # 8. The workflow's own bootstrap, on an edge that predates the helpers (F1): the
+    # helpers come from GITHUB_SHA, not from the edge checkout.
+    fresh
+    git checkout -q -b wf main
+    mkdir -p .github/scripts
+    cp "$TMPDIR/s/edge-merge-main.sh" "$TMPDIR/s/merge-counts.py" .github/scripts/
+    git add .github/scripts
+    git commit -qm wf
+    git checkout -q edge
+    side main 's/700/705/' docs/a.md
+    side edge 's/700/735/' docs/a.md
+    [ ! -e .github/scripts/edge-merge-main.sh ] || fail "bootstrap: the edge fixture already has the helper"
+    sed -n '/^ *helper="\$RUNNER_TEMP\/merge-helper"$/,/^ *done$/p' "$workflow" | sed 's/^ *//' >"$TMPDIR/bootstrap.sh"
+    [ "$(wc -l <"$TMPDIR/bootstrap.sh")" -ge 4 ] || fail "omarchy-edge.yml has no helper bootstrap from GITHUB_SHA"
+    grep -qF 'bash "$helper/edge-merge-main.sh" origin/main' "$workflow" \
+      || fail "omarchy-edge.yml does not run the bootstrapped edge-merge-main.sh"
+    ! grep -qF '$(.github/scripts/edge-merge-main.sh' "$workflow" \
+      || fail "omarchy-edge.yml runs edge-merge-main.sh from the edge checkout"
+    (
+      GITHUB_SHA=$(git rev-parse wf)
+      RUNNER_TEMP=$TMPDIR/rt
+      fail() { echo "bootstrap: $*" >&2; exit 1; }
+      . "$TMPDIR/bootstrap.sh"
+      bash "$helper/edge-merge-main.sh" main >/dev/null
+    ) || fail "bootstrap: the workflow's helpers did not merge an edge that predates them"
+    git rev-parse -q --verify HEAD^2 >/dev/null || fail "bootstrap: no merge commit"
     ! grep -qF 'git show :2:README.md' "$workflow" \
       || fail "omarchy-edge.yml still carries the README-only merge branch"
 
-    echo "merge-counts: 5 cases hold"
+    echo "merge-counts: 8 cases hold"
     touch $out
   ''

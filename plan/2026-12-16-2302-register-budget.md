@@ -349,13 +349,29 @@ runtime or user-facing behaviour changes.
 
 ## Deviations
 
-None yet.
+- Step 2: every section that loses text is copied whole, verbatim, to its
+  `docs/internals/lessons/NN-*.md` page (the preamble and the old Write back
+  rule to `00-why-this-file.md`), so each removed paragraph has one verbatim
+  home. `.github/AGENTS.md`, the skill's `carries.md` and `ci.md` are condensed
+  rules that link those pages, not a second verbatim copy: the skill's
+  `contribute-skill` path check would otherwise read historical paths as
+  live references. The two §12 board subsections move verbatim to
+  `docs/internals/workflows.md` and §9's three bus subsections to
+  `share/agent-bus/README.md`, and are not repeated in the lesson pages.
+- Step 2: `register-size.py . --only .github/AGENTS.md` cannot pass before
+  step 3, since `--only` checks the chain with the root; at step 2 it names
+  only the root (94,503 bytes, no chain line), and nothing about
+  `.github/AGENTS.md` itself.
 
 ## Evidence
 
 - 1: tests/register-size.py
 - 1: `python3 -I tests/register-size.py --selftest` → rc 0, "PASS register-size: the valid fixture passes" and five "refuses" lines (22,001-byte register, copied CLAUDE.md, missing CLAUDE.md, no chain line, root+register over 32,768)
 - 1 red: `python3 -I tests/register-size.py .` on the unsplit tree → rc 1, "AGENTS.md: 94503 bytes, over the 22000-byte cap", modules/ 132653, pkgs/ 98108, tests/ 158952, "the chain line is missing", five pairs over 32768
+- 2: .github/AGENTS.md
+- 2: docs/internals/lessons/06-running-the-checks.md
+- 2: `nix build .#checks.x86_64-linux.contribute-skill .#checks.x86_64-linux.why-pointers` → rc 0, "contribute-skill: 12 files, every reference resolves", "226 pointers into 6 documents, 0 failures"
+- 2: `python3 -I tests/register-size.py . --only .github/AGENTS.md` → names only the root (94503 bytes; chain line missing; root + .github/AGENTS.md 100942 bytes); .github/AGENTS.md is 6,439 bytes with its CLAUDE.md symlink
 
 ## Review triage
 

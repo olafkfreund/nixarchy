@@ -108,3 +108,6 @@ Do not retry until green. A flaky pass is a bug report you deleted (§10).
    that first showed it by five runs and a diff of the runner.
 4. If it fails only on your branch, it is yours. Find the cause before retrying; after two
    failed attempts, ask.
+
+The incidents behind each check-writing rule (§1, §3, §4) are kept whole in
+[`docs/internals/lessons/`](../../../docs/internals/lessons/), one page per section of the root.

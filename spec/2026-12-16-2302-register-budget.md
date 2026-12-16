@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2302
 intent: intent/2026-12-16-2302-register-budget.md
 ---
@@ -33,7 +33,11 @@ description) at start and their body on demand in all three tools.
 | `docs/AGENTS.md` | 9,898 | — |
 
 The cap is **22,000 bytes** for every `AGENTS.md` in the tree. That leaves
-2,000 bytes of headroom under agy's 24,000 and is well under Codex's 32,768.
+2,000 bytes of headroom under agy's 24,000. Codex's 32,768-byte budget is
+for the whole chain it loads (root plus the registers down to the launch
+directory), so the check also enforces root plus any one register at most
+32,768 bytes; in practice the root and each register land near 16,000
+(added after the plan review).
 
 ### Where moved text goes
 

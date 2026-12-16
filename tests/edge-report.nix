@@ -311,6 +311,11 @@ pkgs.runCommand "edge-report"
     ok0 escalate-from-reopen-old-escalation
     has escalate-from-reopen-old-escalation 'issue comment 9 --body held-escalated:'
     [ "$(ncomments)" = 1 ] || fail 'escalate-from-reopen-old-escalation: an escalation before the reopen blocked the new one'
+    # two reopens: only the newest starts the clock
+    view "held-sig: abcdef0: bin-ledger" "[$(cmt 'reopened: edge failed again after recovering.' 100000),$(cmt 'reopened: edge failed again after recovering.' 3600)]" 2592000
+    go PROMOTED=true FALLBACK=true HELD_BY=bin-ledger $HELD
+    ok0 escalate-from-second-reopen
+    hasnt escalate-from-second-reopen 'held-escalated:'
 
     # --- edge-build.sh, in a scratch repo ---
     rootblk() { printf "error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-%s.drv'.\n       Reason: builder failed with exit code 1.\n" "$1"; }

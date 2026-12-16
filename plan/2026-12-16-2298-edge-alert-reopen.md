@@ -128,6 +128,8 @@ Revert the squash commit. The script goes back to filing a new issue per episode
 - O2: `nix build .#checks.x86_64-linux.edge-report` → rc 0 with promoted-newest, skip and reopen-held's "issue close 7 --comment edge was promoted by"
 - O3: `nix build .#checks.x86_64-linux.edge-report` → rc 0 with reopen-nopub asserting edge-sig, Run: and the ```text digest, and reopen-then-same posting no comment
 - O4: `nix build .#checks.x86_64-linux.edge-report` with the old create branch restored → rc 1, reopen-nopub "unexpected 'issue create'" (the second 1 red line)
+- review F1 red: `nix build .#checks.x86_64-linux.edge-report` with the clock's `max` changed to `min` (`grep -c '| min //'` → 1) → rc 1, "1 failed", escalate-from-second-reopen "unexpected 'held-escalated:'"; restored from a saved copy, `cmp` and `git diff HEAD --quiet` → rc 0
+- review F1: `nix build .#checks.x86_64-linux.edge-report` → rc 0 with escalate-from-second-reopen (reopens at 100000 s and 3600 s; only the newest starts the clock)
 
 ## Review triage
 
@@ -137,3 +139,5 @@ Revert the squash commit. The script goes back to filing a new issue per episode
 - codex-plan r1 F3 [blocker] each closed list holds one match, so a lost title filter or an oldest pick would pass => fixed (step 1a fixtures: a different title first, then two exact matches newest first; the middle number asserted)
 - codex-plan r1 F4 [blocker] step 1 ends red, so a per-step commit leaves a red commit => fixed (steps 1 and 2 merged; the red build is captured locally and not committed)
 - codex-plan r1 F5 the mutation is staged and only the working copy is restored => fixed (step 1c: no staging during mutations; restore from a saved copy, then cmp and git diff --cached --quiet)
+- codex-diff r1: 1 findings
+- codex-diff r1 F1 no fixture has two reopened: comments, so max→min in the escalation clock stays green => fixed (escalate-from-second-reopen in tests/edge-report.nix; red with min, green with max)

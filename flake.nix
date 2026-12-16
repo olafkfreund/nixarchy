@@ -2997,6 +2997,14 @@
             upstream = omarchy;
           };
 
+          # Quattro's hardware hooks, the Motorcomm rule and the agent launcher row,
+          # without the hardware. See tests/hardware-gates.nix and #2281.
+          hardware-gates = import ./tests/hardware-gates.nix {
+            pkgs = pkgsFor.${system};
+            reference = self.nixosConfigurations.reference;
+            upstream = omarchy;
+          };
+
           # The reference initrd can mount a disk it was not built on, which is
           # a precondition for offline install stage 3. See
           # tests/reference-initrd.nix and #436.

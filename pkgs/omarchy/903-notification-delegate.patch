@@ -112,7 +112,7 @@
 +      return a.id.length >= 1 && a.id.length <= 64 && !/[\x00-\x1f\x7f]/.test(a.id)
 +    })
 +    if (delegated() && !Delivery.bypassesQuiet(row) && !String(row.code || "")
-+        && notification.urgency !== NotificationUrgency.Critical && row.app !== "Nixi"
++        && row.urgency !== NotificationUrgency.Critical && row.app !== "Nixi"
 +        && rowIndexFor(key) < 0 && !liveKeys[key].scheduled && !liveKeys[key].held
 +        // A plain lease keeps buttons in the shell; a rich lease carries only safe named actions.
 +        && (richLease ? carryActions : namedActions.length === 0) && !row.execActions) {

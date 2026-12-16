@@ -157,6 +157,20 @@ when upstream changes, and force it to be long enough to be checkable by a
 person — `etc-overlay` throws on a reason under 80 characters for that reason
 alone. Reasons go stale silently; the keys cannot.
 
+The ledgers also print what to paste (#2299). `user-migrations-ledger` prints a
+`decision = "FIXME"` row for each missing migration and a `follow = "FIXME"` row
+for each missing command, with the lines that triggered them and a decided
+neighbour, and `bin-ledger` prints seed rows gated by `upstreamFile`. A FIXME
+fails the check, so a pasted proposal is red until a person decides it.
+`user-migrations-ledger-propose` runs the check over a fixture tree and passes
+only when it fails, prints both proposals, and each pasted proposal still
+fails; `bin-ledger`'s `selftest` does the same for its seed.
+`merge-counts` runs `.github/scripts/edge-merge-main.sh`, the step edge uses to
+merge `main`, on real merges in a throwaway repository. A conflict in a file
+`readme-counts.sh` writes is resolved to edge's side only when the two sides
+differ in plain counts and number words; prose, a version such as
+`nixos-26.05`, and any other file are refused and left for a person.
+
 ## etc-sysctl compares values; every other native row is still a name
 
 `checks.etc-sysctl` reads the three `sysctl.d` files upstream ships, compares each key with

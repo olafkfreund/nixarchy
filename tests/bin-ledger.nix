@@ -37,6 +37,7 @@ pkgs.runCommand "nixarchy-bin-ledger"
     script = ../.github/scripts/check-bin-ledger.py;
   }
   ''
+    python3 -I $script selftest
     python3 $script \
       --upstream "$upstream" \
       --shipped "$shipped/share/omarchy" \

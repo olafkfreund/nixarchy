@@ -64,3 +64,4 @@ waiting for approval.
   register: the root about a fifth smaller, `tests/` about 40% smaller, the
   small registers untouched. That is enough to force merging without deleting
   reasons.
+  Decided by the owner (2026-12-16): 12,000 words for the root and 15,000 for each directory register. The owner also asked to split the registers further into on-demand files, linked from the root; the spec designs that split.

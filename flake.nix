@@ -1941,6 +1941,8 @@
             "gliff-runpath"
             # Every pipe into grep -q is rewritten or allowlisted with a reason (#1060).
             "grep-q-pipefail"
+            # Every sleep in a VM check is a wait or says why, within its allowance (#2300).
+            "sleep-reasons"
             # Every Why: pointer opens the section it names (#2065).
             "why-pointers"
             # The pinned theme engine renders every terminal's colors right (#2071).
@@ -2830,6 +2832,9 @@
             testsDir = ./tests;
             uniform = uniformChecks;
           };
+
+          # The VM checks' readiness helper, on a fake machine and clock (#2300).
+          readiness = import ./tests/readiness-check.nix { pkgs = pkgsFor.${system}; };
 
           text-size-managed = import ./tests/text-size-managed.nix {
             pkgs = pkgsFor.${system};

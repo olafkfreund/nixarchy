@@ -2887,6 +2887,14 @@
             inherit (inputs) nixarchy-menu;
           };
 
+          # #2282: nixi's menu search translates the tree nixarchy installs.
+          nixi-search-translations = import ./tests/nixi-search-translations.nix {
+            pkgs = pkgsFor.${system};
+            nixi = self.packages.${system}.nixi;
+            nixiSrc = inputs.nixi;
+            tree = inputs.self.nixosConfigurations.vm.config.programs.nixarchy.tree;
+          };
+
           # #1342: a default browser entry that runs the launcher itself is refused.
           launch-browser-self-call = import ./tests/launch-browser-self-call.nix {
             pkgs = pkgsFor.${system};

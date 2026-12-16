@@ -2,7 +2,7 @@
 # or through a `follow = true` command in `data/user-migration-commands.nix`)
 # has a row here or is in `predates`; `checks.user-migrations-ledger` (tests/user-migrations-ledger.nix)
 # compares this file with the pinned source, and a bump adds a row for each new hit it names.
-# See pkgs/AGENTS.md#user-file-migrations-1610.
+# See docs/internals/pkgs/patching.md#user-file-migrations-1610.
 {
   "1786719479" = {
     decision = "ported";
@@ -104,7 +104,7 @@
   };
   "1791345484" = {
     decision = "not-needed";
-    reason = "handled in the package and runtimeDeps; see pkgs/AGENTS.md (Disktree)";
+    reason = "handled in the package and runtimeDeps; see docs/internals/pkgs/patching.md (Disktree)";
   };
   "1791376887" = {
     decision = "ported";

@@ -12,10 +12,10 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
-  # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
+  # Why: docs/internals/modules/nixos.md#built-from-your-nixpkgs-through-this-flakes-overla
   nixarchyPkgs = inputs.self.lib.overlayPkgs pkgs;
 
-  # Why: modules/AGENTS.md#what-omarchy-path-points-at-and-the-source-of-ever
+  # Why: docs/internals/modules/home.md#what-omarchy-path-points-at-and-the-source-of-ever
   omarchyPath = osConfig.programs.nixarchy.tree or "${cfg.package}/share/omarchy";
 
   chooserPortal = osConfig.programs.nixarchy.fileManager.chooserPortal or null;
@@ -243,7 +243,7 @@ let
     };
   };
 
-  # Why: modules/AGENTS.md#neovim-specs-written-once-and-gated-on-what-was-se
+  # Why: docs/internals/modules/home.md#neovim-specs-written-once-and-gated-on-what-was-se
   nvimSpecScript =
     {
       file,
@@ -584,7 +584,7 @@ let
       ''
     );
 
-  # Why: modules/AGENTS.md#the-default-plugins-are-on-from-the-first-login
+  # Why: docs/internals/modules/home.md#the-default-plugins-are-on-from-the-first-login
   # Standalone Home Manager has no osConfig, so it resolves nothing (Mode A).
   resolvedDefaults = lib.filterAttrs (
     name: p:
@@ -596,7 +596,7 @@ let
     id: !(id == "nixarchy.menu" && (osConfig.programs.nixarchy.menu.default or "omarchy") == "omarchy")
   ) defaultIds;
 
-  # Why: modules/AGENTS.md#each-declared-plugin-checked-at-build-time-against
+  # Why: docs/internals/modules/home.md#each-declared-plugin-checked-at-build-time-against
   validatedPlugins = lib.mapAttrs (
     name: plugin:
     pkgs.runCommand "nixarchy-plugin-${name}"
@@ -633,7 +633,7 @@ let
           exit 1
         fi
 
-        # Why: modules/AGENTS.md#a-plugin-that-shells-out-to-pacman-fails-the-rebui
+        # Why: docs/internals/modules/home.md#a-plugin-that-shells-out-to-pacman-fails-the-rebui
         hits=$(
           find "$src" -type f \( -name '*.qml' -o -name '*.js' -o -name '*.sh' -o -name '*.bash' \) -print0 |
             xargs -0 -r grep -nHE '\bpacman\b|\byay\b' |
@@ -803,7 +803,7 @@ in
       description = "Theme applied on first login only. Switchable at runtime afterwards.";
     };
 
-    # Why: modules/AGENTS.md#declares-which-plugins-are-present-and-deliberatel
+    # Why: docs/internals/modules/home.md#declares-which-plugins-are-present-and-deliberatel
     plugins = lib.mkOption {
       type = lib.types.attrsOf (
         lib.types.submodule {
@@ -1113,14 +1113,14 @@ in
     # managing them on every nixarchy machine. Whoever bumps the pin should
     # re-read this comment, and tests/options.nix fails if that default moves.
 
-    # Why: modules/AGENTS.md#omarchys-desktop-is-its-hyprland-config
+    # Why: docs/internals/modules/home.md#omarchys-desktop-is-its-hyprland-config
     warnings =
       let
         ownsHyprConfig =
           (config.wayland.windowManager.hyprland.enable or false)
           || lib.any (n: lib.hasPrefix "hypr/" n) (lib.attrNames config.xdg.configFile);
 
-        # Why: modules/AGENTS.md#whether-there-is-an-omarchy-session-entry-to-log-i
+        # Why: docs/internals/modules/home.md#whether-there-is-an-omarchy-session-entry-to-log-i
         hasOmarchySession =
           (osConfig.programs.nixarchy.enable or false) && (osConfig.programs.nixarchy.session or true);
 
@@ -1348,7 +1348,7 @@ in
 
                 run mkdir -p "${config.home.homeDirectory}/.local/state/omarchy/current"
 
-                # Why: modules/AGENTS.md#the-hyprland-toggles-tree-and-deliberately-only-fl
+                # Why: docs/internals/modules/home.md#the-hyprland-toggles-tree-and-deliberately-only-fl
                 seed_file "${omarchyPath}/default/hypr/toggles/flags.lua" \
                   "${config.home.homeDirectory}/.local/state/omarchy/toggles/hypr/flags.lua"
 
@@ -1366,7 +1366,7 @@ in
                 # not ship it either.
                 run mkdir -p "${config.xdg.configHome}/omarchy/branding"
 
-                # Why: modules/AGENTS.md#and-the-two-files-that-belong-in-it-which-upstream
+                # Why: docs/internals/modules/home.md#and-the-two-files-that-belong-in-it-which-upstream
                 seed_file "${omarchyPath}/icon.txt" \
                   "${config.xdg.configHome}/omarchy/branding/about.txt"
                 seed_file "${omarchyPath}/logo.txt" \
@@ -1387,7 +1387,7 @@ in
                 seed_file "${omarchyPath}/default/voxtype/config.toml" \
                   "${config.xdg.configHome}/voxtype/config.toml"
 
-                # Why: modules/AGENTS.md#the-extensions-directory-and-one-thing-to-undo-in-
+                # Why: docs/internals/modules/home.md#the-extensions-directory-and-one-thing-to-undo-in-
                 run mkdir -p "${config.xdg.configHome}/omarchy/extensions"
                 case "$(readlink "${menuExtensionPath}" 2>/dev/null)" in
                   /etc/nixarchy/*)
@@ -1398,7 +1398,7 @@ in
                 seed_file "${omarchyPath}/config/omarchy/extensions/omarchy-menu.jsonc" \
                   "${menuExtensionPath}"
 
-                # Why: modules/AGENTS.md#agent-skills-relinked-on-every-activation
+                # Why: docs/internals/modules/home.md#agent-skills-relinked-on-every-activation
                 #
                 # A command, not a loop here: an activation block is reachable
                 # only by activating, so nothing could check the one thing that
@@ -1408,7 +1408,7 @@ in
                   "${config.home.homeDirectory}" \
                   --own "${omarchyPath}/default/agents/skills"${lib.optionalString nixSkills " \\\n                  --guarded \"${nixSkillsTree}/share/nix-skills\""}
 
-                # Why: modules/AGENTS.md#declared-plugins-linked-in-by-the-id-their-manifes
+                # Why: docs/internals/modules/home.md#declared-plugins-linked-in-by-the-id-their-manifes
                 run mkdir -p "${config.xdg.configHome}/omarchy/plugins"
                 ${
                   let
@@ -1555,7 +1555,7 @@ in
       '';
     };
 
-    # Why: modules/AGENTS.md#the-first-run-theme-above-is-applied-headless-whic
+    # Why: docs/internals/modules/home.md#the-first-run-theme-above-is-applied-headless-whic
     systemd.user.services = {
       # The unit exists only after the consent script enables the app (#1613).
       superwhisper = lib.mkIf (appEnabled "superwhisper") {
@@ -1748,7 +1748,7 @@ in
           ''
         );
 
-    # #2182: Superwhisper off on a nixarchy machine. Why: modules/AGENTS.md#superwhisper-off
+    # #2182: Superwhisper off on a nixarchy machine. Why: docs/internals/modules/lessons.md#superwhisper-off
     # Before writeBoundary, like #2180's repair: ahead of any reload this switch causes.
     home.activation.nixarchySuperwhisperRetire = lib.mkIf superwhisperOff (
       lib.hm.dag.entryBefore [ "writeBoundary" ] ''
@@ -2297,7 +2297,7 @@ in
       )
     );
 
-    # Why: modules/AGENTS.md#provider-files-for-the-local-model-when-the-system
+    # Why: docs/internals/modules/home.md#provider-files-for-the-local-model-when-the-system
     home.activation.nixarchyOpencodeProvider =
       lib.mkIf (localAi.enable && builtins.elem "opencode" localAi.agents)
         (mergeJson {
@@ -2322,7 +2322,7 @@ in
           );
         });
 
-    # Why: modules/AGENTS.md#pi-keeps-its-configuration-in-pi-agent-not-under-x
+    # Why: docs/internals/modules/home.md#pi-keeps-its-configuration-in-pi-agent-not-under-x
     home.activation.nixarchyPiProvider = lib.mkIf piOn (mergeJson {
       what = "the local model";
       file = "$HOME/.pi/agent/models.json";
@@ -2592,7 +2592,7 @@ in
       # on everywhere, except where you run it yourself.
       defaultPlugins.ai-mirror = lib.mkDefault (!(config.programs.ai-mirror.enable or false));
 
-      # Why: modules/AGENTS.md#the-default-plugins-are-on-from-the-first-login
+      # Why: docs/internals/modules/home.md#the-default-plugins-are-on-from-the-first-login
       plugins = lib.mapAttrs' (
         _: p: lib.nameValuePair p.id { src = lib.mkDefault p.src; }
       ) resolvedDefaults;
@@ -2757,7 +2757,7 @@ in
         '';
       };
 
-      # Why: pkgs/AGENTS.md#user-file-migrations-1610
+      # Why: docs/internals/pkgs/patching.md#user-file-migrations-1610
       "omarchy/hooks/post-boot.d/user-migrations" = {
         enable = osConfig.programs.nixarchy.enable or false;
         executable = true;
@@ -2853,7 +2853,7 @@ in
         '';
       };
 
-      # Why: modules/AGENTS.md#same-extension-point-on-the-other-hook-omarchy-alr
+      # Why: docs/internals/modules/home.md#same-extension-point-on-the-other-hook-omarchy-alr
       "omarchy/hooks/post-boot.d/config-repo" = {
         executable = true;
         text = ''
@@ -2941,7 +2941,7 @@ in
         # /run/current-system/sw/bin, never a store path.
         package = lib.mkDefault null;
 
-        # Why: modules/AGENTS.md#left-at-home-managers-own-default-everywhere-else-
+        # Why: docs/internals/modules/home.md#left-at-home-managers-own-default-everywhere-else-
         enableSystemdUnit = lib.mkDefault false;
       };
     };

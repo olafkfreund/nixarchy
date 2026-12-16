@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Why: modules/AGENTS.md#file-chooser-2205
+# Why: docs/internals/modules/lessons.md#file-chooser-2205
 set -euo pipefail
 
 file=$1

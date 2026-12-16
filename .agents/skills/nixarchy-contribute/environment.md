@@ -75,3 +75,7 @@ nix build .#checks.x86_64-linux.microvm-work-slots -L   # MicroVM shares, secret
 - To test workflow changes yourself, a self-hosted runner registered to your fork, on a NixOS
   machine with KVM, can run the self-hosted jobs. Workflow and CI-gate changes in this
   repository need a maintainer (§11 (What not to do without asking a human)).
+
+The history behind the local-build tiers and the runner rules is in
+[§6's lesson page](../../../docs/internals/lessons/06-running-the-checks.md), and the CI
+rules themselves in [`.github/AGENTS.md`](../../../.github/AGENTS.md).

@@ -73,3 +73,6 @@ Add a row when you add a lesson there.
 | a user's own setting stopped applying | a priority problem: `mkDefault` on a list drops the contribution | §7 (Code rules the repo has already written down) |
 | a build fails with a file collision, or a file silently wins | two packages in a merged environment | §14 (Coexist with the user's own config) |
 | a setting copied from a working config does nothing | the tool never reads that key | §2 (A bug found by hand is not fixed until something can see it) |
+
+Each row's full story, as the root once told it, is on that section's page in
+[`docs/internals/lessons/`](../../../docs/internals/lessons/).

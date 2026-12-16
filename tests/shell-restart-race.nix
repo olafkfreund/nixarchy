@@ -9,7 +9,7 @@
 # 60 s readiness deadline), so the patch retired and this guards upstream's wait.
 #
 # omarchy-restart-shell is upstream's and unwrapped, so PATH stubs reach it
-# (tests/AGENTS.md#a-path-stub-loses-to-runtimeinputs...). The stubs model one
+# (docs/internals/tests/shell-traps.md#a-path-stub-loses-to-runtimeinputs...). The stubs model one
 # quickshell config whose old instance dies at a scripted time; `quickshell
 # kill` blocks until then, like the real one. `list` prints a block copied from
 # a real `quickshell list`.

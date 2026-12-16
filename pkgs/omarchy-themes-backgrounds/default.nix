@@ -2,7 +2,7 @@
 # repository and ship as Arch's `omarchy-themes-backgrounds`, a hard `depends`
 # of the `omarchy` package (omacom/omarchy-pkgs). Same layout as its PKGBUILD:
 # `<theme>/<name>` installs to `share/omarchy/themes/<theme>/backgrounds/<name>`.
-# Why: pkgs/AGENTS.md#the-stock-themes-stills-are-their-own-package
+# Why: docs/internals/pkgs/patching.md#the-stock-themes-stills-are-their-own-package
 {
   lib,
   stdenvNoCC,

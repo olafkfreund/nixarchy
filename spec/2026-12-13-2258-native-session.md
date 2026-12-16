@@ -66,7 +66,7 @@ that previous pin. `nativeSession` gives `[ false false true ]` for main,
    empty entry and then
    `${hyprland}/bin/start-hyprland -- --config ${cfg.package}/share/omarchy/config/hypr/hyprland.lua`,
    which is what the uwsm launcher passes today
-   (modules/AGENTS.md#omarchys-session-launched-from-its-own-hyprland-lu).
+   (docs/internals/modules/nixos.md#omarchys-session-launched-from-its-own-hyprland-lu).
    The Hyprland package is the module's `programs.hyprland.package`.
 
 4. **uwsm leaves edge.** `programs.hyprland.withUWSM = !isEdge`. The

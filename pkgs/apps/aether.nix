@@ -40,7 +40,7 @@ let
   # Upstream's package-lock.json used to be out of sync with its package.json,
   # so `npm ci` refused and a corrected lock was carried here as a patch. It
   # came off at 4.29.9, which is what the note here always said would happen.
-  # If it has to come back: Why: pkgs/AGENTS.md#aethers-lockfile
+  # If it has to come back: Why: docs/internals/pkgs/patching.md#aethers-lockfile
   frontend = buildNpmPackage {
     pname = "${pname}-frontend";
     inherit version;

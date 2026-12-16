@@ -1410,7 +1410,7 @@
 
       # The overlay above, plus the cargo carry, which must see `prev` and not
       # sit inside that attrset (nixfmt would reindent all of it).
-      # Why: pkgs/AGENTS.md#cargo-system-libs-1722
+      # Why: docs/internals/pkgs/lessons.md#cargo-system-libs-1722
       overlays.default = lib.composeManyExtensions [
         self.overlays.nixarchy
         (
@@ -1806,7 +1806,7 @@
       # lint fails the build at three, and adding mkUserIso was the third.
       lib = {
 
-        # Why: modules/AGENTS.md#built-from-your-nixpkgs-through-this-flakes-overla
+        # Why: docs/internals/modules/nixos.md#built-from-your-nixpkgs-through-this-flakes-overla
         overlayPkgs =
           pkgs:
           if (pkgs.nixarchyOverlay or null) == self.outPath then pkgs else pkgs.extend self.overlays.default;
@@ -1858,6 +1858,10 @@
             "agent-instructions"
             # The contributor skill points only at paths and AGENTS.md sections that exist (#2194).
             "contribute-skill"
+            # Every always-loaded AGENTS.md fits whole in Codex and agy, alone and with the root (#2302).
+            "register-size"
+            # status.sh reports what is open, held and in flight in four requests (#2302).
+            "status-command"
             # The CI-cost collector replaces rows by job id and draws one bar per value (#2198).
             "ci-stats"
             "agent-local-memlock"
@@ -2151,7 +2155,7 @@
               if selected == "" then [ "omacut" ] else builtins.fromJSON selected;
           };
 
-          # Why: tests/AGENTS.md#a-test-script-over-128-kib-breaks-the-stable-driver
+          # Why: docs/internals/tests/vm-boot.md#a-test-script-over-128-kib-breaks-the-stable-driver
           session =
             let
               test = import ./tests/session.nix {

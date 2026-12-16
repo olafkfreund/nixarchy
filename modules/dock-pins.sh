@@ -1,5 +1,5 @@
 # Sourced after a shebang and PATH line from modules/home.nix (dock-pins), and
-# run with stubs by tests/dock-pins.nix. Why: modules/AGENTS.md#dock-pins-2068
+# run with stubs by tests/dock-pins.nix. Why: docs/internals/modules/lessons.md#dock-pins-2068
 # The path omarchy-dock writes and the shell loads, whatever XDG_CONFIG_HOME says.
 config=$HOME/.config/omarchy/shell.json
 [[ -s $config ]] || exit 0 # a fresh home: the shell seeds its own pins

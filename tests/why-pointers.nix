@@ -1,6 +1,6 @@
 { pkgs, ... }:
 # Every `Why: <file>.md#<fragment>` in the tree opens the section it names
-# (#2065). Why: tests/AGENTS.md#why-pointers-2065
+# (#2065). Why: docs/internals/tests/evaluation.md#why-pointers-2065
 let
   inherit (pkgs) lib;
   # The whole tree: pointers may target a dated spec, which the script reads but

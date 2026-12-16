@@ -22,6 +22,8 @@ Read only the file your task needs. Each one is self-contained.
 | using an AI agent (or several) on this repository | `agents.md` |
 | filing an issue, routing a bug upstream, answering review | `feedback.md` |
 | something broke and you want to know if it has broken before | `lessons.md` |
+| carrying a change onto edge, or a quattro bump | `carries.md` |
+| touching `.github/`, or reading a red or cancelled CI job | `ci.md` |
 | a typo, a comment, a one-line config or a flake lock bump | nothing more; keep the PR small |
 
 ## Ten rules that are never optional

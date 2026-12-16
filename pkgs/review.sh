@@ -581,7 +581,7 @@ if grep -q 'quickshell = final.quickshell.overrideAttrs' flake.nix; then
   fi
 fi
 
-# Why: pkgs/AGENTS.md#cargo-system-libs-1722
+# Why: docs/internals/pkgs/lessons.md#cargo-system-libs-1722
 if [ -f pkgs/cargo-system-libs.nix ]; then
   carry=$(nix eval --impure --json --expr "let p = (builtins.getFlake \"git+file://$PWD\").inputs.nixpkgs.legacyPackages.x86_64-linux; in (import $PWD/pkgs/cargo-system-libs.nix { inherit (p) lib; prev = p; }).status" 2>/dev/null) || carry=""
   carry_rows "$carry"

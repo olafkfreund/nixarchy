@@ -346,7 +346,7 @@ in `modules/apps.nix` or a `substituteInPlace --replace-fail` patch in
        are taken by its updater` through `"system.recovery.snapshot" = { … };`)
        and blank line 587.
      - Then, after the attrset's closing `}` (line 846, directly before
-       `# Why: modules/AGENTS.md#the-default-plugins-are-on-from-the-first-login`),
+       `# Why: docs/internals/modules/home.md#the-default-plugins-are-on-from-the-first-login`),
        insert:
 
        ```
@@ -396,7 +396,7 @@ in `modules/apps.nix` or a `substituteInPlace --replace-fail` patch in
      ```nix
      { inputs, pkgs }:
      # Menu conditions that must answer for the NixOS machine, not Arch (#1303).
-     # Why: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+     # Why: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
      let
        inherit (pkgs) lib;
        system = pkgs.stdenv.hostPlatform.system;
@@ -585,7 +585,7 @@ in `modules/apps.nix` or a `substituteInPlace --replace-fail` patch in
      ```nix
      { inputs, pkgs }:
      # The Hibernate row on a machine with resume configured, and without (#1303).
-     # Why: tests/AGENTS.md#menu-conditions-and-hibernate-resume
+     # Why: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
      let
        omarchy = (pkgs.extend inputs.self.overlays.default).omarchy;
        # Only the script, so the guest does not carry the whole tree.

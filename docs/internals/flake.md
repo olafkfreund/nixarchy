@@ -652,7 +652,7 @@ without `test/` and `preview.png`, and fails unless `LICENSE` still reads
 `~/.config/hypr/hyprforge.lua` and expects `~/.config/hypr/hyprland.lua` to
 require it. nixarchy's session runs the store `hyprland.lua` instead, so
 `pkgs/omarchy` adds Hyprforge's own optional-require line there
-(`pkgs/AGENTS.md#hyprforge-s-hook-lives-in-the-store-hyprland-lua`).
+(`docs/internals/pkgs/patching.md#hyprforge-s-hook-lives-in-the-store-hyprland-lua`).
 `checks.session` writes the file and reads the option back through `hyprctl`.
 
 **Its tools** are `lua5_4` (what Arch ships as `lua`, and what `baseline.lua`

@@ -150,7 +150,7 @@ rewrite. The Dropbox panel stays upstream's.
    case, `cmp` every other line against the expected file,
    `default=hyprland;gtk` included. Register `checks.file-chooser` in
    `flake.nix`. Add a short `## file-chooser-2205` section to
-   `modules/AGENTS.md`, and a `# Why: modules/AGENTS.md#file-chooser-2205`
+   `modules/AGENTS.md`, and a `# Why: docs/internals/modules/lessons.md#file-chooser-2205`
    pointer in the script.
    `tests/options.nix` covers the guard: no write for a standalone Home
    Manager configuration, and none with the system module disabled and the

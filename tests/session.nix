@@ -2784,6 +2784,10 @@ pkgs.testers.runNixOSTest {
                  # modules/apps.nix, a first-run step emptied in pkgs/omarchy/default.nix
                  # and declined migration 1796630073; --disable-gcr never reaches it.
                  "omarchy-security-ssh-agent",
+                 # quattro 71f8737 (#2281): defaults OMARCHY_PATH to /usr/share/omarchy for
+                 # the MacBookPro12,1 hibernate drop-in, its only caller, which nixarchy does
+                 # not install; checks.hardware-gates fails if any unit runs it.
+                 "omarchy-system-sleep-brcmfmac",
                  # Quattro compares this fallback with -ef after a failed IPC call.
                  # The fallback path does not exist here, so the redirect is skipped.
                  "omarchy-shell"]

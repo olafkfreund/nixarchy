@@ -1910,7 +1910,19 @@ in
                 cp ${cfg.package}/share/omarchy/default/udev/shure-mv7plus.rules "$out/lib/udev/rules.d/62-shure-mv7plus.rules"
               fi
             ''
-          );
+          )
+        # Byte-identical: the rule's own DRIVER, vendor and device match is the hardware gate (#2281).
+        ++
+          lib.optional
+            (builtins.pathExists "${
+              cfg.package.src or inputs.omarchy
+            }/etc/udev/rules.d/60-omarchy-motorcomm-pm.rules")
+            (
+              pkgs.runCommand "omarchy-motorcomm-pm-udev" { } ''
+                install -Dm444 ${cfg.package}/share/omarchy/etc/udev/rules.d/60-omarchy-motorcomm-pm.rules \
+                  "$out/lib/udev/rules.d/60-omarchy-motorcomm-pm.rules"
+              ''
+            );
 
       # The shebang half of #566: a script starting `#!/bin/bash` or
       # `#!/usr/bin/env python` fails with "no such file or directory" on a

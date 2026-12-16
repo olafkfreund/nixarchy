@@ -705,6 +705,11 @@
     reason = "Sets transparent huge pages to madvise through sysfs. Nixarchy leaves that memory policy to the host rather than setting it at boot through tmpfiles.";
   };
 
+  "udev/rules.d/60-omarchy-motorcomm-pm.rules" = {
+    edge = "only";
+    class = "native";
+    reason = "Installed byte-identical through services.udev.packages by modules/nixos.nix, gated on the source file, like the Shure rule (#2281). It turns off runtime power management for the Motorcomm YT6801 Ethernet controller; its own DRIVER, vendor and device match on one line is the hardware gate, which checks.hardware-gates asserts.";
+  };
   "udev/rules.d/60-omarchy-io-scheduler.rules" = {
     class = "divergent";
     reason = "Kyber on every whole disk. Not ported: a udev rule cannot be mkDefault, so it would silently override a host's own scheduler (p620 runs bfq). The owner declined it on 2026-10-20, recorded in #1386.";

@@ -266,3 +266,7 @@ holding one branch with a draft intent. Cases:
 - **O4** (fixed API cost; honest failure): `checks.status-command` cases (b)
   and (c). Red: replacing an `unavailable` guard with `|| true` fails (b), and
   a fifth call fails (c).
+
+## Owner decisions (2026-12-16)
+
+- The 22,000-byte cap and one skill with subfiles (carries.md, ci.md) rather than new skills are accepted.

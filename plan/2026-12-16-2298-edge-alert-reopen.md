@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2298
 spec: spec/2026-12-16-2298-edge-alert-reopen.md
 tiers:

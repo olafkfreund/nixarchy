@@ -1587,3 +1587,54 @@ theme's accent on its background colour (#2246).
 `checks.theme-backgrounds` runs the shipped `omarchy-theme-set` headless
 through two switches, and the session check's `/usr` scan no longer lists
 `omarchy-theme-set` as an exception.
+
+<a id="retroarchs-data-paths"></a>
+## RetroArch's data paths
+
+RetroArch was configured to look in /usr/share/libretro for everything
+except its cores.
+
+The cores path is patched separately; the other eight settings
+`omarchy-install-gaming-retroarch` writes into retroarch.cfg were not, so a
+RetroArch installed through the selection came up with no core descriptions,
+no shaders and no controller profiles -- each one a silent absence rather
+than an error.
+
+Three have real packages in the system profile. The rest -- overlays, the
+on-screen-keyboard overlays, and the three databases -- have none, so they
+point into the user's own data directory instead of a directory that cannot
+exist. That is where RetroArch's own online updater downloads them to, which
+turns "permanently empty" into "empty until you fetch them".
+
+<a id="xcompose-includes-etc-omarchy"></a>
+## `~/.XCompose` includes /etc/omarchy
+
+install/user/xcompose.sh writes ~/.XCompose at first login with a hardcoded
+include of /usr/share/omarchy/default/xcompose, which does not exist here --
+so xkbcommon failed to parse the file and every compose sequence the manual
+documents (CapsLock m s for an emoji) was silently dead:
+
+    .XCompose:4:9: failed to open included Compose file
+    warn: failed to instantiate compose table; dead keys will not work
+
+It points at /etc rather than at the store path: ~/.XCompose is written once
+and never rewritten, so a store path would go stale the first time the old
+generation is collected. /etc/omarchy is rebuilt with the system and always
+names the current package -- see modules/nixos.nix.
+
+<a id="web-app-desktop-files-are-prefixed"></a>
+## Web-app desktop files are prefixed
+
+The install phase skips `foot.desktop`, `imv.desktop` and `mpv.desktop`, which
+those packages already ship. Every other desktop file but `omarchy-*` is
+installed as `omarchy-<name>`. These are Omarchy's web apps, and their names
+are the names of real programs: a
+machine with the zoom package installed has its own
+share/applications/Zoom.desktop, and buildEnv refuses to build a profile
+containing both -- which is a rebuild that fails for having installed a
+desktop, with no way to tell why from the message. Prefixing makes a
+collision impossible with any package, including ones that do not exist yet.
+
+Only the filename changes; Name= still reads "Zoom", so the launcher shows
+what upstream shows. Entries named omarchy-* keep their name: no package
+ships one, and mimeapps lists and the dock's pins name them unprefixed.

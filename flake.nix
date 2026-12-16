@@ -1228,6 +1228,19 @@
         # NixOS user gets the same menu Arch users do, rather than a menu with
         # holes in it.
         # Why: docs/internals/flake.md#nix-run-update-rewrites-the-pinned-versions-and-ha
+        # hyprwm/Hyprland#17029 on the pinned release: the compositor drops its
+        # copies of Xwayland's child sockets, so an Xwayland crash is seen (#2284).
+        # Drop the patch when the input moves past the fix.
+        nixarchy-hyprland =
+          hyprland.packages.${final.stdenv.hostPlatform.system}.hyprland.overrideAttrs
+            (o: {
+              patches = (o.patches or [ ]) ++ [ ./pkgs/hyprland-xwayland-fds.patch ];
+              patchFlags = [
+                "-p1"
+                "--fuzz=0"
+              ];
+            });
+
         nixarchy-apps =
           let
             callPackage = final.newScope {
@@ -1269,7 +1282,7 @@
             omarchy-hyprland-titlebars = callPackage ./pkgs/apps/omarchy-hyprland-titlebars.nix {
               inherit
                 (final.hyprlandPlugins.override {
-                  inherit (hyprland.packages.${final.stdenv.hostPlatform.system}) hyprland;
+                  hyprland = final.nixarchy-hyprland;
                 })
                 mkHyprlandPlugin
                 ;
@@ -1334,7 +1347,7 @@
             input = omarchy;
           };
           # The compositor the Lua config is written against, not nixpkgs'.
-          inherit (hyprland.packages.${final.stdenv.hostPlatform.system}) hyprland;
+          hyprland = final.nixarchy-hyprland;
 
           # The desktop shell, and the one package here pinned to a FLOOR
           # rather than left to the machine's own nixpkgs (#528).
@@ -2535,6 +2548,11 @@
             hook = ./share/agent-bus/hooks/bus-redact.sh;
             peekHook = ./share/agent-bus/hooks/bus-peek.sh;
             registerScript = ./share/agent-bus/register.sh;
+          };
+
+          hyprland-xwayland-fd = import ./tests/hyprland-xwayland-fd.nix {
+            pkgs = pkgsFor.${system};
+            inherit (self.nixosConfigurations.reference.config.programs.hyprland) package;
           };
 
           installer-lock = import ./tests/installer-lock.nix {

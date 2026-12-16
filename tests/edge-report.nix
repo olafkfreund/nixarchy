@@ -34,10 +34,12 @@ pkgs.runCommand "edge-report"
     printf '%s\n' '#!${pkgs.bash}/bin/bash' \
       '[ ! -e "$FIX/fail" ] || exit 1' \
       'if [ -e "$FIX/fail-list" ] && [ "$1 $2" = "issue list" ]; then exit 1; fi' \
+      'if [ -e "$FIX/fail-closed-list" ] && [ "$1 $2" = "issue list" ] && [[ " $* " == *" --state closed "* ]]; then exit 1; fi' \
       'echo "CALL $*" >> "$FIX/calls"' \
       'case "$1 $2" in' \
-      '  "issue list") l=; while [ $# -gt 0 ]; do if [ "$1" = --label ]; then l=$2; fi; shift; done' \
-      '    if [ -e "$FIX/list-$l.json" ]; then cat "$FIX/list-$l.json"; else echo "[]"; fi ;;' \
+      '  "issue list") l=; s=open; while [ $# -gt 0 ]; do case $1 in --label) l=$2 ;; --state) s=$2 ;; esac; shift; done' \
+      '    case $s in open) f=$FIX/list-$l.json ;; closed) f=$FIX/list-$l-closed.json ;; *) f= ;; esac' \
+      '    if [ -n "$f" ] && [ -e "$f" ]; then cat "$f"; else echo "[]"; fi ;;' \
       '  "issue view") cat "$FIX/view.json" ;;' \
       '  "api "*) [ ! -e "$FIX/edge-sha" ] || cat "$FIX/edge-sha" ;;' \
       'esac' \
@@ -55,6 +57,11 @@ pkgs.runCommand "edge-report"
     list_nopub() { printf '[{"number":7,"title":"%s"}]\n' "$NOT_PUB" > fix/list-omarchy-edge.json; }
     list_held() { printf '[{"number":9,"title":"%s"}]\n' "$HELD_T" > fix/list-omarchy-edge-held.json; }
     iso() { date -u -d "@$((NOW - $1))" +%Y-%m-%dT%H:%M:%SZ; }
+    # cmt <body> <age-seconds>: one comment as gh returns it, with its createdAt
+    cmt() { jq -cn --arg b "$1" --arg t "$(iso "$2")" '{body:$b,createdAt:$t}'; }
+    # newest-created first, as gh lists them; a different title leads, two exact matches follow
+    closed_nopub() { printf '[{"number":20,"title":"something else"},{"number":13,"title":"%s"},{"number":12,"title":"%s"}]\n' "$NOT_PUB" "$NOT_PUB" > fix/list-omarchy-edge-closed.json; }
+    closed_held() { printf '[{"number":21,"title":"something else"},{"number":15,"title":"%s"},{"number":14,"title":"%s"}]\n' "$HELD_T" "$HELD_T" > fix/list-omarchy-edge-held-closed.json; }
     # view <body> <comments-json> <age-seconds>
     view() { jq -n --arg b "$1" --argjson c "$2" --arg t "$(iso "$3")" '{body:$b,comments:$c,createdAt:$t}' > fix/view.json; }
     go() {
@@ -206,7 +213,7 @@ pkgs.runCommand "edge-report"
     ok0 escalate-late
     has escalate-late 'issue comment 9 --body held-escalated:'
     [ "$(ncomments)" = 1 ] || fail 'escalate-late: expected exactly the escalation'
-    view "held-sig: abcdef0: bin-ledger" '[{"body":"held-escalated: quattro has been held"}]' 80000
+    view "held-sig: abcdef0: bin-ledger" "[$(cmt 'held-escalated: quattro has been held' 1000)]" 80000
     go PROMOTED=true FALLBACK=true HELD_BY=bin-ledger $HELD
     ok0 escalate-again-same
     [ "$(ncomments)" = 0 ] || fail 'escalate-again-same: duplicated a comment'
@@ -244,6 +251,71 @@ pkgs.runCommand "edge-report"
     reset; touch fix/fail
     go PREPARE=failure PREPARE_FAILED=omarchy
     [ "$rc" != 0 ] || fail 'gh-fails: the script exited 0'
+
+    # --- a recovered condition fails again: reopen the latest issue of its kind (#2298) ---
+    reset; closed_nopub
+    go PREPARE=failure PREPARE_FAILED=omarchy PREPARE_DIGEST='line one'
+    ok0 reopen-nopub
+    has reopen-nopub 'issue reopen 13 --comment reopened:'
+    has reopen-nopub 'edge-sig: prepare: omarchy'
+    has reopen-nopub 'Run: https://x/run/1'
+    has reopen-nopub '```text'
+    has reopen-nopub 'line one'
+    hasnt reopen-nopub 'issue reopen 12'
+    hasnt reopen-nopub 'issue reopen 20'
+    hasnt reopen-nopub 'issue create'
+
+    reset; list_nopub; closed_held
+    go PROMOTED=true FALLBACK=true NEWEST=true HELD_BY=bin-ledger $HELD
+    ok0 reopen-held
+    has reopen-held 'issue close 7 --comment edge was promoted by'
+    has reopen-held 'issue reopen 15 --comment reopened:'
+    has reopen-held 'held-sig: abcdef0: bin-ledger'
+    has reopen-held 'needs a classification row'
+    hasnt reopen-held 'issue reopen 14'
+    hasnt reopen-held 'issue create'
+    hasnt reopen-held 'held-escalated'
+
+    # the run after a reopen: the signature sits only on the reopen comment's third line
+    reset; list_held
+    view "held-sig: 1111111: skill-parity" "[$(cmt "$(printf 'reopened: edge failed again after recovering.\n\nheld-sig: abcdef0: bin-ledger\n\nRun: https://x/run/0')" 100)]" 100
+    go PROMOTED=true FALLBACK=true HELD_BY=bin-ledger $HELD
+    ok0 reopen-then-same
+    [ "$(ncomments)" = 0 ] || fail 'reopen-then-same: commented the signature the reopen already carried'
+
+    reset
+    go PREPARE=failure PREPARE_FAILED=omarchy
+    ok0 none-closed
+    has none-closed 'issue create --label omarchy-edge'
+    hasnt none-closed 'issue reopen'
+
+    reset; touch fix/fail-closed-list
+    go PREPARE=failure PREPARE_FAILED=omarchy
+    [ "$rc" != 0 ] || fail 'closed-list-fails: a failed closed listing read as none closed'
+    hasnt closed-list-fails 'issue create'
+    hasnt closed-list-fails 'issue reopen'
+
+    # escalation counts from the reopen, not from the issue's first day
+    reset; list_held
+    view "held-sig: abcdef0: bin-ledger" "[$(cmt 'reopened: edge failed again after recovering.' 3600)]" 2592000
+    go PROMOTED=true FALLBACK=true HELD_BY=bin-ledger $HELD
+    ok0 escalate-from-reopen-early
+    hasnt escalate-from-reopen-early 'held-escalated:'
+    view "held-sig: abcdef0: bin-ledger" "[$(cmt 'reopened: edge failed again after recovering.' 75600)]" 2592000
+    go PROMOTED=true FALLBACK=true HELD_BY=bin-ledger $HELD
+    ok0 escalate-from-reopen-late
+    has escalate-from-reopen-late 'issue comment 9 --body held-escalated:'
+    [ "$(ncomments)" = 1 ] || fail 'escalate-from-reopen-late: expected exactly one escalation'
+    view "held-sig: abcdef0: bin-ledger" "[$(cmt 'held-escalated: quattro has been held' 2000000),$(cmt 'reopened: edge failed again after recovering.' 75600)]" 2592000
+    go PROMOTED=true FALLBACK=true HELD_BY=bin-ledger $HELD
+    ok0 escalate-from-reopen-old-escalation
+    has escalate-from-reopen-old-escalation 'issue comment 9 --body held-escalated:'
+    [ "$(ncomments)" = 1 ] || fail 'escalate-from-reopen-old-escalation: an escalation before the reopen blocked the new one'
+    # two reopens: only the newest starts the clock
+    view "held-sig: abcdef0: bin-ledger" "[$(cmt 'reopened: edge failed again after recovering.' 100000),$(cmt 'reopened: edge failed again after recovering.' 3600)]" 2592000
+    go PROMOTED=true FALLBACK=true HELD_BY=bin-ledger $HELD
+    ok0 escalate-from-second-reopen
+    hasnt escalate-from-second-reopen 'held-escalated:'
 
     # --- edge-build.sh, in a scratch repo ---
     rootblk() { printf "error: Cannot build '/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-%s.drv'.\n       Reason: builder failed with exit code 1.\n" "$1"; }

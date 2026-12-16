@@ -3,8 +3,7 @@ status: draft
 issue: 2298
 spec: spec/2026-12-16-2298-edge-alert-reopen.md
 tiers:
-  1: "standard — new cases and a stub change in one check file, with the check itself as the regression check"
-  2: "standard — local new logic in one CI script (not a workflow or gate); checks.edge-report covers it and step 1 is its red proof"
+  1: "standard — local new logic in one CI script (not a workflow or gate) and its stub cases; checks.edge-report is the regression check, red first"
 reviewers:
   - "codex (plan) — agent-team plan review; one step is not light"
   - "codex (diff) — agent-team diff review; the manager (Claude) implements, so another provider reviews"
@@ -52,41 +51,49 @@ and closes them on recovery. Today it reuses only an *open* issue
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 no open issue of the kind → the latest closed one is reopened with a comment; a new issue only when none exists | checks.edge-report reopen cases for both kinds, the none-closed case and the failed-closed-listing case | pre-merge |
+| O1 no open issue of the kind → the latest closed one is reopened with a comment; a new issue only when none exists | checks.edge-report reopen cases for both kinds (newest of two exact-title matches behind a different title), the none-closed case and the failed-closed-listing case | pre-merge |
 | O2 recovery still closes the issue with a comment | checks.edge-report promoted-newest and skip cases | pre-merge |
-| O3 each comment carries the signature, run link and digest | checks.edge-report reopen case asserts edge-sig, Run: and the digest fence; the same-signature case posts nothing | pre-merge |
-| O4 a check with a stubbed gh fails if the script creates instead of reopening | the step 2 red proof (old create branch restored) | pre-merge |
+| O3 each comment carries the signature, run link and digest | checks.edge-report reopen case asserts edge-sig, Run: and the digest fence; reopen-then-same (signature only in the reopen comment) posts nothing | pre-merge |
+| O4 a check with a stubbed gh fails if the script creates instead of reopening | the step 1c mutation proof (old create branch restored) | pre-merge |
 
 ## Steps
 
-1. tests/edge-report.nix:34–44 and after the existing cases (~line 110 onward):
+1. tests/edge-report.nix:34–44 and after the existing cases (~line 110 onward), then .github/scripts/edge-report.sh:17–54 and 68–74. One step, one commit: tests first, the red build captured locally, then the script, so no commit on the branch is red.
+
+   **a. Tests** (tests/edge-report.nix):
    - The stub's `"issue list"` branch also reads `--state` (default `open`):
      `open` → `$FIX/list-<label>.json` as today, `closed` →
      `$FIX/list-<label>-closed.json`, else `[]`. A new `$FIX/fail-closed-list`
      makes only the closed listing exit 1 (the existing `fail-list` still
      fails every listing).
    - `"issue reopen"` is logged like every call (the `CALL $*` line) and exits 0.
-   - New fixtures: `closed_nopub` (`[{"number":12,"title":"$NOT_PUB"}]` into
-     `list-omarchy-edge-closed.json`), `closed_held` (#14).
+   - New fixtures, newest-created first as `gh` lists them, so that a lost
+     title filter or a pick of the oldest match fails:
+     - `closed_nopub`: `[{"number":20,"title":"something else"},{"number":13,"title":"$NOT_PUB"},{"number":12,"title":"$NOT_PUB"}]` into `list-omarchy-edge-closed.json`;
+     - `closed_held`: `[{"number":21,"title":"something else"},{"number":15,"title":"$HELD_T"},{"number":14,"title":"$HELD_T"}]` into `list-omarchy-edge-held-closed.json`.
    - New cases:
-     - `reopen-nopub`: no open, closed #12, a failing PREPARE → `has 'issue reopen 12 --comment reopened:'`, `has 'edge-sig: '`, `has 'Run: https://x/run/1'`, the digest fence when a digest is given, `hasnt 'issue create'`.
-     - `reopen-held`: the same with `HELD_BY=bin-ledger $HELD` and #14, plus `hasnt 'held-escalated'` (an episode's first run never escalates).
+     - `reopen-nopub`: no open issue, `closed_nopub`, `go PREPARE=failure PREPARE_FAILED=omarchy PREPARE_DIGEST='line one'` → `has 'issue reopen 13 --comment reopened:'`, `has 'edge-sig: prepare: omarchy'`, `has 'Run: https://x/run/1'`, `has '```text'`, `has 'line one'`, `hasnt 'issue reopen 12'`, `hasnt 'issue reopen 20'`, `hasnt 'issue create'`.
+     - `reopen-held`: the held branch is reached only through `PROMOTED=true FALLBACK=true` (edge-report.sh:102–106), so reuse the `fallback-new` invocation: `list_nopub` plus `closed_held`, `go PROMOTED=true FALLBACK=true NEWEST=true HELD_BY=bin-ledger $HELD` → `has 'issue close 7 --comment edge was promoted by'`, `has 'issue reopen 15 --comment reopened:'`, `has 'held-sig: abcdef0: bin-ledger'`, `has 'needs a classification row'`, `hasnt 'issue reopen 14'`, `hasnt 'issue create'`, `hasnt 'held-escalated'` (an episode's first run never escalates).
+     - `reopen-then-same` (O3, the run after a reopen posts no duplicate): open #9 whose `view` body carries an old, different signature (`held-sig: 1111111: skill-parity`) and whose only comment is `reopened: edge failed again after recovering.\n\nheld-sig: abcdef0: bin-ledger\n\nRun: https://x/run/0` → `go PROMOTED=true FALLBACK=true HELD_BY=bin-ledger $HELD`, then `[ "$(ncomments)" = 0 ]`. The signature sits only on the reopen comment's third line, so a script that skipped it would comment.
      - `none-closed`: no fixtures → `issue create` as today.
      - `closed-list-fails`: `fail-closed-list` → non-zero exit, `hasnt 'issue create'`, `hasnt 'issue reopen'`.
      - `escalate-from-reopen`: open #9 whose view has `createdAt` 30 days old and a `reopened:` comment 1 hour old → `hasnt 'held-escalated'`; the same marker 21 hours old → exactly one `held-escalated`; plus an older `held-escalated:` comment *before* the marker → still one new `held-escalated`.
    - The `view()` helper's comments JSON carries `createdAt` per comment (use `iso`).
-   → verify by `git add -A && flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.edge-report --print-build-logs` **failing** on the new cases (the script has no reopen yet) while every existing case still passes; save that output as the red proof.
-   Deps: none
-   Traps: a flake sees only tracked files (§5, `git add`); the stub must stop returning the open fixture for a closed listing, or every existing case with an open fixture would "find" a closed issue; read *why* it fails, the check's own FAILED lines, not just the exit (§1); `set +e`/`set -e` around `go` is deliberate, keep it; no heredoc inside the `''` string (§5, use printf as the file already does).
-   Skills: none
+   - → `git add tests/edge-report.nix && flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.edge-report --print-build-logs` **fails** on the new cases while every existing case passes. Save that output as the red proof (§1). Do not commit.
 
-2. .github/scripts/edge-report.sh:17–54 and 68–74:
+   **b. Script** (.github/scripts/edge-report.sh):
    - add `find_closed() { local out; out=$(gh issue list --label "$1" --state closed --json number,title) || return; jq -r --arg t "$2" '[.[] | select(.title == $t)][0].number // empty' <<<"$out"; }` after `find_issue`;
    - in `post()`, when `ISSUE_NUM` is empty: `old=$(find_closed "$label" "$title") || return 1`; if `old` is set, `gh issue reopen "$old" --comment "$(printf 'reopened: edge failed again after recovering.\n\n%s' "$body")"`, `ISSUE_NUM=$old`, `return 0`; else the existing create;
    - in `report_held`, replace the `created=$(jq -r '.createdAt' …)` and the `held-escalated` test with one jq over `ISSUE_JSON` that computes `start` (the newest `reopened:` comment's `createdAt`, else `.createdAt`) and whether any `held-escalated:` comment has `createdAt > start`; `age=$((now - $(date -d "$start" +%s)))`.
-   → verify by the same build now passing, then `flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.grep-q-pipefail .#checks.x86_64-linux.edge-report`; then the red proof: temporarily restore the old create branch (`git stash` is denied here; copy the file aside, edit, `git add`, build, copy back, `git diff` to prove the restore) → the `reopen-*` cases fail naming `issue reopen`; and revert only the escalation jq to `.createdAt` → `escalate-from-reopen` fails on the 1-hour case. Capture both outputs.
-   Deps: 1
-   Traps: `set -e` does not reach inside `$(...)` (§5): `old=$(find_closed …) || return 1`, not a bare assignment; a `local` name must not shadow an exported one such as `out` (§5, the file already uses `out` inside `find_issue` the same way); no `mapfile < <(…)` (§4); the caller at line 92–93 also calls `find_issue` for the recovery close, which stays open-only on purpose; after the break, prove it landed (`grep` the file) before reading a green as a blind check (§1); `checks.grep-q-pipefail` after any shell edit (memory: it failed CI twice).
+   - → the same build passes; then `flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.grep-q-pipefail .#checks.x86_64-linux.edge-report`.
+
+   **c. Mutation proofs** (O4), on the tracked script, never staged: a flake reads a tracked file's working copy, so no `git add` is needed for the break.
+   - `cp .github/scripts/edge-report.sh /mnt/data/vmtest/2298-edge-report.green`; restore the old create branch in `post()`; `grep` the file to prove the break landed; build → the `reopen-*` cases fail naming `issue reopen`. Capture the output.
+   - Restore with `cp /mnt/data/vmtest/2298-edge-report.green .github/scripts/edge-report.sh`; revert only the escalation jq to `.createdAt`; build → `escalate-from-reopen` fails on the 1-hour case. Capture the output.
+   - Restore from the green copy again, then prove both the working copy and the index match the green version: `cmp /mnt/data/vmtest/2298-edge-report.green .github/scripts/edge-report.sh` and `git diff --cached --quiet -- .github/scripts/edge-report.sh` (nothing staged). Rebuild green. Then `git add` both files and commit with the Evidence lines.
+
+   Deps: none
+   Traps: a flake sees only tracked files (§5, `git add` the test file before its first build); the stub must stop returning the open fixture for a closed listing, or every existing case with an open fixture would "find" a closed issue; read *why* it fails, the check's own FAILED lines, not just the exit (§1); `set +e`/`set -e` around `go` is deliberate, keep it; no heredoc inside the `''` string (§5, use printf as the file already does); `set -e` does not reach inside `$(...)` (§5): `old=$(find_closed …) || return 1`, not a bare assignment; a `local` name must not shadow an exported one such as `out` (§5, the file already uses `out` inside `find_issue` the same way); no `mapfile < <(…)` (§4); the caller at line 92–93 also calls `find_issue` for the recovery close, which stays open-only on purpose; after a break, prove it landed (`grep`) before reading a green as a blind check (§1); `git checkout -- <path>` restores the index, not the commit (§5), so restore from the saved copy; `checks.grep-q-pipefail` after any shell edit (memory: it failed CI twice).
    Skills: none
 
 ## Post-merge
@@ -111,3 +118,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] the held reopen case drives the failing-PREPARE branch, which never reaches report_held => fixed (step 1a reopen-held uses PROMOTED=true FALLBACK=true, as fallback-new does)
+- codex-plan r1 F2 [blocker] O3 has no case for the run after a reopen; existing fixtures carry the signature in the body => fixed (step 1a reopen-then-same, signature only in the reopen comment, zero comments asserted)
+- codex-plan r1 F3 [blocker] each closed list holds one match, so a lost title filter or an oldest pick would pass => fixed (step 1a fixtures: a different title first, then two exact matches newest first; the middle number asserted)
+- codex-plan r1 F4 [blocker] step 1 ends red, so a per-step commit leaves a red commit => fixed (steps 1 and 2 merged; the red build is captured locally and not committed)
+- codex-plan r1 F5 the mutation is staged and only the working copy is restored => fixed (step 1c: no staging during mutations; restore from a saved copy, then cmp and git diff --cached --quiet)

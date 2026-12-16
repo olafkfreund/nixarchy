@@ -137,6 +137,11 @@ run 49741734474.
   is not a login shell either (`source_profile = false`, `modules/greetd.nix`); its service `PATH` has coreutils. The
   code change is unchanged; the test comments and both docs entries now say this.
 
+- Owner-directed (2026-12-16): `checks.session`'s end-of-session QML assertion tolerates one line, Omarchy's
+  elsewhen panel reading `probeQueued` of a null `root` from a `Qt.callLater` that outlived the panel (#2312). It
+  failed #2294's rerun; the fix is upstream's, and every other TypeError still fails the check.
+  `tests/session.nix` is outside the plan's `files:`.
+
 ## Evidence
 
 - 1: tests/coexist.nix

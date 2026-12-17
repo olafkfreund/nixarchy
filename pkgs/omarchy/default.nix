@@ -643,6 +643,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # CARRIED (#1192): the panel Loader's error handler called a function Qt 6's Loader lacks.
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./1192-panel-loader-errorstring.patch}
 
+                    # CARRIED (#2312): elsewhen's deferred probe call reads `root` after the panel is gone
+                    # (TypeError at close). Not reported upstream (the owner carries fixes here); drop this
+                    # when upstream guards `root` in that Qt.callLater, then drop the #2312 check.
+                    substituteInPlace $out/share/omarchy/shell/plugins/panels/elsewhen/Panel.qml \
+                      --replace-fail '          if (!root.probeQueued) return' '          if (!root || !root.probeQueued) return'
+
                     # Why: docs/internals/pkgs/patching.md#the-keybindings-menu-drops-undescribed-submap-binds
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-keybindings \
                       --replace-fail '      if (!seen) return' '      if (!seen) return

@@ -101,9 +101,12 @@ pkgs.testers.runNixOSTest {
         machine.sleep(4)
         machine.screenshot("greeter")
         drawn = machine.get_screen_text().strip()
+        print(f"attempt {attempt}: greeter OCR {drawn!r}")
         if greeter_drawn(drawn):
             break
-    assert greeter_drawn(drawn), f"the greeter never drew in 40s; the screen read {drawn[:120]!r} (#2337)"
+    assert greeter_drawn(drawn), (
+        "the greeter never drew in 40s: "
+        + ("the screen was blank" if not drawn else "the screen showed boot console text, so keys would go to the console (#2337)"))
     # A key sent before the greeter reads input is lost (tests/keyboard-boot.nix), and one
     # lost password waited out the whole 900 s on a slow hosted runner: retype until it lands.
     authed = "loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" {found=1} END {exit !found}'"

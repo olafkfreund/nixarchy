@@ -94,4 +94,9 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build .#checks.x86_64-linux.greeter-drawn` → rc 0
+- 1 red: `nix build .#checks.x86_64-linux.greeter-drawn` with the predicate reduced to `return bool(text)` → rc 1, `AssertionError: the boot console passed as a drawn greeter`
+- 2: `nix eval --raw .#checks.x86_64-linux.<c>.config.testScriptString` for install, session and update-launch-vm → each parses with `ast.parse` and defines `greeter_drawn` once
+- 2: `nix fmt -- --ci`, pinned statix, `deadnix --fail .`, `checks.test-registration`, `checks.register-size` → rc 0
+
 ## Review triage

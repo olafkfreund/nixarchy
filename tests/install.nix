@@ -350,6 +350,7 @@ pkgs.testers.runNixOSTest {
   enableOCR = true;
 
   testScript = import ./with-vm-cleanup.nix pkgs.lib ''
+    ${builtins.readFile ./greeter-drawn.py}
     installer.wait_for_unit("multi-user.target")
 
     # Is what was seeded actually here? extraDependencies is supposed to put
@@ -643,9 +644,11 @@ pkgs.testers.runNixOSTest {
         target.screenshot("greeter")
         drawn = target.get_screen_text().strip()
         print(f"attempt {attempt}: greeter OCR {drawn!r}")
-        if drawn:
+        if greeter_drawn(drawn):
             break
-    assert drawn, "the greeter never drew anything in 40s"
+    assert greeter_drawn(drawn), (
+        f"the greeter never drew in 40s; the screen read {drawn[:120]!r} "
+        "(boot console text means keys would go to the console, #2337)")
 
     ${
       if displayManagerBackend == "greetd" then

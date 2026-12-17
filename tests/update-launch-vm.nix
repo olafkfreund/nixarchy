@@ -76,6 +76,7 @@ pkgs.testers.runNixOSTest {
     };
 
   testScript = ''
+    ${builtins.readFile ./greeter-drawn.py}
     from datetime import timedelta
     import importlib.util
     import json
@@ -100,9 +101,9 @@ pkgs.testers.runNixOSTest {
         machine.sleep(4)
         machine.screenshot("greeter")
         drawn = machine.get_screen_text().strip()
-        if drawn:
+        if greeter_drawn(drawn):
             break
-    assert drawn, "the greeter never drew anything in 40s"
+    assert greeter_drawn(drawn), f"the greeter never drew in 40s; the screen read {drawn[:120]!r} (#2337)"
     # A key sent before the greeter reads input is lost (tests/keyboard-boot.nix), and one
     # lost password waited out the whole 900 s on a slow hosted runner: retype until it lands.
     authed = "loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" {found=1} END {exit !found}'"

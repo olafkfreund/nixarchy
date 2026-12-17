@@ -344,6 +344,7 @@ pkgs.testers.runNixOSTest {
     builtins.replaceStrings [ "READINESS_SCALE = 1" ] [ "READINESS_SCALE = ${toString readinessScale}" ]
       (builtins.readFile ./readiness.py)
     + builtins.readFile ./session-journal.py
+    + builtins.readFile ./greeter-drawn.py
     + ''
       import os
       import re
@@ -664,12 +665,12 @@ pkgs.testers.runNixOSTest {
           machine.screenshot("greeter")
           drawn = machine.get_screen_text().strip()
           print(f"attempt {attempt}: greeter OCR {drawn!r}")
-          if drawn:
+          if greeter_drawn(drawn):
               break
 
-      assert drawn, (
-          "the greeter never drew anything in 40s; a user would see a blank "
-          "screen")
+      assert greeter_drawn(drawn), (
+          "the greeter never drew in 40s; a user would see a blank screen or, "
+          f"if this reads as boot text, the console (#2337): {drawn[:120]!r}")
 
       # The only user is preselected and the password field has focus.
       if greetd_default:

@@ -2168,6 +2168,8 @@
             inherit inputs;
             pkgs = pkgsFor.${system};
           };
+          # The boot console is not a drawn greeter (#2337).
+          greeter-drawn = import ./tests/greeter-drawn.nix { pkgs = pkgsFor.${system}; };
           # Boot the greetd backend and log in through its real graphical greeter (#1991).
           greetd = import ./tests/greetd.nix {
             inherit inputs;

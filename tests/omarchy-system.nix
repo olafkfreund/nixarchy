@@ -141,6 +141,11 @@ pkgs.runCommand "nixarchy-omarchy-system"
       else
         fail "1Password hands off extension setup without a browser restart" "rc=$rc $output $(paste -sd'|' "$calls")"
       fi
+      # The installer launches 1password in the background; let its stub log before the next reset (#2320).
+      for _ in $(seq 50); do
+        grep -qE '^(uwsm-app|omarchy-launch-app) .*1password' "$calls" && break
+        sleep 0.1
+      done
     ''}
 
     ${lib.optionalString hasClaudeExtensionGrant ''

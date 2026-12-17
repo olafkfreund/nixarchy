@@ -98,7 +98,7 @@ Revert the PR: the overlay, the patch and the check go together.
 
 ## Deviations
 
-None yet.
+- Step 3 also adds the coexistence fixture `keyring-own-patch` (tests/coexistence/), from Codex's diff review; `files:` lists both files.
 
 ## Evidence
 

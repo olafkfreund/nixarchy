@@ -72,9 +72,9 @@ let
   localEngineStub = pkgs.writeShellApplication {
     name = "omarchy-local-ai";
     text = ''
-      case "''${1:-}" in
-        status) echo '{"models":{}}' ;;
-        overlay)
+      case "''${1:-} ''${2:-} ''${3:-}" in
+        "status --json "*) echo '{"models":{}}' ;;
+        "overlay pi ")
           # pi wants an extension, and the provider is already in models.json.
           printf '%s\n%s\n%s\n' ${pkgs.writeText "ollama-overlay.ts" "export default function () {}"} ollama ${lib.escapeShellArg aiCfg.model}
           ;;

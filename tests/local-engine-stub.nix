@@ -39,7 +39,7 @@ let
   engines = c: lib.filter (p: lib.getName p == "omarchy-local-ai") c.environment.systemPackages;
   localAi = {
     enable = true;
-    model = "qwen3:8b";
+    model = "llama3.2:3b"; # not the default, so a hard-coded model fails
     allowCpu = true;
   };
 
@@ -69,9 +69,11 @@ pkgs.runCommand "nixarchy-local-engine-stub" { } ''
   [ "''${#overlay[@]}" = 3 ] || { echo "overlay is ''${#overlay[@]} lines: ''${overlay[*]}" >&2; exit 1; }
   [ -f "''${overlay[0]}" ] || { echo "extension ''${overlay[0]} is not a file" >&2; exit 1; }
   [ "''${overlay[1]}" = ollama ] || { echo "provider is ''${overlay[1]}" >&2; exit 1; }
-  [ "''${overlay[2]}" = 'qwen3:8b' ] || { echo "model is ''${overlay[2]}" >&2; exit 1; }
+  [ "''${overlay[2]}" = 'llama3.2:3b' ] || { echo "model is ''${overlay[2]}" >&2; exit 1; }
   "$stub" status --json | ${pkgs.jq}/bin/jq -e '.models == {}' >/dev/null
-  if "$stub" use best 2>err; then echo "use succeeded" >&2; exit 1; fi
-  grep -q agent-local err
+  for call in "use best" "overlay opencode" "overlay pi some-recipe" "status --write"; do
+    if "$stub" $call 2>err; then echo "$call succeeded" >&2; exit 1; fi
+    grep -q agent-local err
+  done
   touch $out
 ''

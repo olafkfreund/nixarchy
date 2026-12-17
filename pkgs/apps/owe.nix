@@ -70,6 +70,16 @@ stdenv.mkDerivation (finalAttrs: {
   # Drop when upstream stops killing a late renderer.
   env.NIX_CFLAGS_COMPILE = "-DRENDER_START_MS=30000";
 
+  # CARRIED (#2160): a release that timed out against a busy shell still ran,
+  # and its saved setPluginEnabled false left the next shell with no background.
+  # owed now uses that toggle only when the shell answers "not found", and the
+  # added shell-restart-handoff test holds it. Drop when omacom/owe#71 ships it.
+  patches = [ ./owe-shell-release.patch ];
+  patchFlags = [
+    "-p1"
+    "--fuzz=0"
+  ];
+
   # "daemon" (test/daemon.py) starts owed for real and waits for it to spawn
   # owe-render, which needs a live Wayland display -- there is none in the
   # sandbox, so supervisor.c's spawn fails and the test times out waiting for
@@ -93,6 +103,7 @@ stdenv.mkDerivation (finalAttrs: {
     "media"
     "decode"
     "regression"
+    "shell-restart-handoff"
   ];
 
   # The qml-plugin/ subtree is a second, separate CMake project (the LockFeed

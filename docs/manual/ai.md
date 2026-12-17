@@ -624,6 +624,10 @@ run mostly out of GTT (system memory the GPU maps), which is slow.
 The two do not conflict: `localAi` is Ollama's server and provider files,
 `agent-local` is containers, and you can turn on both.
 
+With `localAi` on and `agent-local` off, choosing **Local** in the agents panel
+opens pi on the `ollama` provider for `localAi.model`; `localAi.agents` must
+list `pi`. With `agent-local` on, Local uses the runner's models instead.
+
 ## Putting the configuration in git
 
 ```

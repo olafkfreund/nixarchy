@@ -1038,6 +1038,72 @@ pkgs.testers.runNixOSTest {
       machine.succeed(on_desktop("hyprctl reload"))
       print("layouts.lua loads after looknfeel")
 
+      # ---- generated binds files load from the store hyprland.lua (#2331) ----
+      # Nixi's companion and ai-mirror write these from Home Manager; the store
+      # hyprland.lua loads them when present. A marker setting shows each one ran.
+      def border_size_now():
+          out = machine.succeed(on_desktop("hyprctl getoption general:border_size -j"))
+          return json.loads(out)["int"]
+
+      def config_errors():
+          return machine.succeed(on_desktop("hyprctl configerrors")).strip()
+
+      base = border_size_now()
+      base_errors = config_errors()
+      hypr = "/home/omarchy/.config/hypr/"
+
+      def write_hypr(name, text):
+          machine.succeed(
+              "cat > " + hypr + name + " <<'LUA'\n" + text + "\nLUA\n"
+              + "chown omarchy: " + hypr + name)
+
+      write_hypr("nixi-companion-binds.lua", "hl.config({ general = { border_size = 11 } })")
+      machine.succeed(on_desktop("hyprctl reload"))
+      border_size_is(11, "#2331: border_size 11 from ~/.config/hypr/nixi-companion-binds.lua")
+      machine.succeed("rm -f " + hypr + "nixi-companion-binds.lua")
+
+      write_hypr("ai-mirror-binds.lua", "hl.config({ general = { border_size = 13 } })")
+      machine.succeed(on_desktop("hyprctl reload"))
+      border_size_is(13, "#2331: border_size 13 from ~/.config/hypr/ai-mirror-binds.lua")
+      machine.succeed("rm -f " + hypr + "ai-mirror-binds.lua")
+
+      # Neither file: the optional hooks must not fail. Omarchy sets border_size
+      # before they run, so only configerrors can see a failed require.
+      machine.succeed(on_desktop("hyprctl reload"))
+      border_size_is(base, "#2331: border_size back to the baseline with neither binds file")
+      errors = config_errors()
+      assert errors == base_errors, f"#2331: config errors with neither binds file: {errors!r}"
+
+      # Load once: a hand-written pcall line in bindings.lua runs first, and the
+      # store hook must then be a no-op for that load.
+      counter = "/tmp/nixi-binds-loads"
+      bindings = hypr + "bindings.lua"
+      machine.succeed("install -o omarchy -m 644 /dev/null " + counter)
+      def log_line(mark):
+          return 'local f = io.open("' + counter + '", "a"); if f then f:write("' + mark + '\\n"); f:close() end'
+      write_hypr("nixi-companion-binds.lua",
+          log_line("x") + "\n" + "hl.config({ general = { border_size = 11 } })")
+      machine.succeed("cp -p " + bindings + " /tmp/bindings.lua.bak")
+      # bindings.lua runs once per config load and logs "L"; Hyprland's own
+      # autoreload can add loads after a file write, so runs are counted per load.
+      machine.succeed(
+          "cat >> " + bindings + " <<'LUA'\n\n" + log_line("L")
+          + '\npcall(require, "hypr.nixi-companion-binds")\nLUA\n')
+      machine.succeed("truncate -c -s 0 " + counter)  # no O_CREAT: protected_regular refuses root on a user file in /tmp
+      machine.succeed(on_desktop("hyprctl reload"))
+      border_size_is(11, "#2331: nixi-companion-binds.lua loaded with the hand-written line")
+      machine.sleep(3)  # let a pending autoreload finish, so no load is read half-done
+      marks = machine.succeed("cat " + counter).split()
+      loads, runs = marks.count("L"), marks.count("x")
+      assert loads >= 1 and runs == loads, \
+          f"#2331: nixi-companion-binds.lua ran {runs} times in {loads} config loads"
+      machine.succeed(
+          "cp -p /tmp/bindings.lua.bak " + bindings
+          + " && rm -f /tmp/bindings.lua.bak " + counter + " " + hypr + "nixi-companion-binds.lua")
+      machine.succeed(on_desktop("hyprctl reload"))
+      border_size_is(base, "#2331: border_size back to the baseline after the load-once probe")
+      print("generated binds files load once from the store hyprland.lua")
+
       # ---- summoning the menu opens one (#1069) ------------------------------
       # Omarchy's own menu by default since #1283. nixarchy-menu, when switched
       # on, loads MenuModel.js from the system profile; when that path was

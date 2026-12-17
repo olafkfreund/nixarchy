@@ -2615,6 +2615,11 @@ let
         enable = false;
       })) omarchyAppPnames;
     };
+    # The keyring patch is nixarchy's one global overlay; disabled, none (#2319).
+    gnomeKeyringOverlayOnlyWhenEnabled = {
+      on = defaultMachine.nixpkgs.overlays != [ ];
+      off = (configWith { enable = false; }).nixpkgs.overlays != [ ];
+    };
     omarchyAppOptOut = {
       on = hasPname defaultMachine "hype";
       off = hasPname (configWith { apps.hype.enable = false; }) "hype";

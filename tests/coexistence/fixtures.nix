@@ -54,6 +54,20 @@ in
         builtins.toFile "own-btop.conf" ''shown_gpus = "nvidia"'';
     };
 
+  # A user's own gnome-keyring patch, with its own flags, applied before nixarchy's overlay (#2319).
+  keyring-own-patch =
+    { lib, ... }:
+    {
+      nixpkgs.overlays = lib.mkBefore [
+        (_: prev: {
+          gnome-keyring = prev.gnome-keyring.overrideAttrs (o: {
+            patches = (o.patches or [ ]) ++ [ (builtins.toFile "own-keyring.patch" "") ];
+            patchFlags = [ "-p0" ];
+          });
+        })
+      ];
+    };
+
   greetd-own =
     { lib, ... }:
     {

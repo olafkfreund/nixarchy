@@ -44,9 +44,9 @@
 #
 # A module that needs a package nixpkgs does not carry cannot just write
 # `pkgs.<name>`, and the failure is invisible from inside this directory:
-# nixarchy sets `nixpkgs.overlays` nowhere at all. Not here, not in
-# installer/host.nix, not in the flake the installer generates. Checked, not
-# assumed -- `pkgs.<name>` fails at evaluation with "attribute missing".
+# nixarchy's only `nixpkgs.overlays` entry patches gnome-keyring in place
+# (#2319); it adds no package. So `pkgs.<name>` for anything nixpkgs lacks
+# fails at evaluation with "attribute missing".
 #
 # That absence is a decision rather than an oversight. `nixpkgs.overlays` is
 # global: setting it rewrites the package set for every module on the machine,

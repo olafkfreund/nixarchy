@@ -198,14 +198,14 @@
     # Why: docs/internals/flake.md#the-package-manager-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-pkg = {
-      url = "github:olafkfreund/nixarchy-pkg/08be59bbf18fba347910e6ec014e7cba828884c7";
+      url = "github:olafkfreund/nixarchy-pkg/4093994f917e50965b51768b8992b26fd0264495";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Why: docs/internals/flake.md#the-podman-panel-wherever-podman-is-on-766
     # A commit on master (that repo's default branch, no tags).
     nixarchy-podman = {
-      url = "github:olafkfreund/nixarchy-podman/e1aaf126343eb0c408357cf86f5b5ae25a940c3e";
+      url = "github:olafkfreund/nixarchy-podman/20cbdf74bd6b0253aa865fc31f102b9a0649f1c1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -226,7 +226,7 @@
     # Why: docs/internals/flake.md#the-github-actions-panel-on-by-default-772
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-ghtui = {
-      url = "github:olafkfreund/nixarchy-ghtui/cdc49acdd1f3ed51ffb75a745962661c9a10761a";
+      url = "github:olafkfreund/nixarchy-ghtui/21cdd23823527b6f18a01917c85f3705870e08b8";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -234,7 +234,7 @@
     # A commit on main (no tags); bump it the way that page says. Its
     # nix-snapd is the only one nixarchy imports (modules/nixos.nix).
     nixarchy-flatsnap = {
-      url = "github:olafkfreund/nixarchy-flatsnap/e9532c33f40b765b01d7fc683bc92a2364e45913";
+      url = "github:olafkfreund/nixarchy-flatsnap/d266d7fa4da7305fd6e19b936842f2e200e88fef";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nix-flatpak.follows = "nix-flatpak";
     };
@@ -260,21 +260,21 @@
     # Third-party (Aziz, MIT) via olafkfreund's fork, no flake upstream; a
     # reviewed commit, bumped the way that page says.
     nixarchy-hyprsettngs = {
-      url = "github:olafkfreund/nixarchy-hyprsettngs/367ca99ea9bb0cb32be2241a9a38a3b1e3d2ff9d";
+      url = "github:olafkfreund/nixarchy-hyprsettngs/e5d86e9ef270aa90813ca3bc1ab296f4c8fac7c5";
       flake = false;
     };
 
     # Why: docs/internals/flake.md#the-distrobox-panel-wherever-boxes-are-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-distrobox = {
-      url = "github:olafkfreund/nixarchy-distrobox/cfa684f21bdf7a896cd403d1a7b5bf32fefb6cdc";
+      url = "github:olafkfreund/nixarchy-distrobox/431b3b215bd743f2dab4abba47287b9f728fec6c";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Why: docs/internals/flake.md#the-dev-environments-panel-wherever-devenv-is-802
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-devenv = {
-      url = "github:olafkfreund/nixarchy-devenv/e1c718081d8de2bf72848a05a304a834a448b855";
+      url = "github:olafkfreund/nixarchy-devenv/0d56f9c4556361bf6289455e823ab02a3d8af683";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

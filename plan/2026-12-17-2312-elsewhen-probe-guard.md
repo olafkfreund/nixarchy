@@ -69,4 +69,7 @@ None yet.
 - `patched-files`, `bin-ledger`, `nix fmt -- --ci`, statix, deadnix -> rc 0
 - 3: `checks.session` not run here (VM tier); the manager runs it
 
+- manager, rebased on 936a9f84: `checks.session` rc 0 (535 s, the end-of-session QML assertion has no tolerance and found nothing); qml, patched-files, bin-ledger, fmt, statix (nixpkgs-pinned), deadnix rc 0
+- manager red: guard substituted back to the original line, `checks.qml` rc 1, `FAIL: elsewhen/Panel.qml lost the #2312 null guard on root`; restored, rc 0
+
 ## Review triage

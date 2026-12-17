@@ -1049,7 +1049,6 @@ pkgs.testers.runNixOSTest {
           return machine.succeed(on_desktop("hyprctl configerrors")).strip()
 
       base = border_size_now()
-      base_errors = config_errors()
       hypr = "/home/omarchy/.config/hypr/"
 
       def write_hypr(name, text):
@@ -1072,34 +1071,43 @@ pkgs.testers.runNixOSTest {
       machine.succeed(on_desktop("hyprctl reload"))
       border_size_is(base, "#2331: border_size back to the baseline with neither binds file")
       errors = config_errors()
-      assert errors == base_errors, f"#2331: config errors with neither binds file: {errors!r}"
+      assert errors == "", f"#2331: config errors with neither binds file: {errors!r}"
 
       # Load once: a hand-written pcall line in bindings.lua runs first, and the
-      # store hook must then be a no-op for that load.
+      # store hook must then be a no-op for that load. Hyprland's own autoreload
+      # can add loads after a file write, so each load is bracketed: bindings.lua
+      # logs B, the binds file logs x, and a toggles file (Omarchy loads those
+      # after the hooks, on every reload) logs E. Only complete B..E loads count.
       counter = "/tmp/nixi-binds-loads"
       bindings = hypr + "bindings.lua"
+      toggles = "/home/omarchy/.local/state/omarchy/toggles/hypr/"
+      end_mark = toggles + "zz-nixi-binds-load-end.lua"
       machine.succeed("install -o omarchy -m 644 /dev/null " + counter)
       def log_line(mark):
           return 'local f = io.open("' + counter + '", "a"); if f then f:write("' + mark + '\\n"); f:close() end'
       write_hypr("nixi-companion-binds.lua",
           log_line("x") + "\n" + "hl.config({ general = { border_size = 11 } })")
-      machine.succeed("cp -p " + bindings + " /tmp/bindings.lua.bak")
-      # bindings.lua runs once per config load and logs "L"; Hyprland's own
-      # autoreload can add loads after a file write, so runs are counted per load.
+      machine.succeed("su omarchy -c 'mkdir -p " + toggles + "'")
       machine.succeed(
-          "cat >> " + bindings + " <<'LUA'\n\n" + log_line("L")
+          "cat > " + end_mark + " <<'LUA'\n" + log_line("E") + "\nLUA\n"
+          + "chown omarchy: " + end_mark)
+      machine.succeed("cp -p " + bindings + " /tmp/bindings.lua.bak")
+      machine.succeed(
+          "cat >> " + bindings + " <<'LUA'\n\n" + log_line("B")
           + '\npcall(require, "hypr.nixi-companion-binds")\nLUA\n')
       machine.succeed("truncate -c -s 0 " + counter)  # no O_CREAT: protected_regular refuses root on a user file in /tmp
       machine.succeed(on_desktop("hyprctl reload"))
-      border_size_is(11, "#2331: nixi-companion-binds.lua loaded with the hand-written line")
-      machine.sleep(3)  # let a pending autoreload finish, so no load is read half-done
-      marks = machine.succeed("cat " + counter).split()
-      loads, runs = marks.count("L"), marks.count("x")
-      assert loads >= 1 and runs == loads, \
-          f"#2331: nixi-companion-binds.lua ran {runs} times in {loads} config loads"
+      # One number per complete load: how many times the binds file ran in it.
+      runs = ready(machine, "#2331: a complete config load logged B..E",
+          "out=$(awk '/^B$/{s=1;n=0;next} /^x$/{if(s)n++;next} /^E$/{if(s){print n;s=0}}' "
+          + counter + ") && [ -n \"$out\" ] && printf '%s\\n' \"$out\"",
+          timeout=30).split()
+      assert runs and all(r == "1" for r in runs), \
+          f"#2331: nixi-companion-binds.lua runs per complete config load: {runs}"
       machine.succeed(
           "cp -p /tmp/bindings.lua.bak " + bindings
-          + " && rm -f /tmp/bindings.lua.bak " + counter + " " + hypr + "nixi-companion-binds.lua")
+          + " && rm -f /tmp/bindings.lua.bak " + counter + " " + end_mark
+          + " " + hypr + "nixi-companion-binds.lua")
       machine.succeed(on_desktop("hyprctl reload"))
       border_size_is(base, "#2331: border_size back to the baseline after the load-once probe")
       print("generated binds files load once from the store hyprland.lua")

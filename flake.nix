@@ -2544,6 +2544,9 @@
             registerScript = ./share/agent-bus/register.sh;
           };
 
+          # Every nixarchy option in the shipped options.json has a description (#2326).
+          option-descriptions = self.nixosConfigurations.reference.config.system.build.nixarchyOptionsStrict;
+
           hyprland-xwayland-fd = import ./tests/hyprland-xwayland-fd.nix {
             pkgs = pkgsFor.${system};
             inherit (self.nixosConfigurations.reference.config.programs.hyprland) package;

@@ -75,6 +75,32 @@ override looknfeel's.
 `checks.session`'s two-stage probe measures the first `<`: looknfeel sets
 `general:border_size` to 5, then `layouts.lua` sets 9, and the read must be 9.
 
+<a id="binds-files-load-point"></a>
+
+### Generated binds files load after Hyprforge (#2331)
+
+The Home Manager modules for Nixi's companion (nixi-nixarchy#247) and ai-mirror write
+`~/.config/hypr/nixi-companion-binds.lua` and `~/.config/hypr/ai-mirror-binds.lua`.
+The store `config/hypr/hyprland.lua` gets one `require_optional.module` line for
+each, directly after Hyprforge's line.
+
+- **It is in the store file.** The session runs the store `hyprland.lua` through
+  `--config`, so without this hook every user had to add a
+  `pcall(require, "hypr.…")` line to their own `bindings.lua`.
+- **It is optional.** A home without either file is unchanged.
+- **It loads once.** It comes after `hypr.bindings`, so a user's older hand-written
+  `pcall(require, …)` runs first and Lua's `require` cache makes this line a no-op
+  for that load. Bootstrap clears `hypr.*` modules on reload, so each reload loads
+  the file once again.
+- **Hyprforge's line is kept byte-for-byte**, because its Connect button looks for
+  that exact text.
+- **Not a drop-in folder.** Omarchy's `require_all` skips symlinks, and Home
+  Manager writes every file as one.
+
+`checks.session` writes each file and reads its setting back through `hyprctl`,
+checks `hyprctl configerrors` with neither file present, and counts loads with a
+hand-written `pcall` line in `bindings.lua`.
+
 <a id="omarchy-restart-shell-waits-for-the-old-shell-to-be-gone-953"></a>
 
 ### omarchy-restart-shell waits for the old shell to be gone (#953) (retired in v4.0.5)

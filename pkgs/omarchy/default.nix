@@ -2321,6 +2321,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail 'require("hypr.autostart")' \
                       $'require("hypr.autostart")\nrequire("default.hypr.require_optional").module("hypr.hyprforge") -- Hyprforge (Omarchy plugin)'
 
+                    # Generated binds files from the Nixi companion and ai-mirror Home Manager
+                    # modules, loaded when present, after the user's bindings.lua (#2331).
+                    # Why: docs/internals/pkgs/patching.md#binds-files-load-point
+                    substituteInPlace $out/share/omarchy/config/hypr/hyprland.lua \
+                      --replace-fail 'require("default.hypr.require_optional").module("hypr.hyprforge") -- Hyprforge (Omarchy plugin)' \
+                      $'require("default.hypr.require_optional").module("hypr.hyprforge") -- Hyprforge (Omarchy plugin)\nrequire("default.hypr.require_optional").module("hypr.nixi-companion-binds") -- Nixi companion keys (#2331)\nrequire("default.hypr.require_optional").module("hypr.ai-mirror-binds") -- ai-mirror kill switch (#2331)'
+
                     # Optional ~/.config/hypr/layouts.lua, loaded right after looknfeel (#1596).
                     # Why: docs/internals/pkgs/patching.md#layouts-load-point
                     substituteInPlace $out/share/omarchy/config/hypr/hyprland.lua \

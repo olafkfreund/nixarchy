@@ -73,3 +73,5 @@ None yet.
 - manager red: guard substituted back to the original line, `checks.qml` rc 1, `FAIL: elsewhen/Panel.qml lost the #2312 null guard on root`; restored, rc 0
 
 ## Review triage
+
+- codex-diff r1: 0 findings

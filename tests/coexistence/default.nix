@@ -525,6 +525,16 @@ let
       c: !(c.systemd.user.services.omarchy-fcitx5.serviceConfig ? ExecStartPre)
     ))
     (agentLocalCheck "preinstalls-exclude-retired" (_: true))
+    # Both patches reach the daemon, and the user's keeps its flags (#2319).
+    (agentLocalCheck "keyring-own-patch" (
+      c:
+      let
+        k = c._module.args.pkgs.gnome-keyring;
+      in
+      builtins.any (p: lib.hasSuffix "own-keyring.patch" (toString p)) k.patches
+      && k.patchFlags == [ "-p0" ]
+      && lib.hasInfix "gnome-keyring-property-race.patch" k.postPatch
+    ))
     (agentLocalCheck "xdg-mime-own-pdf" (
       c: c.xdg.mime.defaultApplications."application/pdf" == "own.desktop"
     ))

@@ -19,6 +19,8 @@ files:
   - tests/gnome-keyring-race.nix
   - tests/gnome-keyring-race.py
   - tests/options.nix
+  - tests/coexistence/fixtures.nix
+  - tests/coexistence/default.nix
   - flake.nix
   - docs/internals/modules/nixos.md
   - modules/services/default.nix
@@ -110,6 +112,8 @@ None yet.
 - 3 red: the same check handed nixpkgs' daemon → FAIL: read 11 of 1000 killed the keyring; second run: read 42 of 1000
 - 3: `options-shards`, `overlay-opt-in`, `stable-eval` → built
 - 4: `nix fmt -- --ci`, statix, deadnix → 0
+- 3: `coex.sh` (fixture keyring-own-patch: a user's overlay, placed first, adds a patch with patchFlags -p0) → { flags = [ "-p0" ]; ours = true; own = true; }
+- 3 red: `coex.sh` with nixarchy's overlay setting patchFlags (the first design) → flags = [ "-p1" "--fuzz=0" ], the user's -p0 lost
 - O1: `checks.gnome-keyring-race` → green on the shipped daemon, red on nixpkgs'
 - O2: `o2.sh` → { off = 0; offKeyringIsNixpkgs = true; on = 1; }
 
@@ -119,3 +123,7 @@ None yet.
 - codex-plan r1 F1 [blocker] O1 promised a patched daemon that readOnlyPkgs machines cannot get => fixed (O1 excludes them; a warning says so, and a readOnlyPkgs eval proves both)
 - codex-plan r1 F2 the red proof counted any D-Bus error as the crash => fixed (the probe asks the bus whether the daemon is gone and says "killed the keyring" only then)
 - codex-plan r1 F3 overriding patchFlags drops the flags of a user's own patches => fixed (the patch runs in postPatch; patchFlags is untouched)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 the check runs the x86_64 reference daemon in every system's checks => rejected: hyprland-xwayland-fd and reference-toplevel take the same x86_64 reference system in the same eachSystem set, and CI builds x86_64 only
+- codex-diff r1 F2 nothing exercises a user's own gnome-keyring patch beside ours => fixed (coexistence fixture keyring-own-patch, red under the patchFlags design)
+- codex-diff r1 F3 O1 names checks.greetd but no greetd result is recorded => fixed (greetd's run is recorded under Evidence before the PR is marked ready)

@@ -1664,3 +1664,9 @@ collision impossible with any package, including ones that do not exist yet.
 Only the filename changes; Name= still reads "Zoom", so the launcher shows
 what upstream shows. Entries named omarchy-* keep their name: no package
 ships one, and mimeapps lists and the dock's pins name them unprefixed.
+
+## The elsewhen probe guard (#2312)
+
+CARRIED (#2312): elsewhen's deferred probe call reads `root` after the panel is gone
+(TypeError at close). Not reported upstream (the owner carries fixes here); drop this
+when upstream guards `root` in that Qt.callLater, then drop the #2312 check.

@@ -1878,6 +1878,8 @@
             # The CI-cost collector replaces rows by job id and draws one bar per value (#2198).
             "ci-stats"
             "agent-local-memlock"
+            # Omarchy's "Local" agent gets an Ollama overlay when agent-local is off (#2332).
+            "local-engine-stub"
             "app-selection"
             "apply-detach-interface"
             "apply-imports"

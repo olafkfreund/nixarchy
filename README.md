@@ -538,7 +538,7 @@ this repo replaced with one that deliberately refuses. Shipping them unchanged m
 an agent confidently doing imperative things the next rebuild wipes, which is the
 one failure mode that looks like success.
 
-So twenty-three skills ship here instead, with eight Nix skills beside them:
+So twenty-five skills ship here instead, with eight Nix skills beside them:
 
 | skill | owns |
 |---|---|
@@ -564,6 +564,8 @@ So twenty-three skills ship here instead, with eight Nix skills beside them:
 | **`omarchy-make-plugin`** | Upstream's, new in quattro: a shell plugin (bar widget, popup card or panel) in QML under `~/.config/omarchy/plugins`, checked with `omarchy agent look plugin` |
 | **`omarchy-make-theme`** | Upstream's, new in quattro: a theme's `colors.toml` and wallpapers under `~/.config/omarchy/themes`, copied from a stock theme in `$OMARCHY_PATH/themes` |
 | **`omarchy-contribute`** | Upstream's, new in quattro: reporting a bug or sending a fix, rewritten here to route NixOS problems to Nixarchy and the rest to Omarchy |
+| **`omarchy-computer`** | Upstream's, new in quattro: sees and operates desktop apps with `omarchy agent computer` (windows, screenshots, a window's text and controls, clicks and keys), through the AT-SPI tools nixarchy packages for NixOS (#2295) |
+| **`omarchy-browser`** | Upstream's, new in quattro: does a task on the web with `omarchy agent browser` in the agent's own Chromium on its hidden workspace, out of the person's way (#2297) |
 | **`ai-mirror`** | Testing an app or driving a desktop with ai-mirror. It asks first: a disposable microVM from the `nixarchy-desktop` template, or this host's real desktop with a human-granted control. Then it runs that path end to end, with `mirror-vm` driving the guest over vsock |
 | **`microvm-sandbox`** | Running disposable MicroVMs for builds, tests, and agent workloads, including file staging, worktree sharing, and cleanup |
 

@@ -39,7 +39,7 @@ mechanism — every directory under `$OMARCHY_PATH/default/agents/skills/` is
 symlinked into `~/.claude/skills`, `~/.agents/skills` and
 `~/.pi/agent/skills`, leaving out upstream's `~/.codex/skills` because Codex
 reads `~/.agents/skills` too and would list every skill twice — but ships
-twenty-three skills instead of upstream's few, and eight Nix skills beside them:
+twenty-five skills instead of upstream's few, and eight Nix skills beside them:
 
 | skill | owns |
 |---|---|
@@ -64,6 +64,8 @@ twenty-three skills instead of upstream's few, and eight Nix skills beside them:
 | `omarchy-make-game` | a browser game or 3D toy as one HTML file with three.js, played from Game Vibes (upstream's, new in quattro; was `web-game`) |
 | `omarchy-make-plugin` | a shell plugin in QML under `~/.config/omarchy/plugins` (upstream's, new in quattro) |
 | `omarchy-make-theme` | a theme's palette and wallpapers under `~/.config/omarchy/themes` (upstream's, new in quattro) |
+| `omarchy-computer` | see and operate desktop apps on your behalf
+| `omarchy-browser` | do a task on the web in the agent's own browser
 | `omarchy-contribute` | reporting a bug or sending a fix, routed to Nixarchy for NixOS problems and to Omarchy otherwise (upstream's, new in quattro) |
 | `ai-mirror` | testing an app or driving a desktop: asks whether to use a disposable microVM (`nixarchy-desktop`) or the real desktop, then runs that path, with `mirror-vm` for the guest |
 | `microvm-sandbox` | choosing, running, and cleaning up disposable MicroVMs for builds, tests, and agent workloads, with file staging and worktree sharing |

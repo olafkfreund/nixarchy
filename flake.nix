@@ -387,7 +387,11 @@
         system:
         import nixpkgs {
           localSystem = system;
-          overlays = [ self.overlays.default ];
+          # The checks' VM nodes take this set read-only, so the keyring patch rides here too.
+          overlays = [
+            self.overlays.default
+            self.overlays.gnome-keyring
+          ];
         }
       );
 
@@ -1424,18 +1428,24 @@
       # The overlay above, plus the cargo carry, which must see `prev` and not
       # sit inside that attrset (nixfmt would reindent all of it).
       # Why: docs/internals/pkgs/lessons.md#cargo-system-libs-1722
-      overlays.default = lib.composeManyExtensions [
-        self.overlays.nixarchy
-        (
-          _final: prev:
-          (import ./pkgs/cargo-system-libs.nix {
-            inherit (prev) lib;
-            inherit prev;
-          }).packages
-        )
-        # Which revision's overlay this set carries; lib.overlayPkgs reads it (#2252).
-        (_: _: { nixarchyOverlay = self.outPath; })
-      ];
+      overlays = {
+        default = lib.composeManyExtensions [
+          self.overlays.nixarchy
+          (
+            _final: prev:
+            (import ./pkgs/cargo-system-libs.nix {
+              inherit (prev) lib;
+              inherit prev;
+            }).packages
+          )
+          # Which revision's overlay this set carries; lib.overlayPkgs reads it (#2252).
+          (_: _: { nixarchyOverlay = self.outPath; })
+        ];
+
+        # gnome-keyring with #2319's patch. modules/nixos.nix applies it; a machine
+        # whose nixpkgs.pkgs is read-only applies it to that pkgs itself.
+        gnome-keyring = import ./pkgs/gnome-keyring-overlay.nix;
+      };
 
       packages = eachSystem (
         system:

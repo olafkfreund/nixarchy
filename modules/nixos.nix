@@ -1150,20 +1150,16 @@ in
 
   config = lib.mkIf cfg.enable {
     # nixpkgs' keyring module has no package option, so the patch for #2319 can
-    # only reach it by an overlay. postPatch, so other patches keep their flags.
+    # only reach it by an overlay.
     # Why: docs/internals/modules/nixos.md#the-one-global-overlay-gnome-keyring-2319
-    nixpkgs.overlays = lib.mkIf (!keyringReadOnly) [
-      (_: prev: {
-        gnome-keyring = prev.gnome-keyring.overrideAttrs (o: {
-          postPatch = (o.postPatch or "") + ''
-            patch -p1 --fuzz=0 < ${../pkgs/gnome-keyring-property-race.patch}
-          '';
-        });
-      })
-    ];
+    nixpkgs.overlays = lib.mkIf (!keyringReadOnly) [ inputs.self.overlays.gnome-keyring ];
 
     warnings =
-      lib.optional keyringReadOnly "nixarchy: nixpkgs.pkgs is read-only, so gnome-keyring runs without nixarchy's patch for #2319"
+      lib.optional
+        (
+          keyringReadOnly && !lib.hasInfix "gnome-keyring-property-race" (pkgs.gnome-keyring.postPatch or "")
+        )
+        "nixarchy: nixpkgs.pkgs is read-only and its gnome-keyring lacks the #2319 patch; apply nixarchy.overlays.gnome-keyring to it"
       ++ lib.optional (
         cfg.defaultAgent == "gemini"
       ) ''Gemini was replaced by Antigravity in Omarchy 4.5; defaultAgent = "gemini" now selects agy''

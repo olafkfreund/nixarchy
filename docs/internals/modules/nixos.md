@@ -129,14 +129,18 @@ nixpkgs' `services.gnome.gnome-keyring` has no `package` option: it names
 `pkgs.gnome-keyring` in four places, the setuid wrapper among them. So the
 patch reaches it only through `nixpkgs.overlays`, which the owner chose over
 re-wiring the module, where two units could claim `org.freedesktop.secrets`
-(§14). The overlay is inside `programs.nixarchy.enable`, replaces only
-`gnome-keyring`, and applies the patch in `postPatch`, so a user's own patches
-keep their `patchFlags`. Under nixpkgs' `readOnlyPkgs`, which refuses any
-definition, it is skipped with a warning; such a machine keeps the unpatched
-daemon unless its own `pkgs` carries the patch.
-`checks.gnome-keyring-race` runs the reference system's daemon against a
-client doing exactly that. Drop the overlay, the patch and this section when
-nixpkgs' gnome-keyring carries the fix.
+(§14). The flake exports the patch as `overlays.gnome-keyring`; the module
+applies it inside `programs.nixarchy.enable` and replaces nothing else. It
+patches in `postPatch`, so a user's own patches keep their `patchFlags`
+(`checks.coexistence`, `keyring-own-patch`). nixpkgs' `readOnlyPkgs` refuses
+any `nixpkgs.overlays` definition, so there the module adds none and warns
+unless the given `pkgs` already carries the patch; applying
+`overlays.gnome-keyring` to that `pkgs` silences it. NixOS test nodes take
+their `pkgs` read-only too, so `pkgsFor` applies the overlay and every VM
+check boots the patched daemon. `checks.gnome-keyring-race` runs the reference
+system's daemon against clients that announce their own departure and then
+read `Locked`. Drop the overlay, the patch and this section when nixpkgs'
+gnome-keyring carries the fix.
 
 <a id="most-of-what-the-install-menu-offers-is-unfree"></a>
 

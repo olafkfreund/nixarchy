@@ -15,6 +15,7 @@ files:
   - spec/2026-12-17-2319-gnome-keyring-overlay.md
   - plan/2026-12-17-2319-gnome-keyring-overlay.md
   - pkgs/gnome-keyring-property-race.patch
+  - pkgs/gnome-keyring-overlay.nix
   - modules/nixos.nix
   - tests/gnome-keyring-race.nix
   - tests/gnome-keyring-race.py
@@ -98,6 +99,7 @@ Revert the PR: the overlay, the patch and the check go together.
 
 ## Deviations
 
+- Step 2: the overlay is the flake output `overlays.gnome-keyring` (pkgs/gnome-keyring-overlay.nix) and `pkgsFor` applies it too. NixOS test nodes take `pkgs` read-only, so under the step as planned `checks.greetd` booted nixpkgs' unpatched daemon and every VM check printed the warning. The warning now fires only when the read-only `pkgs`' keyring lacks the patch, and names the overlay to apply.
 - Step 3 also adds the coexistence fixture `keyring-own-patch` (tests/coexistence/), from Codex's diff review; `files:` lists both files.
 
 ## Evidence
@@ -114,6 +116,8 @@ Revert the PR: the overlay, the patch and the check go together.
 - 4: `nix fmt -- --ci`, statix, deadnix → 0
 - 3: `coex.sh` (fixture keyring-own-patch: a user's overlay, placed first, adds a patch with patchFlags -p0) → { flags = [ "-p0" ]; ours = true; own = true; }
 - 3 red: `coex.sh` with nixarchy's overlay setting patchFlags (the first design) → flags = [ "-p1" "--fuzz=0" ], the user's -p0 lost
+- 2: `ro.sh` after the deviation → plain readOnly pkgs { patchedDaemon = false; warned = true; }, with overlays.gnome-keyring applied { patchedDaemon = true; warned = false; }
+- 2: greetd's derivation → its gnome-keyring drv carries gnome-keyring-property-race; a VM check's evaluation prints the #2319 warning 0 times (it printed it four times before the deviation)
 - O1: `checks.gnome-keyring-race` → green on the shipped daemon, red on nixpkgs'
 - O2: `o2.sh` → { off = 0; offKeyringIsNixpkgs = true; on = 1; }
 

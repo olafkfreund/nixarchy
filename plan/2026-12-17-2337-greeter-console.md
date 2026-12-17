@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2337
 tiers:
   1: "light — one new Python predicate and its cheap check, with the two OCR strings CI recorded as the cases"

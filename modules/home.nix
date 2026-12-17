@@ -890,6 +890,8 @@ in
     # the PRs that add each plugin's input; tests put a fixture here.
     defaultPluginSet = lib.mkOption {
       internal = true;
+      # Keeps its sub-options out of options.json, which internal alone does not (#2326).
+      visible = false;
       type = lib.types.attrsOf (
         lib.types.submodule {
           options = {

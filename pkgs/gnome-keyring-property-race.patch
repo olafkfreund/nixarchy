@@ -1,0 +1,12 @@
+--- a/daemon/dbus/gkd-secret-service.c
++++ b/daemon/dbus/gkd-secret-service.c
+@@ -1245,6 +1245,9 @@
+ 	g_return_val_if_fail (GKD_SECRET_IS_SERVICE (self), NULL);
+ 	g_return_val_if_fail (caller, NULL);
+ 
++	/* A caller whose first message is a property read can get here before
++	 * ensure_client_for_sender's idle has registered it. */
++	gkd_secret_service_ensure_client (self, caller);
+ 	client = g_hash_table_lookup (self->clients, caller);
+ 	g_return_val_if_fail (client, NULL);
+ 

@@ -654,6 +654,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # CARRIED (#1192): the panel Loader's error handler called a function Qt 6's Loader lacks.
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./1192-panel-loader-errorstring.patch}
 
+                    # CARRIED (#2312): elsewhen's deferred probe call reads `root` after the panel is gone
+                    # (TypeError at close). Not reported upstream (the owner carries fixes here); drop this
+                    # when upstream guards `root` in that Qt.callLater, then drop the #2312 check.
+                    substituteInPlace $out/share/omarchy/shell/plugins/panels/elsewhen/Panel.qml \
+                      --replace-fail '          if (!root.probeQueued) return' '          if (!root || !root.probeQueued) return'
+
                     # Why: docs/internals/pkgs/patching.md#the-keybindings-menu-drops-undescribed-submap-binds
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-keybindings \
                       --replace-fail '      if (!seen) return' '      if (!seen) return
@@ -2376,6 +2382,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     substituteInPlace $out/share/omarchy/config/hypr/hyprland.lua \
                       --replace-fail 'require("hypr.autostart")' \
                       $'require("hypr.autostart")\nrequire("default.hypr.require_optional").module("hypr.hyprforge") -- Hyprforge (Omarchy plugin)'
+
+                    # Generated binds files from the Nixi companion and ai-mirror Home Manager
+                    # modules, loaded when present, after the user's bindings.lua (#2331).
+                    # Why: docs/internals/pkgs/patching.md#binds-files-load-point
+                    substituteInPlace $out/share/omarchy/config/hypr/hyprland.lua \
+                      --replace-fail 'require("default.hypr.require_optional").module("hypr.hyprforge") -- Hyprforge (Omarchy plugin)' \
+                      $'require("default.hypr.require_optional").module("hypr.hyprforge") -- Hyprforge (Omarchy plugin)\nrequire("default.hypr.require_optional").module("hypr.nixi-companion-binds") -- Nixi companion keys (#2331)\nrequire("default.hypr.require_optional").module("hypr.ai-mirror-binds") -- ai-mirror kill switch (#2331)'
 
                     # Optional ~/.config/hypr/layouts.lua, loaded right after looknfeel (#1596).
                     # Why: docs/internals/pkgs/patching.md#layouts-load-point

@@ -9,6 +9,8 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
+  # nixpkgs' readOnlyPkgs declares nixpkgs.overlays internal and refuses a definition.
+  keyringReadOnly = options.nixpkgs.overlays.internal or false;
   fileManagerServiceChosen =
     cfg.fileManager.service != null && cfg.fileManager.service != cfg.package.passthru.fileManager;
   defaultDisplayManager =
@@ -416,14 +418,17 @@ let
       "home-manager"
       "users"
     ]).programs.nixarchy or { };
-  nixarchyOptions =
+  # strict: true fails on a warning, such as an option with no description;
+  # only checks.option-descriptions builds that one (#2326).
+  optionsDoc =
+    strict:
     (pkgs.nixosOptionsDoc {
       options = {
         programs.nixarchy = options.programs.nixarchy;
         hm = hmOpts;
       };
-      # A missing description elsewhere must not abort this build.
-      warningsAreErrors = false;
+      # A missing description elsewhere must not abort the shipped build.
+      warningsAreErrors = strict;
       transformOptions =
         opt:
         opt
@@ -443,6 +448,7 @@ let
           ) opt.declarations;
         };
     }).optionsJSON;
+  nixarchyOptions = optionsDoc false;
   # The manual and llms.txt only, not the 23 MB docs/ (mostly screenshots).
   nixarchyDocs = pkgs.linkFarm "nixarchy-docs" [
     {
@@ -1189,8 +1195,18 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # nixpkgs' keyring module has no package option, so the patch for #2319 can
+    # only reach it by an overlay.
+    # Why: docs/internals/modules/nixos.md#the-one-global-overlay-gnome-keyring-2319
+    nixpkgs.overlays = lib.mkIf (!keyringReadOnly) [ inputs.self.overlays.gnome-keyring ];
+
     warnings =
-      lib.optional (
+      lib.optional
+        (
+          keyringReadOnly && !lib.hasInfix "gnome-keyring-property-race" (pkgs.gnome-keyring.postPatch or "")
+        )
+        "nixarchy: nixpkgs.pkgs is read-only and its gnome-keyring lacks the #2319 patch; apply nixarchy.overlays.gnome-keyring to it"
+      ++ lib.optional (
         cfg.defaultAgent == "gemini"
       ) ''Gemini was replaced by Antigravity in Omarchy 4.5; defaultAgent = "gemini" now selects agy''
       # The theme needs nixarchy's greeter: one user, its colours and its compositor (#2000).
@@ -1592,6 +1608,7 @@ in
     # `system.*` statements in one attrset.
     system = {
       build.nixarchyOptions = nixarchyOptions;
+      build.nixarchyOptionsStrict = optionsDoc true;
 
       # The resolved half of the flake's safe.directory entry -- see the
       # programs.git block above for why it cannot be written at evaluation

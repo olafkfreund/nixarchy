@@ -198,14 +198,14 @@
     # Why: docs/internals/flake.md#the-package-manager-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-pkg = {
-      url = "github:olafkfreund/nixarchy-pkg/08be59bbf18fba347910e6ec014e7cba828884c7";
+      url = "github:olafkfreund/nixarchy-pkg/4093994f917e50965b51768b8992b26fd0264495";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Why: docs/internals/flake.md#the-podman-panel-wherever-podman-is-on-766
     # A commit on master (that repo's default branch, no tags).
     nixarchy-podman = {
-      url = "github:olafkfreund/nixarchy-podman/e1aaf126343eb0c408357cf86f5b5ae25a940c3e";
+      url = "github:olafkfreund/nixarchy-podman/20cbdf74bd6b0253aa865fc31f102b9a0649f1c1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -226,7 +226,7 @@
     # Why: docs/internals/flake.md#the-github-actions-panel-on-by-default-772
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-ghtui = {
-      url = "github:olafkfreund/nixarchy-ghtui/cdc49acdd1f3ed51ffb75a745962661c9a10761a";
+      url = "github:olafkfreund/nixarchy-ghtui/21cdd23823527b6f18a01917c85f3705870e08b8";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -234,7 +234,7 @@
     # A commit on main (no tags); bump it the way that page says. Its
     # nix-snapd is the only one nixarchy imports (modules/nixos.nix).
     nixarchy-flatsnap = {
-      url = "github:olafkfreund/nixarchy-flatsnap/e9532c33f40b765b01d7fc683bc92a2364e45913";
+      url = "github:olafkfreund/nixarchy-flatsnap/d266d7fa4da7305fd6e19b936842f2e200e88fef";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nix-flatpak.follows = "nix-flatpak";
     };
@@ -260,21 +260,21 @@
     # Third-party (Aziz, MIT) via olafkfreund's fork, no flake upstream; a
     # reviewed commit, bumped the way that page says.
     nixarchy-hyprsettngs = {
-      url = "github:olafkfreund/nixarchy-hyprsettngs/367ca99ea9bb0cb32be2241a9a38a3b1e3d2ff9d";
+      url = "github:olafkfreund/nixarchy-hyprsettngs/e5d86e9ef270aa90813ca3bc1ab296f4c8fac7c5";
       flake = false;
     };
 
     # Why: docs/internals/flake.md#the-distrobox-panel-wherever-boxes-are-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-distrobox = {
-      url = "github:olafkfreund/nixarchy-distrobox/cfa684f21bdf7a896cd403d1a7b5bf32fefb6cdc";
+      url = "github:olafkfreund/nixarchy-distrobox/431b3b215bd743f2dab4abba47287b9f728fec6c";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Why: docs/internals/flake.md#the-dev-environments-panel-wherever-devenv-is-802
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-devenv = {
-      url = "github:olafkfreund/nixarchy-devenv/e1c718081d8de2bf72848a05a304a834a448b855";
+      url = "github:olafkfreund/nixarchy-devenv/0d56f9c4556361bf6289455e823ab02a3d8af683";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -387,7 +387,11 @@
         system:
         import nixpkgs {
           localSystem = system;
-          overlays = [ self.overlays.default ];
+          # The checks' VM nodes take this set read-only, so the keyring patch rides here too.
+          overlays = [
+            self.overlays.default
+            self.overlays.gnome-keyring
+          ];
         }
       );
 
@@ -1424,18 +1428,24 @@
       # The overlay above, plus the cargo carry, which must see `prev` and not
       # sit inside that attrset (nixfmt would reindent all of it).
       # Why: docs/internals/pkgs/lessons.md#cargo-system-libs-1722
-      overlays.default = lib.composeManyExtensions [
-        self.overlays.nixarchy
-        (
-          _final: prev:
-          (import ./pkgs/cargo-system-libs.nix {
-            inherit (prev) lib;
-            inherit prev;
-          }).packages
-        )
-        # Which revision's overlay this set carries; lib.overlayPkgs reads it (#2252).
-        (_: _: { nixarchyOverlay = self.outPath; })
-      ];
+      overlays = {
+        default = lib.composeManyExtensions [
+          self.overlays.nixarchy
+          (
+            _final: prev:
+            (import ./pkgs/cargo-system-libs.nix {
+              inherit (prev) lib;
+              inherit prev;
+            }).packages
+          )
+          # Which revision's overlay this set carries; lib.overlayPkgs reads it (#2252).
+          (_: _: { nixarchyOverlay = self.outPath; })
+        ];
+
+        # gnome-keyring with #2319's patch. modules/nixos.nix applies it; a machine
+        # whose nixpkgs.pkgs is read-only applies it to that pkgs itself.
+        gnome-keyring = import ./pkgs/gnome-keyring-overlay.nix;
+      };
 
       packages = eachSystem (
         system:
@@ -1878,6 +1888,8 @@
             # The CI-cost collector replaces rows by job id and draws one bar per value (#2198).
             "ci-stats"
             "agent-local-memlock"
+            # Omarchy's "Local" agent gets an Ollama overlay when agent-local is off (#2332).
+            "local-engine-stub"
             "app-selection"
             "apply-detach-interface"
             "apply-imports"
@@ -2549,6 +2561,19 @@
             peekHook = ./share/agent-bus/hooks/bus-peek.sh;
             registerScript = ./share/agent-bus/register.sh;
           };
+
+          gnome-keyring-race = import ./tests/gnome-keyring-race.nix {
+            pkgs = pkgsFor.${system};
+            # The check runs the daemon, so only x86_64 can take the reference system's.
+            daemon =
+              if system == "x86_64-linux" then
+                self.nixosConfigurations.reference.config.security.wrappers.gnome-keyring-daemon.source
+              else
+                "${pkgsFor.${system}.gnome-keyring}/bin/gnome-keyring-daemon";
+          };
+
+          # Every nixarchy option in the shipped options.json has a description (#2326).
+          option-descriptions = self.nixosConfigurations.reference.config.system.build.nixarchyOptionsStrict;
 
           hyprland-xwayland-fd = import ./tests/hyprland-xwayland-fd.nix {
             pkgs = pkgsFor.${system};

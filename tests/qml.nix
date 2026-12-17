@@ -102,6 +102,14 @@ pkgs.runCommand "nixarchy-qml"
       fi
     done
 
+    # The carried guard on elsewhen's deferred probe call (#2312): a closed panel
+    # makes `root` null there, and checks.session fails on the logged TypeError.
+    if ! grep -qF 'if (!root || !root.probeQueued) return' \
+      ${omarchy}/share/omarchy/shell/plugins/panels/elsewhen/Panel.qml; then
+      echo "FAIL: elsewhen/Panel.qml lost the #2312 null guard on root"
+      rc=1
+    fi
+
     [ "$rc" -eq 0 ] || exit 1
     echo "every injected QML file parses"
     touch $out

@@ -1038,6 +1038,80 @@ pkgs.testers.runNixOSTest {
       machine.succeed(on_desktop("hyprctl reload"))
       print("layouts.lua loads after looknfeel")
 
+      # ---- generated binds files load from the store hyprland.lua (#2331) ----
+      # Nixi's companion and ai-mirror write these from Home Manager; the store
+      # hyprland.lua loads them when present. A marker setting shows each one ran.
+      def border_size_now():
+          out = machine.succeed(on_desktop("hyprctl getoption general:border_size -j"))
+          return json.loads(out)["int"]
+
+      def config_errors():
+          return machine.succeed(on_desktop("hyprctl configerrors")).strip()
+
+      base = border_size_now()
+      hypr = "/home/omarchy/.config/hypr/"
+
+      def write_hypr(name, text):
+          machine.succeed(
+              "cat > " + hypr + name + " <<'LUA'\n" + text + "\nLUA\n"
+              + "chown omarchy: " + hypr + name)
+
+      write_hypr("nixi-companion-binds.lua", "hl.config({ general = { border_size = 11 } })")
+      machine.succeed(on_desktop("hyprctl reload"))
+      border_size_is(11, "#2331: border_size 11 from ~/.config/hypr/nixi-companion-binds.lua")
+      machine.succeed("rm -f " + hypr + "nixi-companion-binds.lua")
+
+      write_hypr("ai-mirror-binds.lua", "hl.config({ general = { border_size = 13 } })")
+      machine.succeed(on_desktop("hyprctl reload"))
+      border_size_is(13, "#2331: border_size 13 from ~/.config/hypr/ai-mirror-binds.lua")
+      machine.succeed("rm -f " + hypr + "ai-mirror-binds.lua")
+
+      # Neither file: the optional hooks must not fail. Omarchy sets border_size
+      # before they run, so only configerrors can see a failed require.
+      machine.succeed(on_desktop("hyprctl reload"))
+      border_size_is(base, "#2331: border_size back to the baseline with neither binds file")
+      errors = config_errors()
+      assert errors == "", f"#2331: config errors with neither binds file: {errors!r}"
+
+      # Load once: a hand-written pcall line in bindings.lua runs first, and the
+      # store hook must then be a no-op for that load. Hyprland's own autoreload
+      # can add loads after a file write, so each load is bracketed: bindings.lua
+      # logs B, the binds file logs x, and a toggles file (Omarchy loads those
+      # after the hooks, on every reload) logs E. Only complete B..E loads count.
+      counter = "/tmp/nixi-binds-loads"
+      bindings = hypr + "bindings.lua"
+      toggles = "/home/omarchy/.local/state/omarchy/toggles/hypr/"
+      end_mark = toggles + "zz-nixi-binds-load-end.lua"
+      machine.succeed("install -o omarchy -m 644 /dev/null " + counter)
+      def log_line(mark):
+          return 'local f = io.open("' + counter + '", "a"); if f then f:write("' + mark + '\\n"); f:close() end'
+      write_hypr("nixi-companion-binds.lua",
+          log_line("x") + "\n" + "hl.config({ general = { border_size = 11 } })")
+      machine.succeed("su omarchy -c 'mkdir -p " + toggles + "'")
+      machine.succeed(
+          "cat > " + end_mark + " <<'LUA'\n" + log_line("E") + "\nLUA\n"
+          + "chown omarchy: " + end_mark)
+      machine.succeed("cp -p " + bindings + " /tmp/bindings.lua.bak")
+      machine.succeed(
+          "cat >> " + bindings + " <<'LUA'\n\n" + log_line("B")
+          + '\npcall(require, "hypr.nixi-companion-binds")\nLUA\n')
+      machine.succeed("truncate -c -s 0 " + counter)  # no O_CREAT: protected_regular refuses root on a user file in /tmp
+      machine.succeed(on_desktop("hyprctl reload"))
+      # One number per complete load: how many times the binds file ran in it.
+      runs = ready(machine, "#2331: a complete config load logged B..E",
+          "out=$(awk '/^B$/{s=1;n=0;next} /^x$/{if(s)n++;next} /^E$/{if(s){print n;s=0}}' "
+          + counter + ") && [ -n \"$out\" ] && printf '%s\\n' \"$out\"",
+          timeout=30).split()
+      assert runs and all(r == "1" for r in runs), \
+          f"#2331: nixi-companion-binds.lua runs per complete config load: {runs}"
+      machine.succeed(
+          "cp -p /tmp/bindings.lua.bak " + bindings
+          + " && rm -f /tmp/bindings.lua.bak " + counter + " " + end_mark
+          + " " + hypr + "nixi-companion-binds.lua")
+      machine.succeed(on_desktop("hyprctl reload"))
+      border_size_is(base, "#2331: border_size back to the baseline after the load-once probe")
+      print("generated binds files load once from the store hyprland.lua")
+
       # ---- summoning the menu opens one (#1069) ------------------------------
       # Omarchy's own menu by default since #1283. nixarchy-menu, when switched
       # on, loads MenuModel.js from the system profile; when that path was

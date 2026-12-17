@@ -1888,6 +1888,8 @@
             # The CI-cost collector replaces rows by job id and draws one bar per value (#2198).
             "ci-stats"
             "agent-local-memlock"
+            # Omarchy's "Local" agent gets an Ollama overlay when agent-local is off (#2332).
+            "local-engine-stub"
             "app-selection"
             "apply-detach-interface"
             "apply-imports"
@@ -2561,6 +2563,9 @@
               else
                 "${pkgsFor.${system}.gnome-keyring}/bin/gnome-keyring-daemon";
           };
+
+          # Every nixarchy option in the shipped options.json has a description (#2326).
+          option-descriptions = self.nixosConfigurations.reference.config.system.build.nixarchyOptionsStrict;
 
           hyprland-xwayland-fd = import ./tests/hyprland-xwayland-fd.nix {
             pkgs = pkgsFor.${system};

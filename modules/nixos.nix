@@ -376,14 +376,17 @@ let
       "home-manager"
       "users"
     ]).programs.nixarchy or { };
-  nixarchyOptions =
+  # strict: true fails on a warning, such as an option with no description;
+  # only checks.option-descriptions builds that one (#2326).
+  optionsDoc =
+    strict:
     (pkgs.nixosOptionsDoc {
       options = {
         programs.nixarchy = options.programs.nixarchy;
         hm = hmOpts;
       };
-      # A missing description elsewhere must not abort this build.
-      warningsAreErrors = false;
+      # A missing description elsewhere must not abort the shipped build.
+      warningsAreErrors = strict;
       transformOptions =
         opt:
         opt
@@ -403,6 +406,7 @@ let
           ) opt.declarations;
         };
     }).optionsJSON;
+  nixarchyOptions = optionsDoc false;
   # The manual and llms.txt only, not the 23 MB docs/ (mostly screenshots).
   nixarchyDocs = pkgs.linkFarm "nixarchy-docs" [
     {
@@ -1561,6 +1565,7 @@ in
     # `system.*` statements in one attrset.
     system = {
       build.nixarchyOptions = nixarchyOptions;
+      build.nixarchyOptionsStrict = optionsDoc true;
 
       # The resolved half of the flake's safe.directory entry -- see the
       # programs.git block above for why it cannot be written at evaluation

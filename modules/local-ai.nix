@@ -65,6 +65,26 @@ let
   urlHost = import ./ollama-url-host.nix { inherit lib; } ollamaCfg.host;
   endpoint = "http://${urlHost}:${toString ollamaCfg.port}/v1";
 
+  # Omarchy's "Local" agent runs `omarchy-models`, which wants the Podman
+  # engine `omarchy-local-ai` (agent-local, #2332). Without agent-local this
+  # stub answers the two calls the launcher makes and points pi at the Ollama
+  # provider home.nix wrote into models.json; every other call says so and fails.
+  localEngineStub = pkgs.writeShellApplication {
+    name = "omarchy-local-ai";
+    text = ''
+      case "''${1:-} ''${2:-} ''${3:-}" in
+        "status --json "*) echo '{"models":{}}' ;;
+        "overlay pi ")
+          # pi wants an extension, and the provider is already in models.json.
+          printf '%s\n%s\n%s\n' ${pkgs.writeText "ollama-overlay.ts" "export default function () {}"} ollama ${lib.escapeShellArg aiCfg.model}
+          ;;
+        *)
+          echo "omarchy-local-ai: not installed. This machine runs its local model through programs.nixarchy.localAi (Ollama): pick the ollama provider in pi or opencode, or turn on programs.nixarchy.services.agent-local." >&2
+          exit 1
+          ;;
+      esac
+    '';
+  };
 in
 {
   options.programs.nixarchy.localAi = {
@@ -408,6 +428,9 @@ in
     environment.systemPackages = map lib.lowPrio (
       lib.optional (builtins.elem "opencode" aiCfg.agents) pkgs.opencode
       ++ lib.optional (builtins.elem "pi" aiCfg.agents) pkgs.pi-coding-agent
+      ++ lib.optional (
+        builtins.elem "pi" aiCfg.agents && !cfg.services.agent-local.enable
+      ) localEngineStub
     );
 
     assertions = [

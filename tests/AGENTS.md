@@ -44,6 +44,8 @@ The full text and its cases: `docs/internals/tests/writing-checks.md`.
 - Break the product, not the assertion; run a unit's `script`, do not grep it.
 - Line-order assertions break when a function moves: run every `installer-*` check (#693).
 - Wait with `ready()` or `ready_absent()` from `readiness.py`, never a bare sleep; a kept sleep carries `# why:`, counted against `data/sleep-allowance.nix`; budgets scale by `readinessScale` in `lib.nix` (#2300).
+- Writing a file under `~/.config/hypr/` in a session test makes Hyprland reload on its own; count per load (log a start and an end mark), never per `hyprctl reload` (#2331).
+- Root can't `: >` or `>>` a user's file in `/tmp` (`fs.protected_regular` refuses `O_CREAT`); use `truncate -c` or `su` (#2331).
 
 ## The expensive ones
 

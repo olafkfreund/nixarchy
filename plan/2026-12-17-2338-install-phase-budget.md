@@ -58,4 +58,9 @@ None yet.
 
 ## Evidence
 
+- 1: `checks.install-phase-budget` on main → rc 0, 120736 bytes; `checks.why-pointers` → rc 0; `nix fmt -- --ci` → rc 0
+- 1: `git diff -U0 origin/main -- pkgs/omarchy/default.nix | grep -E '^[-+] ' | grep -vcE '^[-+]\s*#'` → 0
+- 1: edge-candidate 508a44d4 merged with this branch, `checks.install-phase-budget` (quattro) → rc 0, 122872 bytes, 128 to spare
+- 1 red: `omarchy-edge` run 50074411200 without it → 123089 bytes, -89
+
 ## Review triage

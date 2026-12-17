@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2319
 author: x
 ---
@@ -19,7 +19,8 @@ process in the session can trigger the abort on purpose.
 ## Proposed outcome
 
 - **O1.** The keyring daemon a nixarchy machine runs answers a property read
-  from a client it has dropped, instead of aborting.
+  from a client it has dropped, instead of aborting. A machine whose
+  `nixpkgs.pkgs` is read-only is outside this: it gets a warning instead.
 - **O2.** A configuration that imports nixarchy with `programs.nixarchy.enable
   = false` gets no overlay and an unchanged gnome-keyring.
 

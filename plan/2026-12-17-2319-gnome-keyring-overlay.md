@@ -31,15 +31,16 @@ gnome-keyring 50.0 aborts when a caller it holds no client entry for reads a
 property, and it drops an entry on any `NameOwnerChanged` naming the caller,
 from any sender. A three-line patch registers the caller on the spot. nixpkgs'
 keyring module has no `package` option, so the owner chose a global
-`nixpkgs.overlays` entry (2026-12-17), inside `programs.nixarchy.enable`
-and skipped under `readOnlyPkgs`.
+`nixpkgs.overlays` entry (2026-12-17), inside `programs.nixarchy.enable`,
+applied in `postPatch` so other patches keep their flags, and skipped with a
+warning under `readOnlyPkgs`.
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 the shipped keyring answers a property read from a dropped client | `checks.gnome-keyring-race` green, red on nixpkgs' daemon; `checks.greetd` green | pre-merge |
-| O2 nixarchy disabled: no overlay, nixpkgs' keyring | options case `gnomeKeyringOverlayOnlyWhenEnabled`; an eval of both states | pre-merge |
+| O1 the shipped keyring answers a property read from a dropped client; readOnlyPkgs gets a warning | `checks.gnome-keyring-race` green, red on nixpkgs' daemon with the daemon gone; `checks.greetd` green; a readOnlyPkgs eval shows the warning | pre-merge |
+| O2 nixarchy disabled: no overlay, nixpkgs' keyring | options case `gnomeKeyringOverlayOnlyWhenEnabled`; `o2.sh`'s eval: overlay count 0 and drvPath equal to nixpkgs' | pre-merge |
 
 ## Steps
 
@@ -52,20 +53,22 @@ and skipped under `readOnlyPkgs`.
    Traps: `--fuzz=0` (pkgs/AGENTS.md); a patch says when to drop it
    Skills: none
 2. modules/nixos.nix, top of `config = lib.mkIf cfg.enable`:
-   `nixpkgs.overlays = lib.mkIf (!(options.nixpkgs.overlays.internal or false))`
-   with one overlay that adds the patch to `gnome-keyring`
+   `nixpkgs.overlays = lib.mkIf (!keyringReadOnly)` with one overlay whose
+   `postPatch` applies the patch to `gnome-keyring`, and a warning when
+   `keyringReadOnly` (`options.nixpkgs.overlays.internal`)
    → verify by the reference system's
-   `security.wrappers.gnome-keyring-daemon.source` being the patched build
+   `security.wrappers.gnome-keyring-daemon.source` being the patched build,
+   and an enabled readOnlyPkgs configuration evaluating with the warning
    Deps: 1
    Traps: Mode A (§7); `nixarchyPkgs` cannot build it (it extends the same
    `pkgs`, so it would recurse)
    Skills: none
 3. tests/gnome-keyring-race.{nix,py}, flake.nix, tests/options.nix: the
-   runCommand check on the reference system's daemon (300 clients, each
+   runCommand check on the reference system's daemon (1000 clients, each
    sends its own departure 50 times and reads `Locked`), and the options
    case `gnomeKeyringOverlayOnlyWhenEnabled`
    → verify by the check passing, and failing when handed nixpkgs' daemon
-   (§1)
+   with "killed the keyring" (the daemon left the bus), not a mere error (§1)
    Deps: 2
    Traps: §1 (a race the sandbox does not hit is a green light: the flood
    makes it fire); dbus-run-session needs `--config-file` in the sandbox
@@ -98,3 +101,8 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 3 findings
+- codex-plan r1 F1 [blocker] O1 promised a patched daemon that readOnlyPkgs machines cannot get => fixed (O1 excludes them; a warning says so, and a readOnlyPkgs eval proves both)
+- codex-plan r1 F2 the red proof counted any D-Bus error as the crash => fixed (the probe asks the bus whether the daemon is gone and says "killed the keyring" only then)
+- codex-plan r1 F3 overriding patchFlags drops the flags of a user's own patches => fixed (the patch runs in postPatch; patchFlags is untouched)

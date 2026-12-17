@@ -1,5 +1,5 @@
 ---
-status: approved
+status: draft
 issue: 2319
 intent: intent/2026-12-17-2319-gnome-keyring-overlay.md
 ---
@@ -16,12 +16,13 @@ intent: intent/2026-12-17-2319-gnome-keyring-overlay.md
   own idle does.
 - `modules/nixos.nix`, inside `config = lib.mkIf cfg.enable`:
   `nixpkgs.overlays` gets one overlay that replaces `gnome-keyring` with
-  `overrideAttrs` adding the patch (`-p1 --fuzz=0`, pkgs/AGENTS.md). It is
-  `lib.mkIf`'d off under nixpkgs' `readOnlyPkgs`, whose `overlays` option
-  is internal and refuses any definition.
+  `overrideAttrs` running `patch -p1 --fuzz=0` in `postPatch` (pkgs/AGENTS.md),
+  so other patches keep their `patchFlags`. Under nixpkgs' `readOnlyPkgs`,
+  whose `overlays` option is internal and refuses any definition, it is
+  `lib.mkIf`'d off and a warning says the daemon is unpatched.
 - `checks.gnome-keyring-race`: a `runCommand` that starts the reference
   system's `security.wrappers.gnome-keyring-daemon.source` on a private
-  session bus, then 300 times opens a client that sends
+  session bus, then 1000 times opens a client that sends
   `NameOwnerChanged(me, me, "")` 50 times and reads `Locked`. Taking the
   daemon from the reference system checks the wiring and the patch together.
 - Docs: `docs/internals/modules/nixos.md` gets the section the code points
@@ -43,13 +44,15 @@ intent: intent/2026-12-17-2319-gnome-keyring-overlay.md
 - A user's own gnome-keyring overlay composes with ours (list merge). If
   theirs replaces the package wholesale after ours, they lose the patch,
   which is their choice.
-- A `patchFlags` override would drop nixpkgs' own flags. gnome-keyring
-  50.0 has no patches there, and `--fuzz=0` fails the build if that ever
-  matters.
+- `--fuzz=0` fails the build when a nixpkgs bump moves the patched lines,
+  which is when the patch needs a look anyway.
 
 ## Verification
 
 - O1: `checks.gnome-keyring-race` passes; the same check run against
-  nixpkgs' unpatched daemon fails (red proof). `checks.greetd` passes.
-- O2: evaluate a configuration with nixarchy imported and disabled:
-  `nixpkgs.overlays` is empty and `pkgs.gnome-keyring` is nixpkgs' own.
+  nixpkgs' unpatched daemon fails with the daemon gone from the bus (red
+  proof). `checks.greetd` passes. An enabled `readOnlyPkgs` configuration
+  evaluates and carries the warning.
+- O2: the options case, and an evaluation of the disabled configuration:
+  `nixpkgs.overlays` is empty and `pkgs.gnome-keyring`'s drvPath is nixpkgs'
+  own.

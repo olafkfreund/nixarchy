@@ -9,6 +9,8 @@ inputs:
 }:
 let
   cfg = config.programs.nixarchy;
+  # nixpkgs' readOnlyPkgs declares nixpkgs.overlays internal and refuses a definition.
+  keyringReadOnly = options.nixpkgs.overlays.internal or false;
   fileManagerServiceChosen =
     cfg.fileManager.service != null && cfg.fileManager.service != cfg.package.passthru.fileManager;
   defaultDisplayManager =
@@ -1147,8 +1149,22 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    # nixpkgs' keyring module has no package option, so the patch for #2319 can
+    # only reach it by an overlay. postPatch, so other patches keep their flags.
+    # Why: docs/internals/modules/nixos.md#the-one-global-overlay-gnome-keyring-2319
+    nixpkgs.overlays = lib.mkIf (!keyringReadOnly) [
+      (_: prev: {
+        gnome-keyring = prev.gnome-keyring.overrideAttrs (o: {
+          postPatch = (o.postPatch or "") + ''
+            patch -p1 --fuzz=0 < ${../pkgs/gnome-keyring-property-race.patch}
+          '';
+        });
+      })
+    ];
+
     warnings =
-      lib.optional (
+      lib.optional keyringReadOnly "nixarchy: nixpkgs.pkgs is read-only, so gnome-keyring runs without nixarchy's patch for #2319"
+      ++ lib.optional (
         cfg.defaultAgent == "gemini"
       ) ''Gemini was replaced by Antigravity in Omarchy 4.5; defaultAgent = "gemini" now selects agy''
       # The theme needs nixarchy's greeter: one user, its colours and its compositor (#2000).

@@ -100,6 +100,19 @@ None yet.
 
 ## Evidence
 
+- 1: pkgs/gnome-keyring-property-race.patch
+- 1: `repro.sh` (one client: departure signal, then read Locked) on nixpkgs' 50.0 → died at reads 10, 105, 150, 46; patched build → survived 300 reads, three runs
+- 1 red: `repro.sh` on nixpkgs' gnome-keyring 50.0 → NoReply: Message recipient disconnected from message bus without replying
+- 2: `nix eval .#nixosConfigurations.reference.config.security.wrappers.gnome-keyring-daemon.source` → the patched build (its drv names gnome-keyring-property-race)
+- 2: `ro.sh` (eval-config, readOnlyPkgs, nixarchy enabled) → { keyringIsNixpkgs = true; warned = true; wrapper = true; }
+- 2 red: `ro.sh` with the readOnlyPkgs guard removed → error: nixpkgs.overlays is set to read-only
+- 3: `nix build .#checks.x86_64-linux.gnome-keyring-race` → the keyring answered all 1000 reads (twice, the second with --rebuild)
+- 3 red: the same check handed nixpkgs' daemon → FAIL: read 11 of 1000 killed the keyring; second run: read 42 of 1000
+- 3: `options-shards`, `overlay-opt-in`, `stable-eval` → built
+- 4: `nix fmt -- --ci`, statix, deadnix → 0
+- O1: `checks.gnome-keyring-race` → green on the shipped daemon, red on nixpkgs'
+- O2: `o2.sh` → { off = 0; offKeyringIsNixpkgs = true; on = 1; }
+
 ## Review triage
 
 - codex-plan r1: 3 findings

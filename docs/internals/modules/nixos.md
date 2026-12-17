@@ -88,7 +88,8 @@ the extended package set. Each call recomputes the Nixpkgs fixpoint.
 `nixos.nix` defines one lazy `_module.args.nixarchyPkgs` outside its feature
 gates, shared by the NixOS module, apps, and the local-agent service. Home
 Manager extends its own `pkgs` once per configuration, including standalone
-and per-user package sets. Global `nixpkgs.overlays` remains consumer-owned.
+and per-user package sets. Global `nixpkgs.overlays` remains consumer-owned,
+with one exception: gnome-keyring (below).
 `options-system`, `options-home`, and `stable-eval` check consumer overlay
 behavior against `pkgs.extend`.
 
@@ -110,6 +111,32 @@ the system's packages anyway (Codex plan review on #2252, F1).
 and activation-package derivations, and an overlay that replaces nothing
 nixpkgs has. The cargo carry in `overlays.default` is the one part that could
 replace a nixpkgs package on some pin, and that check names it if it does.
+
+<a id="the-one-global-overlay-gnome-keyring-2319"></a>
+
+### The one global overlay: gnome-keyring (#2319)
+
+gnome-keyring 50.0 aborts when a caller it has no client entry for reads a
+property: `gkd_secret_service_get_pkcs11_session` returns NULL with no error,
+and GIO asserts. The daemon makes the entry from an idle its D-Bus filter
+schedules, and drops it on any `NameOwnerChanged` signal saying the caller
+left the bus (an empty new owner), from any sender. So a client that
+broadcasts its own departure and then reads `Locked` kills the user's keyring,
+and `checks.greetd` hit the same assertion in CI (#2171, #2319).
+`pkgs/gnome-keyring-property-race.patch` registers the caller on the spot.
+
+nixpkgs' `services.gnome.gnome-keyring` has no `package` option: it names
+`pkgs.gnome-keyring` in four places, the setuid wrapper among them. So the
+patch reaches it only through `nixpkgs.overlays`, which the owner chose over
+re-wiring the module, where two units could claim `org.freedesktop.secrets`
+(§14). The overlay is inside `programs.nixarchy.enable`, replaces only
+`gnome-keyring`, and applies the patch in `postPatch`, so a user's own patches
+keep their `patchFlags`. Under nixpkgs' `readOnlyPkgs`, which refuses any
+definition, it is skipped with a warning; such a machine keeps the unpatched
+daemon unless its own `pkgs` carries the patch.
+`checks.gnome-keyring-race` runs the reference system's daemon against a
+client doing exactly that. Drop the overlay, the patch and this section when
+nixpkgs' gnome-keyring carries the fix.
 
 <a id="most-of-what-the-install-menu-offers-is-unfree"></a>
 

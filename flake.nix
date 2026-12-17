@@ -2542,6 +2542,11 @@
             registerScript = ./share/agent-bus/register.sh;
           };
 
+          gnome-keyring-race = import ./tests/gnome-keyring-race.nix {
+            pkgs = pkgsFor.${system};
+            daemon = self.nixosConfigurations.reference.config.security.wrappers.gnome-keyring-daemon.source;
+          };
+
           hyprland-xwayland-fd = import ./tests/hyprland-xwayland-fd.nix {
             pkgs = pkgsFor.${system};
             inherit (self.nixosConfigurations.reference.config.programs.hyprland) package;

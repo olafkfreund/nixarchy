@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2319
 intent: intent/2026-12-17-2319-gnome-keyring-overlay.md
 ---

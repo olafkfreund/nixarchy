@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2326
 tiers:
   1: "light — one visible = false on an internal option, with a check"

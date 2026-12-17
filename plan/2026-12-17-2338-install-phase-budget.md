@@ -64,3 +64,5 @@ None yet.
 - 1 red: `omarchy-edge` run 50074411200 without it → 123089 bytes, -89
 
 ## Review triage
+
+- codex-diff r1: 0 findings

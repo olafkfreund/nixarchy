@@ -788,6 +788,11 @@
     decision = "not-needed";
     reason = "runs omarchy-agent-skills-link for the new omarchy-computer skill, which ships with the agent desktop tool (#2295); nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
   };
+  "1797208454" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "runs omarchy-agent-skills-link for the new omarchy-phone skill; nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
+  };
   "1797249403" = {
     edge = "only";
     decision = "ported";

@@ -1233,17 +1233,17 @@
     "omarchy": {
       "flake": false,
       "locked": {
-        "lastModified": 1797406077,
-        "narHash": "sha256-sKHUSn43t1bf4SenKzR/m999op9L5zHk4WhuEZrhBJM=",
+        "lastModified": 1797527677,
+        "narHash": "sha256-GLJgbInCXEhOJJnAOI6qBAGCEF2G3Qko0Fyb8EfksLo=",
         "owner": "basecamp",
         "repo": "omarchy",
-        "rev": "58d480eb77e86707e58415b51144bfde0207b408",
+        "rev": "f012f1487327aeb0ff997462974a71365a957572",
         "type": "github"
       },
       "original": {
         "owner": "basecamp",
         "repo": "omarchy",
-        "rev": "58d480eb77e86707e58415b51144bfde0207b408",
+        "rev": "f012f1487327aeb0ff997462974a71365a957572",
         "type": "github"
       }
     },

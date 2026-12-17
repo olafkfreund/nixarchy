@@ -69,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/58d480eb77e86707e58415b51144bfde0207b408";
+      url = "github:basecamp/omarchy/f012f1487327aeb0ff997462974a71365a957572";
       flake = false;
     };
 
@@ -429,7 +429,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "edge-20261217-58d480e";
+      omarchyVersion = "edge-20261217-f012f14";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).

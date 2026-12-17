@@ -1,7 +1,7 @@
 --- a/shell/plugins/notifications/Service.qml
 +++ b/shell/plugins/notifications/Service.qml
-@@ -1338,6 +1338,15 @@
-     onTriggered: service.flushStore()
+@@ -1346,6 +1346,15 @@
+     if (!saveTimer.running) saveTimer.start()
    }
  
 +  // Retention is applied on a timer too, so an idle desktop does not keep a
@@ -13,9 +13,9 @@
 +    onTriggered: service.currentHistory()
 +  }
 +
-   // A file is written only once it has been read, so startup never
-   // overwrites what the last session left; its loader saves again.
-   function flushStore() {
+   // Started, never restarted, so a flood still writes every quarter second.
+   Timer {
+     id: saveTimer
 @@ -1471,7 +1480,7 @@
    // ------------------------------------------------------------- history replay
    //

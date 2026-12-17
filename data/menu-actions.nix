@@ -172,6 +172,10 @@
     edge = "absent";
   };
   "remove.development.elixir.phoenix" = "hidden: there is nothing to remove (#1625)";
+  "remove.phone" = {
+    reason = "inert: omarchy-pkg-drop's pacman -Qq answers nothing here, so it drops nothing; the script otherwise stops adb's server and removes only the three launcher entries omarchy-install-phone wrote, each marked X-Omarchy-Phone=true (#2281)";
+    upstreamFile = "bin/omarchy-remove-phone";
+  };
   "remove.security.fido2" = "guidance: exits 1 before its writers (decision 7, checks.menu-guidance)";
   "remove.security.sudoless-docker" =
     "guidance: exits 1 before its writers (decision 6, checks.menu-guidance)";

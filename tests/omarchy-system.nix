@@ -132,6 +132,11 @@ pkgs.runCommand "nixarchy-omarchy-system"
         printf '#!%s\necho "%s $*" >> "%s"\n' "${pkgs.bash}/bin/bash" "$n" "$calls" > "$stubs/$n"
         chmod +x "$stubs/$n"
       done
+      # The installer launches 1password with setsid … &, so its launcher logs apart: a late write must not land in the next subtest's log (#2320).
+      for n in uwsm-app omarchy-launch-app; do
+        printf '#!%s\necho "%s $*" >> "%s"\n' "${pkgs.bash}/bin/bash" "$n" "$TMPDIR/launches" > "$stubs/$n"
+        chmod +x "$stubs/$n"
+      done
       : > "$calls"
       output=$(${tree}/bin/omarchy-install-service-1password 2>&1); rc=$?
       if [ "$rc" -eq 0 ] && [[ $output == *programs.chromium.extensions*aeblfdkhhhdcdjpifhhbdiojplfjncoa* ]] \
@@ -141,11 +146,6 @@ pkgs.runCommand "nixarchy-omarchy-system"
       else
         fail "1Password hands off extension setup without a browser restart" "rc=$rc $output $(paste -sd'|' "$calls")"
       fi
-      # The installer launches 1password in the background; let its stub log before the next reset (#2320).
-      for _ in $(seq 50); do
-        grep -qE '^(uwsm-app|omarchy-launch-app) .*1password' "$calls" && break
-        sleep 0.1
-      done
     ''}
 
     ${lib.optionalString hasClaudeExtensionGrant ''

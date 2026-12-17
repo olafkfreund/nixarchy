@@ -61,12 +61,14 @@ Revert the PR.
 
 ## Deviations
 
-None yet.
+- `visible = "shallow"`, not `false`: CI's `checks.doc-options` reads `visible = false` as a removed option, and `docs/internals/tests/boxes-and-plugins.md:117` quotes `programs.nixarchy.defaultPluginSet` (run 50045924722: "programs.nixarchy.defaultPluginSet is not an option"). "shallow" hides only the sub-options (nixpkgs `lib/options.nix:119`).
 
 ## Evidence
 
 - 1: `nix build .#checks.x86_64-linux.option-descriptions` → rc 0, 0 warnings
 - 2: `checks.option-descriptions` with step 1 reverted → rc 1: `error: option home-manager.users.<name>.programs.nixarchy.defaultPluginSet.<name>.gate has no description` (and id, packages, placement, renamedFrom, src)
 - 2: `nixarchy-options`, `options-shards`, `test-registration`, fmt, statix, deadnix → rc 0
+
+- after the deviation: option-descriptions, doc-options, nixarchy-options, options-shards rc 0; red (visible line removed): option-descriptions rc 1, 6 "has no description"; doc-options red is CI run 50045924722 with `visible = false`
 
 ## Review triage

@@ -529,7 +529,7 @@ let
     (agentLocalCheck "keyring-own-patch" (
       c:
       let
-        k = c._module.args.pkgs.gnome-keyring;
+        k = lib.findFirst (p: (p.pname or "") == "gnome-keyring") null c.environment.systemPackages;
       in
       builtins.any (p: lib.hasSuffix "own-keyring.patch" (toString p)) k.patches
       && k.patchFlags == [ "-p0" ]

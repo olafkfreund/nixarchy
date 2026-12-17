@@ -2554,7 +2554,12 @@
 
           gnome-keyring-race = import ./tests/gnome-keyring-race.nix {
             pkgs = pkgsFor.${system};
-            daemon = self.nixosConfigurations.reference.config.security.wrappers.gnome-keyring-daemon.source;
+            # The check runs the daemon, so only x86_64 can take the reference system's.
+            daemon =
+              if system == "x86_64-linux" then
+                self.nixosConfigurations.reference.config.security.wrappers.gnome-keyring-daemon.source
+              else
+                "${pkgsFor.${system}.gnome-keyring}/bin/gnome-keyring-daemon";
           };
 
           hyprland-xwayland-fd = import ./tests/hyprland-xwayland-fd.nix {

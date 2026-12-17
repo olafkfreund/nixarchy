@@ -99,6 +99,7 @@ Revert the PR: the overlay, the patch and the check go together.
 
 ## Deviations
 
+- Step 3: the coexistence assertion reads the keyring from the fixture's `environment.systemPackages`: checks.coexistence hands it a bare config, which has no `_module`. The first local run reported rc=0 for this failure because the queue script read `0` after a `Thu 17 Dec 09:34:31 GMT 2026` substitution; CI's system-build caught it. The race check takes the reference daemon on x86_64 only (Codex's PR review).
 - Step 2: the overlay is the flake output `overlays.gnome-keyring` (pkgs/gnome-keyring-overlay.nix) and `pkgsFor` applies it too. NixOS test nodes take `pkgs` read-only, so under the step as planned `checks.greetd` booted nixpkgs' unpatched daemon and every VM check printed the warning. The warning now fires only when the read-only `pkgs`' keyring lacks the patch, and names the overlay to apply.
 - Step 3 also adds the coexistence fixture `keyring-own-patch` (tests/coexistence/), from Codex's diff review; `files:` lists both files.
 
@@ -121,6 +122,10 @@ Revert the PR: the overlay, the patch and the check go together.
 - O1: `checks.gnome-keyring-race` → green on the shipped daemon, red on nixpkgs'
 - O2: `o2.sh` → { off = 0; offKeyringIsNixpkgs = true; on = 1; }
 
+- 3: `nix build .#checks.x86_64-linux.coexistence` → keyring-own-patch: ok (rc 0, status taken before any other command)
+- 3 red: the same with the overlay setting patchFlags = [ "-p1" ] → keyring-own-patch: FAIL the user's own setting did not stand (rc 1)
+- 3: `nix eval .#checks.aarch64-linux.gnome-keyring-race.drvPath` → an aarch64 gnome-keyring, not the x86_64 reference daemon
+
 ## Review triage
 
 - codex-plan r1: 3 findings
@@ -131,3 +136,5 @@ Revert the PR: the overlay, the patch and the check go together.
 - codex-diff r1 F1 the check runs the x86_64 reference daemon in every system's checks => rejected: hyprland-xwayland-fd and reference-toplevel take the same x86_64 reference system in the same eachSystem set, and CI builds x86_64 only
 - codex-diff r1 F2 nothing exercises a user's own gnome-keyring patch beside ours => fixed (coexistence fixture keyring-own-patch, red under the patchFlags design)
 - codex-diff r1 F3 O1 names checks.greetd but no greetd result is recorded => fixed (greetd's run is recorded under Evidence before the PR is marked ready)
+- codex-pr r1: 1 finding
+- codex-pr r1 F1 the race check executes the x86_64 reference daemon on an aarch64 builder => fixed (x86_64 takes the reference daemon, other systems the patched gnome-keyring from pkgsFor); this reverses codex-diff r1 F1's rejection, which wrongly likened it to hyprland-xwayland-fd, a check that only reads source

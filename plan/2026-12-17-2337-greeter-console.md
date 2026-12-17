@@ -97,6 +97,12 @@ None yet.
 - 1: `nix build .#checks.x86_64-linux.greeter-drawn` → rc 0
 - 1 red: `nix build .#checks.x86_64-linux.greeter-drawn` with the predicate reduced to `return bool(text)` → rc 1, `AssertionError: the boot console passed as a drawn greeter`
 - 2: `nix eval --raw .#checks.x86_64-linux.<c>.config.testScriptString` for install, session and update-launch-vm → each parses with `ast.parse` and defines `greeter_drawn` once
+- 2: `nix eval --raw .#checks.x86_64-linux.<c>.drvPath` for install (committed tree), session and update-launch-vm → each evaluates
+- 2: `nix build .#checks.x86_64-linux.session` in a VM → rc 0 in 550 s; `attempt 0: greeter OCR 'I\\IlllElﬂIHH'` accepted by the predicate
 - 2: `nix fmt -- --ci`, pinned statix, `deadnix --fail .`, `checks.test-registration`, `checks.register-size` → rc 0
 
 ## Review triage
+
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 Step 2's VM evaluations and the session run were not in the evidence => fixed (the drvPath and session lines above)
+- codex-diff r1 F2 update-launch-vm's failure message neither named the console nor logged the OCR => fixed (2a244464)

@@ -42,6 +42,11 @@ with rerere off:
 Codex and a Fable explorer, asked independently, both recommended that
 replay; Codex also suggested making it repeatable inside the check.
 
+**This plan changes how O3 is proven.** On 2026-12-18 the owner chose to have
+#2299's O3 proven by this check instead of by a hosted edge run with a
+count conflict. Approving this plan approves that change. The 2026-12-16 plan
+stays as approved and locked; #2299's O3 box is ticked citing this plan.
+
 ## Proposed outcome
 
 - **O1.** `checks.merge-counts` runs the `Merge main` step's `run:` text
@@ -50,8 +55,8 @@ replay; Codex also suggested making it repeatable inside the check.
   parent is `origin/main`, and a prose conflict exits non-zero with
   `failed=merge-conflict: <file>` in `GITHUB_OUTPUT`.
 - **O2.** That case goes red when the step is broken: with the
-  `edge-merge-main.sh` call removed from the workflow, or with
-  `merge-counts.py`'s resolution disabled.
+  `edge-merge-main.sh` call removed from the workflow, with
+  `merge-counts.py`'s resolution disabled, or with the unpin removed.
 
 ## Design
 
@@ -60,8 +65,8 @@ A ninth case in `tests/merge-counts.nix` builds on its `fresh` fixture:
 - a `flake.nix` holding `github:basecamp/omarchy/<rev>"` and
   `omarchyVersion = "<v>"`, plus a `flake.lock`, on the base commit, so the
   step's unpin branch has a pin to read at the merge base;
-- edge re-pins (as edge does), main changes a count, edge changes the same
-  count;
+- edge re-pins to a different URL, version and `flake.lock` (as edge
+  does), main changes a count, edge changes the same count;
 - a `wf` commit carrying both helpers stands in for `GITHUB_SHA`, as case 8
   does;
 - `refs/remotes/origin/main` points at `main`, since the step names
@@ -70,7 +75,9 @@ A ninth case in `tests/merge-counts.nix` builds on its `fresh` fixture:
 The step text is extracted from `$workflow` with `yq-go`
 (`.jobs.prepare.steps[] | select(.id == "merge") | .run`), refused if empty,
 and run with `bash` under `MAIN_IN=false`, `GITHUB_SHA`, `RUNNER_TEMP` and
-`GITHUB_OUTPUT` set. It then runs again with a prose conflict.
+`GITHUB_OUTPUT` set. After the count variant, `flake.nix` and `flake.lock`
+must equal the base commit's, so a skipped unpin or lock restore is
+visible. It then runs again with a prose conflict.
 
 Rejected:
 
@@ -97,7 +104,7 @@ the case loudly, which is wanted. No workflow file changes (§11).
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 checks.merge-counts runs the Merge main step text: a count conflict merges, a prose conflict fails with failed=merge-conflict | `nix build .#checks.x86_64-linux.merge-counts` green, printing 9 cases | pre-merge |
-| O2 the case goes red when the step or the resolver is broken | the two breaks in Tests, each red with the case-9 message, then restored green | pre-merge |
+| O2 the case goes red when the step, the resolver or the unpin is broken | the three breaks in Tests, each red with the case-9 message, then restored green | pre-merge |
 
 ## Steps
 
@@ -105,7 +112,8 @@ the case loudly, which is wanted. No workflow file changes (§11).
    Add `flake.nix` and `flake.lock` with an Omarchy pin to `fresh`'s base
    commit; check that cases 1-8 still pass with it. After case 8, add case 9
    as in Design: a count variant asserting exit 0, `HEAD^2` = `main`, edge's
-   count kept and no `failed=`; and a prose variant asserting exit 1 and
+   count kept, `flake.nix` and `flake.lock` equal to the base commit's, and
+   no `failed=`; and a prose variant asserting exit 1 and
    `failed=merge-conflict: docs/a.md`. Change the closing message to
    `9 cases hold`.
    → verify by `nix build .#checks.x86_64-linux.merge-counts --print-build-logs`,
@@ -126,12 +134,17 @@ the case loudly, which is wanted. No workflow file changes (§11).
 ## Tests
 
 - `nix build .#checks.x86_64-linux.merge-counts` → `merge-counts: 9 cases hold`.
-- Break A: in the worktree only (staged, never committed), replace the
-  step's `bash "$helper/edge-merge-main.sh" origin/main` with a plain
-  `git merge --no-edit origin/main` → red at case 9's count variant.
-- Break B: run case 9 alone (comment out cases 1-8 in the worktree) with
-  `merge-counts.py` exiting 1 before it resolves → red at case 9's count
-  variant, proving the case reaches the resolver.
+Both breaks run case 9 alone: cases 1-8 commented out in the worktree,
+staged so the flake sees it, never committed. Case 8 greps the workflow for
+the helper call and would stop Break A before case 9 runs.
+
+- Break A: replace the step's `bash "$helper/edge-merge-main.sh" origin/main`
+  with a plain `git merge --no-edit origin/main` → red at case 9's count
+  variant.
+- Break B: `merge-counts.py` exits 1 before it resolves → red at case 9's
+  count variant (`failed=merge-conflict: docs/a.md`).
+- Break C: delete the step's unpin `sed` lines → red at case 9's flake
+  comparison.
 - Restore both and rebuild → green.
 
 ## Rollback
@@ -145,3 +158,8 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 3 findings
+- codex-plan r1 F1 [blocker] the check cannot close O3 as approved, which names an edge run => fixed (this plan states that the owner changed O3's proof on 2026-12-18, and that approving the plan approves the change)
+- codex-plan r1 F2 [blocker] Break A stops at case 8's grep before case 9 runs => fixed (every break runs case 9 alone)
+- codex-plan r1 F3 case 9 passes with the unpin deleted => fixed (edge gets its own pin; the merged flake files must equal the base's; Break C)

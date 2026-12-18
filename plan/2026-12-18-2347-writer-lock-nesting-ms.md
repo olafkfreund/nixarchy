@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2347
 tiers:
   1: "light — one test case's timing in one file, about 4 lines; checks.writer-lock"

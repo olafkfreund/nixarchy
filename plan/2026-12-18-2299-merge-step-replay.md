@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2299
 tiers:
   1: "standard — a new case in an existing runCommand check (about 50 lines of fixture shell), proven red by breaking the workflow step it runs"

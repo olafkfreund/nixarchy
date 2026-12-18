@@ -2852,6 +2852,16 @@ pkgs.testers.runNixOSTest {
                  # the MacBookPro12,1 hibernate drop-in, its only caller, which nixarchy does
                  # not install; checks.hardware-gates fails if any unit runs it.
                  "omarchy-system-sleep-brcmfmac",
+                 # quattro 2346d40 (#2281): runs /usr/bin/timedatectl, then
+                 # /usr/bin/omarchy-apply-wifi-country, as root under sudo. Its two shell
+                 # callers are patched to the time.timeZone guidance (#1304), and the
+                 # elsewhen panel's sudo -n of the /usr/bin path fails here.
+                 "omarchy-apply-timezone",
+                 # quattro 2346d40 (#2281): writes the Wi-Fi regulatory country to
+                 # /etc/conf.d/wireless-regdom from /usr/share/zoneinfo. Reached only from
+                 # omarchy-apply-timezone above, omarchy-provision-owner (unreachable,
+                 # data/bin-ledger.nix) and a migration omarchy-migrate never runs here.
+                 "omarchy-apply-wifi-country",
                  # Quattro compares this fallback with -ef after a failed IPC call.
                  # The fallback path does not exist here, so the redirect is skipped.
                  "omarchy-shell"]

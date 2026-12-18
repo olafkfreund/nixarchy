@@ -289,6 +289,20 @@
     reason = "Its root PATH reset points at /usr/bin, which holds nothing here, and its `-x /usr/bin/fprintd-list` probe was never true. NixOS owns the fingerprint lock PAM stack, resume hook and stop timeout, so their runtime writes and removal are dropped.";
     allow = "etc-write";
   };
+  "omarchy-apply-timezone" = {
+    class = "vendor";
+    edge = "only";
+    upstreamFile = "bin/omarchy-apply-timezone";
+    reason = "Vendored; nothing here reaches it working. omarchy-menu-timezone and omarchy-network-suggest-timezone are patched to say time.timeZone owns the zone (#1304), and the elsewhen panel calls it at /usr/bin, which NixOS lacks, so its sudo -n fails (#2281).";
+    allow = "ctl-set";
+  };
+  "omarchy-tailscale-bridge" = {
+    class = "vendor";
+    edge = "only";
+    upstreamFile = "bin/omarchy-tailscale-bridge";
+    reason = "Vendored unchanged from quattro 2346d40. It starts omarchy-tailscale-bridge@ user units, which nixarchy does not ship (the session's unit manifest names its own), so add's systemctl --user enable --now fails and add_failed tears the bridge back down (#2281).";
+    allow = "systemctl-user";
+  };
   "omarchy-apply-pacman" = {
     class = "vendor";
     reason = "Vendored unchanged. This row exists only to record why an Arch-only package path is carried and unreachable -- see `pacman` below.";

@@ -135,7 +135,14 @@ for name in omarchy-models omarchy-agent-local; do
   f=$out/share/omarchy/bin/$name
   [ -e "$f" ] || continue
   use=$(cat "$2")
-  substituteInPlace "$f" --replace-fail "$use" "$(sed "s/omarchy-agent-local/$name/g" "$3")"
+  ours=$(sed "s/omarchy-agent-local/$name/g" "$3")
+  # quattro 9be588d lets `use --help` reach the engine; keep that guard (#2281).
+  guarded='if [[ ${1:-} == "use" ]] && ! asking_for_help "${@:2}"; then'
+  if grep -qF "$guarded" "$f"; then
+    use=${use/'if [[ ${1:-} == "use" ]]; then'/"$guarded"}
+    ours=${ours/'if [[ ${1:-} == "use" ]] && ! agent_local_preflight; then'/'if [[ ${1:-} == "use" ]] && ! asking_for_help "${@:2}" && ! agent_local_preflight; then'}
+  fi
+  substituteInPlace "$f" --replace-fail "$use" "$ours"
 done
 
 # quattro efcf615's Setup > Network > Hostname runs hostnamectl; the hostname
@@ -259,11 +266,19 @@ if grep -qF /usr/bin/iw "$tree/bin/omarchy-network-speedtest"; then
 fi
 # time.timeZone owns the timezone, so the suggestion's Switch says where to set it, as omarchy-menu-timezone does (#1304).
 if [ -f "$tree/bin/omarchy-network-suggest-timezone" ]; then
-  substituteInPlace "$tree/bin/omarchy-network-suggest-timezone" --replace-fail '  if sudo -n timedatectl set-timezone "$4"; then' \
+  # quattro 2346d40 sets it through omarchy-apply-timezone (#2281).
+  tzline='  if sudo -n timedatectl set-timezone "$4"; then'
+  grep -qF "$tzline" "$tree/bin/omarchy-network-suggest-timezone" || tzline='  if sudo -n /usr/bin/omarchy-apply-timezone "$4"; then'
+  substituteInPlace "$tree/bin/omarchy-network-suggest-timezone" --replace-fail "$tzline" \
     '  omarchy-notification-send "Timezone is part of your configuration: set time.timeZone = \"$4\"; then Apply changes"
   exit 0
   if false; then'
 fi
+# The timezone menu says where time.timeZone lives (#1304); quattro 2346d40 calls omarchy-apply-timezone (#2281).
+tzmenu=$out/share/omarchy/bin/omarchy-menu-timezone
+tzline='sudo timedatectl set-timezone "$timezone"'
+grep -qF "$tzline" "$tzmenu" || tzline='sudo /usr/bin/omarchy-apply-timezone "$timezone"'
+substituteInPlace "$tzmenu" --replace-fail "$tzline" "$(cat "${timezoneGuidance:?}")"
 # The native session's user units (#2258). A manifest, not the whole etc/systemd/user:
 # that directory also holds policies data/etc-overlay.nix declines (app-models.slice, session.slice.d).
 # app-graphical.slice is linked by modules/nixos.nix, because uwsm ships one too (#2272).

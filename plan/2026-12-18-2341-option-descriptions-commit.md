@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2341
 tiers:
   1: "light — one expression in modules/nixos.nix's optionsDoc; checks.option-descriptions and the commit-independence probe"

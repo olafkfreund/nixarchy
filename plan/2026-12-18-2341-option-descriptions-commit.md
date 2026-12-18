@@ -100,3 +100,4 @@ None yet.
 - O3: `nixarchyOptions`' `options.json` → 343 `nixarchy/blob/<40-hex>/` links
 
 ## Review triage
+- codex-diff r1: 0 findings

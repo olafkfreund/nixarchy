@@ -14,7 +14,11 @@ behind each step are in
    a scratch tree (`git worktree add --detach`) with both pin copies taken from
    `origin/main`'s `flake.nix` and `nix flake update omarchy`. Nothing boots VM
    checks under the tag, so guard an edge-only subtest on the pin and run
-   `session` there by hand (#1823, #1896).
+   `session` there by hand (#1823, #1896). Then run
+   `.github/scripts/readme-counts.sh --fix` and `--check` against the quattro
+   `result`: edge's `prepare` runs it and the generated checks do not, so a
+   new skill or a count past the last number word passes them all and still
+   holds edge (#2281).
 3. **Tell the pins apart by the source, not the branch.**
    `pkgs/omarchy/is-quattro.nix` holds for `main`'s 4.6.x tag too, so
    `edge = "only"`/`"absent"` cannot separate them. Test the source:

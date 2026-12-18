@@ -13,7 +13,7 @@ menus rewired to Nix instead of pacman.
 **[Roadmap](#roadmap)** ·
 **[Discussions](https://github.com/olafkfreund/nixarchy/discussions)**
 
-Omarchy 4.x is not a dotfiles repo, it's an application: **735 shell commands**,
+Omarchy 4.x is not a dotfiles repo, it's an application: **754 shell commands**,
 a QuickShell desktop shell, 22 themes, and Hyprland configured through the Lua
 API introduced in 0.55. Nixarchy packages that tree as a derivation and replaces
 the parts that assume Arch, rather than reimplementing it in Nix.
@@ -417,7 +417,7 @@ package.path = home.."/.local/state/?.lua;"..home.."/.config/?.lua;"
 ```
 
 Point `OMARCHY_PATH` at a store path and the bins, the QML shell, the themes and
-the Lua defaults all follow. Only **61 of 726 scripts** actually run
+the Lua defaults all follow. Only **61 of 745 scripts** actually run
 `pacman`/`yay` — that's the entire distro-coupling surface.
 
 Ten of those are replaced outright, in `pkgs/omarchy/nix-bin/`: package
@@ -446,7 +446,7 @@ nixarchy theme set catppuccin   # → omarchy theme set catppuccin, unchanged
 Anything `nixarchy` does not own it `exec`s through to `omarchy`, so both names
 work and the exit status, terminal and signals stay the command's own.
 
-**Upstream's 735 commands keep upstream's name, deliberately.** `omarchy theme
+**Upstream's 754 commands keep upstream's name, deliberately.** `omarchy theme
 set` is the same script here as on Arch — a bug in it is a bug to report there,
 and renaming it would say otherwise. It would also cost the property this repo
 is built on: tracking a release is a source bump because nixarchy replaces 19
@@ -483,7 +483,7 @@ is on [the site](https://olafkfreund.github.io/nixarchy/).
 | | |
 |---|---|
 | Hyprland session, QuickShell bar, 22 themes | as upstream ships them |
-| `omarchy` CLI | all 735 subcommands, `omarchy commands --check` green |
+| `omarchy` CLI | all 754 subcommands, `omarchy commands --check` green |
 | **Install menu** | picks write to a Nix config, not pacman |
 | **Install ▸ Search** | one picker over 137k rows — every nixpkgs package, every NixOS option, and the app selection |
 | **Install ▸ Packages** | the same catalogue in a panel ([nixarchy-pkg](https://github.com/olafkfreund/nixarchy-pkg)): search, add, draft and apply without a terminal. **On by default**, Super+Alt+N on a new install; `programs.nixarchy.defaultPlugins.pkg = false` removes it |
@@ -498,7 +498,7 @@ is on [the site](https://olafkfreund.github.io/nixarchy/).
 | **Runtime themes** | the active palette across supported apps without a rebuild ([omatheme](https://github.com/olafkfreund/nixarchy-omatheme)). **On by default** |
 | **ai-mirror** | let an agent use your real desktop, and stop it ([ai-mirror](https://github.com/olafkfreund/ai-mirror)) — it works through the desktop a person sees, so the thing it drives is the dialog or the unlabelled button, not an API. **On by default**, and it asks a human before it takes control, and it can work in a window you are not using without moving your cursor — [the page](https://olafkfreund.github.io/nixarchy/manual/plugins#ai-mirror) |
 | **Voice** | operate the desktop by talking to it ([nixarchy-voice](https://github.com/olafkfreund/nixarchy-voice)). **Opt-in** — [the page](https://olafkfreund.github.io/nixarchy/manual/plugins#voice) |
-| **`nixarchy` command** | this port's own commands, and a way through to Omarchy's 735 |
+| **`nixarchy` command** | this port's own commands, and a way through to Omarchy's 754 |
 | **Remove menu** | deselects apps, never touches your own config |
 | **Update menu** | `nh os switch --update <flake>` |
 | 82 apps in the selection | 54 from nixpkgs, 7 as NixOS modules, 15 built here, 6 with no equivalent |
@@ -538,7 +538,7 @@ this repo replaced with one that deliberately refuses. Shipping them unchanged m
 an agent confidently doing imperative things the next rebuild wipes, which is the
 one failure mode that looks like success.
 
-So twenty-five skills ship here instead, with eight Nix skills beside them:
+So twenty-six skills ship here instead, with eight Nix skills beside them:
 
 | skill | owns |
 |---|---|
@@ -566,6 +566,7 @@ So twenty-five skills ship here instead, with eight Nix skills beside them:
 | **`omarchy-contribute`** | Upstream's, new in quattro: reporting a bug or sending a fix, rewritten here to route NixOS problems to Nixarchy and the rest to Omarchy |
 | **`omarchy-computer`** | Upstream's, new in quattro: sees and operates desktop apps with `omarchy agent computer` (windows, screenshots, a window's text and controls, clicks and keys), through the AT-SPI tools nixarchy packages for NixOS (#2295) |
 | **`omarchy-browser`** | Upstream's, new in quattro: does a task on the web with `omarchy agent browser` in the agent's own Chromium on its hidden workspace, out of the person's way (#2297) |
+| **`omarchy-phone`** | Upstream's, new in quattro: sees and operates an Android phone with `omarchy phone` (open apps, list and press controls, read the screen, tap and type). Not usable here yet: it needs `omarchy-android-control`, which nixarchy does not package, and `omarchy install phone` only prints the declarative route |
 | **`ai-mirror`** | Testing an app or driving a desktop with ai-mirror. It asks first: a disposable microVM from the `nixarchy-desktop` template, or this host's real desktop with a human-granted control. Then it runs that path end to end, with `mirror-vm` driving the guest over vsock |
 | **`microvm-sandbox`** | Running disposable MicroVMs for builds, tests, and agent workloads, including file staging, worktree sharing, and cleanup |
 

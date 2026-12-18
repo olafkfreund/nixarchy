@@ -158,10 +158,10 @@ None yet.
 ## Evidence
 
 - 1: `nix build .#checks.x86_64-linux.merge-counts --print-build-logs --rebuild` → `merge-counts: 9 cases hold`
-- O1: `nix build .#checks.x86_64-linux.merge-counts --print-build-logs --rebuild` → `merge-counts: 9 cases hold` (case 9: count variant merged, edge's 735 kept, flake files equal the base's; prose variant exit 1 with `failed=merge-conflict: docs/a.md`)
+- O1: `nix build .#checks.x86_64-linux.merge-counts --print-build-logs --rebuild` → `merge-counts: 9 cases hold` (case 9, run under bash -e as Actions does: count variant merged, the merge commit keeps edge's 735 and the base's flake files; prose variant exit 1 with `failed=merge-conflict: docs/a.md`)
 - O2: `case 9 alone, Break A (plain git merge in place of edge-merge-main.sh)` → `merge-counts: merge-step count: exit 1: ::error::merging main into edge conflicts in: … docs/a.md`
 - O2: `case 9 alone, Break B (merge-counts.py main returns 1)` → `merge-counts: merge-step count: exit 1: Auto-merging docs/a.md`
-- O2: `case 9 alone, Break C (unpin sed and flake.lock restore lines deleted)` → `merge-counts: merge-step count: the merge kept edge's pin, not the base's: diff --git a/flake.lock b/flake.lock`
+- O2: `case 9 alone, Break C (only the two unpin sed lines deleted)` → `merge-counts: merge-step count: the merge commit kept edge's pin, not the base's: diff --git a/flake.nix b/flake.nix`
 
 ## Review triage
 
@@ -169,3 +169,7 @@ None yet.
 - codex-plan r1 F1 [blocker] the check cannot close O3 as approved, which names an edge run => fixed (this plan states that the owner changed O3's proof on 2026-12-18, and that approving the plan approves the change)
 - codex-plan r1 F2 [blocker] Break A stops at case 8's grep before case 9 runs => fixed (every break runs case 9 alone)
 - codex-plan r1 F3 case 9 passes with the unpin deleted => fixed (edge gets its own pin; the merged flake files must equal the base's; Break C)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 case 9 runs the step without bash -e, which Actions uses for a step with no shell => fixed (tests/merge-counts.nix runs `bash -e "$step"`)
+- codex-diff r1 F2 count and pin assertions read the working tree, not the merge commit => fixed (they read `HEAD:docs/a.md` and `git diff main HEAD`)
+- codex-diff r1 F3 Break C also deleted the flake.lock restore, so flake.lock alone could turn it red => fixed (rerun with only the two unpin sed lines deleted; red names flake.nix)

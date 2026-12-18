@@ -180,15 +180,17 @@ pkgs.runCommand "nixarchy-merge-counts"
         GITHUB_SHA=$(git rev-parse wf) || exit 3
         RUNNER_TEMP=$(mktemp -d) || exit 3
         export GITHUB_SHA RUNNER_TEMP
-        bash "$step"
+        # Actions runs a step with no shell: key as bash -e.
+        bash -e "$step"
       ) >"$TMPDIR/err" 2>&1 || rc=$?
     }
     merge_step 's/700/705/' 's/700/735/'
     [ "$rc" = 0 ] || fail "merge-step count: exit $rc: $(cat "$TMPDIR/err")"
     [ "$(git rev-parse HEAD^2)" = "$(git rev-parse main)" ] || fail "merge-step count: HEAD^2 is not origin/main"
-    grep -qF 'It ships 735 commands' docs/a.md || fail "merge-step count: edge's count was not kept: $(cat docs/a.md)"
-    git diff --quiet main -- flake.nix flake.lock \
-      || fail "merge-step count: the merge kept edge's pin, not the base's: $(git diff main -- flake.nix flake.lock)"
+    merged=$(git show HEAD:docs/a.md) || fail "merge-step count: no docs/a.md in the merge commit"
+    [[ $merged == *'It ships 735 commands'* ]] || fail "merge-step count: the merge commit lost edge's count: $merged"
+    git diff --quiet main HEAD -- flake.nix flake.lock \
+      || fail "merge-step count: the merge commit kept edge's pin, not the base's: $(git diff main HEAD -- flake.nix flake.lock)"
     ! grep -q '^failed=' "$gho" || fail "merge-step count: $(cat "$gho")"
     merge_step 's/Middle\./Middle, main./' 's/Middle\./Middle, edge./'
     [ "$rc" = 1 ] || fail "merge-step prose: expected exit 1, got $rc: $(cat "$TMPDIR/err")"

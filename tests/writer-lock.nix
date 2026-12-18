@@ -50,11 +50,12 @@ pkgs.runCommand "nixarchy-writer-lock"
       fail '1 contention' "rc=$rc took=$took stderr=$(cat "$w/err1")"
     fi
 
-    # 2. Nesting: the same holder, with the handshake set.
-    start=$(date +%s)
+    # 2. Nesting: the same holder, with the handshake set. Milliseconds: whole
+    # seconds read a call that crosses a boundary as 1 (#2347); waiting is 5000.
+    start=$(date +%s%N)
     ( . "$lib"; NIXARCHY_LOCK_HELD=1 nx_lock ); rc=$?
-    took=$(( $(date +%s) - start ))
-    if [ "$rc" = 0 ] && [ "$took" -lt 1 ]; then pass '2 nesting'; else fail '2 nesting' "rc=$rc took=$took"; fi
+    took_ms=$(( ($(date +%s%N) - start) / 1000000 ))
+    if [ "$rc" = 0 ] && [ "$took_ms" -lt 2000 ]; then pass "2 nesting ($took_ms ms)"; else fail '2 nesting' "rc=$rc took_ms=$took_ms"; fi
 
     kill "$holder"; wait "$holder" 2>/dev/null || :
 

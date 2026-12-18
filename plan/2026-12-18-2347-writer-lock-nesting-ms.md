@@ -85,3 +85,4 @@ None yet.
 - O2: handshake deleted → `FAIL  2 nesting: rc=75 took_ms=5008`; restored → green
 
 ## Review triage
+- codex-diff r1: 0 findings

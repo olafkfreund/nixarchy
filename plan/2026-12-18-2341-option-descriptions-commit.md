@@ -93,4 +93,10 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build .#checks.x86_64-linux.option-descriptions` → green
+- 1 red: drvPath across `git commit --allow-empty` before the fix → `9iq7366q…-options.json.drv` then `p5yzxkbv…-options.json.drv` (MOVES)
+- O1: the same probe after the fix → `rlb2ys0g…-options.json.drv` both times (SAME)
+- O2: `trustInterface`'s `description` renamed to `example` → `error: option programs.nixarchy.services.tailscale.trustInterface has no description`; restored → green
+- O3: `nixarchyOptions`' `options.json` → 343 `nixarchy/blob/<40-hex>/` links
+
 ## Review triage

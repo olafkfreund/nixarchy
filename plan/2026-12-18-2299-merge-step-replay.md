@@ -157,6 +157,12 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build .#checks.x86_64-linux.merge-counts --print-build-logs --rebuild` → `merge-counts: 9 cases hold`
+- O1: `nix build .#checks.x86_64-linux.merge-counts --print-build-logs --rebuild` → `merge-counts: 9 cases hold` (case 9: count variant merged, edge's 735 kept, flake files equal the base's; prose variant exit 1 with `failed=merge-conflict: docs/a.md`)
+- O2: `case 9 alone, Break A (plain git merge in place of edge-merge-main.sh)` → `merge-counts: merge-step count: exit 1: ::error::merging main into edge conflicts in: … docs/a.md`
+- O2: `case 9 alone, Break B (merge-counts.py main returns 1)` → `merge-counts: merge-step count: exit 1: Auto-merging docs/a.md`
+- O2: `case 9 alone, Break C (unpin sed and flake.lock restore lines deleted)` → `merge-counts: merge-step count: the merge kept edge's pin, not the base's: diff --git a/flake.lock b/flake.lock`
+
 ## Review triage
 
 - codex-plan r1: 3 findings

@@ -11,6 +11,7 @@ pkgs.runCommand "nixarchy-merge-counts"
       pkgs.gnused
       pkgs.gnugrep
       pkgs.diffutils
+      pkgs.yq-go
     ];
     mergeCounts = ../.github/scripts/merge-counts.py;
     edgeMerge = ../.github/scripts/edge-merge-main.sh;
@@ -40,6 +41,8 @@ pkgs.runCommand "nixarchy-merge-counts"
       printf '%s\n' 'Intro line.' "" 'It ships 700 commands and Twelve skills.' "" 'Middle.' "" 'Tail line.' >docs/a.md
       printf '%s\n' 'Install with nixos-26.05 today.' 'There are 40 apps.' "" 'Spacer.' >README.md
       printf '%s\n' 'Count 3.' >other.md
+      printf '%s\n' '{' '  inputs.omarchy.url = "github:basecamp/omarchy/aaaa";' '  omarchyVersion = "1.0";' '}' >flake.nix
+      printf '%s\n' '{"omarchy": "aaaa"}' >flake.lock
       git add -A
       git commit -qm base
       git branch main
@@ -149,6 +152,48 @@ pkgs.runCommand "nixarchy-merge-counts"
     ! grep -qF 'git show :2:README.md' "$workflow" \
       || fail "omarchy-edge.yml still carries the README-only merge branch"
 
-    echo "merge-counts: 8 cases hold"
+    # 9. The workflow's whole "Merge main" step (unpin, bootstrap, merge, report),
+    # on an edge that lacks main and carries its own Omarchy pin.
+    step=$TMPDIR/merge-step.sh
+    yq -r '.jobs.prepare.steps[] | select(.id == "merge") | .run' "$workflow" >"$step" \
+      || fail "merge-step: yq could not read omarchy-edge.yml"
+    [ -s "$step" ] || fail "merge-step: omarchy-edge.yml has no prepare step with id merge"
+    merge_step() { # <sed for main> <sed for edge>, both on docs/a.md
+      fresh
+      git checkout -q -b wf main
+      mkdir -p .github/scripts
+      cp "$TMPDIR/s/edge-merge-main.sh" "$TMPDIR/s/merge-counts.py" .github/scripts/
+      git add .github/scripts
+      git commit -qm wf
+      git checkout -q edge
+      sed -i 's|omarchy/aaaa|omarchy/bbbb|; s|"1.0"|"2.0"|' flake.nix
+      printf '%s\n' '{"omarchy": "bbbb"}' >flake.lock
+      git commit -qam repin
+      side main "$1" docs/a.md
+      side edge "$2" docs/a.md
+      git update-ref refs/remotes/origin/main main
+      gho=$TMPDIR/gho
+      : >"$gho"
+      rc=0
+      (
+        export MAIN_IN=false GITHUB_OUTPUT=$gho
+        GITHUB_SHA=$(git rev-parse wf) || exit 3
+        RUNNER_TEMP=$(mktemp -d) || exit 3
+        export GITHUB_SHA RUNNER_TEMP
+        bash "$step"
+      ) >"$TMPDIR/err" 2>&1 || rc=$?
+    }
+    merge_step 's/700/705/' 's/700/735/'
+    [ "$rc" = 0 ] || fail "merge-step count: exit $rc: $(cat "$TMPDIR/err")"
+    [ "$(git rev-parse HEAD^2)" = "$(git rev-parse main)" ] || fail "merge-step count: HEAD^2 is not origin/main"
+    grep -qF 'It ships 735 commands' docs/a.md || fail "merge-step count: edge's count was not kept: $(cat docs/a.md)"
+    git diff --quiet main -- flake.nix flake.lock \
+      || fail "merge-step count: the merge kept edge's pin, not the base's: $(git diff main -- flake.nix flake.lock)"
+    ! grep -q '^failed=' "$gho" || fail "merge-step count: $(cat "$gho")"
+    merge_step 's/Middle\./Middle, main./' 's/Middle\./Middle, edge./'
+    [ "$rc" = 1 ] || fail "merge-step prose: expected exit 1, got $rc: $(cat "$TMPDIR/err")"
+    grep -qx 'failed=merge-conflict: docs/a.md' "$gho" || fail "merge-step prose: GITHUB_OUTPUT is: $(cat "$gho")"
+
+    echo "merge-counts: 9 cases hold"
     touch $out
   ''

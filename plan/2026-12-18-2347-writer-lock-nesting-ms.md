@@ -79,4 +79,9 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build .#checks.x86_64-linux.writer-lock --print-build-logs` → `PASS  2 nesting (3 ms)`
+- 1 red: the same with the handshake line deleted from `pkgs/writer-lock.sh` → `FAIL  2 nesting: rc=75 took_ms=5008`
+- O1: `nix build .#checks.x86_64-linux.writer-lock --print-build-logs` → `PASS  2 nesting (3 ms)`
+- O2: handshake deleted → `FAIL  2 nesting: rc=75 took_ms=5008`; restored → green
+
 ## Review triage

@@ -34,6 +34,14 @@ if grep -rlF -e usr/lib/omarchy-screensaver -e '"/usr/bin/python3"' "$tree/bin" 
   exit 1
 fi
 
+# The elsewhen panel says time.timeZone owns the zone, as the menu does (#1304); exit 1 keeps its "not applied" path (#2349).
+# \\" is a JS escape that leaves bash its \".
+elsewhen=$tree/shell/plugins/panels/elsewhen/Model.js
+tzset='sudo -n /usr/bin/omarchy-apply-timezone "$1"'
+grep -qF "$tzset" "$elsewhen" || tzset='sudo -n timedatectl set-timezone "$1"'
+substituteInPlace "$elsewhen" --replace-fail "$tzset" \
+  'omarchy-notification-send "Timezone is part of your configuration: set time.timeZone = \\"$1\\"; then Apply changes"; exit 1'
+
 for name in omarchy-install-gaming-xbox-controllers omarchy-remove-gaming-xbox-controllers; do
   if [ -e "$tree/bin/$name" ]; then
     delegate "$name" 'echo "Manage Xbox controller drivers with hardware.xpadneo.enable and hardware.bluetooth.enable in your NixOS configuration." >&2

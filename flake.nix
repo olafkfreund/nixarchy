@@ -1272,6 +1272,10 @@
             omacut = callPackage ./pkgs/apps/omacut.nix { };
             omasnap = callPackage ./pkgs/apps/omasnap.nix { };
 
+            # Phone's server dex (#2351). Built only from a machine's own pkgs: its
+            # androidenv needs that machine's nixpkgs.config.android_sdk.accept_license.
+            omarchy-android-control = callPackage ./pkgs/apps/omarchy-android-control.nix { };
+
             # Omarchy 4.5's other default apps (#1572). On by default through
             # programs.nixarchy.omarchyApps.enable.
             hype = callPackage ./pkgs/apps/hype.nix { };

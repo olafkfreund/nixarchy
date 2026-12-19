@@ -202,6 +202,8 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build --impure` of `pkgs/apps/omarchy-android-control.nix` with `android_sdk.accept_license = true` → built; installCheck passed; `bin/omarchy-android-control` prints the dex, whose first bytes are `dex\n038`
+
 ## Review triage
 
 - codex-plan r1: 6 findings
@@ -211,3 +213,10 @@ None yet.
 - codex-plan r1 F4 Remove › Phone stays hidden and cannot undo the selection => fixed (O5, step 3: menu-actions row)
 - codex-plan r1 F5 the launchers' Exec lines are untested => fixed (O1 asserts both)
 - codex-plan r1 F6 Phone off has no direct check => fixed (O4 case in checks.phone-app)
+- codex-plan r2: 6 findings
+- codex-plan r2 F1 [blocker] data/menu-actions.nix only classifies; Remove › Phone needs a runtime override in modules/apps.nix's generator => deferred: #2351
+- codex-plan r2 F2 [blocker] the generated install.phone override is not gated on the source with Phone off => deferred: #2351
+- codex-plan r2 F3 [blocker] oursBinaries reads self.packages' mainProgram, which Phone is deliberately not in, so coverage expects `phone` => deferred: #2351
+- codex-plan r2 F4 the Wi-Fi check must drive both setup-phone call sites through adb pair and adb connect => deferred: #2351
+- codex-plan r2 F5 checks.coverage does not exist; coverage.py runs inside options-files => deferred: #2351
+- codex-plan r2 F6 the off case must assert the dex is absent from the profile => deferred: #2351

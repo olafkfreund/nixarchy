@@ -1,15 +1,16 @@
 ---
-status: approved
+status: draft
 issue: 2350
 tiers:
-  1: "standard — two new template user units in modules/services/tailscale.nix, gated on the source; checked by a new eval check"
-  2: "standard — a new eval-only check, proven red without step 1"
+  1: "standard — two upstream unit templates added to the native session's install in quattro-script-ports.sh; checked by a new check"
+  2: "standard — a new check on the built package, proven red without step 1"
   3: "light — one ledger reason and one docs paragraph"
 reviewers:
+  - "codex (plan) — agent-team plan review (standard steps)"
   - "codex (diff) — agent-team diff review"
 files:
   - plan/2026-12-19-2350-tailscale-bridge-units.md
-  - modules/services/tailscale.nix
+  - pkgs/omarchy/quattro-script-ports.sh
   - tests/tailscale-bridge-units.nix
   - flake.nix   # registers checks.tailscale-bridge-units
   - data/bin-ledger.nix
@@ -38,71 +39,88 @@ down (#2281's ledger row).
 
 ## Proposed outcome
 
-- **O1.** With `services.tailscale.enable` on a quattro source that ships
-  the bridge, both templates are installed user units. Their `ExecStart`
-  names a store `tailscaled` and the package's `omarchy-tailscale-receive`,
-  and no `/usr/` path.
-- **O2.** Without `services.tailscale.enable`, or on a source without the
-  bridge (main's v4.6.1 tag), neither unit exists, so Mode A and main change
-  nothing.
-- **O3.** A bridge comes up on a real desktop: `omarchy tailscale bridge add`
-  starts `omarchy-tailscale-bridge@<name>.service`.
+- **O1.** On a source that ships the bridge, the omarchy package installs both
+  templates in `lib/systemd/user`, which the module already hands to
+  `systemd.packages`. They keep upstream's `[Install]` sections, so
+  `systemctl --user enable --now <unit>@<name>` links named instances. Their
+  `ExecStart` and conditions name `/run/current-system/sw/bin/`, not `/usr/`.
+- **O2.** Nothing links a bare template: the package has no `.wants`
+  directory for them. On main's v4.6.1 tag, neither unit exists.
+- **O3.** A bridge comes up on a real desktop: after an authenticated
+  `omarchy tailscale bridge add`, both instances are enabled and active, and
+  `tailscale --socket=$XDG_RUNTIME_DIR/omarchy-tailscale-bridge-<name>.sock
+  status` answers.
 
 ## Design
 
-`modules/services/tailscale.nix` gains a second `mkIf`:
-`cfg.enable && config.services.tailscale.enable && shipsBridge`, where
-`shipsBridge` is `builtins.pathExists
-"${cfg.package.src}/default/systemd/user/omarchy-tailscale-bridge@.service"`.
-That is the source test carries.md step 3 asks for (`modules/nixos.nix:1890`
-does the same). It declares `systemd.user.services."omarchy-tailscale-bridge@"`
-and `"omarchy-tailscale-bridge-receive@"` with upstream's bodies:
+`pkgs/omarchy/quattro-script-ports.sh` already installs a manifest of the
+native session's user units into `$out/lib/systemd/user`. It then rewrites
+`/usr/bin/` to `/run/current-system/sw/bin/` and `/usr/share/omarchy` to the
+store tree in every file there (the `# The native session's user units` block,
+#2258), and `modules/nixos.nix` puts the package in `systemd.packages`. Inside
+that block, before the rewrite, the two templates are installed from
+`$src/default/systemd/user/` when the source has them.
 
-- the same descriptions, ordering (`after`, `wants`, `bindsTo`, `partOf`)
-  and restart policy;
-- the same `[Install]` targets;
-- the same conditions, except `ConditionPathExists=/usr/bin/tailscaled`,
-  which can never hold here and is replaced by the module gate;
-- `ExecStart` from `config.services.tailscale.package`'s `tailscaled`, and
-  `${cfg.package}/bin/omarchy-tailscale-receive`;
-- `path = [ "/run/current-system/sw" ]`, as every other declared omarchy
-  unit has (the receiver calls `tailscale` and omarchy commands).
+After the rewrite:
 
-The gate is `services.tailscale.enable`, not nixarchy's `services.tailscale`
-toggle: the bridge script needs `tailscale` and `tailscaled` on PATH, which
-any Tailscale-enabled system has, whoever turned it on.
+- `ConditionPathExists=/run/current-system/sw/bin/tailscaled` holds exactly
+  when the system has Tailscale. The bridge script needs `tailscale` and
+  `tailscaled` on PATH for the same reason, so upstream's own condition is
+  the gate. No module option is needed.
+- `ExecStart` runs `/run/current-system/sw/bin/tailscaled` and
+  `…/omarchy-tailscale-receive`, both on PATH whenever the condition holds.
+- `[Install]` stays upstream's. Units from `systemd.packages` get no static
+  `.wants` links, so `enable` links only named instances in
+  `~/.config/systemd/user`, as upstream intends
+  (`bin/omarchy-tailscale-bridge`, `systemctl --user enable --now`).
+
+Codex's plan review (r1) confirmed two things. The receiver's
+`After=omarchy-hyprland.service` exists here. `ConditionEnvironment=OMARCHY_PATH`
+holds, because `omarchy-system-session` imports the session's exports into
+the user manager.
 
 Rejected:
 
-- Linking upstream's unit files out of the package and rewriting `/usr/bin`
-  with sed. The module declares units rather than links them, because the
-  bodies name store paths and the package is not the module's to patch
-  (`docs/internals/modules/nixos.md`).
-- Declaring them without the Tailscale gate. Without `tailscale` on PATH, the
-  bridge script fails anyway, and an always-present unit is noise.
+- Declaring them as `systemd.user.services."…@"` in
+  `modules/services/tailscale.nix` (r0 of this plan). NixOS turns `wantedBy`
+  into static `default.target.wants/…@.service` links to bare templates,
+  which have no `DefaultInstance` (`nixos/lib/systemd-lib.nix:517-525`, codex
+  plan r1 F1). Without `wantedBy`, there is no `[Install]`, and a bridge does
+  not survive a restart.
+- Linking all of `default/systemd/user`. That directory holds units this port
+  deliberately leaves out (`omarchy-tailscale-receive`, `omarchy-migrate-notify`).
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 both templates installed with store ExecStarts | `checks.tailscale-bridge-units` | pre-merge |
-| O2 absent without Tailscale and on the tag | the same check's off case; the check under main's pin | pre-merge |
-| O3 a bridge comes up on a real desktop | `omarchy tailscale bridge add` on an edge machine with Tailscale on, then `systemctl --user is-active omarchy-tailscale-bridge@<name>` | post-merge |
+| O1 both templates in the package, with [Install] and no /usr/ | `checks.tailscale-bridge-units` | pre-merge |
+| O2 no bare-template links; absent on the tag | the same check, under edge's pin and under main's pin | pre-merge |
+| O3 a bridge comes up on a real desktop | an authenticated `omarchy tailscale bridge add` on an edge machine with Tailscale on, then `systemctl --user is-enabled` and `is-active` for both instances, and `tailscale --socket=… status` | post-merge |
 
 ## Steps
 
-1. `modules/services/tailscale.nix`: the second `mkIf` from Design
+1. `pkgs/omarchy/quattro-script-ports.sh`, the native session block, before
+   its `sed`: install `omarchy-tailscale-bridge@.service` and
+   `omarchy-tailscale-bridge-receive@.service` from `$src/default/systemd/user`
+   when each exists
    → verify by step 2's check.
    Deps: none
-   Traps: `${PORT}` in a Nix string is `\${PORT}`; root §7 priorities (plain
-   assignment for attrsets); Mode A (`cfg.enable` gates it).
+   Traps: the `sed` rewrites only files present when it runs; the install
+   phase budget is unaffected (sourced file).
    Skills: none
-2. `tests/tailscale-bridge-units.nix`, registered in `flake.nix`: evaluate
-   `nixosConfigurations.vm` with `services.tailscale.enable = true`. Assert
-   that both unit texts exist, that `ExecStart` names a store `tailscaled`
-   and a receive binary that exist, and that there is no `/usr/`. Assert that
-   neither unit exists with Tailscale off. Under a source without the bridge,
-   assert absence.
+2. `tests/tailscale-bridge-units.nix`, registered in `flake.nix`: on the built
+   `omarchy`, when its source ships the bridge, assert the following.
+   - Both files exist under `lib/systemd/user`.
+   - Each keeps an `[Install]` `WantedBy=`.
+   - The bridge's `ExecStart` and `ConditionPathExists` name
+     `/run/current-system/sw/bin/tailscaled`, and the receiver's names
+     `/run/current-system/sw/bin/omarchy-tailscale-receive`, which exists in
+     the package's `bin`.
+   - No `/usr/` remains.
+   - No `*.wants` entry names either template.
+
+   When the source lacks the bridge, assert that both are absent.
    → verify by `nix build .#checks.x86_64-linux.tailscale-bridge-units`, red
    with step 1 removed; and under main's pin in a scratch tree.
    Deps: 1
@@ -111,7 +129,7 @@ Rejected:
    Skills: none
 3. `data/bin-ledger.nix` (`omarchy-tailscale-bridge`'s reason) and
    `docs/internals/modules/nixos.md` (the "deliberately absent" paragraph):
-   say the bridge templates are declared by `modules/services/tailscale.nix`
+   say that the package installs the bridge templates
    → verify by `checks.bin-ledger`.
    Deps: 1
    Traps: none
@@ -140,3 +158,8 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 3 findings
+- codex-plan r1 F1 [blocker] NixOS wantedBy links bare templates into .wants => fixed (redesign: the package installs upstream's files; plan re-approved)
+- codex-plan r1 F2 cfg.package without src throws in the module probe => fixed (no module probe in the redesign)
+- codex-plan r1 F3 O3 must check the receiver and the socket, not only the daemon => fixed (O3 row)

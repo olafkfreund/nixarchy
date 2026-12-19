@@ -1,0 +1,118 @@
+---
+status: draft
+issue: 2349
+tiers:
+  1: "light — one substitution in quattro-script-ports.sh covering both upstream forms; the omarchy build under both pins"
+  2: "standard — a new node-driven check that runs the built panel command under stubs, proven red without step 1"
+reviewers:
+  - "codex (diff) — agent-team diff review"
+files:
+  - plan/2026-12-19-2349-elsewhen-timezone.md
+  - pkgs/omarchy/quattro-script-ports.sh
+  - tests/elsewhen-timezone.nix
+  - tests/elsewhen-timezone.js
+  - flake.nix   # registers checks.elsewhen-timezone
+dependencies: []
+---
+
+# Plan: the elsewhen panel says time.timeZone owns the zone, instead of failing to set it
+
+## Why
+
+Omarchy's elsewhen panel (world clock) can make a picked city "here". When
+that city is in another zone, `timezoneCommand` in
+`shell/plugins/panels/elsewhen/Model.js` sets the machine's zone:
+
+- the v4.6.1 tag: `sudo -n timedatectl set-timezone "$1"`;
+- quattro 2346d40: `sudo -n /usr/bin/omarchy-apply-timezone "$1"`.
+
+On nixarchy `time.timeZone` owns the zone. The quattro path does not exist,
+and on the tag the change does not survive the next switch, if `sudo -n` is
+allowed at all. The panel then shows only "couldn't set the time zone". The
+menu (`omarchy-menu-timezone`) and the network suggestion
+(`omarchy-network-suggest-timezone`) already say where the zone is set (#1304).
+
+## Proposed outcome
+
+- **O1.** Picking a city in another zone shows the same guidance the menu
+  shows (`set time.timeZone = "<zone>"; then Apply changes`), changes
+  nothing, and runs no `sudo`, `timedatectl` or `omarchy-apply-timezone`.
+- **O2.** The panel still reports the pick as not applied: the command exits
+  non-zero, so the panel does not claim the zone changed.
+- **O3.** Both upstream forms are patched, and the build fails on a third.
+
+## Design
+
+In `pkgs/omarchy/quattro-script-ports.sh`, beside the other timezone
+patches: when `Model.js` exists, pick whichever of the two `sudo -n …`
+strings it holds, and `--replace-fail` it with
+`omarchy-notification-send "Timezone is part of your configuration: set time.timeZone = \"$1\"; then Apply changes"; exit 1`.
+The text matches the suggest-timezone patch. Exit 1 keeps the panel's own
+failure path (`elsewhen.timezoneFailed`), so the panel does not move "here"
+to a zone the clock does not have. The ports script is used, not
+`default.nix`, because the install phase is near its budget (#2281).
+
+`checks.elsewhen-timezone` loads the built `Model.js` in node, as
+`menu-model-merge` loads `MenuModel.js`. It runs `timezoneCommand("Europe/Oslo")`
+with stub `sudo`, `timedatectl`, `omarchy-apply-timezone`,
+`omarchy-notification-send` and `omarchy-shell` first on `PATH`, and asserts:
+exit non-zero, one notification naming `time.timeZone = "Europe/Oslo"`, and
+no call to any of the other four.
+
+Rejected:
+
+- Exit 0 with the guidance. The panel would then set "here" and announce
+  "time zone changed", which is false.
+- Patching `Panel.qml` to hide the zone change. That is a larger patch on a
+  file upstream edits often, for the same outcome.
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 a pick in another zone shows the guidance and runs no zone setter | `checks.elsewhen-timezone` green | pre-merge |
+| O2 the panel reports the pick as not applied | the same check asserts a non-zero exit | pre-merge |
+| O3 both upstream forms are patched; a third fails the build | the omarchy build under main's tag and under edge's quattro pin; the check red with step 1 removed | pre-merge |
+
+## Steps
+
+1. `pkgs/omarchy/quattro-script-ports.sh`, after the suggest-timezone block:
+   the substitution in Design
+   → verify by `nix build .#omarchy` under main's tag, and under the edge pin
+   in a scratch tree.
+   Deps: none
+   Traps: quoting: the replacement sits inside a JS single-quoted string that
+   is passed to `bash -c`; `--replace-fail` must fail on any other form.
+   Skills: none
+2. `tests/elsewhen-timezone.nix` and `tests/elsewhen-timezone.js`; register
+   `elsewhen-timezone` in `flake.nix` next to `menu-model-merge`
+   → verify by `nix build .#checks.x86_64-linux.elsewhen-timezone`, red with
+   step 1's block removed.
+   Deps: 1
+   Traps: §1 break first; stubs record calls to a file and the check reads
+   it, so it does not grep the patch (`tests/AGENTS.md`); exit 2 means the
+   probe could not run, never a result; `checks.test-registration`.
+   Skills: none
+
+## Post-merge
+
+1. The next edge run carries it under quattro (edge merges main).
+
+## Tests
+
+- `nix build .#checks.x86_64-linux.elsewhen-timezone` → green.
+- Break: remove step 1's block → red (the stub `sudo` was called, exit 0).
+- The omarchy build under both pins.
+- `checks.test-registration`, `checks.grep-q-pipefail`.
+
+## Rollback
+
+Revert the commit.
+
+## Deviations
+
+None yet.
+
+## Evidence
+
+## Review triage

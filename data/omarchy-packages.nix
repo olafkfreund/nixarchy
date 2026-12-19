@@ -322,6 +322,8 @@
     nix = "pciutils";
   };
   "pinta" = {
+    # Quattro 882c109 dropped Pinta; main's tag still lists it.
+    retired = true;
     nix = "pinta";
   };
   "plain" = {
@@ -891,6 +893,8 @@
 
   # ── Libraries and language packages that dependants bring ─────────────────
   "dotnet-runtime" = {
+    # Quattro 882c109 dropped it with Pinta; main's tag still lists it.
+    retired = true;
     skip = "Language runtime; the dotnet app installs the SDK.";
   };
   "gst-plugin-pipewire" = {

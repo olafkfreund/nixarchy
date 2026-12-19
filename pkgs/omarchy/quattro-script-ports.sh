@@ -288,6 +288,12 @@ if [ -e "$src/bin/omarchy-system-session" ]; then
     app-flatpak-.scope.d/10-omarchy-session.conf app-.scope.d/10-omarchy.conf; do
     install -Dm444 "$src/etc/systemd/user/$unit" "$out/lib/systemd/user/$unit"
   done
+  # Tailscale bridges' templates: [Install] stays, for systemctl --user enable <unit>@<name> (#2350).
+  for unit in omarchy-tailscale-bridge@.service omarchy-tailscale-bridge-receive@.service; do
+    if [ -e "$src/default/systemd/user/$unit" ]; then
+      install -Dm444 "$src/default/systemd/user/$unit" "$out/lib/systemd/user/$unit"
+    fi
+  done
   # The hooks run from the store, not the profile: a stopping session must not run the next generation's bash.
   # ExecStart's start-hyprland is replaced by the module's drop-in (modules/nixos.nix).
   bash=$(command -v bash)

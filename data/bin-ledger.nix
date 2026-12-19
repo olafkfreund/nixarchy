@@ -300,7 +300,7 @@
     class = "vendor";
     edge = "only";
     upstreamFile = "bin/omarchy-tailscale-bridge";
-    reason = "Vendored unchanged from quattro 2346d40. It starts omarchy-tailscale-bridge@ user units, which nixarchy does not ship (the session's unit manifest names its own), so add's systemctl --user enable --now fails and add_failed tears the bridge back down (#2281).";
+    reason = "Vendored unchanged from quattro 2346d40. It enables and starts the omarchy-tailscale-bridge@ and -receive@ user units, which the package installs with the native session's units (#2350); they run only where the system profile has tailscaled (#2281).";
     allow = "systemctl-user";
   };
   "omarchy-apply-pacman" = {

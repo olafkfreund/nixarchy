@@ -642,6 +642,15 @@ migrations, ConditionPathExists=/usr/bin/tailscale) can never hold here,
 and both jobs belong elsewhere on NixOS: migrations arrive with a
 rebuild, and Taildrop with services.tailscale.
 
+Quattro's Tailscale bridge templates (`omarchy-tailscale-bridge@` and
+`omarchy-tailscale-bridge-receive@`) are the exception, and the package
+installs them, not this module. A bridge is a second, userspace tailscaled
+for another tailnet, so services.tailscale cannot stand in for it. They ship
+with the native session's units in `lib/systemd/user`, rewritten to
+/run/current-system/sw/bin, and keep upstream's `[Install]`:
+`omarchy-tailscale-bridge` enables named instances. A NixOS `wantedBy` would
+instead link the bare template into `default.target.wants` (#2350).
+
 Each omarchy-*unit gets /run/current-system/sw on its PATH. NixOS gives
 every unit a stub PATH of coreutils, findutils, grep, sed and systemd,
 and unlike the copies upstream drops in ~/.config/systemd/user that stub

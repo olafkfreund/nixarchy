@@ -7,7 +7,13 @@
 }:
 let
   nativeSession = builtins.pathExists "${omarchy.src}/bin/omarchy-system-session";
-  manifest = [
+  # Quattro's Tailscale bridges (#2350); the tag has none.
+  shipsBridge = builtins.pathExists "${omarchy.src}/default/systemd/user/omarchy-tailscale-bridge@.service";
+  bridgeUnits = [
+    "omarchy-tailscale-bridge-receive@.service"
+    "omarchy-tailscale-bridge@.service"
+  ];
+  manifest = pkgs.lib.optionals shipsBridge bridgeUnits ++ [
     "app-.scope.d/10-omarchy.conf"
     "app-@autostart.service.d/10-omarchy.conf"
     "app-flatpak-.scope.d/10-omarchy-session.conf"
@@ -65,6 +71,24 @@ pkgs.runCommand "nixarchy-session-units"
           echo "FAIL: a session unit runs /bin/bash, which NixOS does not have" >&2
           exit 1
         fi
+        ${pkgs.lib.optionalString shipsBridge ''
+          # #2350: enable links named instances from [Install]; nothing links a bare template.
+          for unit in ${pkgs.lib.escapeShellArgs bridgeUnits}; do
+            grep -q '^WantedBy=' "$units/$unit" || { echo "FAIL: $unit lost its [Install] WantedBy" >&2; exit 1; }
+          done
+          if find -L "$units" -path '*.wants/*' -name 'omarchy-tailscale-bridge*' | grep . >&2; then
+            echo "FAIL: a bare bridge template is linked into a .wants directory" >&2
+            exit 1
+          fi
+          b=$units/omarchy-tailscale-bridge@.service
+          grep -qx 'ConditionPathExists=/run/current-system/sw/bin/tailscaled' "$b" &&
+            grep -q '^ExecStart=/run/current-system/sw/bin/tailscaled ' "$b" ||
+            { echo "FAIL: the bridge does not run and gate on /run/current-system/sw/bin/tailscaled" >&2; exit 1; }
+          grep -qx 'ExecStart=/run/current-system/sw/bin/omarchy-tailscale-receive --bridge %i' \
+            "$units/omarchy-tailscale-bridge-receive@.service" &&
+            [ -x ${omarchy}/bin/omarchy-tailscale-receive ] ||
+            { echo "FAIL: the bridge receiver does not run the package's omarchy-tailscale-receive" >&2; exit 1; }
+        ''}
         # Every hook interpreter is a store path, so a stopping session cannot run the next generation's.
         hooks=$(grep -hoE '^Exec[A-Za-z]+=-?[^ ]+' "$units/omarchy-hyprland.service" | grep -v '^ExecStart=' || true)
         [ -n "$hooks" ] || { echo "FAIL: read no hook lines from omarchy-hyprland.service" >&2; exit 1; }

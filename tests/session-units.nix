@@ -73,8 +73,11 @@ pkgs.runCommand "nixarchy-session-units"
         fi
         ${pkgs.lib.optionalString shipsBridge ''
           # #2350: enable links named instances from [Install]; nothing links a bare template.
-          for unit in ${pkgs.lib.escapeShellArgs bridgeUnits}; do
-            grep -q '^WantedBy=' "$units/$unit" || { echo "FAIL: $unit lost its [Install] WantedBy" >&2; exit 1; }
+          installTarget() { sed -n '/^\[Install\]/,/^\[/s/^WantedBy=//p' "$units/$1"; }
+          for pair in omarchy-tailscale-bridge@.service:default.target \
+            omarchy-tailscale-bridge-receive@.service:graphical-session.target; do
+            got=$(installTarget "''${pair%%:*}")
+            [ "$got" = "''${pair#*:}" ] || { echo "FAIL: ''${pair%%:*}'s [Install] WantedBy is '$got', want ''${pair#*:}" >&2; exit 1; }
           done
           if find -L "$units" -path '*.wants/*' -name 'omarchy-tailscale-bridge*' | grep . >&2; then
             echo "FAIL: a bare bridge template is linked into a .wants directory" >&2

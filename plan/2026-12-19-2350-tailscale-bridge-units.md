@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2350
 tiers:
   1: "standard — two new template user units in modules/services/tailscale.nix, gated on the source; checked by a new eval check"

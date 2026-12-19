@@ -19,7 +19,7 @@ let
     }).androidsdk;
   root = "${sdk}/libexec/android-sdk";
 in
-stdenvNoCC.mkDerivation (finalAttrs: {
+stdenvNoCC.mkDerivation {
   pname = "omarchy-android-control";
   version = "0-unstable-2026-12-14";
 
@@ -65,4 +65,4 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     platforms = lib.platforms.linux;
     mainProgram = "omarchy-android-control";
   };
-})
+}

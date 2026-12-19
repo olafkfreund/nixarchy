@@ -5,7 +5,7 @@
 pkgs.runCommand "nixarchy-elsewhen-timezone" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
   mkdir stubs
   for c in sudo timedatectl omarchy-apply-timezone omarchy-notification-send omarchy-shell; do
-    printf '#!${pkgs.runtimeShell}\necho "%s $*" >> "$STUB_LOG"\n' "$c" > stubs/$c
+    printf '#!${pkgs.runtimeShell}\n${pkgs.jq}/bin/jq -cn '"'"'$ARGS.positional'"'"' --args %s "$@" >> "$STUB_LOG"\n' "$c" > stubs/$c
     chmod +x stubs/$c
   done
   node ${./elsewhen-timezone.js} ${omarchy}/share/omarchy/shell/plugins/panels/elsewhen/Model.js "$PWD/stubs" "$PWD/calls.log"

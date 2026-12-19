@@ -124,6 +124,11 @@ Revert the commit.
 - O1: `nix build .#checks.x86_64-linux.elsewhen-timezone` → one call, `omarchy-notification-send …time.timeZone = "Europe/Oslo"…`; no sudo, timedatectl, omarchy-apply-timezone or omarchy-shell
 - O2: the same check → `exit 1`, PASS "exits non-zero"
 - O3: the change applied onto `origin/edge` (quattro 2346d40, the `/usr/bin/omarchy-apply-timezone` form) → the check's 3 PASS; `--replace-fail` fails the build on any third form
+- 2 red (codex F1): the guidance without `; then Apply changes` → `FAIL one notification carrying the whole guidance as one argument`; with its `\\"` quoting dropped → the argument reads `time.timeZone = Europe/Oslo;` and the same FAIL
 - `test-registration`, `grep-q-pipefail`, `patched-files`, `install-phase-budget`, `bin-ledger` → green
 
 ## Review triage
+
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 the check passes with "then Apply changes" dropped or the quoting broken; stubs log $* => fixed (stubs log argv as JSON; the check asserts the whole guidance as one argument)
+- codex-diff r1 F2 a command that cannot start reads as a failure, not exit 2 => fixed (spawn error exits 2)

@@ -2591,16 +2591,27 @@ let
     };
 
     preinstalls = {
-      # "Pinta", capitalised -- its pname is not the attribute name, and
-      # matching the attribute name found nothing in either direction, which
-      # this check reported as the option being broken. It was the probe.
+      # By pname: GNOME Disks, which both pins install. Pinta was the probe until
+      # quattro 882c109 dropped it (#2281).
       on =
-        builtins.any (p: (p.pname or "") == "Pinta")
+        builtins.any (p: (p.pname or "") == "gnome-disk-utility")
           (configWith { preinstalls = true; }).environment.systemPackages;
       off =
-        builtins.any (p: (p.pname or "") == "Pinta")
+        builtins.any (p: (p.pname or "") == "gnome-disk-utility")
           (configWith { preinstalls = false; }).environment.systemPackages;
     };
+
+    # Pinta ("Pinta", capitalised pname) is preinstalled exactly where the pin's base list has it (#2281).
+    preinstallsPinta =
+      let
+        cfgOn = configWith { preinstalls = true; };
+        present = builtins.any (p: (p.pname or "") == "Pinta") cfgOn.environment.systemPackages;
+        listed = builtins.elem "pinta" cfgOn.programs.nixarchy.package.passthru.basePackages;
+      in
+      {
+        on = present == listed;
+        off = present != listed;
+      };
 
     # ---- #1572: Omarchy 4.5's default apps are one switch ----
     # All seven default rows, by pname. A dropped row fails on; off uses
@@ -2871,14 +2882,14 @@ let
 
     # preinstallsExclude is the per-application half of preinstalls, and the
     # only removal path for an app the selection does not carry. Both ways:
-    # Pinta is there by default and gone when named.
+    # GNOME Disks is there by default and gone when named.
     preinstallsExclude = {
       on =
-        !(builtins.any (p: (p.pname or "") == "Pinta")
-          (configWith { preinstallsExclude = [ "pinta" ]; }).environment.systemPackages
+        !(builtins.any (p: (p.pname or "") == "gnome-disk-utility")
+          (configWith { preinstallsExclude = [ "gnome-disk-utility" ]; }).environment.systemPackages
         );
       off =
-        !(builtins.any (p: (p.pname or "") == "Pinta")
+        !(builtins.any (p: (p.pname or "") == "gnome-disk-utility")
           (configWith { preinstallsExclude = [ ]; }).environment.systemPackages
         );
     };

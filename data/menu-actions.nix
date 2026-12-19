@@ -157,10 +157,10 @@
     reason = "session: the desktop install path can stop the user's Hermes unit before replacing it; its theme refresh can run a remote command only for a linked Herdr machine.";
     edge = "only";
   };
-  # quattro 8c31a0d: removing the current theme switches themes first (#2281). The file is
+  # quattro 8c31a0d: removing the current theme then sets one (#2281). The file is
   # the one this range adds (7412676), so it marks a pin with that change.
   "remove.theme" = {
-    reason = "session: removing the current theme switches to another through omarchy-theme-set, which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and a linked Herdr machine.";
+    reason = "session: after deleting the theme's folder, removing the current theme runs omarchy-theme-set (the bundled theme of that name, else tokyo-night), which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and an enabled Herdr machine.";
     upstreamFile = "install/hardware/qualcomm/sleep-wakeups.sh";
   };
   "install.preinstalls" =

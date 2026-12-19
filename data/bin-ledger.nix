@@ -300,7 +300,7 @@
     class = "vendor";
     edge = "only";
     upstreamFile = "bin/omarchy-tailscale-bridge";
-    reason = "Vendored unchanged from quattro 2346d40. It enables and starts the omarchy-tailscale-bridge@ and -receive@ user units, which the package installs with the native session's units (#2350); they run only where the system profile has tailscaled (#2281).";
+    reason = "Vendored unchanged. It enables and starts the omarchy-tailscale-bridge@ and -receive@ user units, which the package installs with the native session's units (#2350); they run only where the system profile has tailscaled (#2281). Since quattro e9c385f it also writes a git proxy include for bridged domains and adds it to the global git config with git config --global; where home-manager owns that file the add fails and the script says so.";
     allow = "systemctl-user";
   };
   "omarchy-apply-pacman" = {

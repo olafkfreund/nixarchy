@@ -1237,22 +1237,25 @@ in
           pin = cfg.package.passthru;
           hasMoonlight = pin.preinstallsMoonlight;
           hasSushi = builtins.elem "sushi" pin.basePackages;
+          # Quattro 882c109 dropped Pinta (#2281).
+          hasPinta = builtins.elem "pinta" pin.basePackages;
           retired = [
             "xournalpp"
             "obs-studio"
             "kdenlive"
           ]
           ++ lib.optional (!hasMoonlight) "moonlight-qt"
-          ++ lib.optional (!hasSushi) "sushi";
+          ++ lib.optional (!hasSushi) "sushi"
+          ++ lib.optional (!hasPinta) "pinta";
           current = [
-            "pinta"
             "libreoffice"
             "gnome-disk-utility"
             "cliamp"
             "gliff"
           ]
           ++ lib.optional hasMoonlight "moonlight-qt"
-          ++ lib.optional hasSushi "sushi";
+          ++ lib.optional hasSushi "sushi"
+          ++ lib.optional hasPinta "pinta";
         in
         {
           # removeAttrs ignores a name that is not there, so a typo would leave
@@ -1879,15 +1882,12 @@ in
             # Filtered by attribute name rather than by pname: the name someone
             # writes in preinstallsExclude is the one they would look up on
             # search.nixos.org, and pname disagrees with it often enough to matter
-            # -- pinta's is "Pinta", capitalised.
+            # -- gnome-disk-utility's matches, pinta's was "Pinta", capitalised.
             lib.attrValues (
               lib.removeAttrs (
                 {
                   # omarchy-install-preinstalls, minus what cannot be here.
-                  inherit (pkgs)
-                    pinta
-                    libreoffice
-                    ;
+                  inherit (pkgs) libreoffice;
 
                   # install/omarchy-base.packages. The GUIs manual sends people to
                   # Disks for formatting and SMART.
@@ -1916,6 +1916,9 @@ in
                 # Only what the pin still installs: moonlight-qt left the preinstalls
                 # and sushi left base.packages when Files replaced Nautilus.
                 // lib.optionalAttrs cfg.package.passthru.preinstallsMoonlight { inherit (pkgs) moonlight-qt; }
+                // lib.optionalAttrs (builtins.elem "pinta" cfg.package.passthru.basePackages) {
+                  inherit (pkgs) pinta;
+                }
                 // lib.optionalAttrs (builtins.elem "sushi" cfg.package.passthru.basePackages) {
                   inherit (pkgs) sushi;
                 }

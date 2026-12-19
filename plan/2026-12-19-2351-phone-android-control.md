@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2351
 tiers:
   1: "standard — a new package built from upstream's source with nixpkgs' androidenv; its install check proves the dex"

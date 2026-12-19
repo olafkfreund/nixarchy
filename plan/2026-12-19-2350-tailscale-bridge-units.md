@@ -167,6 +167,9 @@ None yet.
 - 3: `nix build .#checks.x86_64-linux.bin-ledger` → green
 - O1: the built package's units → `ConditionPathExists=/run/current-system/sw/bin/tailscaled`, `ExecStart=/run/current-system/sw/bin/tailscaled --tun=userspace-networking …`, `ExecStart=/run/current-system/sw/bin/omarchy-tailscale-receive --bridge %i`, `WantedBy=default.target` / `graphical-session.target`
 - O2: `nix build .#checks.x86_64-linux.session-units` under main's pin (v4.6.1, scratch tree) → green; that package has no `lib/systemd/user`
+- 2: `nix build .#checks.x86_64-linux.session-units` at 9ec9c4d4 → green
+- 2 red (codex-diff F1): `[Install]` header renamed, or `WantedBy=` emptied → `FAIL: omarchy-tailscale-bridge@.service's [Install] WantedBy is '', want default.target`
+- generated checks (`.github/scripts/generated-checks.sh`, 9ec9c4d4, `--keep-going`) → edge pin 2346d40: 251 checks rc=0; main's v4.6.1 pin (scratch tree): 251 checks rc=0
 - `patched-files`, `install-phase-budget`, `readme-counts.sh --check`, `nix fmt -- --ci`, statix, deadnix → green
 
 ## Review triage
@@ -178,3 +181,6 @@ None yet.
 - codex-plan r2: 2 findings
 - codex-plan r2 F1 [blocker] checks.session-units' exact manifest would refuse the two templates => fixed (step 2 extends that check instead of adding one)
 - codex-plan r2 F2 the condition tests the executable, not services.tailscale => fixed (Design wording)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 the WantedBy grep passes with an empty value or no [Install] header => fixed (9ec9c4d4)
+- codex-diff r1 F2 the generated checks under both pins were not recorded => fixed (the Evidence line above)

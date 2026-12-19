@@ -433,19 +433,25 @@ let
         opt:
         opt
         // {
-          declarations = map (
-            d:
-            if lib.hasPrefix (src + "/") (toString d) then
-              let
-                subpath = lib.removePrefix (src + "/") (toString d);
-              in
-              {
-                url = "https://github.com/olafkfreund/nixarchy/blob/${rev}/${subpath}";
-                name = subpath;
-              }
+          # The strict check needs only the descriptions; the commit links would make
+          # its proof follow every commit (#2341).
+          declarations =
+            if strict then
+              [ ]
             else
-              d
-          ) opt.declarations;
+              map (
+                d:
+                if lib.hasPrefix (src + "/") (toString d) then
+                  let
+                    subpath = lib.removePrefix (src + "/") (toString d);
+                  in
+                  {
+                    url = "https://github.com/olafkfreund/nixarchy/blob/${rev}/${subpath}";
+                    name = subpath;
+                  }
+                else
+                  d
+              ) opt.declarations;
         };
     }).optionsJSON;
   nixarchyOptions = optionsDoc false;

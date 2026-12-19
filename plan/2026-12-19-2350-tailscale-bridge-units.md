@@ -159,6 +159,16 @@ None yet.
 
 ## Evidence
 
+- 1: 59dc0f8e
+- 2: `nix build .#checks.x86_64-linux.session-units` (quattro 2346d40) → green
+- 2 red: step 1's install loop removed → `-omarchy-tailscale-bridge-receive@.service` `-omarchy-tailscale-bridge@.service` `FAIL: the installed user units are not the manifest`
+- 2 red: `WantedBy=` deleted from the installed templates → `FAIL: omarchy-tailscale-bridge-receive@.service lost its [Install] WantedBy`
+- 2 red: a bare template linked into `default.target.wants` → `FAIL: a bare bridge template is linked into a .wants directory`
+- 3: `nix build .#checks.x86_64-linux.bin-ledger` → green
+- O1: the built package's units → `ConditionPathExists=/run/current-system/sw/bin/tailscaled`, `ExecStart=/run/current-system/sw/bin/tailscaled --tun=userspace-networking …`, `ExecStart=/run/current-system/sw/bin/omarchy-tailscale-receive --bridge %i`, `WantedBy=default.target` / `graphical-session.target`
+- O2: `nix build .#checks.x86_64-linux.session-units` under main's pin (v4.6.1, scratch tree) → green; that package has no `lib/systemd/user`
+- `patched-files`, `install-phase-budget`, `readme-counts.sh --check`, `nix fmt -- --ci`, statix, deadnix → green
+
 ## Review triage
 
 - codex-plan r1: 3 findings

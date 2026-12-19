@@ -2940,6 +2940,10 @@
           };
 
           # #1305: a partial override in the user's menu file keeps the rest of the row.
+          elsewhen-timezone = import ./tests/elsewhen-timezone.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
+          };
           menu-model-merge = import ./tests/menu-model-merge.nix {
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;

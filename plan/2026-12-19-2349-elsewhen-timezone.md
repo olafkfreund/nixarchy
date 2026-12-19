@@ -111,8 +111,19 @@ Revert the commit.
 
 ## Deviations
 
-None yet.
+- Step 1's block sits after the screensaver block, not beside the other
+  timezone patches: those live only in edge's carry, which also appends to
+  the end of the file, so this placement keeps edge's Merge main step free
+  of a conflict.
 
 ## Evidence
+
+- 1: `nix build .#omarchy` (main's v4.6.1) → built; `timezoneCommand` runs `omarchy-notification-send "…time.timeZone = \\"$1\\"…"; exit 1`
+- 2: `nix build .#checks.x86_64-linux.elsewhen-timezone` → 3 PASS
+- 2 red: the same check with step 1's block removed → `exit 0; calls: ["sudo -n timedatectl set-timezone Europe/Oslo","omarchy-shell -q omarchy.clock refresh"]`, 3 FAIL
+- O1: `nix build .#checks.x86_64-linux.elsewhen-timezone` → one call, `omarchy-notification-send …time.timeZone = "Europe/Oslo"…`; no sudo, timedatectl, omarchy-apply-timezone or omarchy-shell
+- O2: the same check → `exit 1`, PASS "exits non-zero"
+- O3: the change applied onto `origin/edge` (quattro 2346d40, the `/usr/bin/omarchy-apply-timezone` form) → the check's 3 PASS; `--replace-fail` fails the build on any third form
+- `test-registration`, `grep-q-pipefail`, `patched-files`, `install-phase-budget`, `bin-ledger` → green
 
 ## Review triage

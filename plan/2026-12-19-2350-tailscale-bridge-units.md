@@ -1,9 +1,9 @@
 ---
-status: approved
+status: draft
 issue: 2350
 tiers:
   1: "standard — two upstream unit templates added to the native session's install in quattro-script-ports.sh; checked by a new check"
-  2: "standard — a new check on the built package, proven red without step 1"
+  2: "standard — checks.session-units extended (manifest and bridge asserts), proven red without step 1"
   3: "light — one ledger reason and one docs paragraph"
 reviewers:
   - "codex (plan) — agent-team plan review (standard steps)"
@@ -11,8 +11,7 @@ reviewers:
 files:
   - plan/2026-12-19-2350-tailscale-bridge-units.md
   - pkgs/omarchy/quattro-script-ports.sh
-  - tests/tailscale-bridge-units.nix
-  - flake.nix   # registers checks.tailscale-bridge-units
+  - tests/session-units.nix
   - data/bin-ledger.nix
   - docs/internals/modules/nixos.md
 dependencies: []
@@ -63,10 +62,13 @@ that block, before the rewrite, the two templates are installed from
 
 After the rewrite:
 
-- `ConditionPathExists=/run/current-system/sw/bin/tailscaled` holds exactly
-  when the system has Tailscale. The bridge script needs `tailscale` and
-  `tailscaled` on PATH for the same reason, so upstream's own condition is
-  the gate. No module option is needed.
+- `ConditionPathExists=/run/current-system/sw/bin/tailscaled` holds when
+  the system profile carries `tailscaled`. Turning on `services.tailscale`
+  does that, and so does installing `pkgs.tailscale` with the service off.
+  This is upstream's own test: is the executable there? The bridge script
+  needs `tailscale` and `tailscaled` on PATH for the same reason, and a
+  bridge runs its own userspace daemon either way. No module option is
+  needed (codex plan r2 F2).
 - `ExecStart` runs `/run/current-system/sw/bin/tailscaled` and
   `…/omarchy-tailscale-receive`, both on PATH whenever the condition holds.
 - `[Install]` stays upstream's. Units from `systemd.packages` get no static
@@ -94,7 +96,7 @@ Rejected:
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 both templates in the package, with [Install] and no /usr/ | `checks.tailscale-bridge-units` | pre-merge |
+| O1 both templates in the package, with [Install] and no /usr/ | `checks.session-units` | pre-merge |
 | O2 no bare-template links; absent on the tag | the same check, under edge's pin and under main's pin | pre-merge |
 | O3 a bridge comes up on a real desktop | an authenticated `omarchy tailscale bridge add` on an edge machine with Tailscale on, then `systemctl --user is-enabled` and `is-active` for both instances, and `tailscale --socket=… status` | post-merge |
 
@@ -109,23 +111,23 @@ Rejected:
    Traps: the `sed` rewrites only files present when it runs; the install
    phase budget is unaffected (sourced file).
    Skills: none
-2. `tests/tailscale-bridge-units.nix`, registered in `flake.nix`: on the built
-   `omarchy`, when its source ships the bridge, assert the following.
-   - Both files exist under `lib/systemd/user`.
-   - Each keeps an `[Install]` `WantedBy=`.
-   - The bridge's `ExecStart` and `ConditionPathExists` name
-     `/run/current-system/sw/bin/tailscaled`, and the receiver's names
-     `/run/current-system/sw/bin/omarchy-tailscale-receive`, which exists in
-     the package's `bin`.
-   - No `/usr/` remains.
-   - No `*.wants` entry names either template.
-
-   When the source lacks the bridge, assert that both are absent.
-   → verify by `nix build .#checks.x86_64-linux.tailscale-bridge-units`, red
-   with step 1 removed; and under main's pin in a scratch tree.
+2. `tests/session-units.nix`: its exact manifest gains the two templates
+   when `${omarchy.src}/default/systemd/user/omarchy-tailscale-bridge@.service`
+   exists. Its existing scans then cover them for `/usr/` and `/bin/bash`.
+   Then, for the bridge:
+   - each template keeps an `[Install]` `WantedBy=`;
+   - the bridge's `ExecStart` and `ConditionPathExists` name
+     `/run/current-system/sw/bin/tailscaled`;
+   - the receiver's `ExecStart` names
+     `/run/current-system/sw/bin/omarchy-tailscale-receive`, which the
+     package's `bin` has;
+   - no `*.wants` entry names either template.
+   → verify by `nix build .#checks.x86_64-linux.session-units`, red with
+   step 1 removed; and under main's pin in a scratch tree (the manifest
+   without them).
    Deps: 1
-   Traps: §1 break first; carries.md step 2 (both pins);
-   `checks.test-registration`.
+   Traps: §1 break first; carries.md step 2 (both pins); keep the comparison
+   exact (codex plan r2 F1).
    Skills: none
 3. `data/bin-ledger.nix` (`omarchy-tailscale-bridge`'s reason) and
    `docs/internals/modules/nixos.md` (the "deliberately absent" paragraph):
@@ -142,8 +144,8 @@ Rejected:
 
 ## Tests
 
-- `nix build .#checks.x86_64-linux.tailscale-bridge-units` → green; red
-  without step 1.
+- `nix build .#checks.x86_64-linux.session-units` → green; red without
+  step 1.
 - The generated checks under both pins (carries.md step 2), and
   `readme-counts.sh --check`.
 
@@ -163,3 +165,6 @@ None yet.
 - codex-plan r1 F1 [blocker] NixOS wantedBy links bare templates into .wants => fixed (redesign: the package installs upstream's files; plan re-approved)
 - codex-plan r1 F2 cfg.package without src throws in the module probe => fixed (no module probe in the redesign)
 - codex-plan r1 F3 O3 must check the receiver and the socket, not only the daemon => fixed (O3 row)
+- codex-plan r2: 2 findings
+- codex-plan r2 F1 [blocker] checks.session-units' exact manifest would refuse the two templates => fixed (step 2 extends that check instead of adding one)
+- codex-plan r2 F2 the condition tests the executable, not services.tailscale => fixed (Design wording)

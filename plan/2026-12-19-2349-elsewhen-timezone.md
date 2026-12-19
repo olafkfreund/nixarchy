@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2349
 tiers:
   1: "light — one substitution in quattro-script-ports.sh covering both upstream forms; the omarchy build under both pins"

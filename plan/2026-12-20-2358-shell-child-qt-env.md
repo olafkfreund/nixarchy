@@ -37,11 +37,13 @@ and a child started through `Quickshell.execDetached`, sees
 
 ## Proposed outcome
 
-- **O1.** A process the shell starts through `Util.execArgv` or
-  `Util.execDetached` gets the session's `QT_PLUGIN_PATH` and
-  `NIXPKGS_QT6_QML_IMPORT_PATH`. Where the session set them, they keep that
-  value. Where it did not, they are unset. This holds on main's pin and on
-  edge's.
+- **O1.** The login shell that `Util.execArgv` and `Util.execDetached`
+  start is handed the session's `QT_PLUGIN_PATH` and
+  `NIXPKGS_QT6_QML_IMPORT_PATH`. A value the session set, even an empty one,
+  is passed unchanged, and an unset one stays unset. The login profile then
+  applies, exactly as for a terminal, which is what the issue shows working.
+  This holds whether the shell started as `quickshell` or as `qs`, on main's
+  pin and on edge's.
 - **O2.** The shell itself keeps its wrapper's plugin paths, so
   `checks.shell-image-formats` still decodes a WebP.
 
@@ -52,9 +54,14 @@ time. Upstream already does this for `QT_QPA_PLATFORMTHEME` in edge's
 `Util.qml` (`childEnvPrefix()`, with `OMARCHY_CHILD_QT_QPA_PLATFORMTHEME`
 saved by its launcher).
 
-- **Save.** The quickshell override in `flake.nix` adds an outer shell
-  wrapper, `wrapProgramShell --run`, on `bin/quickshell` and `bin/qs`. It
-  runs before the compiled Qt wrapper. If `NIXARCHY_CHILD_ENV_SAVED` is
+- **Save.** In `postFixup`, after Qt's `fixupOutputHooks` have written the
+  compiled wrappers, the quickshell override in `flake.nix` moves
+  `bin/quickshell` and `bin/qs` to `.quickshell-nixarchy` and
+  `.qs-nixarchy`. In their place it writes a short bash script that saves
+  and then `exec -a "$0"`s the compiled wrapper. It is written by hand,
+  because `makeShellWrapper` would also redefine the `wrapProgram` the Qt
+  hook uses. `qs`'s compiled wrapper re-enters `bin/quickshell`, so the
+  save runs twice on that path, and the guard keeps the first save. If `NIXARCHY_CHILD_ENV_SAVED` is
   unset, it sets it to 1. Then, for each of `QT_PLUGIN_PATH` and
   `NIXPKGS_QT6_QML_IMPORT_PATH` that is set, it exports
   `NIXARCHY_CHILD_<var>` with that value. The guard keeps the first,
@@ -97,7 +104,7 @@ restored.
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 shell children get the session's Qt variables, on both pins | `checks.shell-child-env` under main's pin and edge's | pre-merge |
-| O2 the shell keeps its plugin path | `checks.shell-image-formats` | pre-merge |
+| O2 the shell keeps its plugin path | `checks.shell-image-formats`, and `checks.shell-child-env`'s control child | pre-merge |
 
 ## Steps
 
@@ -105,28 +112,34 @@ restored.
    `pkgs/omarchy/default.nix` (beside the `InputMethodState.qml` patch,
    about line 1005): the save wrapper, the `omarchy-child-env` helper, and the
    `Util.qml` substitution. `tests/shell-image-formats.nix` reads the
-   `--prefix` lines from every wrapper layer in `bin/`, not only from
-   `bin/quickshell`.
+   `--prefix` lines from `bin/.quickshell-nixarchy`, the compiled wrapper
+   that the public `bin/quickshell` execs. It first refuses unless
+   `bin/quickshell` execs that file.
    → verify by `checks.shell-image-formats`, and by step 2's check.
    Deps: none
-   Traps: §5. `wrapProgramShell`, not `wrapProgram`: `wrapQtAppsHook`
-   brings `makeBinaryWrapper`, and `--run` needs the shell wrapper. In the
-   `''` string, `''${` escapes. Both pins' `Util.qml` (carries.md: tell the
+   Traps: §5. No `makeShellWrapper` hook (it redefines `wrapProgram`). In
+   the `''` string, `''${` escapes. Both pins' `Util.qml` (carries.md: tell the
    pins apart by the source).
    Skills: none
 2. `tests/shell-child-env.nix`, registered beside `shell-image-formats`.
    - It copies the built `share/omarchy/shell` and adds a probe `shell.qml`
-     at its root (so `import qs.Commons` resolves). The probe calls
-     `Util.execArgv(["sh", "-c", "env > $PROBE_OUT"])`.
-   - It runs the real `bin/quickshell -p` offscreen.
-   - It runs three cases:
-     - (a) `QT_PLUGIN_PATH=/session/fcitx`, `NIXPKGS_QT6_QML_IMPORT_PATH`
-       unset → the child has exactly `/session/fcitx`, no
-       `NIXPKGS_QT6_QML_IMPORT_PATH`, and no `NIXARCHY_CHILD_*`.
-     - (b) both unset → both absent.
-     - (c) a control through `Quickshell.execDetached` directly, not
-       through `Util` → the child has qtbase's plugin dir, so the leak is
-       real in this setup.
+     at its root (so `import qs.Commons` resolves). The probe spawns three
+     children: `Util.execArgv`, `Util.execDetached` and, as the control,
+     raw `Quickshell.execDetached`. Each writes `env -0` to its own file.
+   - It runs the real public executable offscreen with an empty login
+     profile (a `HOME` with no rc files, no `/etc/profile` in the sandbox):
+     O1 is about the environment handed to the login shell.
+   - It runs these cases, each through both `bin/quickshell -p` and
+     `bin/qs -p`:
+     - (a) `QT_PLUGIN_PATH=/session/fcitx` and
+       `NIXPKGS_QT6_QML_IMPORT_PATH=/session/qml` → both Util children
+       have exactly those values and no `NIXARCHY_CHILD_*`.
+     - (b) both unset → both absent in both Util children.
+     - (c) `QT_PLUGIN_PATH` set but empty → an empty value, not unset.
+     - The control child, in every case, has qtbase's and
+       qtimageformats' plugin dirs on `QT_PLUGIN_PATH`. So the leak is
+       real in this setup, and the public executable reaches the
+       WebP plugin (O2).
    - It refuses to pass if `Util.qml` still has a bare `"env"` token or
      lacks the helper path.
    → verify by `nix build .#checks.x86_64-linux.shell-child-env`, red with
@@ -159,3 +172,8 @@ None yet.
 ## Evidence
 
 ## Review triage
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 [blocker] bash -lc applies the login profile after the restore => fixed (O1 now covers the environment handed to the login shell, as for a terminal; the check runs with an empty profile)
+- codex-plan r1 F2 wrapProgramShell needs makeShellWrapper, which redefines wrapProgram, and the ordering after Qt's hooks => fixed (a hand-written outer script in postFixup)
+- codex-plan r1 F3 the cases never set the QML path, skip qs and Util.execDetached, and lack set-but-empty => fixed (step 2 cases a-c, through both executables)
+- codex-plan r1 F4 the image-formats plugin path could come from an unused wrapper => fixed (it reads the wrapper bin/quickshell execs, and the control child must show qtimageformats)

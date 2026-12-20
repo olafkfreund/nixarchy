@@ -386,7 +386,9 @@ pkgs.testers.runNixOSTest {
     machine.succeed(f"rm {current} && {probe_cli} run probe")
     assert owns_current(current, probe_runner), f"daemon did not register {current}"
 
-    for name in ["included", "twin", "project-twin"]:
+    # One launch per profile: included is the non-shared path, project-twin the
+    # portable exclusion plus the share. A third TCG boot overran the nightly's 50 minutes (#2356).
+    for name in ["included", "project-twin"]:
         shared = name == "project-twin"
         included = name == "included"
         profile = "included" if included else "portable"

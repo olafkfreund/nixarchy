@@ -91,8 +91,11 @@ stalled one-second deadline (0.9–2 seconds including CLI startup), replacement
 during a pinned wait and disconnect after dispatch with an unknown result.
 The exporter swap has its own barrier in `checks.microvm-work-slots`.
 
-`microvm-dev-twin-boot` covers the declared guest and three disposable
-launches with the actual packaged CLI. Its included control proves the
+`microvm-dev-twin-boot` covers the declared guest and two disposable
+launches with the actual packaged CLI: `included` takes the non-shared path,
+`project-twin` the portable exclusion and the share. Each launch is a full
+TCG boot of about 12 minutes, and a third one overran the nightly's
+50-minute step (#2356). Its included control proves the
 excluded module would have been activated. It checks the guest system
 closure separately from the read-only shared store and exercises a
 project share without its host credential grant.

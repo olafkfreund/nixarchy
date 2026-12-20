@@ -167,9 +167,23 @@ Revert the PR. The shell's children then inherit the wrapper's paths again.
 
 ## Deviations
 
-None yet.
+- The generated checks ran under main's pin only. Under edge's pin 950c0ec
+  the omarchy tree builds only with edge-candidate's carries (main's tree
+  fails on `omarchy-restart-terminal`'s ghostty patch), so edge's set runs in
+  the next omarchy-edge run, after its Merge main step. The two checks this
+  plan adds or changes did run on `origin/edge` with these commits
+  cherry-picked.
 
 ## Evidence
+
+- 1: 0a9c3eb6
+- 1 red: `checks.shell-child-env` with `omarchy-child-env`'s restore disabled (`if false`) → `FAIL: out-quickshell-set/argv: QT_PLUGIN_PATH=…qtimageformats…:…qtwayland…:…qtdeclarative…:…qtsvg…` and `FAIL: quickshell/set/argv keeps NIXARCHY_CHILD_*`
+- 2: 9b1fbc0d
+- 2 red: `checks.shell-child-env` with the save guard removed (`if true`) → only the qs cases fail: `FAIL: out-qs-set/argv: NIXPKGS_QT6_QML_IMPORT_PATH=…quickshell-0.3.2/lib/qt-6/qml:…:/session/qml, want /session/qml`
+- 2 red: `checks.grep-q-pipefail` at 0a9c3eb6 → flags `tests/shell-child-env.nix:79`; green at 9b1fbc0d
+- O1: `nix build .#checks.x86_64-linux.shell-child-env` at 9b1fbc0d → main's pin v4.6.1: rc=0, 6 runs (quickshell and qs × set, unset, empty); `origin/edge` (quattro 950c0ec) with both commits cherry-picked: rc=0, 6 runs
+- O2: `nix build .#checks.x86_64-linux.shell-image-formats` → `ready 64x64` on both pins; shell-child-env's control child has qtimageformats on every run
+- `.github/scripts/generated-checks.sh` targets with `--keep-going` at 9b1fbc0d → main's pin: 249 checks rc=0
 
 ## Review triage
 - codex-plan r1: 4 findings
@@ -177,3 +191,6 @@ None yet.
 - codex-plan r1 F2 wrapProgramShell needs makeShellWrapper, which redefines wrapProgram, and the ordering after Qt's hooks => fixed (a hand-written outer script in postFixup)
 - codex-plan r1 F3 the cases never set the QML path, skip qs and Util.execDetached, and lack set-but-empty => fixed (step 2 cases a-c, through both executables)
 - codex-plan r1 F4 the image-formats plugin path could come from an unused wrapper => fixed (it reads the wrapper bin/quickshell execs, and the control child must show qtimageformats)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 [blocker] tr | grep -q in the new check trips checks.grep-q-pipefail => fixed (9b1fbc0d)
+- codex-diff r1 F2 Evidence empty for both pins => fixed (O1, O2 and generated-check lines)

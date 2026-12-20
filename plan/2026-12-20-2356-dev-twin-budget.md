@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2356
 tiers:
   1: "light — one list in a test and one docs sentence, with the check itself as the proof"

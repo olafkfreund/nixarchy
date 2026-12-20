@@ -48,7 +48,12 @@ pkgs.runCommand "nixarchy-shell-child-env"
     EOF
 
     # The value of $2 in env -0 dump $1, or <unset>.
-    val() { tr '\0' '\n' < "$1" | grep -m1 "^$2=" | cut -d= -f2- || echo "<unset>"; }
+    val() {
+      while IFS= read -r -d "" l; do
+        case $l in "$2="*) printf '%s\n' "''${l#*=}"; return ;; esac
+      done < "$1"
+      echo "<unset>"
+    }
     fail=0
     expect() { # file var want
       got=$(val "$1" "$2")
@@ -76,7 +81,7 @@ pkgs.runCommand "nixarchy-shell-child-env"
       case "$raw" in *qtbase-*/lib/qt-6/plugins*) ;; *) echo "REFUSED: $exe/$name: the control child lacks qtbase's plugins: $raw"; exit 1 ;; esac
       case "$raw" in *qtimageformats-*/lib/qt-6/plugins*) ;; *) echo "FAIL: $exe/$name: the shell's plugin path lacks qtimageformats: $raw"; fail=1 ;; esac
       for f in argv detached; do
-        if tr '\0' '\n' < "$d/$f" | grep -q '^NIXARCHY_CHILD_'; then echo "FAIL: $exe/$name/$f keeps NIXARCHY_CHILD_*"; fail=1; fi
+        if grep -zq '^NIXARCHY_CHILD_' "$d/$f"; then echo "FAIL: $exe/$name/$f keeps NIXARCHY_CHILD_*"; fail=1; fi
       done
       echo "$exe/$name: control QT_PLUGIN_PATH has $(echo "$raw" | tr : '\n' | wc -l) entries"
     }

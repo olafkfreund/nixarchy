@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2358
 tiers:
   1: "standard — a new wrapper layer on quickshell and a restore helper in the shell's two spawn helpers, with a new check"

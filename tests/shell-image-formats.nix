@@ -33,12 +33,18 @@ pkgs.runCommand "nixarchy-shell-image-formats"
     mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
     chmod 700 "$XDG_RUNTIME_DIR"
 
-    # The wrapper is a compiled makeCWrapper; its source is embedded as text,
-    # one `--prefix 'QT_PLUGIN_PATH' ':' '<dir>'` per plugin directory.
-    plugins=$(grep -ao "prefix 'QT_PLUGIN_PATH' ':' '[^']*'" ${quickshell}/bin/quickshell \
+    # bin/quickshell is flake.nix's save script (#2358); it execs the Qt wrapper,
+    # a compiled makeCWrapper whose source is embedded as text, one
+    # `--prefix 'QT_PLUGIN_PATH' ':' '<dir>'` per plugin directory.
+    qtwrapper=${quickshell}/bin/.quickshell-nixarchy
+    grep -qF "exec -a \"\$0\" $qtwrapper " ${quickshell}/bin/quickshell || {
+      echo "REFUSED: ${quickshell}/bin/quickshell does not exec $qtwrapper; this check reads the wrong wrapper."
+      exit 1
+    }
+    plugins=$(grep -ao "prefix 'QT_PLUGIN_PATH' ':' '[^']*'" "$qtwrapper" \
       | sed "s/.*':' '//; s/'$//" | paste -sd:) || true
     if [ -z "$plugins" ]; then
-      echo "REFUSED: no QT_PLUGIN_PATH could be read out of ${quickshell}/bin/quickshell."
+      echo "REFUSED: no QT_PLUGIN_PATH could be read out of $qtwrapper."
       echo "         The wrapper format may have changed; this check cannot run, so it does not pass."
       exit 1
     fi

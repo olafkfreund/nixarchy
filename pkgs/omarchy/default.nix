@@ -321,6 +321,21 @@ let
     hash = "sha256-4BGYncJ7a0/qHNTAs91x3C9ciEx+9/tioGMg5fR+siQ=";
   };
 
+  # Util.qml's spawns run through this instead of env: it hands the app the Qt
+  # variables quickshell's own wrapper replaced, saved by flake.nix's quickshell
+  # override before that wrapper ran (#2358).
+  childEnv = writeShellScript "omarchy-child-env" ''
+    if [ -n "''${NIXARCHY_CHILD_ENV_SAVED-}" ]; then
+      for v in QT_PLUGIN_PATH NIXPKGS_QT6_QML_IMPORT_PATH; do
+        s=NIXARCHY_CHILD_$v
+        if [ -n "''${!s+x}" ]; then export "$v=''${!s}"; else unset "$v"; fi
+        unset "$s"
+      done
+      unset NIXARCHY_CHILD_ENV_SAVED
+    fi
+    exec ${coreutils}/bin/env "$@"
+  '';
+
   # Why: docs/internals/pkgs/patching.md#chromium-reads-its-flags-through-our-launcher-1491
   chromium-flags = symlinkJoin {
     name = "chromium-flags-${chromium.version}";
@@ -1014,6 +1029,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                 substituteInPlace $out/share/omarchy/default/input-methods/typing_setup.py \
                   --replace-fail '/usr/share/systemd/kbd-model-map' '${systemd}/share/systemd/kbd-model-map' \
                   --replace-fail '/usr/bin/python3' '${python3}/bin/python3'
+                # Twice on main's pin, once (childEnvPrefix) on edge's (#2358).
+                substituteInPlace $out/share/omarchy/shell/Commons/Util.qml \
+                  --replace-fail '"env"' '"${childEnv}"'
                 substituteInPlace $out/share/omarchy/shell/Commons/InputMethodState.qml \
                   --replace-fail '/usr/bin/python3' '${
                     python3.withPackages (p: [ p.pygobject3 ])

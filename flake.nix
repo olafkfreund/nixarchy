@@ -1401,6 +1401,30 @@
             ).overrideAttrs
               (old: {
                 buildInputs = (old.buildInputs or [ ]) ++ [ final.qt6.qtimageformats ];
+                # The compiled Qt wrapper prefixes QT_PLUGIN_PATH and the QML path, and
+                # every app the shell starts would inherit them (#2358). This outer
+                # script saves the session's values first; omarchy-child-env puts them
+                # back at spawn. qs's wrapper re-enters bin/quickshell: the guard keeps
+                # the first save. Written by hand: makeShellWrapper would redefine the
+                # wrapProgram the Qt hook uses.
+                postFixup = (old.postFixup or "") + ''
+                  for b in quickshell qs; do
+                  mv "$out/bin/$b" "$out/bin/.$b-nixarchy"
+                  cat > "$out/bin/$b" <<'EOF'
+                  #!@shell@
+                  if [ -z "''${NIXARCHY_CHILD_ENV_SAVED-}" ]; then
+                    export NIXARCHY_CHILD_ENV_SAVED=1
+                    for v in QT_PLUGIN_PATH NIXPKGS_QT6_QML_IMPORT_PATH; do
+                      if [ -n "''${!v+x}" ]; then export "NIXARCHY_CHILD_$v=''${!v}"; fi
+                    done
+                  fi
+                  exec -a "$0" @target@ "$@"
+                  EOF
+                  substituteInPlace "$out/bin/$b" --subst-var-by shell ${final.runtimeShell} \
+                    --subst-var-by target "$out/bin/.$b-nixarchy"
+                  chmod +x "$out/bin/$b"
+                  done
+                '';
               });
           # The screensaver's text-effects engine, packaged in this repo rather
           # than nixpkgs. Passed explicitly for the same reason hyprland is: it
@@ -2124,6 +2148,8 @@
             "session-journal-race"
             # A WebP loads through the plugin path the shell is launched with (#1284).
             "shell-image-formats"
+            # Apps the shell starts get the session's Qt paths, not quickshell's wrapper's (#2358).
+            "shell-child-env"
             # data/skill-parity.nix, held to upstream's own SKILL.md. See
             # tests/skill-parity.nix and #643.
             "skill-parity"

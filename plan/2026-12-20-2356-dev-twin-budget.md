@@ -103,3 +103,5 @@ None yet.
 - O1: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot` → green in 35 min, about 15 min under the 50; red at project-twin when the portable exclusion is broken
 
 ## Review triage
+
+- codex-diff r1: 0 findings

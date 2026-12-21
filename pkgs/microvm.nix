@@ -1082,6 +1082,20 @@ writeShellApplication {
           printf '%s' "$p"
         }
 
+        # Resolve a path while keeping any trailing line break, and refuse one:
+        # command substitution would otherwise drop a trailing newline and name
+        # a different path in the rsync filter or privacy list.
+        clone_realpath() {
+          local rp
+          rp=$(realpath -m -- "$1" && printf x) || exit 1
+          rp=''${rp%x}
+          rp=''${rp%$'\n'}
+          if [[ $rp == *[$'\n\r']* ]]; then
+            share_error "a path to leave out has a line break in its name: $rp"
+          fi
+          printf '%s\n' "$rp"
+        }
+
         # Unresolved $HOME when it is a /home/<user> path the guest can link,
         # else a valid NIXARCHY_VM_CLONE_OWNER_HOME, else nothing.
         clone_owner_home() {
@@ -1109,7 +1123,7 @@ writeShellApplication {
         clone_env_notes() {
           local home got m
           local -a named=()
-          home=$(realpath -m -- "$HOME")
+          home=$(clone_realpath "$HOME") || exit 1
           got=$(clone_mount_points) || exit 1
           while IFS= read -r m; do
             if [[ $m == "$home/"* ]]; then named+=("''${m#"$home/"}"); fi
@@ -1167,7 +1181,7 @@ writeShellApplication {
           got=$(clone_mount_points) || exit 1
           mapfile -t mounts <<<"$got"
           for p in "$@"; do
-            rp=$(realpath -m -- "$p")
+            rp=$(clone_realpath "$p") || exit 1
             [ -e "$rp" ] || continue
             got=$(clone_backing "$rp") || exit 1
             printf '%s\t%s\n' "$got" "$rp"
@@ -1183,13 +1197,15 @@ writeShellApplication {
         # The privacy entries of the mirror; the share check adds secrets.
         clone_privacy_paths() {
           local home
-          home=$(realpath -m -- "$HOME")
-          realpath -m -- "$home/Documents" "$home/.local/state/llm-index" "$stateDir"
+          home=$(clone_realpath "$HOME") || exit 1
+          clone_realpath "$home/Documents"
+          clone_realpath "$home/.local/state/llm-index"
+          clone_realpath "$stateDir"
         }
 
         clone_secret_paths() {
           local home suffix
-          home=$(realpath -m -- "$HOME")
+          home=$(clone_realpath "$HOME") || exit 1
           clone_privacy_paths
           for suffix in .ssh .gnupg .password-store .local/share/keyrings .config/sops .age; do
             printf '%s\n' "$home/$suffix"
@@ -1200,13 +1216,15 @@ writeShellApplication {
         # protected path, by name or by backing location, and no mount point
         # may sit below it. Run by create, set-template and every launch.
         clone_check_share_source() {
-          local source=$1 p rp m dev loc sdev sloc got
+          local source=$1 p rp entry m dev loc sdev sloc got
           local -a protected=() mounts=()
-          mapfile -t protected < <(clone_secret_paths)
+          got=$(clone_secret_paths) || exit 1
+          mapfile -t protected <<<"$got"
           for p in "''${protected[@]}"; do
-            for rp in "$p" "$(realpath -m -- "$p")"; do
-              if clone_within "$rp" "$source" || clone_within "$source" "$rp"; then
-                share_error "share source $source overlaps protected path $rp"
+            rp=$(clone_realpath "$p") || exit 1
+            for entry in "$p" "$rp"; do
+              if clone_within "$entry" "$source" || clone_within "$source" "$entry"; then
+                share_error "share source $source overlaps protected path $entry"
               fi
             done
           done
@@ -1284,14 +1302,14 @@ writeShellApplication {
           clone_active=1
           trap clone_release EXIT
           rm -rf -- "$dir/clone-gcroots"
-          home=$(realpath -m -- "$HOME")
+          home=$(clone_realpath "$HOME") || exit 1
 
           # Protected paths that resolve elsewhere inside $HOME, and the state dir.
           for p in Documents .local/state/llm-index .ssh .gnupg .config/op .password-store .config/sops .age .config/age; do
-            rp=$(realpath -m -- "$home/$p")
+            rp=$(clone_realpath "$home/$p") || exit 1
             if [[ $rp != "$home/$p" && $rp == "$home/"* ]]; then rules+=("- /$(clone_rule_path "''${rp#"$home/"}")"); fi
           done
-          rp=$(realpath -m -- "$stateDir")
+          rp=$(clone_realpath "$stateDir") || exit 1
           if [[ $rp == "$home/"* ]]; then rules+=("- /$(clone_rule_path "''${rp#"$home/"}")"); fi
 
           # Mount points below $HOME: --one-file-system compares devices only,
@@ -1306,7 +1324,8 @@ writeShellApplication {
           # excluded there; one that contains $HOME's backing refuses.
           got=$(clone_backing "$home") || exit 1
           IFS=$'\t' read -r hdev hloc <<<"$got"
-          mapfile -t privacy < <(clone_privacy_paths)
+          got=$(clone_privacy_paths) || exit 1
+          mapfile -t privacy <<<"$got"
           got=$(clone_protected_backing "''${privacy[@]}") || exit 1
           while IFS=$'\t' read -r dev loc p; do
             [ "$dev" = "$hdev" ] || continue

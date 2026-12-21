@@ -1237,10 +1237,11 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
   refuses "cannot read everything under" twin
   chmod 700 "$HOME/Documents/locked" && rmdir "$HOME/Documents/locked"
   # A protected path whose resolved name has a line break cannot be one rule.
-  nl="$HOME/nl"$'\n'"dir"
-  mv "$HOME/.local/state/llm-index" "$nl" && ln -s "$nl" "$HOME/.local/state/llm-index"
-  refuses "line break" twin
-  rm "$HOME/.local/state/llm-index" && mv "$nl" "$HOME/.local/state/llm-index"
+  for nl in "$HOME/nl"$'\n'"dir" "$HOME/nltail"$'\n'; do
+    mv "$HOME/.local/state/llm-index" "$nl" && ln -s "$nl" "$HOME/.local/state/llm-index"
+    refuses "line break" twin
+    rm "$HOME/.local/state/llm-index" && mv "$nl" "$HOME/.local/state/llm-index"
+  done
 
   # mcp-connect needs this launch's token, so a stopped clone has none to send;
   # the run flags that turn the clone's default forwarding off parse.

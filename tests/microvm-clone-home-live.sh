@@ -213,7 +213,7 @@ supervisor_of() {
     return 1
 }
 # One AF_VSOCK connection that sends its first line and an MCP initialize in
-# one write; prints answered or silent.
+# one write; prints answered, silent or unexpected.
 vsock_try() {
     python3 -I - "$(cat "$state/$1/vsock-cid")" "$state/$1/mcp-token" "$2" <<'PY'
 import json, socket, sys
@@ -227,10 +227,22 @@ with socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM) as s:
     try:
         s.connect((cid, 7000))
         s.sendall(first)
-        data = s.recv(65536)
+        data = b""
+        while b"\n" not in data and len(data) < 65536:
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            data += chunk
     except (socket.timeout, ConnectionError):
         data = b""
-print("answered" if data.startswith(b"{") else "silent")
+if not data:
+    print("silent")
+else:
+    try:
+        msg = json.loads(data.split(b"\n", 1)[0].decode())
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        msg = None
+    print("answered" if isinstance(msg, dict) and "result" in msg and "error" not in msg else "unexpected")
 PY
 }
 # mcp-connect, under strace: initialize, then a second request 7 s later, past
@@ -246,18 +258,37 @@ def ask(i, method, params):
     p.stdin.flush()
     if not select.select([p.stdout], [], [], 30)[0]:
         sys.exit(f"no answer to {method}")
-    if json.loads(p.stdout.readline()).get("id") != i:
-        sys.exit(f"wrong answer to {method}")
-ask(1, "initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "clone-live", "version": "0"}})
-p.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
-p.stdin.flush()
-time.sleep(7)
-ask(2, "tools/list", {})
-p.kill()
+    answer = json.loads(p.stdout.readline())
+    if not isinstance(answer, dict) or answer.get("id") != i or "error" in answer or not isinstance(answer.get("result"), dict):
+        sys.exit(f"wrong answer to {method}: {answer}")
+    return answer["result"]
+try:
+    init = ask(1, "initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "clone-live", "version": "0"}})
+    if not init.get("serverInfo"):
+        sys.exit(f"missing serverInfo in initialize: {init}")
+    p.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+    p.stdin.flush()
+    time.sleep(7)
+    tools = ask(2, "tools/list", {})
+    if not isinstance(tools.get("tools"), list):
+        sys.exit(f"missing tools list in tools/list: {tools}")
+finally:
+    p.kill()
+    p.wait()
 PY
 }
 # Absent from host files, the needle read from a file and never from argv.
 not_in_files() { local rc=0 needle=$1; shift; grep -qFf "$needle" "$@" || rc=$?; [[ $rc == 1 ]] || { reason="found in $* (grep $rc)"; return 1; }; }
+fresh_token() {
+    local a=$1 b=$2 tok rc=0
+    [[ -f $b ]] || { reason="missing $b"; return 1; }
+    tok=$(cat "$b" && printf x) || { reason="unreadable $b"; return 1; }
+    tok=${tok%x}
+    tok=${tok%$'\n'}
+    [[ $tok =~ ^[0-9a-fA-F]{64}$ ]] || { reason="bad token in $b"; return 1; }
+    cmp -s "$a" "$b" || rc=$?
+    [[ $rc == 1 ]] || { reason="cmp exited $rc"; return 1; }
+}
 
 phase=agents
 eval "$(ssh-agent -s -a "$root/ssh")"
@@ -374,7 +405,7 @@ phase="boot B"
 launch "$c" --no-ssh-agent
 wait_ready "$c" || die "clone B never reached a dev console"
 check "O7: --no-ssh-agent forwards only gpg" lanes_are "$c" '["gpg"]'
-check "each launch has its own token" sh -c "! cmp -s '$root/token-a' '$state/$c/mcp-token'"
+check "each launch has its own token" fresh_token "$root/token-a" "$state/$c/mcp-token"
 sup=$(supervisor_of "$c") || die "no supervisor for $c"
 kill -TERM "$sup"
 wait_for 240 idle "$c" || die "$c did not stop after SIGTERM"
@@ -384,6 +415,7 @@ check "token and GC roots gone after SIGTERM to the supervisor" gone mcp-token c
 phase="failing runner"
 mkdir -p "$root/fail-runner"
 cp -as "$live_runner/." "$root/fail-runner/"
+find "$root/fail-runner" -type d -exec chmod u+w {} +
 rm "$root/fail-runner/bin/microvm-run"
 awk -v marker="$root/fail-marker" '{ line[NR] = $0 } /^exec / { last = NR }
     END { for (i = 1; i < last; i++) print line[i]; print "touch " marker; print "exit 1" }' \

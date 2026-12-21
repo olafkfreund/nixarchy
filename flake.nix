@@ -362,7 +362,7 @@
 
     # Why: docs/internals/flake.md#221-222
     microvm = {
-      url = "github:microvm-nix/microvm.nix/b3d2faec8b67921d5ddbd424c52bef040f5d17d7";
+      url = "github:microvm-nix/microvm.nix/030f2256cafaefee7b3545829b563a4ac86244dc";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

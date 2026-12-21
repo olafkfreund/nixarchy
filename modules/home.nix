@@ -380,7 +380,8 @@ let
         local s
         s=$(${pkgs.gnused}/bin/sed '/^[[:space:]]*\/\//d' "$1") || return 1
         [ -n "''${s//[[:space:]]/}" ] || s='{}'
-        ${pkgs.jq}/bin/jq -ce 'objects' <<<"$s" 2>/dev/null
+        # Exactly one object: `[] {}` is not an argv.json.
+        ${pkgs.jq}/bin/jq -cse 'if length == 1 and (.[0] | type) == "object" then .[0] else empty end' <<<"$s" 2>/dev/null
       }
       if [ -L "$conf" ]; then
         echo "nixarchy: $conf is a symlink; add \"password-store\": \"gnome-libsecret\" for ${what} where it points" >&2
@@ -395,11 +396,6 @@ let
         old='{}'
         [ ! -s "$conf" ] || old=$(argv_parse "$conf")
         tmp=$(${pkgs.coreutils}/bin/mktemp "$conf.XXXXXX")
-        if [ -e "$conf" ]; then
-          ${pkgs.coreutils}/bin/chmod --reference="$conf" "$tmp"
-        else
-          ${pkgs.coreutils}/bin/chmod 0644 "$tmp"
-        fi
         if [ "$old" != '{}' ]; then
           ${pkgs.gawk}/bin/awk '
             done || /^[[:space:]]*\/\// { print; next }
@@ -413,6 +409,12 @@ let
             [ ! -e "$conf" ] || ${pkgs.gnused}/bin/sed -n '/^[[:space:]]*\/\//p' "$conf"
             echo '{ "password-store": "gnome-libsecret" }'
           } >"$tmp"
+        fi
+        # The mode last: a 0444 argv.json would make the temp unwritable above.
+        if [ -e "$conf" ]; then
+          ${pkgs.coreutils}/bin/chmod --reference="$conf" "$tmp"
+        else
+          ${pkgs.coreutils}/bin/chmod 0644 "$tmp"
         fi
         if argv_parse "$tmp" | ${pkgs.jq}/bin/jq -e --argjson old "$old" \
           '."password-store" == "gnome-libsecret" and (($old | keys) - keys == [])' >/dev/null; then

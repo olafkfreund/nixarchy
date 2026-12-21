@@ -39,6 +39,9 @@ let
       }
     ];
   };
+  # One editor at a time, so a step gated on the wrong editor shows.
+  vscodeOnly = vm.extendModules { modules = [ { programs.nixarchy.apps.vscode.enable = true; } ]; };
+  cursorOnly = vm.extendModules { modules = [ { programs.nixarchy.apps.cursor.enable = true; } ]; };
   noKeyring = vmEditors.extendModules {
     modules = [ { services.gnome.gnome-keyring.enable = false; } ];
   };
@@ -387,6 +390,20 @@ pkgs.runCommand "nixarchy-home-activation-writes"
     cmp -s "$argv" argv.before && ok "a password-store the user set is left alone" ||
       bad "the user's password-store became: $(cat "$argv")"
 
+    echo '[] {}' > "$argv"
+    cp "$argv" argv.before
+    keyring "$vsc"
+    cmp -s "$argv" argv.before && ok "an argv.json that is not exactly one object is left alone" ||
+      bad "an argv.json of two values became: $(cat "$argv")"
+
+    echo '{"locale":"de"}' > "$argv"
+    chmod 0444 "$argv"
+    keyring "$vsc"
+    [ "$(parsed "$argv")" = '{"password-store":"gnome-libsecret","locale":"de"}' ] && [ "$(stat -c %a "$argv")" = 444 ] &&
+      ok "a read-only argv.json gains the key and stays read-only" ||
+      bad "a read-only argv.json came out as mode $(stat -c %a "$argv"): $(cat "$argv")"
+    chmod 0644 "$argv"
+
     printf '%s\n' '{ "locale": "de" // mine' '}' > "$argv"
     cp "$argv" argv.before
     keyring "$vsc"
@@ -416,6 +433,10 @@ pkgs.runCommand "nixarchy-home-activation-writes"
     [ ${hasAct noKeyring "nixarchyKeyringVscode"} = false ] && [ ${hasAct noKeyring "nixarchyKeyringCursor"} = false ] &&
       ok "no keyring step with gnome-keyring off" || bad "a keyring step exists with gnome-keyring off"
     [ ${hasAct vmEditors "nixarchyKeyringVscode"} = true ] || bad "the fixture with both editors has no VS Code keyring step; the cases above test nothing"
+    [ ${hasAct vscodeOnly "nixarchyKeyringVscode"} = true ] && [ ${hasAct vscodeOnly "nixarchyKeyringCursor"} = false ] &&
+      ok "VS Code alone gets only the VS Code step" || bad "VS Code alone: vscode step ${hasAct vscodeOnly "nixarchyKeyringVscode"}, cursor step ${hasAct vscodeOnly "nixarchyKeyringCursor"}"
+    [ ${hasAct cursorOnly "nixarchyKeyringCursor"} = true ] && [ ${hasAct cursorOnly "nixarchyKeyringVscode"} = false ] &&
+      ok "Cursor alone gets only the Cursor step" || bad "Cursor alone: cursor step ${hasAct cursorOnly "nixarchyKeyringCursor"}, vscode step ${hasAct cursorOnly "nixarchyKeyringVscode"}"
 
     [ "$fails" = 0 ] || { echo "$fails case(s) failed (#1276)" >&2; exit 1; }
     touch $out

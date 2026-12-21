@@ -162,6 +162,14 @@ reads as intended; a user removes it by hand.
   activation's `set -e`, stopped activation); the parse requires exactly
   one JSON object (`[] {}` passed `objects`); and the test gains a 0444
   case, a `[] {}` case and one fixture per editor.
+- After codex diff review r2 (a46d7cd4, 86d3a041, 09c115e2): the parse
+  refuses a file with a NUL byte (command substitution drops NULs, which
+  made such a file read as an object); a path that exists but is not a
+  regular file (a FIFO blocked activation) is left alone with a message;
+  the test runs each step in a fresh `bash -eu -o pipefail` under a
+  30-second timeout and reports a non-zero exit instead of letting
+  runCommand's `set -e` end the check silently. The NUL case first removes
+  the symlink the previous case left, which had made its break stay green.
 
 ## Evidence
 
@@ -179,6 +187,10 @@ reads as intended; a user removes it by hand.
 - 2 red: `nix build .#checks.x86_64-linux.home-activation-writes` with the chmod moved back before the write → FAILED a read-only argv.json came out as mode 444
 - 2 red: `nix build .#checks.x86_64-linux.home-activation-writes` with `jq -ce objects` back → FAILED an argv.json of two values became: { "password-store": "gnome-libsecret" }
 - 2 red: `nix build .#checks.x86_64-linux.home-activation-writes` with the VS Code step gated on cursor → FAILED VS Code alone: vscode step false, cursor step false
+- 1: a46d7cd4
+- 2: 09c115e2
+- 2 red: `nix build .#checks.x86_64-linux.home-activation-writes` without the NUL guard → FAILED an argv.json with a NUL byte became: {"password-store": "gnome-libsecret","locale":"de"}^@
+- 2 red: `nix build .#checks.x86_64-linux.home-activation-writes` without the non-regular-file branch → FAILED the keyring step exited 124
 - O5: `nix build .#checks.x86_64-linux.home-activation-writes` → ok no keyring step without the editor selected; ok no keyring step with gnome-keyring off; ok an argv.json it cannot parse is left alone
 
 ## Review triage
@@ -192,3 +204,7 @@ reads as intended; a user removes it by hand.
 - codex-diff r1 F1 [blocker] a 0444 argv.json makes the temp unwritable and set -e stops activation => fixed (b69e0f0a)
 - codex-diff r1 F2 jq objects accepts `[] {}`, so a malformed file is replaced => fixed (b69e0f0a)
 - codex-diff r1 F3 the both-editors fixture cannot tell the VS Code gate from the Cursor gate => fixed (b69e0f0a)
+- codex-diff r2: 3 findings
+- codex-diff r2 F1 a NUL byte is dropped by command substitution, so such a file is replaced => fixed (a46d7cd4)
+- codex-diff r2 F2 a FIFO at argv.json blocks activation => fixed (a46d7cd4)
+- codex-diff r2 F3 the fixture runs the step with errexit off => fixed (a46d7cd4, 09c115e2)

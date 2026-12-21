@@ -181,6 +181,16 @@ None yet.
 
 ## Evidence
 
+- 1: 5d41f984
+- 1: `nix build .#checks.x86_64-linux.shell-image-formats` → green with the patched quickshell
+- 2: 5d41f984
+- 2: `nix build .#checks.x86_64-linux.patched-files` → green; `deadnix --fail .`, `statix check .`, `nix fmt -- --ci` → clean
+- 3: tests/shell-child-env.nix
+- 3: `nix build .#checks.x86_64-linux.shell-child-env` → green: 4 children × quickshell/qs × set/unset/empty; the shell's own QT_PLUGIN_PATH has 6–7 entries
+- 3 red: `nix build .#checks.x86_64-linux.shell-child-env` with the restore block disabled (`false &&` in the condition) → rc=1, every child in every case: `FAIL: out-qs-set/raw: QT_PLUGIN_PATH=…qtimageformats-6.12.1/lib/qt-6/plugins:…qtwayland-6.12.1/…`
+- O1: `nix build .#checks.x86_64-linux.shell-child-env` → green; red with the restore disabled (Process and raw execDetached children included)
+- O2: `nix build .#checks.x86_64-linux.shell-child-env` with `qunsetenv("QT_PLUGIN_PATH")` added to the block → rc=1, `FAIL: quickshell/set: the shell's own plugin path lacks qtbase: null` in all six runs; `shell-image-formats` → green
+
 ## Review triage
 
 - codex-plan r1: 4 findings

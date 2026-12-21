@@ -49,6 +49,7 @@ let
   # the live script can show no token or password ever reached an argv.
   report = {
     security.auditd.enable = true;
+    environment.systemPackages = [ pkgs.audit ];
     security.audit = {
       enable = true;
       rules = [ "-a exit,always -F arch=b64 -S execve" ];
@@ -84,9 +85,18 @@ let
     modules = modules ++ [ report ];
   };
   desktopRunner = inputs.self.packages.${system}."microvm-nixarchy-desktop";
+  # The owner profile the clone puts on PATH, and the host tools the live
+  # script needs: a fixture login keyring, strace and socat.
   fixtureProfile = pkgs.buildEnv {
     name = "clone-fixture-profile";
-    paths = [ (pkgs.writeShellScriptBin "clone-fixture-program" "echo clone-fixture-program") ];
+    paths = [
+      (pkgs.writeShellScriptBin "clone-fixture-program" "echo clone-fixture-program")
+      pkgs.gnome-keyring
+      pkgs.libsecret
+      pkgs.dbus
+      pkgs.strace
+      pkgs.socat
+    ];
   };
 
   stub = pkgs.writeShellScript "ai-mirror-stub" ''

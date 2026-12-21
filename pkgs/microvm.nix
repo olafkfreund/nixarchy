@@ -1127,9 +1127,17 @@ writeShellApplication {
         }
 
         # Mount points, decoded from findmnt's \xNN escapes, one per line.
+        # A name with a line break cannot be one line here or in the rsync
+        # filter, so it refuses rather than splitting into two wrong paths.
         clone_mount_points() {
-          local t
-          findmnt -rn -o TARGET | while IFS= read -r t; do printf '%b\n' "$t"; done
+          local t got
+          got=$(findmnt -rn -o TARGET) || share_error "cannot list mount points."
+          while IFS= read -r t; do
+            if [[ $t == *'\x0a'* || $t == *'\x0d'* ]]; then
+              share_error "a mount point has a line break in its name, so it cannot be left out reliably: $t"
+            fi
+            printf '%b\n' "$t"
+          done <<<"$got"
         }
 
         # The backing location of an existing path: its device and the path
@@ -1266,7 +1274,7 @@ writeShellApplication {
         # Called from launch_gate under the VM lock, so before any build.
         clone_prepare() {
           local start=$SECONDS home rp m dev loc hdev hloc status size cap list hits f p base t got
-          local profile owner_home missing=0 json
+          local profile owner_home missing=0 json r
           local -a rules=() mounts=() privacy=() rsync_args=() shares=() hit_files=() prune=()
           local -A priv_inodes=() roots=()
           if [ "$(cat "$dir/template")" != nixarchy-clone ]; then
@@ -1320,7 +1328,11 @@ writeShellApplication {
           for p in "''${privacy[@]}"; do
             [ -e "$p" ] || continue
             prune+=(-path "$(clone_rule_path "$p")" -o)
-            while IFS= read -r t; do priv_inodes[$t]=1; done < <(find "$p" -type f -links +1 -printf '%D:%i\n' 2>/dev/null || true)
+            # A partial walk would miss inodes, so an unreadable entry refuses.
+            find "$p" -type f -links +1 -printf '%D:%i\n' > "$dir/.clone-inodes" 2>/dev/null ||
+              share_error "cannot read everything under $p, so hard links to it cannot be checked."
+            while IFS= read -r t; do priv_inodes[$t]=1; done < "$dir/.clone-inodes"
+            rm -f "$dir/.clone-inodes"
           done
           if ((''${#priv_inodes[@]})); then
             unset 'prune[-1]'
@@ -1334,6 +1346,11 @@ writeShellApplication {
           fi
 
           # Filter: generated rules, the owner's, then the built-in denylist.
+          for r in "''${rules[@]}"; do
+            if [[ $r == *[$'\n\r']* ]]; then
+              share_error "a path to leave out has a line break in its name: ''${r#- }"
+            fi
+          done
           (umask 077; {
             printf '%s\n' "''${rules[@]}"
             clone_owner_rules

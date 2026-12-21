@@ -1223,8 +1223,24 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
       create_refuses "is backed" --template nixarchy-clone --share "$work/outside/Documents/sub:/o:ro"
       "$vm" create okbind --template nixarchy-clone --share "$work/outside/proj:/o:ro" > /dev/null || die "an ordinary directory under a home bind was refused"
       "$vm" rm okbind > /dev/null' || die "bind case: share under a home bind"
+    # findmnt escapes a line break; decoded, it would split into two paths.
+    export NLDIR="$HOME/bind"$'\n'"m"
+    in_ns 'mkdir -p "$NLDIR" && mount --bind "$HOME/Documents" "$NLDIR"
+      refuses "line break in its name" twin' || die "bind case: mount point with a line break"
+    rm -rf "$NLDIR"
     rm -f "$HOME/f" && rm -rf "$HOME/alias" "$HOME/archive" "$HOME/archive2" "$HOME/Documents/up" "$HOME/Documents/project"
   fi
+
+  # A protected directory that cannot be read through has unknown inodes, so
+  # its hard links cannot be checked: refuse rather than trust a partial walk.
+  mkdir -p "$HOME/Documents/locked" && chmod 000 "$HOME/Documents/locked"
+  refuses "cannot read everything under" twin
+  chmod 700 "$HOME/Documents/locked" && rmdir "$HOME/Documents/locked"
+  # A protected path whose resolved name has a line break cannot be one rule.
+  nl="$HOME/nl"$'\n'"dir"
+  mv "$HOME/.local/state/llm-index" "$nl" && ln -s "$nl" "$HOME/.local/state/llm-index"
+  refuses "line break" twin
+  rm "$HOME/.local/state/llm-index" && mv "$nl" "$HOME/.local/state/llm-index"
 
   # mcp-connect needs this launch's token, so a stopped clone has none to send;
   # the run flags that turn the clone's default forwarding off parse.

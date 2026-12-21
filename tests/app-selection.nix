@@ -272,7 +272,17 @@ pkgs.runCommand "nixarchy-app-selection"
     printf '%s\n' '{ ... }: { # changed' '}' > "$file"
     NIXARCHY_FLAKE=$PWD/flake "$apply" --yes --no-preview >/dev/null || bad 'apply failed'
     test "$(stat -c %i flake/nixarchy/apps.nix)" != "$inode" &&
-      test "$(stat -c %a flake/nixarchy/apps.nix)" = "$(stat -c %a "$file")" || bad 'apply did not rename the flake copy with its mode'
+      test "$(stat -c %a flake/nixarchy/apps.nix)" = 644 || bad "apply did not rename the flake copy with its mode plus a+r (got $(stat -c %a flake/nixarchy/apps.nix))"
+    # #2367: nh reads a root-owned flake as the user, so a private source or
+    # an earlier 0600 copy must still come out readable by everyone.
+    chmod 600 "$file" flake/nixarchy/apps.nix
+    printf '%s\n' '{ ... }: { # private' '}' > "$file"
+    printf '%s\n' 'private draft' > "$XDG_CONFIG_HOME/nixarchy/packages/private.nix"
+    chmod 600 "$XDG_CONFIG_HOME/nixarchy/packages/private.nix"
+    NIXARCHY_FLAKE=$PWD/flake "$apply" --yes --no-preview >/dev/null || bad 'apply failed'
+    test "$(stat -c %a flake/nixarchy/apps.nix)" = 644 || bad "apply left a 0600 flake copy at $(stat -c %a flake/nixarchy/apps.nix)"
+    test "$(stat -c %a flake/nixarchy/packages/private.nix)" = 644 || bad "apply copied a 0600 draft as $(stat -c %a flake/nixarchy/packages/private.nix)"
+    chmod 640 "$file"
     printf '%s\n' 'edited in flake' > flake/nixarchy/packages/sample.nix
     rm switched
     rc=0; NIXARCHY_FLAKE=$PWD/flake "$apply" --yes --no-preview >/dev/null 2>&1 || rc=$?

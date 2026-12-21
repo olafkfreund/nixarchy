@@ -5057,6 +5057,8 @@ in
                     else
                       chmod --reference="$src" "$tmp" || { rm -f "$tmp" || :; return 1; }
                     fi
+                    # nh evaluates a root-owned flake as the user: a 0600 copy stops it (#2367).
+                    chmod a+r "$tmp" || { rm -f "$tmp" || :; return 1; }
                     mv "$tmp" "$dst" || { rm -f "$tmp" || :; return 1; }
                   }
                   # flatsnap: written by the nixarchy-flatsnap plugin (#904). Like the

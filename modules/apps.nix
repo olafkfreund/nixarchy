@@ -5174,6 +5174,8 @@ in
                           return 1
                         }
                         changed=1
+                      else
+                        chmod a+r "$copy" || return 1 # #2367
                       fi
                       replace_file "$2" "$dest" || {
                         restore_one "$pinned/home.bak" "$copy" || :
@@ -5263,6 +5265,7 @@ in
                     imports="$imports ./nixarchy/$part.nix"
                     record="$applied/$(printf '%s' "$dst" | sha256sum | cut -c1-16)"
                     if [ -f "$dst" ] && diff -q "$src" "$dst" >/dev/null; then
+                      chmod a+r "$dst" # #2367: an unchanged copy may still be 0600
                       sha256sum <"$dst" >"$record"
                       continue
                     fi
@@ -5291,6 +5294,7 @@ in
                       [ -f "$src" ] || continue
                       dst="$base/nixarchy/packages/$(basename "$src")"
                       if [ -f "$dst" ] && diff -q "$src" "$dst" >/dev/null; then
+                        chmod a+r "$dst" # #2367
                         record="$applied/$(printf '%s' "$dst" | sha256sum | cut -c1-16)"
                         sha256sum <"$dst" >"$record"
                         continue

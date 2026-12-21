@@ -283,6 +283,11 @@ pkgs.runCommand "nixarchy-app-selection"
     test "$(stat -c %a flake/nixarchy/apps.nix)" = 644 || bad "apply left a 0600 flake copy at $(stat -c %a flake/nixarchy/apps.nix)"
     test "$(stat -c %a flake/nixarchy/packages/private.nix)" = 644 || bad "apply copied a 0600 draft as $(stat -c %a flake/nixarchy/packages/private.nix)"
     test "$(stat -c %a flake/nixarchy-apps.nix)" = 644 || bad "apply rewrote a 0600 shim as $(stat -c %a flake/nixarchy-apps.nix)"
+    # Unchanged contents skip the copy; an earlier 0600 copy must still be repaired.
+    chmod 600 flake/nixarchy/apps.nix flake/nixarchy/packages/private.nix
+    NIXARCHY_FLAKE=$PWD/flake "$apply" --yes --no-preview >/dev/null || bad 'apply failed'
+    test "$(stat -c %a flake/nixarchy/apps.nix)" = 644 || bad "apply left an unchanged 0600 flake copy at $(stat -c %a flake/nixarchy/apps.nix)"
+    test "$(stat -c %a flake/nixarchy/packages/private.nix)" = 644 || bad "apply left an unchanged 0600 draft at $(stat -c %a flake/nixarchy/packages/private.nix)"
     chmod 640 "$file"
     printf '%s\n' 'edited in flake' > flake/nixarchy/packages/sample.nix
     rm switched

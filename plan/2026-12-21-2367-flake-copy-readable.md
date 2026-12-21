@@ -103,6 +103,14 @@ Revert the commit; files apply wrote stay readable, which is harmless.
   write copied an existing shim's mode the same way `replace_file` did, so a
   0600 shim would still stop `nh` (codex diff review r1 F1). Same file, same
   rule; no new outcome.
+- Step 1 also repairs copies whose contents did not change (88df18af): the
+  selection loop and the package loop `continue` before `replace_file`, and
+  `write_home_pair` skips an identical `home.nix`, so an unchanged 0600
+  copy (the reporter's `advanced.nix`) was never repaired. Each skip now
+  runs `chmod a+r`. Step 2 adds an unchanged-contents case to
+  `checks.app-selection`, and one to `tests/home-selection.nix` (case 8),
+  a file outside `files:` (codex PR review). O2 now holds for every apply,
+  not only one that copies the file.
 
 ## Evidence
 
@@ -116,7 +124,15 @@ Revert the commit; files apply wrote stay readable, which is harmless.
 - 1: a5ed564a
 - 2 red: `nix build .#checks.x86_64-linux.app-selection` with the shim chmod a+r removed → FAILED apply rewrote a 0600 shim as 600
 
+- 1: 88df18af
+- 2: 88df18af
+- 2 red: `nix build .#checks.x86_64-linux.app-selection` with the two loop chmods removed → FAILED apply left an unchanged 0600 flake copy at 600; FAILED apply left an unchanged 0600 draft at 600
+- 2 red: `nix build .#checks.x86_64-linux.home-selection` with write_home_pair's chmod replaced by `:` → FAILED 8: an unchanged 0600 home.nix copy: rc=0 mode 600
+- 2: `nix build .#checks.x86_64-linux.home-selection` → built
+
 ## Review triage
 
 - codex-diff r1: 1 finding
 - codex-diff r1 F1 an existing 0600 shim stays 0600 because the default branch copies its mode => fixed (see Deviations)
+- codex-pr r1: 1 finding
+- codex-pr r1 F1 unchanged copies skip replace_file, so a 0600 copy whose contents match is never repaired => fixed (88df18af)

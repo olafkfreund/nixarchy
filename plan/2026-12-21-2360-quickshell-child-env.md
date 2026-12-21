@@ -198,3 +198,4 @@ None yet.
 - codex-plan r1 F2 /proc environ shows exec-time env, not live => fixed (step 3 control reads Quickshell.env via a child's argv; O2 break added)
 - codex-plan r1 F3 crash handler and PAM helper use live environ => fixed (recorded as deliberate in O1 and Risks)
 - codex-plan r1 F4 empty QML path never exercised => fixed (empty case sets both variables empty)
+- codex-diff r1: 0 findings

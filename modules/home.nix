@@ -378,6 +378,8 @@ let
       conf="${file}"
       argv_parse() {
         local s
+        # $(…) drops NUL bytes, which would turn such a file into `{}`.
+        ! ${pkgs.gnugrep}/bin/grep -qaP '\x00' "$1" || return 1
         s=$(${pkgs.gnused}/bin/sed '/^[[:space:]]*\/\//d' "$1") || return 1
         [ -n "''${s//[[:space:]]/}" ] || s='{}'
         # Exactly one object: `[] {}` is not an argv.json.
@@ -385,6 +387,8 @@ let
       }
       if [ -L "$conf" ]; then
         echo "nixarchy: $conf is a symlink; add \"password-store\": \"gnome-libsecret\" for ${what} where it points" >&2
+      elif [ -e "$conf" ] && [ ! -f "$conf" ]; then
+        echo "nixarchy: $conf is not a regular file; add \"password-store\": \"gnome-libsecret\" for ${what} by hand" >&2
       elif [ -s "$conf" ] && ! argv_parse "$conf" >/dev/null; then
         echo "nixarchy: $conf is not JSON with whole-line comments; add \"password-store\": \"gnome-libsecret\" for ${what} by hand" >&2
       elif [ -s "$conf" ] && argv_parse "$conf" | ${pkgs.jq}/bin/jq -e 'has("password-store")' >/dev/null; then

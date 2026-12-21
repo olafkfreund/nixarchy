@@ -351,9 +351,14 @@ pkgs.runCommand "nixarchy-home-activation-writes"
       bad "safe.directory read back as: $got"
 
     # ---- #2368: VS Code and Cursor get password-store in argv.json ----
+    # A fresh bash with activation's flags: sourced on the left of `||`, a
+    # failing command inside would not stop the step the way it stops activation.
     keyring() {
       rehome "$1" > keyring.sh
-      ( . ./keyring.sh ) > keyring.out 2>&1 || bad "the keyring step failed: $(cat keyring.out)"
+      timeout 30 bash -eu -o pipefail -c 'run() { if [[ -v DRY_RUN ]]; then echo "$@"; else "$@"; fi; }; . ./keyring.sh' \
+        > keyring.out 2>&1
+      rc=$?
+      [ "$rc" = 0 ] || bad "the keyring step exited $rc: $(cat keyring.out)"
     }
     # What VS Code parses: whole-line comments dropped.
     parsed() { sed '/^[[:space:]]*\/\//d' "$1" | jq -c . 2>/dev/null || echo unparsable; }
@@ -419,8 +424,20 @@ pkgs.runCommand "nixarchy-home-activation-writes"
       ok "a symlinked argv.json and its target are left alone" ||
       bad "the symlinked argv.json became: $(ls -l "$argv"; cat argv-target.json)"
 
+    printf '{"locale":"de"}\0' > "$argv"
+    cp "$argv" argv.before
+    keyring "$vsc"
+    cmp -s "$argv" argv.before && ok "an argv.json with a NUL byte is left alone" ||
+      bad "an argv.json with a NUL byte became: $(cat -v "$argv")"
+
     rm "$argv"
-    ( DRY_RUN=1; rehome "$vsc" > keyring.sh; . ./keyring.sh ) > keyring.out 2>&1 || bad "the dry keyring step failed: $(cat keyring.out)"
+    mkfifo "$argv"
+    keyring "$vsc"
+    [ -p "$argv" ] && ok "a FIFO at argv.json is left alone and does not block" ||
+      bad "a FIFO at argv.json became: $(ls -l "$argv")"
+    rm "$argv"
+
+    DRY_RUN=1 keyring "$vsc"
     [ ! -e "$argv" ] && [ -z "$(ls -A tmp)" ] && ok "a dry run writes no argv.json" ||
       bad "a dry run wrote $(ls -A home/.vscode tmp | tr '\n' ' ')"
 

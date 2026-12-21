@@ -41,13 +41,22 @@ older nixpkgs, and in 0.3.2, nixpkgs' current version.
 
 ## Proposed outcome
 
-- **O1.** Every child that quickshell starts gets the environment
-  quickshell's caller had: through `Quickshell.execDetached`, a
-  `Process {}` item, `Util.execArgv` or `Util.execDetached`, and when
-  started as `quickshell` or as `qs`. Specifically:
+- **O1.** Every child that the shell starts through quickshell's process
+  APIs gets the environment quickshell's caller had. That covers
+  `Quickshell.execDetached`, `Process {}` items, `Util.execArgv` and
+  `Util.execDetached`, with the shell started as `quickshell` or as `qs`.
+  Specifically:
   - `QT_PLUGIN_PATH` and `NIXPKGS_QT6_QML_IMPORT_PATH` are the caller's
     values: set, unset or empty.
   - No `NIXARCHY_CHILD_*` variable reaches the child.
+  Out of scope: two `Qt.openUrlExternally` calls
+  (`plugins/notifications/Security.js:47`,
+  `plugins/panels/dropbox/Service.qml:162`). Qt starts `xdg-open` for
+  them from quickshell's live environment, not from the copy. They get a
+  follow-up issue. Quickshell's crash reporter and recovery exec of
+  `/proc/self/exe` (`src/crash/handler.cpp`) and the PAM helper's fork
+  copy the live environment. That is deliberate: a recovery exec skips
+  the wrapper and needs its paths.
 - **O2.** Quickshell's own process still runs with the wrapper's paths,
   qtbase and qtimageformats included, so its WebP backgrounds keep
   working (#1284).
@@ -86,8 +95,10 @@ Rejected:
   every child.
 
 Risks: any child that needed the wrapper's paths loses them. A child
-that runs `qs` or `quickshell` again goes through the wrapper again, and
-the wrapper re-prefixes the paths. The `omarchy-*` helpers are bash
+that runs `qs` or `quickshell` by name goes through the wrapper again,
+and the wrapper re-prefixes the paths. Quickshell's own re-execs of
+`/proc/self/exe` (crash recovery) use the live environment, which the
+change leaves alone. The `omarchy-*` helpers are bash
 scripts, so their Qt tools are themselves wrapped. Edge carries the same
 quickshell, so the change carries as is. On edge's pin, `Util.qml`'s
 single `"env"` (inside upstream's `childEnvPrefix()`) is then left
@@ -98,7 +109,7 @@ unsubstituted, as it is upstream.
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 every child gets the caller's Qt paths | `checks.shell-child-env`: four children (Process, raw execDetached, Util.execArgv, Util.execDetached) × quickshell/qs × set/unset/empty, green; red with the C++ block removed | pre-merge |
-| O2 quickshell itself keeps the wrapper's paths | `checks.shell-child-env` reads quickshell's own `/proc/<pid>/environ` (qtbase and qtimageformats); `checks.shell-image-formats` green | pre-merge |
+| O2 quickshell itself keeps the wrapper's paths | `checks.shell-child-env` reads the running shell's own `Quickshell.env` values; red when the block also unsets the live variable; `checks.shell-image-formats` green | pre-merge |
 
 ## Steps
 
@@ -130,18 +141,21 @@ unsubstituted, as it is upstream.
      ("proc") next to `argv`, `detached` and a raw execDetached ("raw").
      All four are held to the set, unset and empty expectations and the
      no-`NIXARCHY_CHILD_*` rule.
-   - New control: while quickshell runs, read its own
-     `/proc/<pid>/environ` (the pid is `timeout`'s child, since both
-     wrappers exec) and require qtbase's and qtimageformats' plugin dirs
-     in its `QT_PLUGIN_PATH`. Without the qtbase dir the check refuses;
-     without qtimageformats it fails (O2).
+   - New control: the probe passes its own live
+     `Quickshell.env("QT_PLUGIN_PATH")` and `Quickshell.env("NIXPKGS_QT6_QML_IMPORT_PATH")`
+     as arguments to a child, which writes them to a `self` file. Each
+     must still carry the wrapper's entries: qtbase's and
+     qtimageformats' plugin dirs, and a non-empty QML path. If either is
+     missing, the check fails (O2).
+   - The `empty` case sets both variables empty and expects `""` for
+     both.
    → verify by building `checks.shell-child-env` green. Then remove the
    C++ block (`git diff --stat` shows it landed) and see `raw` and `proc`
-   go red. Restore.
+   go red. Restore. Separately, break O2 by adding
+   `qunsetenv("QT_PLUGIN_PATH")` to the block, and see `self` go red.
    Deps: 1, 2
    Traps: no pipe into `grep -q` (`checks.grep-q-pipefail`). Wait with
-   bounded loops. `pgrep` is not on the check's PATH: read
-   `/proc/<pid>/task/<pid>/children`.
+   bounded loops.
    Skills: none
 
 ## Post-merge
@@ -168,3 +182,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 Qt.openUrlExternally bypasses setupProcessEnvironment => fixed (O1 scoped to quickshell's process APIs; follow-up issue for the two URL opens)
+- codex-plan r1 F2 /proc environ shows exec-time env, not live => fixed (step 3 control reads Quickshell.env via a child's argv; O2 break added)
+- codex-plan r1 F3 crash handler and PAM helper use live environ => fixed (recorded as deliberate in O1 and Risks)
+- codex-plan r1 F4 empty QML path never exercised => fixed (empty case sets both variables empty)

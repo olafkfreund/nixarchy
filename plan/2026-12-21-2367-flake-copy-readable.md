@@ -101,4 +101,12 @@ None yet.
 
 ## Evidence
 
+- 1: 56763873
+- 2: 56763873
+- 1: `nix build .#checks.x86_64-linux.app-selection` → app-selection: every case passed
+- 2 red: `nix build .#checks.x86_64-linux.app-selection` with the chmod a+r line removed → FAILED apply left a 0600 flake copy at 600; FAILED apply copied a 0600 draft as 600
+- O1: `nix build .#checks.x86_64-linux.app-selection` → a 0600 draft is copied as 644
+- O2: `nix build .#checks.x86_64-linux.app-selection` → a 0600 flake copy is 644 after the next apply
+- 1: `nix build .#checks.x86_64-linux.grep-q-pipefail` → built
+
 ## Review triage

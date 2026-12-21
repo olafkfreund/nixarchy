@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2293
 tiers:
   1: "light — three changed lines in two files, checked by update-launch-vm"

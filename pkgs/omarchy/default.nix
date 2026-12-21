@@ -2459,7 +2459,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       aliasesPatch=${./2096-app-library-aliases-deferred.patch}
     fi
     patch -d "$launcherTree" -p1 --forward --fuzz=0 < "$aliasesPatch"
-    patch -d "$launcherTree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./2113-webapp-remove.patch}
+    # quattro 1bc13ea puts a --help line above the block this patch replaces.
+    webappPatch=${./2113-webapp-remove.patch}
+    if grep -qF 'exec omarchy webapp install --help' "$launcherTree/bin/omarchy-webapp-install"; then
+      webappPatch=${./2113-webapp-remove-help.patch}
+    fi
+    patch -d "$launcherTree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < "$webappPatch"
     removalCommands=("$launcherTree/bin/omarchy-webapp-remove"{,-all})
     substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "''${removalCommands[@]}" \
       --replace-fail '@stock-applications@' "$launcherTree/applications"

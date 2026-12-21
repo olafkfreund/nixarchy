@@ -355,9 +355,9 @@ pkgs.runCommand "nixarchy-home-activation-writes"
     # failing command inside would not stop the step the way it stops activation.
     keyring() {
       rehome "$1" > keyring.sh
+      rc=0
       timeout 30 bash -eu -o pipefail -c 'run() { if [[ -v DRY_RUN ]]; then echo "$@"; else "$@"; fi; }; . ./keyring.sh' \
-        > keyring.out 2>&1
-      rc=$?
+        > keyring.out 2>&1 || rc=$?
       [ "$rc" = 0 ] || bad "the keyring step exited $rc: $(cat keyring.out)"
     }
     # What VS Code parses: whole-line comments dropped.

@@ -113,6 +113,8 @@ Revert the commit; files apply wrote stay readable, which is harmless.
 - O1: `nix build .#checks.x86_64-linux.app-selection` → a 0600 draft is copied as 644
 - O2: `nix build .#checks.x86_64-linux.app-selection` → a 0600 flake copy is 644 after the next apply
 - 1: `nix build .#checks.x86_64-linux.grep-q-pipefail` → built
+- 1: a5ed564a
+- 2 red: `nix build .#checks.x86_64-linux.app-selection` with the shim chmod a+r removed → FAILED apply rewrote a 0600 shim as 600
 
 ## Review triage
 

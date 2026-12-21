@@ -177,6 +177,12 @@ pkgs.runCommand "nixarchy-home-selection"
     user=$(id -un)
     sed -e "s|@USER@|$user|g" -e 's|@IMPORTS@| ./nixarchy/apps.nix|g' ${homeAppsTemplate} >home.expected
     [ "$rc" -eq 0 ] && cmp -s "$homefile" flake/nixarchy/home.nix && cmp -s home.expected "$generated" || bad 8 "with home: rc=$rc $(cat case8home.out)"
+    # #2367: an unchanged home.nix copy left at 0600 is repaired, not skipped.
+    chmod 600 flake/nixarchy/home.nix
+    NIXARCHY_FLAKE=$PWD/flake "$apply" --yes --no-preview >case8mode.out 2>&1
+    rc=$?
+    [ "$rc" -eq 0 ] && [ "$(stat -c %a flake/nixarchy/home.nix)" = 644 ] ||
+      bad 8 "an unchanged 0600 home.nix copy: rc=$rc mode $(stat -c %a flake/nixarchy/home.nix) $(cat case8mode.out)"
 
     ${
       if builtins.pathExists pluginFixture then
@@ -200,7 +206,7 @@ pkgs.runCommand "nixarchy-home-selection"
 
     extract() { sed -n "/^$1() {/,/^}/p" "$apply"; }
     : >apply-functions
-    for function in valid_user select_home_src snapshot_home classify_home read_owner home_decide home_refusal_text home_decision account_exists release_allowed replace_file remove_file restore_one write_home_pair; do
+    for function in valid_user select_home_src snapshot_home classify_home read_owner home_decide home_refusal_text home_decision account_exists release_allowed replace_file make_readable remove_file restore_one write_home_pair; do
       extract "$function" >one-function
       [ -s one-function ] || bad own-7a "$function extraction empty"
       cat one-function >>apply-functions

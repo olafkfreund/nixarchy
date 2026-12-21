@@ -1401,12 +1401,30 @@
             ).overrideAttrs
               (old: {
                 buildInputs = (old.buildInputs or [ ]) ++ [ final.qt6.qtimageformats ];
+                # Every child's environment starts from INITIAL_ENVIRONMENT (Process and
+                # execDetached alike): put the saved session values back in that copy
+                # only. The live environment keeps the wrapper's paths for Qt and for
+                # the crash handler's re-exec (#2360).
+                postPatch = (old.postPatch or "") + ''
+                  substituteInPlace src/launch/launch.cpp --replace-fail \
+                    'Common::INITIAL_ENVIRONMENT = QProcessEnvironment::systemEnvironment();' \
+                    'Common::INITIAL_ENVIRONMENT = QProcessEnvironment::systemEnvironment();
+                  if (auto& e = Common::INITIAL_ENVIRONMENT; e.contains(QStringLiteral("NIXARCHY_CHILD_ENV_SAVED"))) {
+                    for (const auto& v: {QStringLiteral("QT_PLUGIN_PATH"), QStringLiteral("NIXPKGS_QT6_QML_IMPORT_PATH")}) {
+                      const auto s = QStringLiteral("NIXARCHY_CHILD_") + v;
+                      if (e.contains(s)) e.insert(v, e.value(s));
+                      else e.remove(v);
+                      e.remove(s);
+                    }
+                    e.remove(QStringLiteral("NIXARCHY_CHILD_ENV_SAVED"));
+                  }'
+                '';
                 # The compiled Qt wrapper prefixes QT_PLUGIN_PATH and the QML path, and
                 # every app the shell starts would inherit them (#2358). This outer
-                # script saves the session's values first; omarchy-child-env puts them
-                # back at spawn. qs's wrapper re-enters bin/quickshell: the guard keeps
-                # the first save. Written by hand: makeShellWrapper would redefine the
-                # wrapProgram the Qt hook uses.
+                # script saves the session's values first; the postPatch above puts
+                # them back for children. qs's wrapper re-enters bin/quickshell: the
+                # guard keeps the first save. Written by hand: makeShellWrapper would
+                # redefine the wrapProgram the Qt hook uses.
                 postFixup = (old.postFixup or "") + ''
                   for b in quickshell qs; do
                   mv "$out/bin/$b" "$out/bin/.$b-nixarchy"

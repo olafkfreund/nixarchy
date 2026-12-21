@@ -292,7 +292,7 @@ pkgs.runCommand "nixarchy-app-selection"
     # A copy owned by someone else cannot be chmodded without root, so run
     # make_readable on its own with a chmod that is refused, as it would be.
     sed -n '/^make_readable() {/,/^}/p' "$apply" > make-readable.sh
-    grep -q 'replace_file' make-readable.sh || { echo 'make_readable is not in nixarchy-apply any more' >&2; exit 1; }
+    grep -q '^make_readable() {' make-readable.sh || { echo 'make_readable is not in nixarchy-apply any more' >&2; exit 1; }
     (
       . ./make-readable.sh
       chmod() { return 1; }

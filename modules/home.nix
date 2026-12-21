@@ -204,6 +204,7 @@ let
   # ~/.config/Cursor is indistinguishable, to the person who finds it, from
   # one they made themselves.
   appEnabled = name: osConfig.programs.nixarchy.apps.${name}.enable or false;
+  keyringOn = osConfig.services.gnome.gnome-keyring.enable or false;
   superwhisperOff = (osConfig.programs.nixarchy.enable or false) && !(appEnabled "superwhisper");
 
   # Whether this machine declares a secret -- the predicate sops-nix itself
@@ -362,6 +363,63 @@ let
             rm -f "$tmp"
             echo "nixarchy: $conf is not plain JSON; add ${what} manually or use valid JSON" >&2
           fi
+        fi
+      fi
+    '';
+
+  # #2368: Electron does not know XDG_CURRENT_DESKTOP=Hyprland, so VS Code
+  # and Cursor need password-store in argv.json. That file is JSONC, which jq
+  # (and so mergeJson) rejects: parse it as VS Code does, with whole-line
+  # comments dropped, insert after the first `{`, and keep the result only
+  # if it still parses with every key the file had.
+  argvKeyring =
+    { what, file }:
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      conf="${file}"
+      argv_parse() {
+        local s
+        s=$(${pkgs.gnused}/bin/sed '/^[[:space:]]*\/\//d' "$1") || return 1
+        [ -n "''${s//[[:space:]]/}" ] || s='{}'
+        ${pkgs.jq}/bin/jq -ce 'objects' <<<"$s" 2>/dev/null
+      }
+      if [ -L "$conf" ]; then
+        echo "nixarchy: $conf is a symlink; add \"password-store\": \"gnome-libsecret\" for ${what} where it points" >&2
+      elif [ -s "$conf" ] && ! argv_parse "$conf" >/dev/null; then
+        echo "nixarchy: $conf is not JSON with whole-line comments; add \"password-store\": \"gnome-libsecret\" for ${what} by hand" >&2
+      elif [ -s "$conf" ] && argv_parse "$conf" | ${pkgs.jq}/bin/jq -e 'has("password-store")' >/dev/null; then
+        :
+      elif [[ -v DRY_RUN ]]; then
+        echo "nixarchy: would set password-store for ${what} in $conf"
+      else
+        run mkdir -p "$(dirname "$conf")"
+        old='{}'
+        [ ! -s "$conf" ] || old=$(argv_parse "$conf")
+        tmp=$(${pkgs.coreutils}/bin/mktemp "$conf.XXXXXX")
+        if [ -e "$conf" ]; then
+          ${pkgs.coreutils}/bin/chmod --reference="$conf" "$tmp"
+        else
+          ${pkgs.coreutils}/bin/chmod 0644 "$tmp"
+        fi
+        if [ "$old" != '{}' ]; then
+          ${pkgs.gawk}/bin/awk '
+            done || /^[[:space:]]*\/\// { print; next }
+            {
+              i = index($0, "{")
+              if (i) { $0 = substr($0, 1, i) "\"password-store\": \"gnome-libsecret\"," substr($0, i + 1); done = 1 }
+              print
+            }' "$conf" >"$tmp"
+        else
+          {
+            [ ! -e "$conf" ] || ${pkgs.gnused}/bin/sed -n '/^[[:space:]]*\/\//p' "$conf"
+            echo '{ "password-store": "gnome-libsecret" }'
+          } >"$tmp"
+        fi
+        if argv_parse "$tmp" | ${pkgs.jq}/bin/jq -e --argjson old "$old" \
+          '."password-store" == "gnome-libsecret" and (($old | keys) - keys == [])' >/dev/null; then
+          run mv "$tmp" "$conf"
+        else
+          rm -f "$tmp"
+          echo "nixarchy: could not add password-store to $conf safely; add \"password-store\": \"gnome-libsecret\" for ${what} by hand" >&2
         fi
       fi
     '';
@@ -2095,6 +2153,18 @@ in
       what = "nixd";
       file = "${config.xdg.configHome}/Cursor/User/settings.json";
       json = vscodeNixdSettings;
+    });
+
+    # #2368: the catalogue's editors only; a Home Manager programs.vscode
+    # sets programs.vscode.argvSettings itself (Mode A).
+    home.activation.nixarchyKeyringVscode = lib.mkIf (keyringOn && appEnabled "vscode") (argvKeyring {
+      what = "VS Code";
+      file = "${config.home.homeDirectory}/.vscode/argv.json";
+    });
+
+    home.activation.nixarchyKeyringCursor = lib.mkIf (keyringOn && appEnabled "cursor") (argvKeyring {
+      what = "Cursor";
+      file = "${config.home.homeDirectory}/.cursor/argv.json";
     });
 
     # Helix takes its language server configuration as TOML, and what it puts

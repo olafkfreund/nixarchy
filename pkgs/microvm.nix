@@ -43,6 +43,8 @@
   python3,
   dtach,
   socat,
+  rsync,
+  findutils,
   systemd,
   virtiofsd,
   self,
@@ -57,6 +59,12 @@ let
   mcpPython = python3.withPackages (ps: [ ps.pyyaml ]);
   templates = import ../data/microvm-templates.nix;
   refusedShares = import ../data/microvm-refused-shares.nix;
+  cloneExclude = ../data/microvm-clone-exclude.txt;
+  # Private-key headers: PEM and OpenSSH keys, PGP private-key blocks, age.
+  cloneKeyPatterns = writeText "nixarchy-clone-key-patterns" ''
+    -----BEGIN ([A-Z0-9]+ )*PRIVATE KEY( BLOCK)?-----
+    AGE-SECRET-KEY-
+  '';
 
   # `self.rev` is what mkFlake.nix uses to pin the generated installer flake,
   # and it throws on a dirty tree because that pin has to survive forever on
@@ -272,6 +280,8 @@ writeShellApplication {
     systemd # systemd-run --user, which owns a detached VM's runner
     virtiofsd
     socat # stop --force: QMP quit on the guest's control socket (#2121)
+    rsync # the nixarchy-clone mirror of the owner's home (#2369)
+    findutils # its key scan and hard-link check
   ];
   # `nix` itself is deliberately not in runtimeInputs: it is the system's
   # own nix, already first on PATH, and pinning a second copy here would be
@@ -288,6 +298,8 @@ writeShellApplication {
         unset NIXARCHY_VM_LAUNCH_DIR snapshot_fd
         forward=(${python3}/bin/python3 -I ${agentForwarding})
         lanes=()
+        sshLane=""
+        gpgLane=""
         credential_refs=()
 
         template_rows() {
@@ -530,7 +542,7 @@ writeShellApplication {
         check_private_overlap() {
           local source private resolved
           IFS= read -r -d "" source < <(realpath -ez -- "$1") || share_error "invalid share directory"
-          for private in "$stateDir"/*/secrets "$stateDir"/*/.launch-* "$stateDir"/.snapshots "$stateDir"/.snapshots/*; do
+          for private in "$stateDir"/*/secrets "$stateDir"/*/home "$stateDir"/*/.launch-* "$stateDir"/.snapshots "$stateDir"/.snapshots/*; do
             [ -e "$private" ] || [ -L "$private" ] || continue
             IFS= read -r -d "" resolved < <(realpath -mz -- "$private") || share_error "invalid private path"
             if [[ $source == "$resolved" || $source == "''${resolved%/}/"* || $resolved == "''${source%/}/"* ]]; then
@@ -558,6 +570,23 @@ writeShellApplication {
               share_error "refused guest path: $target"
             fi
           done
+        }
+
+        # Printed to stdout by create and set-template into nixarchy-clone, so
+        # MCP create returns it too (#2369). Choosing the template is the opt-in.
+        clone_notice() {
+          cat <<NOTICE
+    '$1' is a nixarchy-clone: every launch copies your home into this VM's state.
+      Left out: Documents, the llm-index database, VM state, private ssh and gpg
+      keys, password stores and caches. Add your own exclusions, one path per
+      line, to ~/.config/nixarchy/clone-exclude.
+      Copied as they are: browser sessions and plain-text tokens (gh, cloud CLIs,
+      .netrc, .git-credentials). A session or token used or refreshed in the VM
+      stays valid after it stops; revoke it at its provider to end it.
+      ssh and gpg agents are forwarded by default (--no-ssh-agent, --no-gpg-agent).
+      Connect an MCP client with: nixarchy vm mcp-connect $1
+    NOTICE
+          clone_env_notes
         }
 
         create_vm() {
@@ -629,6 +658,13 @@ writeShellApplication {
             list_templates >&2
             exit 1
           fi
+          if [ "$template" = nixarchy-clone ]; then
+            for spec in "''${shares[@]}"; do
+              IFS=$'\t' read -r _ host guest _ <<<"$spec"
+              clone_check_guest_path "$guest"
+              clone_check_share_source "$host"
+            done
+          fi
 
           dir="$stateDir/$name"
           (umask 077; mkdir -p -- "$stateDir")
@@ -659,6 +695,7 @@ writeShellApplication {
 
           echo "Created '$name' from the '$template' template."
           echo "  nixarchy vm run $name"
+          if [ "$template" = nixarchy-clone ]; then clone_notice "$name"; fi
         }
 
         need_vm() {
@@ -795,6 +832,7 @@ writeShellApplication {
           if [ -n "$runner_pid" ]; then
             wait "$runner_pid" 2>/dev/null || true
           fi
+          clone_release
           if [[ -n ''${serving_dir:-} ]]; then rm -rf -- "$serving_dir"; fi
           if [ -n "$snapshot_id" ]; then
             exec 9>&-
@@ -846,6 +884,8 @@ writeShellApplication {
           uid=$(id -u)
           gid=$(id -g)
           if [ -n "$snapshot_id" ]; then slots+=(secrets); fi
+          # nixarchy-clone: the mirror, read-only on its own tag (#2369).
+          if [ -f current/share/microvm/virtiofs/clone-home/socket ]; then slots+=(clone-home); fi
           for slot in "''${slots[@]}"; do
             rm -f -- "$slot.sock"
             source=''${sources[$slot]:-"$PWD/work-empty"}
@@ -854,13 +894,14 @@ writeShellApplication {
               flags=()
             fi
             if [ "$slot" = secrets ]; then source="$stateDir/.snapshots/$name/export"; fi
+            if [ "$slot" = clone-home ]; then source="$PWD/home"; fi
             if ! exec {fd}<"$source/."; then
               share_error "share source must be an existing directory: $source"
             fi
             if ! IFS= read -r -d "" path < <(realpath -ez -- "/proc/self/fd/$fd") || [ "$path" != "$source" ]; then
               share_error "share source changed since create: $source"
             fi
-            if [ "$slot" != secrets ]; then
+            if [ "$slot" != secrets ] && [ "$slot" != clone-home ]; then
               ${python3}/bin/python3 -I ${./microvm-secrets.py} verify-source "$path" 8<&"$fd"
               check_private_overlap "$path"
               if [ -n "''${sources[$slot]+defined}" ]; then check_share_source "$path"; fi
@@ -990,6 +1031,7 @@ writeShellApplication {
         run_vm() {
           local t0 t1 buildSource
           need_vm locked "usage: nixarchy vm run [--detach] <name>" "$@"
+          apply_lanes
           vm_owner "$name" >/dev/null
           with_runner_slot lock_stopped_vm
           launch_gate
@@ -1008,7 +1050,8 @@ writeShellApplication {
         }
 
         supervised_launch() {
-          if command_capable; then
+          # A clone's token and GC roots are the supervisor's to remove (#2369).
+          if command_capable || [ "$(cat "$dir/template")" = nixarchy-clone ]; then
             return 0
           fi
           exec 7<"$stateDir/.locks/$name.launch"
@@ -1025,6 +1068,371 @@ writeShellApplication {
           exec "''${forward[@]}" "$1" "$cli" "''${lanes[@]}"
         }
 
+        # ---- nixarchy-clone: the host mirror of the owner's home (#2369) ----
+        # Every rule clone_prepare generates goes through one escaper: rsync
+        # reads `\` as an escape only in a pattern that has a wildcard.
+        clone_rule_path() {
+          local p=$1
+          if [[ $p == *[*?[]* ]]; then
+            p=''${p//\\/\\\\}
+            p=''${p//\*/\\*}
+            p=''${p//\?/\\?}
+            p=''${p//\[/\\[}
+          fi
+          printf '%s' "$p"
+        }
+
+        # Unresolved $HOME when it is a /home/<user> path the guest can link,
+        # else a valid NIXARCHY_VM_CLONE_OWNER_HOME, else nothing.
+        clone_owner_home() {
+          local re='^/home/[a-z_][a-z0-9_-]{0,31}$'
+          if [[ $HOME =~ $re ]]; then
+            printf '%s' "$HOME"
+          elif [[ ''${NIXARCHY_VM_CLONE_OWNER_HOME:-} =~ $re ]]; then
+            printf '%s' "$NIXARCHY_VM_CLONE_OWNER_HOME"
+          fi
+        }
+
+        # The owner's home-manager user profile. /etc/profiles always wins; the
+        # override is read only when it is absent (the test sandboxes have none).
+        clone_user_profile() {
+          local user=''${USER:-$(id -un)} p
+          if [ -e "/etc/profiles/per-user/$user" ]; then
+            realpath -e -- "/etc/profiles/per-user/$user"
+          elif [ -n "''${NIXARCHY_VM_CLONE_USER_PROFILE:-}" ]; then
+            p=$(realpath -e -- "$NIXARCHY_VM_CLONE_USER_PROFILE") || share_error "NIXARCHY_VM_CLONE_USER_PROFILE does not exist."
+            [[ $p =~ ^/nix/store/[a-z0-9]{32}-[^/]+$ ]] || share_error "NIXARCHY_VM_CLONE_USER_PROFILE is not a store path: $p"
+            printf '%s\n' "$p"
+          fi
+        }
+
+        clone_env_notes() {
+          local home got m
+          local -a named=()
+          home=$(realpath -m -- "$HOME")
+          got=$(clone_mount_points) || exit 1
+          while IFS= read -r m; do
+            if [[ $m == "$home/"* ]]; then named+=("''${m#"$home/"}"); fi
+          done <<<"$got"
+          if ((''${#named[@]})); then
+            echo "  Mount points under your home are not copied: ''${named[*]}"
+          fi
+          if [ -z "$(clone_owner_home)" ]; then
+            echo "  Your home ($HOME) is not /home/<user>: absolute paths under it in your configuration will not resolve in the guest."
+          fi
+          got=$(clone_user_profile) || exit 1
+          if [ -z "$got" ]; then
+            echo "  No home-manager user profile at /etc/profiles/per-user/''${USER:-$(id -un)}: your own programs will not be on the guest's PATH."
+          fi
+        }
+
+        # Mount points, decoded from findmnt's \xNN escapes, one per line.
+        clone_mount_points() {
+          local t
+          findmnt -rn -o TARGET | while IFS= read -r t; do printf '%b\n' "$t"; done
+        }
+
+        # The backing location of an existing path: its device and the path
+        # inside that filesystem (FSROOT joined with the part below TARGET).
+        # A bind mount keeps its own pathname under realpath; this does not.
+        clone_backing() {
+          local got majmin target fsroot rel loc
+          got=$(findmnt -n -r -o MAJ:MIN,TARGET,FSROOT -T "$1") || share_error "cannot read the mount of $1"
+          read -r majmin target fsroot <<<"$got"
+          target=$(printf '%b' "$target")
+          fsroot=$(printf '%b' "$fsroot")
+          if [ "$target" = / ]; then rel=$1; else rel=''${1#"$target"}; fi
+          loc=''${fsroot%/}$rel
+          printf '%s\t%s\n' "$majmin" "''${loc:-/}"
+        }
+
+        # Whether location $2 is $1 or inside it (whole components).
+        clone_within() {
+          [[ $2 == "$1" || $1 == / || $2 == "''${1%/}/"* ]]
+        }
+
+        # The protected backing set: the backing location of each existing
+        # protected path ($@) and of every mount point at or below one.
+        clone_protected_backing() {
+          local p rp m got
+          local -a mounts=()
+          got=$(clone_mount_points) || exit 1
+          mapfile -t mounts <<<"$got"
+          for p in "$@"; do
+            rp=$(realpath -m -- "$p")
+            [ -e "$rp" ] || continue
+            got=$(clone_backing "$rp") || exit 1
+            printf '%s\t%s\n' "$got" "$rp"
+            for m in "''${mounts[@]}"; do
+              if [[ $m != "$rp" && $m == "''${rp%/}/"* ]]; then
+                got=$(clone_backing "$m") || exit 1
+                printf '%s\t%s\n' "$got" "$m"
+              fi
+            done
+          done
+        }
+
+        # The privacy entries of the mirror; the share check adds secrets.
+        clone_privacy_paths() {
+          local home
+          home=$(realpath -m -- "$HOME")
+          realpath -m -- "$home/Documents" "$home/.local/state/llm-index" "$stateDir"
+        }
+
+        clone_secret_paths() {
+          local home suffix
+          home=$(realpath -m -- "$HOME")
+          clone_privacy_paths
+          for suffix in .ssh .gnupg .password-store .local/share/keyrings .config/sops .age; do
+            printf '%s\n' "$home/$suffix"
+          done
+        }
+
+        # A --share source of a clone must not be, contain or lie inside a
+        # protected path, by name or by backing location, and no mount point
+        # may sit below it. Run by create, set-template and every launch.
+        clone_check_share_source() {
+          local source=$1 p rp m dev loc sdev sloc got
+          local -a protected=() mounts=()
+          mapfile -t protected < <(clone_secret_paths)
+          for p in "''${protected[@]}"; do
+            for rp in "$p" "$(realpath -m -- "$p")"; do
+              if clone_within "$rp" "$source" || clone_within "$source" "$rp"; then
+                share_error "share source $source overlaps protected path $rp"
+              fi
+            done
+          done
+          got=$(clone_mount_points) || exit 1
+          mapfile -t mounts <<<"$got"
+          for m in "''${mounts[@]}"; do
+            if [[ $m != "$source" && $m == "''${source%/}/"* ]]; then
+              share_error "share source $source has a mount point below it: $m"
+            fi
+          done
+          got=$(clone_backing "$source") || exit 1
+          IFS=$'\t' read -r sdev sloc <<<"$got"
+          got=$(clone_protected_backing "''${protected[@]}") || exit 1
+          while IFS=$'\t' read -r dev loc p; do
+            if [ "$dev" = "$sdev" ] && { clone_within "$loc" "$sloc" || clone_within "$sloc" "$loc"; }; then
+              share_error "share source $source is backed by the same files as protected $p"
+            fi
+          done <<<"$got"
+        }
+
+        # A clone's share must not hide its home: /home, /home/dev, the owner
+        # alias and anything under it, the raw lower, or an ancestor of any.
+        # Below /home/dev is allowed.
+        clone_check_guest_path() {
+          local target owner p
+          target=$(realpath -ms -- "$1")
+          owner=$(clone_owner_home)
+          for p in /home /home/dev /mnt/.clone-lower ''${owner:+"$owner"}; do
+            if clone_within "$target" "$p" ||
+              { [ "$p" != /home ] && [ "$p" != /home/dev ] && clone_within "$p" "$target"; }; then
+              share_error "a nixarchy-clone cannot share at $1: it would hide the copied home."
+            fi
+          done
+        }
+
+        # Both checks for every share recorded in $dir/work (set-template, launch).
+        clone_check_recorded_shares() {
+          local source target
+          [ -f "$1/work" ] || return 0
+          while IFS=$'\t' read -r _ source target _; do
+            clone_check_guest_path "$target"
+            clone_check_share_source "$source"
+          done < "$1/work"
+        }
+
+        # The owner's exclude-only file, as `- <pattern>` rules.
+        clone_owner_rules() {
+          local f="$HOME/.config/nixarchy/clone-exclude" line n=0
+          local prefix='^[-+!:PRHS]([ ,]|$)' keyword='^(merge|dir-merge|include|exclude|clear)([ ,]|$)'
+          [ -f "$f" ] || return 0
+          while IFS= read -r line || [ -n "$line" ]; do
+            n=$((n + 1))
+            [[ -z $line || $line == \#* || $line == \;* ]] && continue
+            if [[ $line =~ $prefix || $line =~ $keyword ]]; then
+              share_error "$f line $n is an rsync rule; list only paths to leave out: $line"
+            fi
+            printf -- '- %s\n' "$line"
+          done < "$f"
+        }
+
+        clone_release() {
+          if [ -n "''${clone_active:-}" ]; then rm -rf -- "$dir/clone-gcroots"; fi
+        }
+
+        # Called from launch_gate under the VM lock, so before any build.
+        clone_prepare() {
+          local start=$SECONDS home rp m dev loc hdev hloc status size cap list hits f p base t got
+          local profile owner_home missing=0 json
+          local -a rules=() mounts=() privacy=() rsync_args=() shares=() hit_files=() prune=()
+          local -A priv_inodes=() roots=()
+          if [ "$(cat "$dir/template")" != nixarchy-clone ]; then
+            rm -f -- "$dir/clone-launch.json"
+            return 0
+          fi
+          clone_active=1
+          trap clone_release EXIT
+          rm -rf -- "$dir/clone-gcroots"
+          home=$(realpath -m -- "$HOME")
+
+          # Protected paths that resolve elsewhere inside $HOME, and the state dir.
+          for p in Documents .local/state/llm-index .ssh .gnupg .config/op .password-store .config/sops .age .config/age; do
+            rp=$(realpath -m -- "$home/$p")
+            if [[ $rp != "$home/$p" && $rp == "$home/"* ]]; then rules+=("- /$(clone_rule_path "''${rp#"$home/"}")"); fi
+          done
+          rp=$(realpath -m -- "$stateDir")
+          if [[ $rp == "$home/"* ]]; then rules+=("- /$(clone_rule_path "''${rp#"$home/"}")"); fi
+
+          # Mount points below $HOME: --one-file-system compares devices only,
+          # so a bind mount of a protected directory would be copied again.
+          got=$(clone_mount_points) || exit 1
+          mapfile -t mounts <<<"$got"
+          for m in "''${mounts[@]}"; do
+            if [[ $m == "$home/"* ]]; then rules+=("- /$(clone_rule_path "''${m#"$home/"}")"); fi
+          done
+
+          # Members of the protected backing set inside $HOME's backing are
+          # excluded there; one that contains $HOME's backing refuses.
+          got=$(clone_backing "$home") || exit 1
+          IFS=$'\t' read -r hdev hloc <<<"$got"
+          mapfile -t privacy < <(clone_privacy_paths)
+          got=$(clone_protected_backing "''${privacy[@]}") || exit 1
+          while IFS=$'\t' read -r dev loc p; do
+            [ "$dev" = "$hdev" ] || continue
+            if clone_within "$loc" "$hloc"; then
+              share_error "''${p#"$home/"} shows your whole home (a bind mount?); refusing to copy it."
+            elif clone_within "$hloc" "$loc"; then
+              rules+=("- /$(clone_rule_path "''${loc#"''${hloc%/}/"}")")
+            fi
+          done <<<"$got"
+
+          # Shares, checked again at every launch.
+          clone_check_recorded_shares "$dir"
+          if [ -f "$dir/work" ]; then
+            while IFS=$'\t' read -r _ p _ _; do shares+=("$p"); done < "$dir/work"
+          fi
+
+          # Hard links: a privacy file linked elsewhere would be copied under
+          # its second name.
+          for p in "''${privacy[@]}"; do
+            [ -e "$p" ] || continue
+            prune+=(-path "$(clone_rule_path "$p")" -o)
+            while IFS= read -r t; do priv_inodes[$t]=1; done < <(find "$p" -type f -links +1 -printf '%D:%i\n' 2>/dev/null || true)
+          done
+          if ((''${#priv_inodes[@]})); then
+            unset 'prune[-1]'
+            while IFS=$'\t' read -r -d "" t p; do
+              if [ -n "''${priv_inodes[$t]:-}" ]; then hit_files+=("$p"); fi
+            done < <(find "$home" -xdev \( "''${prune[@]}" \) -prune -o -type f -links +1 -printf '%D:%i\t%P\0' 2>/dev/null || true
+              for p in "''${shares[@]}"; do find "$p" -xdev -type f -links +1 -printf '%D:%i\t%p\0' 2>/dev/null || true; done)
+            if ((''${#hit_files[@]})); then
+              share_error "these files are hard links to a protected file; move or unlink them: ''${hit_files[*]}"
+            fi
+          fi
+
+          # Filter: generated rules, the owner's, then the built-in denylist.
+          (umask 077; {
+            printf '%s\n' "''${rules[@]}"
+            clone_owner_rules
+            cat ${cloneExclude}
+          } > "$dir/.clone-filter") || exit 1
+          rsync_args=(-a --one-file-system --filter="merge $dir/.clone-filter")
+
+          # Size, over the whole mirror, before anything is copied.
+          cap=''${cloneMaxGib:-40}
+          status=0
+          size=$(rsync --dry-run --stats --no-human-readable "''${rsync_args[@]}" "$home/" "$dir/home/") || status=$?
+          if [ "$status" != 0 ] && [ "$status" != 24 ]; then
+            rm -f -- "$dir/clone-scan-ok"
+            share_error "could not read your home to copy it (rsync exit $status)."
+          fi
+          [[ $size =~ Total\ file\ size:\ ([0-9]+) ]] || share_error "could not measure your home."
+          size=''${BASH_REMATCH[1]}
+          if jq -en --argjson s "$size" --arg c "$cap" '$s > ($c | tonumber) * 1073741824' >/dev/null; then
+            local empty
+            empty=$(mktemp -d -- "$dir/.clone-empty.XXXXXX")
+            echo "nixarchy-vm: your home is $size bytes to copy, over the ''${cap} GiB cap. Largest top-level entries:" >&2
+            local -A sums=()
+            local len top
+            while read -r len top; do
+              top=''${top%%/*}
+              sums[$top]=$(( ''${sums[$top]:-0} + len ))
+            done < <(rsync --dry-run --out-format='%l %n' "''${rsync_args[@]}" "$home/" "$empty/" 2>/dev/null || true)
+            rm -rf -- "$empty"
+            for top in "''${!sums[@]}"; do printf '%s %s\n' "''${sums[$top]}" "$top"; done | sort -rn | head -n 5 >&2
+            share_error "exclude them in ~/.config/nixarchy/clone-exclude, or raise the cap with 'nixarchy vm run --clone-max-gib N $name'."
+          fi
+
+          # Copy.
+          status=0
+          rsync "''${rsync_args[@]}" --delete --delete-excluded --chmod=Du+rwx,go-rwx "$home/" "$dir/home/" || status=$?
+          chmod 0700 "$dir/home" 2>/dev/null || true
+          if [ "$status" = 24 ]; then
+            echo "nixarchy-vm: some files vanished while your home was copied; the copy is otherwise complete." >&2
+          elif [ "$status" != 0 ]; then
+            rm -f -- "$dir/clone-scan-ok"
+            share_error "copying your home failed (rsync exit $status)."
+          fi
+
+          # Private-key scan: everything until a launch has scanned clean,
+          # then only what this launch's rsync wrote.
+          list=$(mktemp -- "$dir/.clone-scan.XXXXXX")
+          hits=$(mktemp -- "$dir/.clone-hits.XXXXXX")
+          status=0
+          if [ ! -e "$dir/clone-scan-ok" ] || [ "$(stat -c %Y -- "$dir/clone-scan-ok")" -gt "$(date +%s)" ]; then
+            find "$dir/home" -type f -print0 > "$list" || status=$?
+          else
+            find "$dir/home" -type f -cnewer "$dir/clone-scan-ok" -print0 > "$list" || status=$?
+          fi
+          if [ "$status" = 0 ]; then
+            # shellcheck disable=SC2016 # Expanded by the child shell.
+            xargs -0 -r -a "$list" ${bash}/bin/bash -c 'grep -lZE -f "$0" -- "$@"; rc=$?; [ "$rc" -ge 2 ] && exit 255; exit 0' ${cloneKeyPatterns} </dev/null > "$hits" || status=$?
+          fi
+          mapfile -t -d "" hit_files < "$hits"
+          rm -f -- "$list" "$hits"
+          if ((''${#hit_files[@]})) || [ "$status" != 0 ]; then
+            rm -f -- "$dir/clone-scan-ok"
+            for f in "''${hit_files[@]}"; do rm -f -- "$f"; done
+            if ((''${#hit_files[@]})); then
+              share_error "private keys in your home; add them to ~/.config/nixarchy/clone-exclude: ''${hit_files[*]#"$dir/home/"}"
+            fi
+            if [ "$status" = 124 ]; then share_error "the private-key scan could not read every copied file."; fi
+            share_error "the private-key scan failed (exit $status)."
+          fi
+          touch -- "$dir/clone-scan-ok"
+
+          # GC roots for every store path the mirror links to, and the profile.
+          profile=$(clone_user_profile) || exit 1
+          mkdir -p -- "$dir/clone-gcroots"
+          while IFS= read -r -d "" t; do
+            p=''${t#/nix/store/}
+            roots[/nix/store/''${p%%/*}]=1
+          done < <(find "$dir/home" -type l -lname '/nix/store/*' -printf '%l\0')
+          if [ -n "$profile" ]; then roots[$profile]=1; fi
+          for p in "''${!roots[@]}"; do
+            if [ ! -e "$p" ]; then missing=$((missing + 1)); continue; fi
+            base=''${p##*/}
+            if [[ $p == *.drv ]]; then
+              nix build --out-link "$dir/clone-gcroots/$base" "$p" >/dev/null || share_error "could not root $p"
+            else
+              nix-store --realise "$p" --add-root "$dir/clone-gcroots/$base" >/dev/null || share_error "could not root $p"
+            fi
+            [[ $(readlink -- "$dir/clone-gcroots/$base") == "$p" ]] || share_error "could not root $p"
+          done
+          if ((missing)); then echo "nixarchy-vm: $missing store links in your home point at paths that no longer exist." >&2; fi
+
+          owner_home=$(clone_owner_home)
+          clone_env_notes >&2 || exit 1
+          json=$(mktemp -- "$dir/.clone-launch.XXXXXX")
+          jq -n --arg owner_home "$owner_home" --arg user_profile "$profile" \
+            '{} + (if $owner_home != "" then {$owner_home} else {} end) + (if $user_profile != "" then {$user_profile} else {} end)' > "$json"
+          mv -fT -- "$json" "$dir/clone-launch.json"
+          if ((SECONDS - start > 5)); then echo "nixarchy-vm: copying your home took $((SECONDS - start)) s." >&2; fi
+        }
+
         launch_gate() {
           exec 6<"$dir"
           flock 6
@@ -1034,6 +1442,7 @@ writeShellApplication {
           flock 7
           mv -Tf -- "$generation" "$dir/.generation"
           exec 7<&-
+          clone_prepare
         }
 
         # The half a detached unit runs: already built, so lock and launch.
@@ -1041,7 +1450,18 @@ writeShellApplication {
         # unit starts, and its start-up poll takes it for an instant after.
         launch_vm() {
           need_vm locked "usage: nixarchy vm run --prebuilt <name>" "$@"
+          apply_lanes
           vm_owner "$name" >/dev/null
+          # A runner built before set-template must not start under the other
+          # template's policy: a desktop runner's listener has no token (#2369).
+          local cloneTag
+          cloneTag=$(cat "$dir/current/share/microvm/virtiofs/clone-home/socket" 2>/dev/null || true)
+          if [ "$(cat "$dir/template")" = nixarchy-clone ]; then
+            [ "$cloneTag" = clone-home.sock ] ||
+              share_error "'$name' has a runner built for another template; run 'nixarchy vm run $name' without --prebuilt to rebuild it."
+          elif [ -n "$cloneTag" ]; then
+            share_error "'$name' has a nixarchy-clone runner; run 'nixarchy vm run $name' without --prebuilt to rebuild it."
+          fi
           exec 9<>"$dir/.lock"
           if ! flock -n 9; then
             # The detached parent still owns this exact runner lock during handoff.
@@ -1068,6 +1488,7 @@ writeShellApplication {
         detach_vm() {
           local t0 t1 t2 buildSource
           need_vm locked "usage: nixarchy vm run --detach <name>" "$@"
+          apply_lanes
           vm_owner "$name" >/dev/null
           with_runner_slot lock_stopped_vm
           launch_gate
@@ -1101,21 +1522,58 @@ writeShellApplication {
           exit 1
         }
 
+        # The lanes a launch forwards, once the template is known: a clone
+        # forwards both unless --no-*-agent says otherwise (#2369).
+        apply_lanes() {
+          local clone=false
+          [ "$(cat "$dir/template")" != nixarchy-clone ] || clone=true
+          lanes=()
+          if [ "$sshLane" = on ] || { [ -z "$sshLane" ] && "$clone"; }; then lanes+=(ssh); fi
+          if [ "$gpgLane" = on ] || { [ -z "$gpgLane" ] && "$clone"; }; then lanes+=(gpg); fi
+        }
+
         run_cmd() {
-          local handler=run_vm ssh=false gpg=false
-          if [ "''${1:-}" = --prebuilt ]; then shift; dispatch_name launch_vm 1 "$@"; return; fi
+          # Not `prebuilt`: that global names the prebuilt runner directory.
+          local handler=run_vm usePrebuilt=false
+          # Flags first, so --prebuilt (the detached unit, and the live tests)
+          # takes the same ones (#2369).
           while (($#)); do
             case "$1" in
+              --prebuilt) usePrebuilt=true ;;
               --detach) handler=detach_vm ;;
-              --ssh-agent) ssh=true ;;
-              --gpg-agent) gpg=true ;;
+              --ssh-agent) sshLane=on ;;
+              --gpg-agent) gpgLane=on ;;
+              --no-ssh-agent) sshLane=off ;;
+              --no-gpg-agent) gpgLane=off ;;
+              --clone-max-gib)
+                # A positive decimal; jq compares it in bytes (#2369).
+                [[ ''${2:-} =~ ^[0-9]+(\.[0-9]+)?$ && ''${2:-} =~ [1-9] ]] ||
+                  share_error "--clone-max-gib needs a positive number of GiB, e.g. 60 or 0.5"
+                cloneMaxGib=$2
+                shift
+                ;;
               *) break ;;
             esac
             shift
           done
-          if "$ssh"; then lanes+=(ssh); fi
-          if "$gpg"; then lanes+=(gpg); fi
+          if "$usePrebuilt"; then
+            [ "$handler" = run_vm ] || share_error "--prebuilt cannot be combined with --detach."
+            handler=launch_vm
+          fi
           dispatch_name "$handler" 1 "$@"
+        }
+
+        # A clone's ai-mirror listener reads one token line before it hands the
+        # connection to `ai-mirror mcp` (#2369). The token is this launch's, so
+        # only a running VM has one; cat sends it, so it is never in argv.
+        mcp_connect() {
+          local cid
+          need_vm unlocked "usage: nixarchy vm mcp-connect <name>" "$@"
+          [ "$(vm_status "$dir")" = running ] || share_error "'$name' is not running."
+          [ -f "$dir/mcp-token" ] || share_error "'$name' has no MCP token; only a running nixarchy-clone has one."
+          cid=$(cat "$dir/vsock-cid") || share_error "'$name' has no vsock CID."
+          [[ $cid =~ ^[0-9]+$ ]] || share_error "'$name' has an invalid vsock CID."
+          { cat -- "$dir/mcp-token" || exit 1; exec cat; } | socat - "VSOCK-CONNECT:$cid:7000"
         }
 
         console_vm() {
@@ -1155,8 +1613,10 @@ writeShellApplication {
             echo "  Pass --keep-volumes to switch anyway, or 'nixarchy vm rm $name' and create it again." >&2
             exit 1
           fi
+          if [ "$template" = nixarchy-clone ]; then clone_check_recorded_shares "$dir"; fi
           echo "$template" > "$dir/template"
           echo "'$name' now uses the '$template' template; the next 'nixarchy vm run $name' rebuilds it."
+          if [ "$template" = nixarchy-clone ]; then clone_notice "$name"; fi
         }
 
         # The caller holds lifecycle and closes both locks before selecting the next name.
@@ -1405,11 +1865,12 @@ writeShellApplication {
             case "''${1:-}" in
               templates|list) operands='[--json]' ;;
               create) operands='<name> [--template t] [--owner agent-id] [--worktree root] [--share host:guest[:ro|:rw]]' ;;
-              run) operands='[--detach] [--ssh-agent] [--gpg-agent] <name>' ;;
+              run) operands='[--detach] [--ssh-agent] [--gpg-agent] [--no-ssh-agent] [--no-gpg-agent] [--clone-max-gib N] <name>' ;;
               wait-ready) operands='<name> [--timeout s]' ;;
               exec) operands='<name> [--result-fd N] -- <program> [arg ...]' ;;
               mcp) operands='[--owner-file PATH]' ;;
               console) operands='<name>' ;;
+              mcp-connect) operands='<name>' ;;
               set-template) operands='<name> <template> [--keep-volumes]' ;;
               stop) operands='[--force] [--] <name>' ;;
               rm) operands='[--] <name>' ;;
@@ -1499,6 +1960,7 @@ writeShellApplication {
             echo 'usage: nixarchy vm mcp [--owner-file PATH]' >&2
             exit 1 ;;
           console) shift; dispatch_name console_vm 1 "$@" ;;
+          mcp-connect) shift; dispatch_name mcp_connect 1 "$@" ;;
           set-template) shift; dispatch_name set_template 2 "$@" ;;
           stop)
             shift
@@ -1518,7 +1980,7 @@ writeShellApplication {
       nixarchy vm list [--json]       List VMs you have created
       nixarchy vm create <name> [--template t] [--owner agent-id] [--worktree root] [--share host:guest[:ro|:rw]]
                                       Make one (default template: shell)
-      nixarchy vm run [--detach] [--ssh-agent] [--gpg-agent] <name>
+      nixarchy vm run [--detach] [--ssh-agent] [--gpg-agent] [--no-ssh-agent] [--no-gpg-agent] [--clone-max-gib N] <name>
                                       Build (if needed) and attach -- Ctrl-A X to
                                        leave the console without stopping the VM.
                                        --detach runs it in the background instead
@@ -1529,6 +1991,8 @@ writeShellApplication {
       nixarchy vm mcp [--owner-file PATH]
                                       Serve the sandbox guide and optionally bind a client owner
       nixarchy vm console <name>      Attach to a detached VM -- Ctrl-] leaves it running
+      nixarchy vm mcp-connect <name>  Connect stdio to a running nixarchy-clone's ai-mirror,
+                                       sending this launch's token first
       nixarchy vm set-template <name> <template> [--keep-volumes]
                                       Switch a stopped VM's template; the next run rebuilds.
                                        Refuses over existing volumes unless told

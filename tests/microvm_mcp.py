@@ -409,6 +409,15 @@ class Binding(ToolFixture):
                                req(2, "tools/call", {"name": "templates"}))
         self.assertFalse(legacy[1]["result"]["isError"])
 
+    def test_forwarding_list_is_exact(self):
+        # A clone forwards both by default (#2369): a list, [] included, is exactly those lanes.
+        vm = {"name": "mine"}
+        self.exchange(discover(), *(self.call("run", {**vm, "forwarding": lanes})
+                                    for lanes in ([], ["ssh"], ["gpg"])))
+        self.assertEqual(self.calls(), [["run", "--detach", "--no-ssh-agent", "--no-gpg-agent", "mine"],
+                                        ["run", "--detach", "--ssh-agent", "--no-gpg-agent", "mine"],
+                                        ["run", "--detach", "--no-ssh-agent", "--gpg-agent", "mine"]])
+
     def test_invalid_arguments(self):
         cases = [("stop", {"name": "../vm"}), ("rm", {"name": "vm", "confirm": True}),
                  ("create", {"name": "vm", "template": "shell", "owner": "alice"}),
@@ -557,6 +566,17 @@ class Ownership(ToolFixture):
         self.assertEqual((self.vm.parent / "good/secrets/create").read_bytes(), src.read_bytes())
         self.assertFalse((self.vm.parent / "partial").exists())
         self.assertFalse(list(self.vm.parent.glob(".create.*")))
+
+    def test_create_clone_returns_notice(self):
+        # Choosing nixarchy-clone is the opt-in, so the caller is told what it copies (#2369).
+        r = self.exchange(self.call("create", {"name": "twin", "template": "nixarchy-clone"}))[0]
+        self.assertFalse(r["result"]["isError"], r)
+        text = r["result"]["content"][0]["text"]
+        self.assertIn("'twin' is a nixarchy-clone", text)
+        self.assertIn("stays valid after it stops", text)
+        self.assertIn("nixarchy vm mcp-connect twin", text)
+        self.assertNotIn("nixarchy-clone", self.exchange(
+            self.call("create", {"name": "plain", "template": "shell"}))[0]["result"]["content"][0]["text"])
 
     def race(self, verb, replace):
         (self.root / "pause").touch()

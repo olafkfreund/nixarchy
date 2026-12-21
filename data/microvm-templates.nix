@@ -37,9 +37,10 @@
 #     serve `~/.local/state/nixarchy/microvm/alice/` and
 #     `~/.local/state/nixarchy/microvm/bob/` with two different disks.
 #
-# One entry breaks the first rule of that bar: `nixarchy-desktop` imports
-# inputs.self.nixosModules.nixarchy. Its purpose IS the nixarchy desktop, so it
-# cannot be plain NixOS. A user who outgrows it starts from the flake the
+# Two entries break the first rule of that bar: `nixarchy-desktop` imports
+# inputs.self.nixosModules.nixarchy, and `nixarchy-clone` imports
+# `nixarchy-desktop`. Their purpose IS the nixarchy desktop, so they
+# cannot be plain NixOS. A user who outgrows one starts from the flake the
 # installer generates, not from this template.
 #
 # ## Fields
@@ -77,6 +78,14 @@
     label = "Nixarchy desktop + ai-mirror";
     module = ../modules/microvm/templates/nixarchy-desktop.nix;
     note = "The stock nixarchy desktop -- its keybindings, bar and omarchy-* commands -- for the guest's dev user, with ai-mirror inside so an MCP agent can drive it; control is granted without asking, because starting the VM is the consent. Connect from the host with 'claude mcp add ai-mirror-<name> -- socat - VSOCK-CONNECT:$(cat ~/.local/state/nixarchy/microvm/<name>/vsock-cid):7000' after the first start; each VM picks its own CID, so several can run at once (a declared machine keeps it in /var/lib/microvms/<name>/vsock-cid). The monitor is Virtual-1 at 1280x800, 8 GiB of RAM and 4 vCPUs. The guest renders in software (no host GPU is behind its virtio GPU, #1506), so GL-heavy apps are slow. Notifications start on do-not-disturb: an agent testing them runs 'omarchy-shell notifications setDnd off'. The largest template: the guest closure is 17.7 GiB, most of which a nixarchy host built from the same revision already has in its store, so the first run on a host without those paths is long. The vsock port opens only once omarchy's first run has finished, about 45 s after a cold boot under KVM and longer under TCG; an MCP client that connects before then fails, so connect after that. Control is then granted within a second or two. Its ai-mirror still words things as \"your real desktop\" and \"human-confirmed\".";
+  };
+
+  # The nixarchy desktop again, but as a shadow copy of the owner's own home
+  # (#2369). Choosing it is the opt-in: no other template copies anything.
+  nixarchy-clone = {
+    label = "Nixarchy clone of your desktop";
+    module = ../modules/microvm/templates/nixarchy-clone.nix;
+    note = "The nixarchy desktop running as a copy of your own home: your settings, browser profiles and logins. Choosing this template is the opt-in, and an agent can create one too. On every launch the host copies $HOME into this VM's state, leaving out Documents, the llm-index database, VM state, private ssh and gpg keys, password stores and caches; add your own exclusions to ~/.config/nixarchy/clone-exclude. The guest mounts the copy read-only under a throwaway layer, so nothing it writes reaches your files. ssh and gpg agents are forwarded by default and the network is open. Sessions and plain-text tokens in the copy (gh, cloud CLIs, browser cookies) are real: a login used or refreshed in the VM stays valid after it stops. Connect an MCP client with 'nixarchy vm mcp-connect <name>', which sends this launch's token; the plain vsock port refuses without it.";
   };
 
   python = {

@@ -135,7 +135,12 @@ class VmTools:
             if refs:
                 command = ["--create-with-refs", *refs, "--", *command]
         elif tool == "run":
-            command = ["run", "--detach", *["--" + x + "-agent" for x in args.get("forwarding", [])], name]
+            # Absent: the template's default (a clone forwards both, #2369).
+            # A list, [] included: exactly those lanes.
+            lanes = args.get("forwarding")
+            flags = [] if lanes is None else [
+                f"--{lane}-agent" if lane in lanes else f"--no-{lane}-agent" for lane in ("ssh", "gpg")]
+            command = ["run", "--detach", *flags, name]
         elif tool == "wait_ready":
             command = ["wait-ready", name]
             if "timeout" in args:

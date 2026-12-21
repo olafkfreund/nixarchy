@@ -3216,6 +3216,14 @@
             mkMicrovm = mkMicrovmWith inputs;
           };
 
+          # nixarchy-clone (#2369): built and read, not booted (no vsock in the sandbox).
+          microvm-clone-home = import ./tests/microvm-clone-home.nix {
+            inherit inputs lib;
+            pkgs = pkgsFor.${system};
+            mkMicrovm = mkMicrovmWith inputs;
+            inherit mkMicrovmSystem;
+          };
+
           microvm-refused-shares = import ./tests/microvm-refused-shares.nix {
             pkgs = pkgsFor.${system};
             inherit (self.lib) refusedShare;

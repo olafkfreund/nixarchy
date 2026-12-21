@@ -83,13 +83,14 @@ host profiles. To add your own, see [Reuse a development environment](#reuse-a-d
 | `hyprland` | a Wayland compositor with `grim`, `tesseract`, `wtype` and an accessibility-forced Chromium, on one 1920x1080 virtual monitor | for testing desktop tooling without a real session. No omarchy shell — this is plain NixOS. The first template that asks for a GPU, and the largest: about 5.2 GiB to realise, so the first run is a long one. The guest renders in software (no host GPU is behind its virtio GPU, #1506), so WebGL and other GL-heavy apps are slow. The compositor is a user service under `start-hyprland`, which exits 0 even when Hyprland fails — `journalctl --user -u hyprland` from the ttyS0 console if a capture comes back empty |
 | `hyprland-ai-mirror` | `hyprland` plus ai-mirror, listening on vsock port 7000 | an MCP agent on the host drives this desktop instead of yours. Control is granted without asking — starting the VM is the consent. Each VM picks its own vsock CID, so several can run at once. The first grant after a cold boot takes up to ~20 s, while Hyprland starts. Its ai-mirror still words things as "your real desktop" and "human-confirmed" |
 | `nixarchy-desktop` | the stock nixarchy desktop for `dev`, plus ai-mirror on vsock port 7000 | an MCP agent drives nixarchy itself: its keybindings, bar and `omarchy-*` commands. Control is granted without asking — starting the VM is the consent. 8 GiB of RAM, 4 vCPUs, software rendering, a 1280x800 monitor. The largest template (17.7 GiB closure, most of it already in the store of a nixarchy host on the same revision), and its vsock port opens only after omarchy's first run, about 45 s after a cold boot under KVM (longer under TCG); a client that connects earlier fails, so connect after that. Notifications start on do-not-disturb. Its ai-mirror still words things as "your real desktop" and "human-confirmed" |
+| `nixarchy-clone` | `nixarchy-desktop` running on a copy of your own home, with your ssh and gpg agents forwarded | a shadow copy of your desktop: your settings, browser profiles and logins. Choosing it is the opt-in, and an agent can create one. Each launch copies `$HOME` minus a denylist (Documents, the llm-index database, VM state, private keys, password stores, caches) plus `~/.config/nixarchy/clone-exclude`; the guest's writes never reach your files. Sessions and plain-text tokens it uses stay valid after it stops. Connect with `nixarchy vm mcp-connect <name>` |
 
-Every template but one is a plain NixOS module — nothing there invents
+Every template but two is a plain NixOS module — nothing there invents
 nixarchy vocabulary. If you outgrow one, copy `module` out of the catalogue
 entry into a flake of your own and grow it from the NixOS manual and
-microvm.nix's own options reference from there. The exception is
-`nixarchy-desktop`, which is nixarchy itself: outgrow that one from the
-flake the installer generates.
+microvm.nix's own options reference from there. The exceptions are
+`nixarchy-desktop` and `nixarchy-clone`, which are nixarchy itself: outgrow
+those from the flake the installer generates.
 
 ### Driving one with ai-mirror
 
@@ -218,6 +219,142 @@ Use short-lived credentials scoped to the task. A workload can copy a
 credential, and sufficiently privileged guest processes can inspect its
 environment. Clearing the VM cannot revoke a copy. Revoke it at the
 provider if needed.
+
+## A shadow copy of your desktop
+
+`nixarchy-clone` boots the desktop template with a copy of your home in it:
+your Hyprland settings, theme, application profiles and logins. It is for
+testing and for work done on your behalf, by you or by an agent; agents can
+create one through the MCP server like any other template.
+
+```sh
+nixarchy vm create shadow --template nixarchy-clone
+nixarchy vm run shadow
+```
+
+Each launch copies your home with rsync into the VM's directory
+(`~/.local/state/nixarchy/microvm/shadow/home`), then serves that copy
+read-only. The guest puts a writable layer in memory over it at `/home/dev`,
+so dev can change anything, and the changes are gone at the next boot.
+Nothing the guest does reaches your real home. Your own user profile
+(`/etc/profiles/per-user/$USER`) is on dev's PATH, without the host's system
+extras. Home Manager does not run for dev: your copied files are the config.
+
+### What is left out
+
+This list is built in, and is applied verbatim:
+
+```text
+- *.ppk
+- *.p12
+- *.pfx
+- /Documents/
+- /.local/state/llm-index/
++ /.ssh/
++ /.ssh/config
++ /.ssh/config.d/
++ /.ssh/config.d/**
++ /.ssh/known_hosts*
++ /.ssh/authorized_keys
++ /.ssh/*.pub
+- /.ssh/**
++ /.gnupg/
++ /.gnupg/pubring.kbx
++ /.gnupg/trustdb.gpg
++ /.gnupg/gpg.conf
++ /.gnupg/gpg-agent.conf
++ /.gnupg/dirmngr.conf
++ /.gnupg/sshcontrol
++ /.gnupg/common.conf
++ /.gnupg/public-keys.d/
++ /.gnupg/public-keys.d/**
+- /.gnupg/**
+- /.config/op/
+- /.password-store/
+- /.config/sops/
+- /.age/
+- /.config/age/
+- /.config/syncthing/
+- /.local/state/syncthing/
+- /.config/systemd/user/
+- Singleton*
+- /.cache/
+- /.local/share/containers/
+- /.local/share/Trash/
+- *.qcow2
+- *.img
+- *.iso
+```
+
+`+` lines are the only files kept in `.ssh` and `.gnupg`: no private key is
+copied. The CLI also leaves out your VM state directory, anything a symlink in
+your home points to that is listed above (`notes -> Documents`), and the
+mount points below your home. It refuses to start when a file in your home is
+a hard link to a left-out file, or when a mount shows your whole home.
+
+To leave more out, list paths in `~/.config/nixarchy/clone-exclude`, one per
+line, relative to your home:
+
+```text
+/.ssh/github_work
+/Projects/client-x/
+```
+
+Only paths go in that file: a line that looks like an rsync rule is refused.
+
+Before the guest starts, the copy is scanned for private keys (PEM `PRIVATE
+KEY` blocks and age secret keys). A hit refuses the launch and names the files;
+add them to your exclude file and run again. A launch over 40 GiB is refused
+too and lists the five largest entries; leave them out or pass
+`--clone-max-gib N`. rsync may warn that a file vanished while it copied: the
+copy is of a running home, taken file by file, not a snapshot.
+
+### What is copied on purpose
+
+Plain-text tokens are copied, so the clone is logged in where you are:
+`.config/gh/hosts.yml`, `.aws/credentials`, `.netrc`, `.git-credentials`,
+`.kube/config` and every browser and application session. Encrypted
+password-manager stores (`.config/1Password/`, `*.kdbx`) are copied too;
+list them in your exclude file if you do not want them there.
+
+Your login keyring is copied locked. To unlock it in the guest, give the VM
+its password: `nixarchy vm secret import shadow KEYRING_PASSWORD --stdin`. That
+password then sits in the VM's secret state, readable by anything running as
+dev in the guest, until you clear it.
+
+### Agents and MCP
+
+A clone forwards your SSH and GPG agents by default, so signing works without
+copying keys. Turn either off with `--no-ssh-agent` or `--no-gpg-agent`. Over
+MCP, leave `forwarding` out for this default; a list, `[]` included, forwards
+exactly the agents it names.
+
+The guest's ai-mirror listener asks for a token each launch makes. Connect
+with `nixarchy vm mcp-connect shadow`, which sends it for you:
+
+```sh
+claude mcp add ai-mirror-shadow -- nixarchy vm mcp-connect shadow
+```
+
+### Limits
+
+- The network is open, as on the desktop template.
+- A writable share is outside the no-write-back guarantee: the guest writes
+  straight to it. `/home/dev` itself cannot be a share target.
+- The hard-link and mount-point checks run at launch. A hard link or bind
+  mount your host processes make in a live share afterwards is not caught.
+- Logging in from a second machine can rotate a token, and services that track
+  devices may notice the clone or sign the session out.
+- The copy is crash-consistent at best: an app writing its database during the
+  copy can leave it torn in the clone.
+- The copy stays on disk, in the VM's directory, until `nixarchy vm rm`.
+  Sessions and tokens used from the guest outlive it: revoke them at the
+  provider if needed.
+- The first copy can take minutes. While it runs, `stop`, `rm`, `list` (CLI
+  and MCP) and `stop-agents` for that VM wait for it (`stop-agents` gives up
+  after 30 seconds and says so), and an MCP `run` blocks until it ends, which
+  can be longer than a client's tool timeout. Start the first launch from the
+  CLI.
 
 ## Running an agent that cannot phone home
 

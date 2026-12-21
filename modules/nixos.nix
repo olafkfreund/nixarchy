@@ -219,7 +219,7 @@ let
     export OMARCHY_PATH=${cfg.tree}
     exec ${pkgs.uwsm}/bin/uwsm start -N Omarchy -D Hyprland -- \
       ${config.programs.hyprland.package}/bin/start-hyprland -- \
-      --config ${cfg.package}/share/omarchy/config/hypr/hyprland.lua
+      --config ${cfg.sessionHyprlandConfig}
   '';
 
   # Whether fcitx5 is the input method actually in force, which is both what
@@ -607,6 +607,17 @@ in
         module path from $HOME/.config and nothing else. Editing those changes
         both sessions.
       '';
+    };
+
+    # A sibling of `session`, which is a Boolean with its own callers. The
+    # nixarchy-clone microVM template points it at an entry config that loads
+    # this default and then adds a catch-all monitor (#2369).
+    sessionHyprlandConfig = lib.mkOption {
+      type = lib.types.str;
+      default = "${cfg.package}/share/omarchy/config/hypr/hyprland.lua";
+      defaultText = lib.literalExpression ''"''${config.programs.nixarchy.package}/share/omarchy/config/hypr/hyprland.lua"'';
+      internal = true;
+      description = "The hyprland.lua the Nixarchy session passes to Hyprland's --config.";
     };
 
     displayManager = lib.mkOption {

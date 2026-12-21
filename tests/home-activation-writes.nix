@@ -424,6 +424,7 @@ pkgs.runCommand "nixarchy-home-activation-writes"
       ok "a symlinked argv.json and its target are left alone" ||
       bad "the symlinked argv.json became: $(ls -l "$argv"; cat argv-target.json)"
 
+    rm "$argv"
     printf '{"locale":"de"}\0' > "$argv"
     cp "$argv" argv.before
     keyring "$vsc"

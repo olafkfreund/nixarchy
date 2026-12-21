@@ -206,7 +206,7 @@ pkgs.runCommand "nixarchy-home-selection"
 
     extract() { sed -n "/^$1() {/,/^}/p" "$apply"; }
     : >apply-functions
-    for function in valid_user select_home_src snapshot_home classify_home read_owner home_decide home_refusal_text home_decision account_exists release_allowed replace_file remove_file restore_one write_home_pair; do
+    for function in valid_user select_home_src snapshot_home classify_home read_owner home_decide home_refusal_text home_decision account_exists release_allowed replace_file make_readable remove_file restore_one write_home_pair; do
       extract "$function" >one-function
       [ -s one-function ] || bad own-7a "$function extraction empty"
       cat one-function >>apply-functions

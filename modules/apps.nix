@@ -5061,6 +5061,15 @@ in
                     chmod a+r "$tmp" || { rm -f "$tmp" || :; return 1; }
                     mv "$tmp" "$dst" || { rm -f "$tmp" || :; return 1; }
                   }
+                  # An unchanged copy skips replace_file; it still must be readable
+                  # (#2367). Nothing to do when it is; a copy we may not chmod
+                  # (another owner, in a shared flake) is replaced by one we own.
+                  make_readable() {
+                    local src=$1 dst=$2 mode
+                    mode=$(stat -c %A "$dst") || return 1
+                    case $mode in ?r??r??r??) return 0 ;; esac
+                    chmod a+r "$dst" 2>/dev/null || replace_file "$src" "$dst" || return 1
+                  }
                   # flatsnap: written by the nixarchy-flatsnap plugin (#904). Like the
                   # others it is copied only when it exists, so a machine without
                   # the plugin imports exactly what it did before.
@@ -5175,7 +5184,7 @@ in
                         }
                         changed=1
                       else
-                        chmod a+r "$copy" || return 1 # #2367
+                        make_readable "$home_snap" "$copy" || return 1
                       fi
                       replace_file "$2" "$dest" || {
                         restore_one "$pinned/home.bak" "$copy" || :
@@ -5265,7 +5274,7 @@ in
                     imports="$imports ./nixarchy/$part.nix"
                     record="$applied/$(printf '%s' "$dst" | sha256sum | cut -c1-16)"
                     if [ -f "$dst" ] && diff -q "$src" "$dst" >/dev/null; then
-                      chmod a+r "$dst" # #2367: an unchanged copy may still be 0600
+                      make_readable "$src" "$dst"
                       sha256sum <"$dst" >"$record"
                       continue
                     fi
@@ -5294,7 +5303,7 @@ in
                       [ -f "$src" ] || continue
                       dst="$base/nixarchy/packages/$(basename "$src")"
                       if [ -f "$dst" ] && diff -q "$src" "$dst" >/dev/null; then
-                        chmod a+r "$dst" # #2367
+                        make_readable "$src" "$dst"
                         record="$applied/$(printf '%s' "$dst" | sha256sum | cut -c1-16)"
                         sha256sum <"$dst" >"$record"
                         continue

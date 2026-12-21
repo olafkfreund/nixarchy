@@ -289,6 +289,20 @@ pkgs.runCommand "nixarchy-app-selection"
     test "$(stat -c %a flake/nixarchy/apps.nix)" = 644 || bad "apply left an unchanged 0600 flake copy at $(stat -c %a flake/nixarchy/apps.nix)"
     test "$(stat -c %a flake/nixarchy/packages/private.nix)" = 644 || bad "apply left an unchanged 0600 draft at $(stat -c %a flake/nixarchy/packages/private.nix)"
     chmod 640 "$file"
+    # A copy owned by someone else cannot be chmodded without root, so run
+    # make_readable on its own with a chmod that is refused, as it would be.
+    sed -n '/^make_readable() {/,/^}/p' "$apply" > make-readable.sh
+    grep -q 'replace_file' make-readable.sh || { echo 'make_readable is not in nixarchy-apply any more' >&2; exit 1; }
+    (
+      . ./make-readable.sh
+      chmod() { return 1; }
+      replace_file() { echo replaced > "$2"; }
+      echo kept > shared.nix && command chmod 644 shared.nix
+      make_readable src shared.nix && [ "$(cat shared.nix)" = kept ] || echo 'a readable copy we may not chmod failed apply or was replaced' > mr.bad
+      echo kept > private.nix && command chmod 600 private.nix
+      make_readable src private.nix && [ "$(cat private.nix)" = replaced ] || echo 'an unreadable copy we may not chmod was not replaced' >> mr.bad
+    )
+    [ ! -e mr.bad ] || bad "$(cat mr.bad)"
     printf '%s\n' 'edited in flake' > flake/nixarchy/packages/sample.nix
     rm switched
     rc=0; NIXARCHY_FLAKE=$PWD/flake "$apply" --yes --no-preview >/dev/null 2>&1 || rc=$?

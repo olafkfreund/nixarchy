@@ -111,6 +111,13 @@ Revert the commit; files apply wrote stay readable, which is harmless.
   `checks.app-selection`, and one to `tests/home-selection.nix` (case 8),
   a file outside `files:` (codex PR review). O2 now holds for every apply,
   not only one that copies the file.
+- The repair of an unchanged copy goes through a new `make_readable` in
+  apply (f7d9ce5c): nothing for a copy already readable by everyone, else
+  `chmod a+r`, else `replace_file` (a copy we own). An unconditional chmod
+  failed apply in a shared flake whose copy belongs to another user, even
+  at 0644 (codex PR review r2). `checks.app-selection` runs the extracted
+  function with a refused chmod, since another owner needs root;
+  `tests/home-selection.nix` adds it to its extracted-function list.
 
 ## Evidence
 
@@ -130,9 +137,16 @@ Revert the commit; files apply wrote stay readable, which is harmless.
 - 2 red: `nix build .#checks.x86_64-linux.home-selection` with write_home_pair's chmod replaced by `:` → FAILED 8: an unchanged 0600 home.nix copy: rc=0 mode 600
 - 2: `nix build .#checks.x86_64-linux.home-selection` → built
 
+- 1: f7d9ce5c
+- 2: a1ee2494
+- 2 red: `nix build .#checks.x86_64-linux.app-selection` with the already-readable shortcut never matching → FAILED a readable copy we may not chmod failed apply or was replaced
+- 2 red: `nix build .#checks.x86_64-linux.app-selection` without the replace_file fallback → FAILED an unreadable copy we may not chmod was not replaced
+
 ## Review triage
 
 - codex-diff r1: 1 finding
 - codex-diff r1 F1 an existing 0600 shim stays 0600 because the default branch copies its mode => fixed (see Deviations)
 - codex-pr r1: 1 finding
 - codex-pr r1 F1 unchanged copies skip replace_file, so a 0600 copy whose contents match is never repaired => fixed (88df18af)
+- codex-pr r2: 1 finding
+- codex-pr r2 F1 the unconditional chmod on an unchanged copy fails apply when another user owns an already readable copy => fixed (f7d9ce5c)

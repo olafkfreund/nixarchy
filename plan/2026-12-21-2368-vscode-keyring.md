@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2368
 tiers:
   1: "standard — new activation logic that edits a user-owned JSONC file, with a new regression check"

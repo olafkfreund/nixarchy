@@ -157,6 +157,11 @@ reads as intended; a user removes it by hand.
   because step 6's validation also rejects a duplicate key (jq keeps the
   last value). The break that goes red disables both; the other breaks
   (gnome-keyring gate, symlink branch, comment stripping) each go red alone.
+- After the codex diff review (b69e0f0a): the temp gets its mode after it
+  is written, not before (a 0444 argv.json made the write fail and, under
+  activation's `set -e`, stopped activation); the parse requires exactly
+  one JSON object (`[] {}` passed `objects`); and the test gains a 0444
+  case, a `[] {}` case and one fixture per editor.
 
 ## Evidence
 
@@ -169,6 +174,11 @@ reads as intended; a user removes it by hand.
 - O2: `nix build .#checks.x86_64-linux.home-activation-writes` → ok VS Code's commented argv.json gains the key and keeps its keys and comments; ok a one-line argv.json gains the key inside its object
 - O3: `nix build .#checks.x86_64-linux.home-activation-writes` → ok a password-store the user set is left alone; ok a symlinked argv.json and its target are left alone
 - O4: `nix build .#checks.x86_64-linux.home-activation-writes` → ok Cursor's argv.json gets password-store too
+- 1: b69e0f0a
+- 2: b69e0f0a
+- 2 red: `nix build .#checks.x86_64-linux.home-activation-writes` with the chmod moved back before the write → FAILED a read-only argv.json came out as mode 444
+- 2 red: `nix build .#checks.x86_64-linux.home-activation-writes` with `jq -ce objects` back → FAILED an argv.json of two values became: { "password-store": "gnome-libsecret" }
+- 2 red: `nix build .#checks.x86_64-linux.home-activation-writes` with the VS Code step gated on cursor → FAILED VS Code alone: vscode step false, cursor step false
 - O5: `nix build .#checks.x86_64-linux.home-activation-writes` → ok no keyring step without the editor selected; ok no keyring step with gnome-keyring off; ok an argv.json it cannot parse is left alone
 
 ## Review triage
@@ -178,3 +188,7 @@ reads as intended; a user removes it by hand.
 - codex-plan r1 F2 [blocker] gating on Home Manager's programs.vscode crosses the Mode A opt-in boundary => fixed (catalogue gate only; HM users use programs.vscode.argvSettings; O5 tests vscode off and keyring off separately)
 - codex-plan r1 F3 O3 can pass after a rename over the symlink => fixed (test -L and the same readlink)
 - codex-plan r1 F4 checks.options does not exist => fixed (dropped; the gate assertions live in home-activation-writes)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 [blocker] a 0444 argv.json makes the temp unwritable and set -e stops activation => fixed (b69e0f0a)
+- codex-diff r1 F2 jq objects accepts `[] {}`, so a malformed file is replaced => fixed (b69e0f0a)
+- codex-diff r1 F3 the both-editors fixture cannot tell the VS Code gate from the Cursor gate => fixed (b69e0f0a)

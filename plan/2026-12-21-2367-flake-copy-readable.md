@@ -97,7 +97,12 @@ Revert the commit; files apply wrote stay readable, which is harmless.
 
 ## Deviations
 
-None yet.
+- Step 1 also adds `chmod a+r "$tmp"` to the shim rewrite's default branch
+  (`modules/apps.nix`, the `*)` case after `write_home_pair`), and step 2
+  asserts an existing 0600 `nixarchy-apps.nix` comes back 644. The shim
+  write copied an existing shim's mode the same way `replace_file` did, so a
+  0600 shim would still stop `nh` (codex diff review r1 F1). Same file, same
+  rule; no new outcome.
 
 ## Evidence
 
@@ -110,3 +115,6 @@ None yet.
 - 1: `nix build .#checks.x86_64-linux.grep-q-pipefail` → built
 
 ## Review triage
+
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 an existing 0600 shim stays 0600 because the default branch copies its mode => fixed (see Deviations)

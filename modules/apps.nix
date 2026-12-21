@@ -5336,6 +5336,7 @@ in
                       else
                         chmod 0644 "$tmp"
                       fi
+                      chmod a+r "$tmp" # #2367, as replace_file
                       mv "$tmp" "$dest"
                       ;;
                   esac

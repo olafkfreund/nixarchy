@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2367
 tiers:
   1: "light — one line in replace_file, checked by checks.app-selection"

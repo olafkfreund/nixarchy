@@ -52,8 +52,8 @@ older nixpkgs, and in 0.3.2, nixpkgs' current version.
   Out of scope: two `Qt.openUrlExternally` calls
   (`plugins/notifications/Security.js:47`,
   `plugins/panels/dropbox/Service.qml:162`). Qt starts `xdg-open` for
-  them from quickshell's live environment, not from the copy. They get a
-  follow-up issue. Quickshell's crash reporter and recovery exec of
+  them from quickshell's live environment, not from the copy. They are
+  #2364. Quickshell's crash reporter and recovery exec of
   `/proc/self/exe` (`src/crash/handler.cpp`) and the PAM helper's fork
   copy the live environment. That is deliberate: a recovery exec skips
   the wrapper and needs its paths.
@@ -184,7 +184,7 @@ None yet.
 ## Review triage
 
 - codex-plan r1: 4 findings
-- codex-plan r1 F1 Qt.openUrlExternally bypasses setupProcessEnvironment => fixed (O1 scoped to quickshell's process APIs; follow-up issue for the two URL opens)
+- codex-plan r1 F1 Qt.openUrlExternally bypasses setupProcessEnvironment => fixed (O1 scoped to quickshell's process APIs; #2364 for the two URL opens)
 - codex-plan r1 F2 /proc environ shows exec-time env, not live => fixed (step 3 control reads Quickshell.env via a child's argv; O2 break added)
 - codex-plan r1 F3 crash handler and PAM helper use live environ => fixed (recorded as deliberate in O1 and Risks)
 - codex-plan r1 F4 empty QML path never exercised => fixed (empty case sets both variables empty)

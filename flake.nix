@@ -1401,6 +1401,48 @@
             ).overrideAttrs
               (old: {
                 buildInputs = (old.buildInputs or [ ]) ++ [ final.qt6.qtimageformats ];
+                # Every child's environment starts from INITIAL_ENVIRONMENT (Process and
+                # execDetached alike): put the saved session values back in that copy
+                # only. The live environment keeps the wrapper's paths for Qt and for
+                # the crash handler's re-exec (#2360).
+                postPatch = (old.postPatch or "") + ''
+                  substituteInPlace src/launch/launch.cpp --replace-fail \
+                    'Common::INITIAL_ENVIRONMENT = QProcessEnvironment::systemEnvironment();' \
+                    'Common::INITIAL_ENVIRONMENT = QProcessEnvironment::systemEnvironment();
+                  if (auto& e = Common::INITIAL_ENVIRONMENT; e.contains(QStringLiteral("NIXARCHY_CHILD_ENV_SAVED"))) {
+                    for (const auto& v: {QStringLiteral("QT_PLUGIN_PATH"), QStringLiteral("NIXPKGS_QT6_QML_IMPORT_PATH")}) {
+                      const auto s = QStringLiteral("NIXARCHY_CHILD_") + v;
+                      if (e.contains(s)) e.insert(v, e.value(s));
+                      else e.remove(v);
+                      e.remove(s);
+                    }
+                    e.remove(QStringLiteral("NIXARCHY_CHILD_ENV_SAVED"));
+                  }'
+                '';
+                # The compiled Qt wrapper prefixes QT_PLUGIN_PATH and the QML path, and
+                # every app the shell starts would inherit them (#2358). This outer
+                # script saves the session's values first; the postPatch above puts
+                # them back for children. qs's wrapper re-enters bin/quickshell: the
+                # guard keeps the first save. Written by hand: makeShellWrapper would
+                # redefine the wrapProgram the Qt hook uses.
+                postFixup = (old.postFixup or "") + ''
+                  for b in quickshell qs; do
+                  mv "$out/bin/$b" "$out/bin/.$b-nixarchy"
+                  cat > "$out/bin/$b" <<'EOF'
+                  #!@shell@
+                  if [ -z "''${NIXARCHY_CHILD_ENV_SAVED-}" ]; then
+                    export NIXARCHY_CHILD_ENV_SAVED=1
+                    for v in QT_PLUGIN_PATH NIXPKGS_QT6_QML_IMPORT_PATH; do
+                      if [ -n "''${!v+x}" ]; then export "NIXARCHY_CHILD_$v=''${!v}"; fi
+                    done
+                  fi
+                  exec -a "$0" @target@ "$@"
+                  EOF
+                  substituteInPlace "$out/bin/$b" --subst-var-by shell ${final.runtimeShell} \
+                    --subst-var-by target "$out/bin/.$b-nixarchy"
+                  chmod +x "$out/bin/$b"
+                  done
+                '';
               });
           # The screensaver's text-effects engine, packaged in this repo rather
           # than nixpkgs. Passed explicitly for the same reason hyprland is: it
@@ -2124,6 +2166,8 @@
             "session-journal-race"
             # A WebP loads through the plugin path the shell is launched with (#1284).
             "shell-image-formats"
+            # Apps the shell starts get the session's Qt paths, not quickshell's wrapper's (#2358).
+            "shell-child-env"
             # data/skill-parity.nix, held to upstream's own SKILL.md. See
             # tests/skill-parity.nix and #643.
             "skill-parity"
@@ -2940,6 +2984,10 @@
           };
 
           # #1305: a partial override in the user's menu file keeps the rest of the row.
+          elsewhen-timezone = import ./tests/elsewhen-timezone.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
+          };
           menu-model-merge = import ./tests/menu-model-merge.nix {
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;

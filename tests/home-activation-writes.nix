@@ -29,6 +29,28 @@ let
   hook =
     pkgs.writeText "default-plugins"
       home.xdg.configFile."omarchy/hooks/post-boot.d/default-plugins".text;
+  # #2368: the argv.json keyring steps exist only for a selected editor with
+  # gnome-keyring on; vm itself selects neither editor.
+  vmEditors = vm.extendModules {
+    modules = [
+      {
+        programs.nixarchy.apps.vscode.enable = true;
+        programs.nixarchy.apps.cursor.enable = true;
+      }
+    ];
+  };
+  # One editor at a time, so a step gated on the wrong editor shows.
+  vscodeOnly = vm.extendModules { modules = [ { programs.nixarchy.apps.vscode.enable = true; } ]; };
+  cursorOnly = vm.extendModules { modules = [ { programs.nixarchy.apps.cursor.enable = true; } ]; };
+  noKeyring = vmEditors.extendModules {
+    modules = [ { services.gnome.gnome-keyring.enable = false; } ];
+  };
+  hasAct =
+    v: name: pkgs.lib.boolToString (v.config.home-manager.users.omarchy.home.activation ? ${name});
+  editorAct =
+    name:
+    pkgs.writeText "${name}.sh"
+      vmEditors.config.home-manager.users.omarchy.home.activation.${name}.data;
   # The one system activation step here: it writes a git config include.
   safeDir = pkgs.writeText "safe-dir.sh" vm.config.system.activationScripts.nixarchyFlakeSafeDirectory;
 in
@@ -327,6 +349,112 @@ pkgs.runCommand "nixarchy-home-activation-writes"
     got=$(git config --file state/gitconfig-flake --get safe.directory 2>&1 || true)
     [ "$got" = "$real" ] && ok "a flake path with git config syntax in it reads back whole" ||
       bad "safe.directory read back as: $got"
+
+    # ---- #2368: VS Code and Cursor get password-store in argv.json ----
+    # A fresh bash with activation's flags: sourced on the left of `||`, a
+    # failing command inside would not stop the step the way it stops activation.
+    keyring() {
+      rehome "$1" > keyring.sh
+      rc=0
+      timeout 30 bash -eu -o pipefail -c 'run() { if [[ -v DRY_RUN ]]; then echo "$@"; else "$@"; fi; }; . ./keyring.sh' \
+        > keyring.out 2>&1 || rc=$?
+      [ "$rc" = 0 ] || bad "the keyring step exited $rc: $(cat keyring.out)"
+    }
+    # What VS Code parses: whole-line comments dropped.
+    parsed() { sed '/^[[:space:]]*\/\//d' "$1" | jq -c . 2>/dev/null || echo unparsable; }
+    comments() { sed -n '/^[[:space:]]*\/\//p' "$1"; }
+    vsc=${editorAct "nixarchyKeyringVscode"}
+    argv=home/.vscode/argv.json
+
+    keyring "$vsc"
+    [ "$(parsed "$argv")" = '{"password-store":"gnome-libsecret"}' ] && ok "a missing argv.json is written with password-store" ||
+      bad "a missing argv.json came out as: $(cat "$argv" 2>/dev/null)"
+
+    printf '%s\n' '// Pass permanent command line arguments to VS Code.' '{' \
+      '	// "disable-hardware-acceleration": true,' '	"enable-crash-reporter": true,' \
+      '	"crash-reporter-id": "abc"' '}' > "$argv"
+    comments "$argv" > comments.before
+    keyring "$vsc"
+    [ "$(parsed "$argv")" = '{"password-store":"gnome-libsecret","enable-crash-reporter":true,"crash-reporter-id":"abc"}' ] &&
+      comments "$argv" | cmp -s - comments.before && ok "VS Code's commented argv.json gains the key and keeps its keys and comments" ||
+      bad "the commented argv.json came out as: $(cat "$argv")"
+
+    echo '{"locale":"de"}' > "$argv"
+    keyring "$vsc"
+    [ "$(parsed "$argv")" = '{"password-store":"gnome-libsecret","locale":"de"}' ] && ok "a one-line argv.json gains the key inside its object" ||
+      bad "the one-line argv.json came out as: $(cat "$argv")"
+
+    printf '%s\n' '{' '  // "password-store": "basic",' '  "locale": "de"' '}' > "$argv"
+    keyring "$vsc"
+    [ "$(parsed "$argv")" = '{"password-store":"gnome-libsecret","locale":"de"}' ] && ok "a commented-out password-store is not a choice" ||
+      bad "a commented-out password-store came out as: $(cat "$argv")"
+
+    printf '%s\n' '{' '  "password-store": "basic"' '}' > "$argv"
+    cp "$argv" argv.before
+    keyring "$vsc"
+    cmp -s "$argv" argv.before && ok "a password-store the user set is left alone" ||
+      bad "the user's password-store became: $(cat "$argv")"
+
+    echo '[] {}' > "$argv"
+    cp "$argv" argv.before
+    keyring "$vsc"
+    cmp -s "$argv" argv.before && ok "an argv.json that is not exactly one object is left alone" ||
+      bad "an argv.json of two values became: $(cat "$argv")"
+
+    echo '{"locale":"de"}' > "$argv"
+    chmod 0444 "$argv"
+    keyring "$vsc"
+    [ "$(parsed "$argv")" = '{"password-store":"gnome-libsecret","locale":"de"}' ] && [ "$(stat -c %a "$argv")" = 444 ] &&
+      ok "a read-only argv.json gains the key and stays read-only" ||
+      bad "a read-only argv.json came out as mode $(stat -c %a "$argv"): $(cat "$argv")"
+    chmod 0644 "$argv"
+
+    printf '%s\n' '{ "locale": "de" // mine' '}' > "$argv"
+    cp "$argv" argv.before
+    keyring "$vsc"
+    cmp -s "$argv" argv.before && ok "an argv.json it cannot parse is left alone" ||
+      bad "an unparsable argv.json became: $(cat "$argv")"
+
+    rm "$argv"
+    echo '{"locale":"de"}' > argv-target.json
+    cp argv-target.json argv.before
+    ln -s "$root/argv-target.json" "$argv"
+    keyring "$vsc"
+    [ -L "$argv" ] && [ "$(readlink "$argv")" = "$root/argv-target.json" ] && cmp -s argv-target.json argv.before &&
+      ok "a symlinked argv.json and its target are left alone" ||
+      bad "the symlinked argv.json became: $(ls -l "$argv"; cat argv-target.json)"
+
+    rm "$argv"
+    printf '{"locale":"de"}\0' > "$argv"
+    cp "$argv" argv.before
+    keyring "$vsc"
+    cmp -s "$argv" argv.before && ok "an argv.json with a NUL byte is left alone" ||
+      bad "an argv.json with a NUL byte became: $(cat -v "$argv")"
+
+    rm "$argv"
+    mkfifo "$argv"
+    keyring "$vsc"
+    [ -p "$argv" ] && ok "a FIFO at argv.json is left alone and does not block" ||
+      bad "a FIFO at argv.json became: $(ls -l "$argv")"
+    rm "$argv"
+
+    DRY_RUN=1 keyring "$vsc"
+    [ ! -e "$argv" ] && [ -z "$(ls -A tmp)" ] && ok "a dry run writes no argv.json" ||
+      bad "a dry run wrote $(ls -A home/.vscode tmp | tr '\n' ' ')"
+
+    keyring ${editorAct "nixarchyKeyringCursor"}
+    [ "$(parsed home/.cursor/argv.json)" = '{"password-store":"gnome-libsecret"}' ] && ok "Cursor's argv.json gets password-store too" ||
+      bad "Cursor's argv.json came out as: $(cat home/.cursor/argv.json 2>/dev/null)"
+
+    [ ${hasAct vm "nixarchyKeyringVscode"} = false ] && [ ${hasAct vm "nixarchyKeyringCursor"} = false ] &&
+      ok "no keyring step without the editor selected" || bad "a keyring step exists with no editor selected"
+    [ ${hasAct noKeyring "nixarchyKeyringVscode"} = false ] && [ ${hasAct noKeyring "nixarchyKeyringCursor"} = false ] &&
+      ok "no keyring step with gnome-keyring off" || bad "a keyring step exists with gnome-keyring off"
+    [ ${hasAct vmEditors "nixarchyKeyringVscode"} = true ] || bad "the fixture with both editors has no VS Code keyring step; the cases above test nothing"
+    [ ${hasAct vscodeOnly "nixarchyKeyringVscode"} = true ] && [ ${hasAct vscodeOnly "nixarchyKeyringCursor"} = false ] &&
+      ok "VS Code alone gets only the VS Code step" || bad "VS Code alone: vscode step ${hasAct vscodeOnly "nixarchyKeyringVscode"}, cursor step ${hasAct vscodeOnly "nixarchyKeyringCursor"}"
+    [ ${hasAct cursorOnly "nixarchyKeyringCursor"} = true ] && [ ${hasAct cursorOnly "nixarchyKeyringVscode"} = false ] &&
+      ok "Cursor alone gets only the Cursor step" || bad "Cursor alone: cursor step ${hasAct cursorOnly "nixarchyKeyringCursor"}, vscode step ${hasAct cursorOnly "nixarchyKeyringVscode"}"
 
     [ "$fails" = 0 ] || { echo "$fails case(s) failed (#1276)" >&2; exit 1; }
     touch $out

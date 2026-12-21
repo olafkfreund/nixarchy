@@ -153,9 +153,23 @@ reads as intended; a user removes it by hand.
 
 ## Deviations
 
-None yet.
+- Step 2's proofs: removing only the "already set" guard stays green,
+  because step 6's validation also rejects a duplicate key (jq keeps the
+  last value). The break that goes red disables both; the other breaks
+  (gnome-keyring gate, symlink branch, comment stripping) each go red alone.
 
 ## Evidence
+
+- 1: 34c63eae
+- 2: 34c63eae
+- 1: `nix build .#checks.x86_64-linux.home-activation-writes` → every case ok, including the 11 #2368 cases
+- 2: `nix build .#checks.x86_64-linux.home-writers-dry-run` → built; `grep-q-pipefail` → built
+- 2 red: `nix build .#checks.x86_64-linux.home-activation-writes` with the awk insertion disabled → 3 case(s) failed (commented, one-line, commented-out password-store)
+- O1: `nix build .#checks.x86_64-linux.home-activation-writes` → ok a missing argv.json is written with password-store
+- O2: `nix build .#checks.x86_64-linux.home-activation-writes` → ok VS Code's commented argv.json gains the key and keeps its keys and comments; ok a one-line argv.json gains the key inside its object
+- O3: `nix build .#checks.x86_64-linux.home-activation-writes` → ok a password-store the user set is left alone; ok a symlinked argv.json and its target are left alone
+- O4: `nix build .#checks.x86_64-linux.home-activation-writes` → ok Cursor's argv.json gets password-store too
+- O5: `nix build .#checks.x86_64-linux.home-activation-writes` → ok no keyring step without the editor selected; ok no keyring step with gnome-keyring off; ok an argv.json it cannot parse is left alone
 
 ## Review triage
 

@@ -9,7 +9,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "plain";
-  version = "0.4.2";
+  version = "0.4.3";
 
   src = fetchFromGitHub {
     # CMake reads the version from the source directory's name (plain-<version>).
@@ -17,7 +17,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "omacom";
     repo = "plain";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-q6CgaS0pO2Hx7jcET9+cePSpaemlzD8c89wQekZfqno=";
+    hash = "sha256-o8H6K9kQIVI3QVHid1UZyE5xoilGyGiS4LTkhxt0Rog=";
   };
 
   nativeBuildInputs = [

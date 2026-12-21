@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2360
 tiers:
   1: "standard — a C++ change in quickshell's environment capture, which every child process inherits"

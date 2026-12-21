@@ -1,0 +1,170 @@
+---
+status: draft
+issue: 2360
+tiers:
+  1: "standard — a C++ change in quickshell's environment capture, which every child process inherits"
+  2: "light — deletes #2359's Util.qml substitution and its helper, which step 1 makes redundant"
+  3: "standard — the check grows a Process child and a raw execDetached child, and a new control"
+reviewers:
+  - "codex (plan) — agent-team plan review: two standard steps"
+  - "codex (diff) — agent-team diff review"
+files:
+  - plan/2026-12-21-2360-quickshell-child-env.md
+  - flake.nix                 # the quickshell override
+  - pkgs/omarchy/default.nix  # drop childEnv and the Util.qml substitution
+  - tests/shell-child-env.nix
+dependencies: []
+---
+
+# Plan: every process the shell starts gets the session's Qt paths
+
+## Why
+
+#2359 restored the session's `QT_PLUGIN_PATH` and
+`NIXPKGS_QT6_QML_IMPORT_PATH` for `Util.execArgv` and `Util.execDetached`
+only. The shell has 30 more direct `Quickshell.execDetached([...])` calls
+and 48 `Process {}` items. They still hand children the paths
+quickshell's compiled Qt wrapper prefixed, Qt 6.12.1's qtbase among them.
+Some of them start apps: the Tailscale panel's browser, Dropbox's `folio`,
+and the fingerprint panel's terminal, which passes the paths on to
+everything run inside it. A Qt AppImage started that way aborts the way
+#2358's did.
+
+All of them pass through one place. In quickshell,
+`setupProcessEnvironment` (`src/io/processcore.cpp`) starts every child's
+environment from `qs::Common::INITIAL_ENVIRONMENT`. Both
+`QuickshellGlobal::execDetached` and `Process` call it. That copy is
+taken once, at `src/launch/launch.cpp:176`:
+`Common::INITIAL_ENVIRONMENT = QProcessEnvironment::systemEnvironment();`.
+The line is the same in 0.3.1, the version the override fetches for
+older nixpkgs, and in 0.3.2, nixpkgs' current version.
+
+## Proposed outcome
+
+- **O1.** Every child that quickshell starts gets the environment
+  quickshell's caller had: through `Quickshell.execDetached`, a
+  `Process {}` item, `Util.execArgv` or `Util.execDetached`, and when
+  started as `quickshell` or as `qs`. Specifically:
+  - `QT_PLUGIN_PATH` and `NIXPKGS_QT6_QML_IMPORT_PATH` are the caller's
+    values: set, unset or empty.
+  - No `NIXARCHY_CHILD_*` variable reaches the child.
+- **O2.** Quickshell's own process still runs with the wrapper's paths,
+  qtbase and qtimageformats included, so its WebP backgrounds keep
+  working (#1284).
+
+## Design
+
+Fix the copy, not the callers. Directly after line 176, a `postPatch`
+`substituteInPlace --replace-fail` on that exact line adds a block. When
+`NIXARCHY_CHILD_ENV_SAVED` is set in the copy, the block does this for
+`QT_PLUGIN_PATH` and `NIXPKGS_QT6_QML_IMPORT_PATH`:
+- if `NIXARCHY_CHILD_<var>` exists, insert its value, otherwise remove
+  the variable;
+- remove `NIXARCHY_CHILD_<var>`.
+
+Then it removes `NIXARCHY_CHILD_ENV_SAVED`. This is the logic of
+#2359's `omarchy-child-env`, moved into C++. It changes only the copy
+that children start from: quickshell's own process environment, read by
+Qt and by QML's `Quickshell.env`, keeps the wrapper's values. The
+`--replace-fail` fails the build if a quickshell bump moves the line. It
+goes in the outer `overrideAttrs`, so it reaches all three version
+branches. #2359's save script in `bin/quickshell` and `bin/qs` stays as
+it is: it records the caller's values before the compiled wrapper
+overwrites them.
+
+Once the copy is clean, #2359's `omarchy-child-env` has nothing left to
+restore. Its `Util.qml` substitution and the helper are deleted.
+
+Rejected:
+- Prefixing each of the ~80 argv lists. That is 80 `--replace-fail`
+  patches to carry across every Omarchy bump, and any new plugin
+  regresses silently.
+- Unsetting the variables in quickshell's own process after Qt starts.
+  QML engines that a reload creates read the import path again, and the
+  plugin path cache is Qt-internal.
+- An `LD_PRELOAD` shim. It is heavier, and it reaches every child of
+  every child.
+
+Risks: any child that needed the wrapper's paths loses them. A child
+that runs `qs` or `quickshell` again goes through the wrapper again, and
+the wrapper re-prefixes the paths. The `omarchy-*` helpers are bash
+scripts, so their Qt tools are themselves wrapped. Edge carries the same
+quickshell, so the change carries as is. On edge's pin, `Util.qml`'s
+single `"env"` (inside upstream's `childEnvPrefix()`) is then left
+unsubstituted, as it is upstream.
+
+## Done when
+
+| Outcome | Proven by | When |
+|---|---|---|
+| O1 every child gets the caller's Qt paths | `checks.shell-child-env`: four children (Process, raw execDetached, Util.execArgv, Util.execDetached) × quickshell/qs × set/unset/empty, green; red with the C++ block removed | pre-merge |
+| O2 quickshell itself keeps the wrapper's paths | `checks.shell-child-env` reads quickshell's own `/proc/<pid>/environ` (qtbase and qtimageformats); `checks.shell-image-formats` green | pre-merge |
+
+## Steps
+
+1. `flake.nix`, the quickshell override's outer `overrideAttrs`
+   (around line 1402): add a `postPatch` with `substituteInPlace
+   src/launch/launch.cpp --replace-fail` on the line
+   `Common::INITIAL_ENVIRONMENT = QProcessEnvironment::systemEnvironment();`,
+   keeping that line and adding the restore block after it. Update the
+   comment above `postFixup` to say where the restore now happens.
+   → verify by building `quickshell` from the overlay, and by step 3's check.
+   Deps: none
+   Traps: in a Nix `''` string, `''${` escapes and `\$` is literal (§5).
+   Use `QStringLiteral` and no `const char*` to `QString` conversions,
+   which the build may forbid. Package tier: gate on no install or edge
+   verify job in flight, no p620 build, and load below 48.
+   Skills: none
+2. `pkgs/omarchy/default.nix`: delete `childEnv` (lines 316–329) and the
+   `Util.qml` `substituteInPlace` (lines 1020–1022). Check that `coreutils`
+   and `writeShellScript` are still used, or leave the function arguments
+   alone if they are (deadnix).
+   → verify by `deadnix --fail`, `statix check`, and the `patched-files`
+   and `omarchy` builds.
+   Deps: 1
+   Traps: none
+   Skills: none
+3. `tests/shell-child-env.nix`:
+   - Drop the `Util.qml` refusal guard.
+   - The probe adds a `Process { running: true; command: [...] }` child
+     ("proc") next to `argv`, `detached` and a raw execDetached ("raw").
+     All four are held to the set, unset and empty expectations and the
+     no-`NIXARCHY_CHILD_*` rule.
+   - New control: while quickshell runs, read its own
+     `/proc/<pid>/environ` (the pid is `timeout`'s child, since both
+     wrappers exec) and require qtbase's and qtimageformats' plugin dirs
+     in its `QT_PLUGIN_PATH`. Without the qtbase dir the check refuses;
+     without qtimageformats it fails (O2).
+   → verify by building `checks.shell-child-env` green. Then remove the
+   C++ block (`git diff --stat` shows it landed) and see `raw` and `proc`
+   go red. Restore.
+   Deps: 1, 2
+   Traps: no pipe into `grep -q` (`checks.grep-q-pipefail`). Wait with
+   bounded loops. `pgrep` is not on the check's PATH: read
+   `/proc/<pid>/task/<pid>/children`.
+   Skills: none
+
+## Post-merge
+
+1. Carry onto `edge-candidate` and dispatch `omarchy-edge`, checking first
+   under the edge pin.
+2. Close #2360.
+
+## Tests
+
+- `checks.shell-child-env`: green, then red with the C++ block removed.
+- `checks.shell-image-formats`, `checks.patched-files`, `checks.grep-q-pipefail`.
+- The generated checks on main's pin.
+
+## Rollback
+
+Revert. That brings back #2359's narrower `Util.qml` fix, which still
+covers the app menu.
+
+## Deviations
+
+None yet.
+
+## Evidence
+
+## Review triage

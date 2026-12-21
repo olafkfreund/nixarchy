@@ -34,8 +34,11 @@ has the same gap (`~/.cursor/argv.json`).
 - **O2.** An existing `argv.json` without `password-store` gains the key,
   and keeps every other key and every `//` comment.
 - **O3.** An `argv.json` that already sets `password-store`, or is a
-  symlink, is left byte-for-byte unchanged.
+  symlink, is left byte-for-byte unchanged (a symlink stays the same link).
 - **O4.** Cursor gets the same in `~/.cursor/argv.json`.
+- **O5.** Nothing is written when the editor is not selected in the
+  catalogue or gnome-keyring is off, and a file the step cannot edit
+  safely is left as it was.
 
 ## Design
 
@@ -44,24 +47,34 @@ A helper `argvKeyring { what, file }` in `modules/home.nix`, beside
 step. Two activations use it, next to `nixarchyNixdVscode` (~line 2088):
 
 - `nixarchyKeyringVscode`, `~/.vscode/argv.json`, when
-  `appEnabled "vscode"` or Home Manager's `programs.vscode` is enabled
-  with the `vscode` package (the reporter's setup), and gnome-keyring is
-  on (`osConfig.services.gnome.gnome-keyring.enable or false`).
+  `appEnabled "vscode"` and gnome-keyring is on
+  (`osConfig.services.gnome.gnome-keyring.enable or false`). Only the
+  catalogue selection, like the other editor writers (Mode A): a VS Code
+  managed by Home Manager's `programs.vscode` is the user's, and
+  `programs.vscode.argvSettings."password-store" = "gnome-libsecret"`
+  covers it. The reply on the issue says so.
 - `nixarchyKeyringCursor`, `~/.cursor/argv.json`, when
   `appEnabled "cursor"` and gnome-keyring is on.
 
 The step, in order:
 
 1. a symlink: say so and leave it (as `mergeJson` does);
-2. a file that names `"password-store"`: leave it, the user chose;
+2. read the file with its full-line `//` comments removed (what VS Code
+   does before `JSON.parse`) and parse that with `jq`. Not an object:
+   say so and leave the file. An object with `password-store`: leave
+   it, the user chose (a commented-out `"password-store"` is not a choice);
 3. `DRY_RUN`: say what would be written, write nothing;
-4. a file with at least one key outside comments: insert
-   `"password-store": "gnome-libsecret",` on a new line after the first
-   line that starts with `{` (sed), into a temp beside the file with its
-   mode, then `run mv`;
-5. otherwise (missing, empty, `{}`, comments only): write the comment
-   lines it had plus `{ "password-store": "gnome-libsecret" }`, mode 0644
-   for a new file, then `run mv`.
+4. an object with at least one key: insert
+   `"password-store": "gnome-libsecret",` right after the first `{`
+   character outside a comment line (so a compact `{"locale":"de"}`
+   becomes `{"password-store": "gnome-libsecret","locale":"de"}`), into
+   a temp beside the file with its mode;
+5. otherwise (missing, empty, `{}`, comments only): the comment lines it
+   had plus `{ "password-store": "gnome-libsecret" }`, mode 0644 for a
+   new file;
+6. before `run mv`, parse the temp the same way and require
+   `."password-store" == "gnome-libsecret"` and every key the file had;
+   otherwise drop the temp, say so, leave the file.
 
 `mergeJson` is not reused: VS Code's generated `argv.json` has `//`
 comments, which `jq` rejects, so `mergeJson` would leave most existing
@@ -75,19 +88,20 @@ Rejected:
   elsewhere; `argv.json` is what VS Code itself reads.
 - Overriding an existing `password-store` value: the user's choice wins.
 
-Risks: a hand-written `argv.json` whose object does not open on its own
-line starting with `{` gets no insertion; the step then says it could not
-add the key and leaves the file. Mode A: only runs for a selected editor
-or an enabled `programs.vscode`, and never replaces a value.
+Risks: an `argv.json` with trailing `//` comments after values fails the
+`jq` parse and is left alone with a message (VS Code's own template uses
+only full-line comments). Mode A: only runs for an editor selected in the
+catalogue, and never replaces a value.
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 a missing argv.json is written with the key | checks.home-activation-writes: no file → jq reads password-store gnome-libsecret | pre-merge |
-| O2 an existing file gains the key and keeps comments and keys | checks.home-activation-writes: VS Code's commented default plus a key → both keys and the comment lines present | pre-merge |
-| O3 a set value or a symlink is unchanged | checks.home-activation-writes: cmp before and after for password-store basic, and the link target unchanged | pre-merge |
+| O2 an existing file gains the key and keeps comments and keys | checks.home-activation-writes: VS Code's commented template with a key, and a compact one-line object → comment-stripped jq reads both keys, comment lines unchanged | pre-merge |
+| O3 a set value or a symlink is unchanged | checks.home-activation-writes: cmp for password-store basic; test -L and the same readlink after; a commented-out password-store still gains the key | pre-merge |
 | O4 Cursor gets the same | checks.home-activation-writes: nixarchyKeyringCursor on a missing file | pre-merge |
+| O5 not selected, keyring off, or unparsable: nothing written | checks.home-activation-writes: the activations are absent with vscode off and with gnome-keyring off (separate fixtures); a file with a trailing comment is unchanged | pre-merge |
 
 ## Steps
 
@@ -105,9 +119,13 @@ or an enabled `programs.vscode`, and never replaces a value.
 2. `tests/home-activation-writes.nix`: extend `vm` with
    `programs.nixarchy.apps.vscode.enable` and `apps.cursor.enable`; add
    one section per outcome running the rehomed step under `run`, as the
-   MCP case does: missing file (O1), VS Code's commented default with
-   `"enable-crash-reporter": true` (O2), `"password-store": "basic"` and a
-   symlink (O3), Cursor missing (O4), and a dry run that writes nothing.
+   MCP case does: missing file (O1); VS Code's commented template with
+   `"enable-crash-reporter": true`, and `{"locale":"de"}` on one line
+   (O2); `"password-store": "basic"`, a symlink (`test -L`, same
+   `readlink`), and a commented-out `"password-store"` (O3); Cursor
+   missing (O4); a dry run that writes nothing; a trailing-comment file
+   left unchanged, and two more `extendModules` fixtures, vscode off and
+   gnome-keyring off, where the activations are absent (O5).
    → verify by breaking each branch in turn (drop the insertion, drop the
    "already set" guard) and watching its case fail (§1).
    Deps: 1
@@ -125,7 +143,6 @@ None.
 nix fmt && nix fmt -- --ci && statix check . && deadnix --fail .
 flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.home-activation-writes --print-build-logs
 flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.home-writers-dry-run
-flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.options
 flock /mnt/data/vmtest/codex-build.lock nix build .#checks.x86_64-linux.grep-q-pipefail
 ```
 
@@ -141,3 +158,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 [blocker] inserting after the first line starting with `{` corrupts a compact one-line object, and a commented-out password-store reads as set => fixed (insert after the first `{`, guard on the comment-stripped parse, validate before mv)
+- codex-plan r1 F2 [blocker] gating on Home Manager's programs.vscode crosses the Mode A opt-in boundary => fixed (catalogue gate only; HM users use programs.vscode.argvSettings; O5 tests vscode off and keyring off separately)
+- codex-plan r1 F3 O3 can pass after a rename over the symlink => fixed (test -L and the same readlink)
+- codex-plan r1 F4 checks.options does not exist => fixed (dropped; the gate assertions live in home-activation-writes)

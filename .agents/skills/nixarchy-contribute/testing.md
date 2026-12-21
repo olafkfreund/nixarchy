@@ -73,6 +73,11 @@ Traps that produced fake green results here:
   you passed. `env -u NIXPKGS_ALLOW_UNFREE` before concluding anything about unfree packages.
 - A green break may be a property provided twice. Grep the whole tree for a second place that
   already does the thing.
+- A `runCommand` check runs under `set -e`: a probe that fails ends the build at that line,
+  before your message or the cases after it. Capture its status with `cmd || rc=$?` (#2367).
+- A break that leaves a variable unused fails ShellCheck (SC2034) in the package build, so the
+  red you see is the linter's, not the check's. Break with a pattern that never matches
+  instead of deleting the line that uses the variable (#2367).
 
 ## Both Omarchy pins
 

@@ -2,7 +2,7 @@
 # limit and the NVIDIA CDI spec. Check them before any download; on detached
 # failure, open a terminal to show the error instead of exiting silently.
 agent_local_fail() {
-  echo "omarchy-agent-local: $1" >&2
+  echo "Error: omarchy-agent-local: $1" >&2
   echo "Turn on programs.nixarchy.services.agent-local.enable and rebuild." >&2
   [[ -z ${2:-} ]] || echo "$2" >&2
 }

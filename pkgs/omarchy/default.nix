@@ -1781,7 +1781,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # #2184: the TPM SSH agent is the configuration's choice.
                     [ ! -f $out/share/omarchy/install/user/first-run/ssh-agent.sh ] || echo : > $out/share/omarchy/install/user/first-run/ssh-agent.sh
                     # fingerprint setup, first-run wifi and the local model runner (#1577, #1623, #1896)
-                    source ${./quattro-script-ports.sh} ${./1304-guidance-setup-fingerprint.sh} ${./agent-local-use.upstream.sh} ${./agent-local-preflight.sh} ${./1896-guidance-hostname.sh} ${./1985-bluetooth-service-guidance.patch} ${coreutils}/bin/true ${iw}/bin/iw
+                    source ${./quattro-script-ports.sh} ${./1304-guidance-setup-fingerprint.sh} ${./agent-local-use.upstream.sh} ${./agent-local-preflight.sh} ${./1896-guidance-hostname.sh} ${./1985-bluetooth-service-guidance.patch} ${coreutils}/bin/true ${iw}/bin/iw ${./agent-local-use-graphical.upstream.sh}
 
                     # Each Icon= key is the file's basename lowercased with runs of non
                     # alphanumerics collapsed to a dash -- safe_icon_name() in

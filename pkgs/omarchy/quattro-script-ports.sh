@@ -1,5 +1,5 @@
 # Sourced from omarchy's installPhase: $1 fingerprint guidance, $2 upstream
-# agent-local `use` block, $3 our preflight, $4 hostname guidance, $5 Bluetooth patch, $6 coreutils true, $7 iw. Each patch knows every text a pin
+# agent-local `use` block, $3 our preflight, $4 hostname guidance, $5 Bluetooth patch, $6 coreutils true, $7 iw, $8 the `use` block of a pin whose Voice sets up through polkit. Each patch knows every text a pin
 # can carry (the tag, older edge pins, the current one) and fails loudly on any
 # other, because a skipped patch reads as a working script.
 # Why: docs/internals/pkgs/patching.md#quattro-script-ports
@@ -138,11 +138,13 @@ elif grep -q checkupdates "$wifi"; then
   exit 1
 fi
 
-# The tag ships neither name; edge before ebd2974 ships omarchy-agent-local.
+# The tag ships omarchy-models; edge before ebd2974 ships omarchy-agent-local.
 for name in omarchy-models omarchy-agent-local; do
   f=$out/share/omarchy/bin/$name
   [ -e "$f" ] || continue
   use=$(cat "$2")
+  # quattro 5827a9b lets Voice set up through polkit too (#2281).
+  if grep -qF 'OMARCHY_GRAPHICAL_AUTH' "$f"; then use=$(cat "$8"); fi
   ours=$(sed "s/omarchy-agent-local/$name/g" "$3")
   # quattro 9be588d lets `use --help` reach the engine; keep that guard (#2281).
   guarded='if [[ ${1:-} == "use" ]] && ! asking_for_help "${@:2}"; then'

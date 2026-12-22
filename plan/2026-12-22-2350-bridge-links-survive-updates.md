@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2350
 tiers:
   1: "standard — one function added to a vendored script by quattro-script-ports.sh, two call sites; checked by step 2"

@@ -17,7 +17,7 @@
   "omawrite": {"kind": "gui", "class": "omawrite"},
   "once": {"kind": "cli", "args": ["--help"]},
   "owe": {"kind": "manual", "reason": "video wallpaper startup needs a session probe"},
-  "plain": {"kind": "manual", "reason": "edge-only Qt app; window signature not yet verified"},
+  "plain": {"kind": "gui", "class": "plain"},
   "signed": {"kind": "manual", "reason": "PDF startup has no verified window signature"},
   "ttfx": {"kind": "cli", "args": ["--help"]}
 }

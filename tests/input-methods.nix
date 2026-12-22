@@ -118,6 +118,7 @@ let
         name = result.stdout.strip() if result.returncode == 0 else ""
         if name:
           break
+        # why: polls the restarted daemon, which announces nothing a script can wait on
         time.sleep(0.1)
       require(bool(name), "fcitx5-remote -q returned no group within 10 s")
       response = run("busctl", "--user", "--json=short", "call", "org.fcitx.Fcitx5",

@@ -292,6 +292,8 @@ let
   # Declare nix-locate: writeShellApplication prepends runtimeInputs but also
   # inherits the caller's PATH. Without it, one machine may work while another
   # reports "nothing provides that command" for a missing tool.
+  shellTree = import ./shell-tree.nix "${cfg.tree}";
+
   commandNotFound = pkgs.writeShellApplication {
     name = "nixarchy-command-not-found";
     runtimeInputs = [
@@ -1504,7 +1506,12 @@ in
       # mention -- Arch's env-bootstrap and bash_completion -- are both behind
       # `[ -r ... ]` guards, and their jobs are already done by this module and
       # by NixOS respectively.
+      #
+      # The tree lines come first in all three shells, because the rc reads
+      # OMARCHY_PATH. No integration option gates them: this module sets that
+      # variable for every shell, so it also keeps it current (#2379).
       bash.interactiveShellInit = lib.mkMerge [
+        (lib.mkBefore shellTree.posix)
         (lib.mkIf cfg.bashIntegration ''
           source ${cfg.package}/share/omarchy/default/bash/rc
         '')
@@ -1526,6 +1533,7 @@ in
       # no zsh writes an rc nothing reads, and turning zsh on for someone who
       # did not ask is not this module's business.
       zsh.interactiveShellInit = lib.mkMerge [
+        (lib.mkIf config.programs.zsh.enable (lib.mkBefore shellTree.posix))
         (lib.mkIf (cfg.shellIntegration && config.programs.zsh.enable) ''
           source ${cfg.package}/share/omarchy/default/zsh/rc
         '')
@@ -1541,6 +1549,7 @@ in
       # files rather than translating them, so it tracks upstream the way the
       # other two do.
       fish.interactiveShellInit = lib.mkMerge [
+        (lib.mkIf config.programs.fish.enable (lib.mkBefore shellTree.fish))
         (lib.mkIf (cfg.shellIntegration && config.programs.fish.enable) ''
           source ${cfg.package}/share/omarchy/default/fish/rc
         '')

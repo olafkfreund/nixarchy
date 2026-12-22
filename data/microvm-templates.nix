@@ -118,6 +118,8 @@
   # second sentence: what you get depends on whether the evaluation that
   # built the runner allowed it.
   agent-claude = {
+    # A template that probes for an unfree package must set this, or an unfree run starts without that package.
+    probesUnfree = true;
     label = "Agent (Claude)";
     module = ../modules/microvm/templates/agent-claude.nix;
     note = "Agent's egress fence with codex and opencode preinstalled, and api.anthropic.com, api.openai.com, github.com and codeload.github.com allowed without listing them; host-side policy/allow-hosts adds to that. claude-code is included only when unfree is allowed -- NIXPKGS_ALLOW_UNFREE=1 before 'nixarchy vm run', or allowUnfree on a permanent machine -- and is never served by the public cache.";

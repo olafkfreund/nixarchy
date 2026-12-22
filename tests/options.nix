@@ -2805,17 +2805,40 @@ let
     # The unfree runner exists only on a host that allows unfree (#2088).
     vmPrebuildUnfree =
       let
-        unfreeLine =
+        inherit (pkgs) lib;
+        command =
           settings:
           let
-            cli = pkgs.lib.findFirst (
+            cli = lib.findFirst (
               p: (p.name or "") == "nixarchy-vm"
             ) (throw "no nixarchy-vm") (configWith settings).environment.systemPackages;
           in
-          pkgs.lib.hasInfix "/unfree/" cli.prebuiltDir.buildCommand;
+          builtins.unsafeDiscardStringContext cli.prebuiltDir.buildCommand;
+        unfreeLine = settings: lib.hasInfix "/unfree/" (command settings);
+        # How many different runners the plain and unfree entries of one template name.
+        runners =
+          template:
+          lib.length (
+            lib.unique (
+              map (line: lib.head (lib.splitString " > " line)) (
+                lib.filter (lib.hasPrefix "printf ") (
+                  map lib.trim (
+                    lib.splitString "\n" (command {
+                      vm.prebuild = [ template ];
+                    })
+                  )
+                )
+              )
+            )
+          );
       in
       {
-        on = unfreeLine { vm.prebuild = [ "shell" ]; };
+        # Only a template that probes for unfree packages has a second runner (#2387).
+        # Not `shell`: both of its runners were one store path before that change too.
+        on =
+          unfreeLine { vm.prebuild = [ "nixarchy-desktop" ]; }
+          && runners "nixarchy-desktop" == 1
+          && runners "agent-claude" == 2;
         off = unfreeLine {
           vm.prebuild = [ "shell" ];
           allowUnfree = false;

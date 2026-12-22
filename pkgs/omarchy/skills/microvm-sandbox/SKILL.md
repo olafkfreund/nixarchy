@@ -34,9 +34,11 @@ and its consent flow before starting a desktop VM.
   survive teardown. Agent templates still block SSH Git remotes. Read active lanes
   from the per-VM `forwarding` array in `nixarchy vm list --json`.
   Attach later with `nixarchy vm console "$vm"` and use Ctrl-] to detach.
-- A `nixarchy-clone` VM copies the owner's home on every launch and refuses
-  above 40 GiB. Raise the cap for one launch only when the operator asks, with
-  `nixarchy vm run --clone-max-gib 60 "$vm"`.
+- A `nixarchy-clone` VM is a clean desktop signed in as the owner. It exists
+  only where the owner set `programs.ai-mirror.testDesktop.enable`; if it is
+  not listed, ask the owner, and never write that setting yourself. To run the
+  owner's own nixarchy code in it, use
+  `nixarchy vm create "$vm" --template nixarchy-clone --checkout ~/src/nixarchy`.
 - A clone forwards both agents by default. Leave one out with
   `nixarchy vm run --no-ssh-agent "$vm"` or `nixarchy vm run --no-gpg-agent "$vm"`.
 - Drive a running clone's desktop over MCP with `nixarchy vm mcp-connect "$vm"`,

@@ -1,5 +1,6 @@
 """Exercise the packaged CLI using only disposable VM state and dummy bytes."""
 
+import contextlib
 import fcntl
 import json
 import os
@@ -185,6 +186,32 @@ def exercise(root):
     assert (state / "second/secrets/TOKEN").read_bytes() == b"other dummy"
 
 
+def terminal(root):
+    """On a terminal the value is asked for and not shown; Ctrl-C cancels with 130 (#2377)."""
+    import pty
+
+    env = dict(os.environ, HOME=str(root), XDG_STATE_HOME=str(root / "state"))
+    env["BASH_FUNC_systemctl%%"] = "() { echo inactive; }"
+    subprocess.run([cli, "create", "typed"], env=env, check=True, capture_output=True, timeout=10)
+    value = root / "state/nixarchy/microvm/typed/secrets/TYPED"
+    for keys, code in ((b"\x03", 130), (b"dummy typed\n", 0)):
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execve(cli, [cli, "secret", "import", "typed", "TYPED", "--stdin"], env)
+        shown = b""
+        while b"(not shown): " not in shown:
+            shown += os.read(fd, 1024)
+        os.write(fd, keys)
+        with contextlib.suppress(OSError):  # EIO: the terminal closed
+            while more := os.read(fd, 1024):
+                shown += more
+        os.close(fd)
+        assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == code, shown
+        assert b"dummy typed" not in shown and b"Traceback" not in shown, shown
+        assert value.exists() == (code == 0)
+    assert value.read_bytes() == b"dummy typed"
+
+
 def providers(root, packaged_cli):
     # Keep the packaged dispatch and supply a disposable host trust anchor.
     # Production has no environment or command-line override for policy or trusted uid.
@@ -352,6 +379,8 @@ def providers(root, packaged_cli):
 
 with tempfile.TemporaryDirectory() as tmp:
     exercise(Path(tmp))
+with tempfile.TemporaryDirectory() as tmp:
+    terminal(Path(tmp))
 with tempfile.TemporaryDirectory() as tmp:
     providers(Path(tmp), cli)
 print("MicroVM stdin and provider imports, listing, clear and removal races passed")

@@ -5,6 +5,7 @@ vm=$1
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export HOME="$work/home" XDG_STATE_HOME="$work/state"
+unset XDG_CONFIG_HOME
 export MUTATION_STATE="$work/unit-state"
 mkdir -p "$HOME" "$XDG_STATE_HOME/nixarchy/microvm"
 state="$XDG_STATE_HOME/nixarchy/microvm"
@@ -926,7 +927,16 @@ RECORD
 
 # nixarchy-clone: choosing the template is the opt-in, so create and
 # set-template into it print the notice, and no other template does (#2369).
-clone_says() { grep -Fq "is a nixarchy-clone" "$1" && grep -Fq "stays valid after it stops" "$1"; }
+if "$vm" create twin --template nixarchy-clone > "$work/clone-out" 2>&1 || [ -e "$state/twin" ] ||
+  ! grep -Fq 'programs.ai-mirror.testDesktop.enable' "$work/clone-out"; then
+  echo 'FAIL: a clone was created on a host that has not turned it on' >&2; fail=1
+fi
+if grep -q nixarchy-clone <<< "$("$vm" templates; "$vm" templates --json)"; then
+  echo 'FAIL: nixarchy-clone is listed on a host that has not turned it on' >&2; fail=1
+fi
+mkdir -p "$HOME/.config/ai-mirror" && echo '{"chromeProfile":"Default","extraLogins":[]}' > "$HOME/.config/ai-mirror/test-desktop.json"
+grep -q nixarchy-clone <<< "$("$vm" templates)" || { echo 'FAIL: nixarchy-clone is not listed when on' >&2; fail=1; }
+clone_says() { grep -Fq "is a nixarchy-clone" "$1" && grep -Fq "stays valid after it stops" <<< "$(tr -s "\n " " " < "$1")"; }
 "$vm" create twin --template nixarchy-clone > "$work/clone-out"
 clone_says "$work/clone-out" || { echo 'FAIL: create of a clone printed no notice' >&2; fail=1; }
 "$vm" create plain --template nixarchy-desktop > "$work/clone-out"
@@ -938,24 +948,15 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
 "$vm" rm twin >/dev/null
 "$vm" rm plain >/dev/null
 
-# nixarchy-clone mirror (#2369, plan step 2). Every launch here ends at the
-# failing `nix` stub, so "passes" means clone_prepare let it reach the build.
+# nixarchy-clone launches (#2377). Every launch here ends at the failing `nix`
+# stub, so "passes" means the gate let it reach the build. The copy of the
+# logins itself is tested with real launches in microvm-agent-forwarding.py.
 (
   export HOME="$work/clone-home" XDG_STATE_HOME="$work/clone-state"
-  export NIX_STORE_LOG="$work/nix-store.log"
   cstate=$XDG_STATE_HOME/nixarchy/microvm
-  m=$cstate/twin/home
-  mkdir -p "$HOME" "$cstate"
-  nix-store() {
-    printf '%s\n' "$*" >> "$NIX_STORE_LOG"
-    local real="" root=""
-    while (($#)); do
-      case $1 in --realise) real=$2; shift ;; --add-root) root=$2; shift ;; esac
-      shift
-    done
-    ln -sfn "$real" "$root"
-  }
-  export -f nix-store
+  setting=$HOME/.config/ai-mirror/test-desktop.json
+  mkdir -p "$(dirname "$setting")" "$cstate"
+  echo '{"chromeProfile":"Default","extraLogins":[]}' > "$setting"
   die() { echo "FAIL: clone: $*" >&2; exit 1; }
   launch() {
     rm -f "$work/nix-called"
@@ -969,193 +970,76 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
     [ ! -e "$work/nix-called" ] || die "run $* was not refused"
     grep -Fq -- "$why" "$work/clone-run" || die "run $* refused without '$why': $(cat "$work/clone-run")"
   }
-  absent() { local p; for p in "$@"; do [ ! -e "$m/$p" ] && [ ! -L "$m/$p" ] || die "mirror has $p"; done; }
-  present() { local p; for p in "$@"; do [ -e "$m/$p" ] || die "mirror lacks $p"; done; }
-  owner_exclude() { mkdir -p "$HOME/.config/nixarchy"; printf '%s\n' "$@" > "$HOME/.config/nixarchy/clone-exclude"; }
+  mkdir -p "$HOME/Documents" "$work/outside"
+  echo private > "$HOME/Documents/x"
 
-  # One file under every built-in entry, plus the allowlisted ones.
-  cd "$HOME"
-  denied=(Documents/x .local/state/llm-index/private.db .ssh/id_ed25519 .ssh/sub/k
-    .gnupg/private-keys-v1.d/k.key .gnupg/random_seed .config/op/x .password-store/x
-    .config/sops/x .age/x .config/age/x .config/syncthing/x .local/state/syncthing/x
-    .config/systemd/user/x.service .cache/x .local/share/containers/x .local/share/Trash/x
-    proj/a.ppk proj/a.p12 a.pfx .config/chromium/SingletonLock disk.qcow2 a.img b.iso)
-  allowed=(.ssh/id_ed25519.pub .ssh/config .ssh/config.d/work .ssh/known_hosts .ssh/authorized_keys
-    .gnupg/pubring.kbx .gnupg/trustdb.gpg .gnupg/gpg.conf .gnupg/gpg-agent.conf .gnupg/dirmngr.conf
-    .gnupg/sshcontrol .gnupg/common.conf .gnupg/public-keys.d/pubring.db keep.txt .config/gh/hosts.yml)
-  for p in "${denied[@]}" "${allowed[@]}"; do mkdir -p "$(dirname "$p")"; echo "fixture $p" > "$p"; done
-  mkdir -p big && head -c 2000000 /dev/zero > big/blob
-  head -c 3000000 /dev/zero > Documents/huge
-  ln -s "$(readlink -f "$(command -v bash)")" storelink
-  ln -s /nix/store/00000000000000000000000000000000-gone/x dangling
-  store_top=$(readlink -f "$(command -v bash)")
-  store_top=/nix/store/$(echo "${store_top#/nix/store/}" | cut -d/ -f1)
-  cd "$work"
-
-  "$vm" create twin --template nixarchy-clone > "$work/clone-out"
-  grep -Fq "is not /home/<user>" "$work/clone-out" || die "create did not say the home is not /home/<user>"
-
-  # Invalid caps are refused before anything is copied.
-  for cap in 0 -1 abc 0.0; do
-    refuses "positive number" --clone-max-gib "$cap" twin
-    [ ! -e "$m" ] || die "--clone-max-gib $cap copied the home"
-  done
-  # Over the cap on a first launch: names big/, never the larger, excluded Documents/.
-  refuses "over the 0.001 GiB cap" --clone-max-gib 0.001 twin
-  grep -q ' big$' "$work/clone-run" || die "the cap refusal did not name big/"
-  ! grep -q Documents "$work/clone-run" || die "the cap refusal named Documents"
-
-  rm -f "$NIX_STORE_LOG"
-  passes --clone-max-gib 1 twin
-  absent "${denied[@]}"
-  present "${allowed[@]}"
-  [ -e "$cstate/twin/clone-scan-ok" ] || die "a clean scan wrote no clone-scan-ok"
-  [ ! -e "$cstate/twin/clone-gcroots" ] || die "clone-gcroots outlived a failed launch"
-  grep -Fq -- "--realise $store_top --add-root $cstate/twin/clone-gcroots/" "$NIX_STORE_LOG" || die "no GC root for a store link"
-  ! grep -Fq gone "$NIX_STORE_LOG" || die "a dangling store link was rooted"
-  ! grep -q owner_home "$cstate/twin/clone-launch.json" || die "owner_home set for a home outside /home"
-  if [ ! -e "/etc/profiles/per-user/${USER:-$(id -un)}" ]; then
-    ! grep -q user_profile "$cstate/twin/clone-launch.json" || die "user_profile set with no profile"
-  fi
-
-  # Same cap after an unchanged copy.
-  refuses "over the 0.001 GiB cap" --clone-max-gib 0.001 twin
-  grep -q ' big$' "$work/clone-run" && ! grep -q Documents "$work/clone-run" || die "second cap refusal named the wrong entries"
-
-  # An incremental launch with nothing changed never reads stdin.
-  rm -f "$work/nix-called"
-  sleep 60 | NIX_CALL_MARKER="$work/nix-called" timeout 30 "$vm" run twin > "$work/clone-run" 2>&1 || true
-  [ -e "$work/nix-called" ] || die "an incremental launch with stdin open did not finish: $(cat "$work/clone-run")"
-
-  # The owner home override, and one that is not /home/<user>.
+  "$vm" create twin --template nixarchy-clone > /dev/null
+  passes twin
+  passes --detach twin
+  [ ! -e "$cstate/twin/home" ] && [ ! -e "$cstate/.snapshots/twin" ] || die "a launch that ended at the build copied something"
+  jq -e 'has("owner_home") | not' "$cstate/twin/clone-launch.json" > /dev/null || die "owner_home set for a home outside /home"
   NIXARCHY_VM_CLONE_OWNER_HOME=/home/fixture passes twin
   grep -Fq '"owner_home": "/home/fixture"' "$cstate/twin/clone-launch.json" || die "owner home override ignored"
-  NIXARCHY_VM_CLONE_OWNER_HOME=/tmp/x passes twin
-  ! grep -q owner_home "$cstate/twin/clone-launch.json" || die "owner home /tmp/x accepted"
+  refuses "name must begin" --clone-max-gib 60 twin
 
-  # Owner exclusions, including an allowlisted public key, and the grammar.
-  mkdir -p "$HOME/Secret" "$HOME/.hidden" && echo s > "$HOME/Secret/s" && echo h > "$HOME/.hidden/h"
-  cp "$HOME/.ssh/id_ed25519.pub" "$HOME/.ssh/id_x.pub"
-  owner_exclude .ssh/id_x.pub Secret/ .hidden/
-  passes twin
-  absent .ssh/id_x.pub Secret/s .hidden/h
-  present .ssh/id_ed25519.pub
-  owner_exclude '# a comment' '' '+ Documents/'
-  refuses "clone-exclude line 3 is an rsync rule" twin
-  for rule in '- x' 'merge x' 'P x' '!'; do owner_exclude "$rule"; refuses "is an rsync rule" twin; done
-  # Newly excluded after a first launch: gone after the second.
-  owner_exclude
-  passes twin
-  present keep.txt
-  owner_exclude keep.txt
-  passes twin
-  absent keep.txt
-  owner_exclude
+  # Off on this host: no launch and no switch to the template, by name of the setting.
+  mv "$setting" "$setting.off"
+  "$vm" create other > /dev/null
+  mkdir -p "$work/clone-runner/share/microvm/virtiofs/clone-home"
+  echo clone-home.sock > "$work/clone-runner/share/microvm/virtiofs/clone-home/socket"
+  ln -s "$work/clone-runner" "$cstate/twin/current"
+  for flags in "" --detach --prebuilt; do
+    # shellcheck disable=SC2086 # An empty flag is no argument.
+    refuses "programs.ai-mirror.testDesktop.enable" $flags twin
+  done
+  rm "$cstate/twin/current"
+  if "$vm" set-template other nixarchy-clone > "$work/clone-run" 2>&1; then die "set-template ignored the setting"; fi
+  grep -Fq "programs.ai-mirror.testDesktop.enable" "$work/clone-run" || die "set-template did not name the setting"
+  [ "$(cat "$cstate/other/template")" = shell ] || die "a refused set-template changed the template"
+  passes other
+  mv "$setting.off" "$setting"
+  "$vm" rm other > /dev/null
 
-  # Protected paths that resolve elsewhere in the home, glob characters included.
-  mv "$HOME/Documents" "$HOME/archive" && ln -s archive "$HOME/Documents"
-  passes twin
-  absent archive
-  mkdir -p "$HOME/arch[1]" && echo marker > "$HOME/arch[1]/m"
-  rm "$HOME/Documents" && mv "$HOME/archive" "$HOME/archive.d" && ln -s 'arch[1]' "$HOME/Documents"
-  passes twin
-  absent 'arch[1]'
-  present archive.d/x
-  rm -r "$HOME/Documents" "$HOME/arch[1]" && mv "$HOME/archive.d" "$HOME/Documents"
+  # A clone from before #2377 holds a copy of the whole home: refused, untouched.
+  mkdir "$cstate/twin/home" && echo old > "$cstate/twin/home/x"
+  refuses "nixarchy vm create twin --template nixarchy-clone" twin
+  refuses "nixarchy vm create twin --template nixarchy-clone" --detach twin
+  [ "$(cat "$cstate/twin/home/x")" = old ] || die "a refused old clone lost its files"
+  rm -r "$cstate/twin/home"
 
-  # Symlinked excluded directories and symlinked parents of excluded directories.
-  mkdir -p "$HOME/dotfiles/user-units" && echo unit > "$HOME/dotfiles/user-units/x.service" && echo keep > "$HOME/dotfiles/keep"
-  mv "$HOME/.config/systemd/user" "$work/systemd-user.saved" && ln -s "$HOME/dotfiles/user-units" "$HOME/.config/systemd/user"
-  passes twin
-  absent .config/systemd/user dotfiles/user-units/x.service
-  present dotfiles/keep
-  rm "$HOME/.config/systemd/user" && mv "$work/systemd-user.saved" "$HOME/.config/systemd/user"
-  rm -r "$HOME/dotfiles"
-
-  mkdir -p "$HOME/dotfiles/systemd/user" && echo unit > "$HOME/dotfiles/systemd/user/x.service" && echo keep > "$HOME/dotfiles/keep" && echo other > "$HOME/dotfiles/systemd/other"
-  mv "$HOME/.config/systemd" "$work/systemd.saved" && ln -s "$HOME/dotfiles/systemd" "$HOME/.config/systemd"
-  passes twin
-  absent dotfiles/systemd/user
-  present dotfiles/keep dotfiles/systemd/other
-  rm "$HOME/.config/systemd" && mv "$work/systemd.saved" "$HOME/.config/systemd"
-  rm -r "$HOME/dotfiles"
-
-  # Hard links to a privacy file, in the home, behind a symlink, and in a share.
-  ln "$HOME/Documents/x" "$HOME/notes.txt"
-  refuses "notes.txt" twin
-  absent notes.txt
-  rm "$HOME/notes.txt"
-  mv "$HOME/Documents" "$HOME/archive" && ln -s archive "$HOME/Documents"
-  ln "$HOME/archive/x" "$HOME/y"
-  refuses "hard links to a protected file" twin
-  grep -q '\by\b' "$work/clone-run" || die "the hard-link refusal did not name y"
-  rm "$HOME/y" "$HOME/Documents" && mv "$HOME/archive" "$HOME/Documents"
-  mkdir -p "$work/outside" && ln "$HOME/Documents/x" "$work/outside/m"
-  "$vm" create linked --template nixarchy-clone --share "$work/outside:/data:ro" > /dev/null
-  refuses "$work/outside/m" linked
-  "$vm" rm linked > /dev/null
-  rm "$work/outside/m"
-
-  # A state dir inside the home is never copied, not even itself.
+  # --checkout: every build is from it, as it is now, also with a usable
+  # prebuilt runner there, and with no other revision in its place.
+  repo="$work/checkout"
+  mkdir "$repo" && echo one > "$repo/flake.nix"
+  prebuilt_vm="$work/prebuilt-vm"
+  mkdir -p "$work/prebuilt" "$work/clone-runner/bin"
+  echo "$work/clone-runner" > "$work/prebuilt/nixarchy-clone"
+  sed -e "s|^\( *\)prebuilt=.*|\1prebuilt=$work/prebuilt|" -e 's|^\( *\)prebuiltUsable=.*|\1prebuiltUsable=true|' "$vm" > "$prebuilt_vm"
+  chmod +x "$prebuilt_vm"
   (
-    export XDG_STATE_HOME="$HOME/.local/state"
-    "$vm" create inner --template nixarchy-clone > /dev/null
-    passes inner
-    [ ! -e "$HOME/.local/state/nixarchy/microvm/inner/home/.local/state/nixarchy/microvm" ] || die "the state dir was copied"
-    "$vm" rm inner > /dev/null
-  )
+    # shellcheck disable=SC2329 # Exported for the CLI subprocess.
+    nix() { { echo "$*"; cat "$BUILD_REPO/flake.nix"; } >> "$BUILD_LOG"; return 99; }
+    for bad in "$work/nowhere" "$work/outside" "$work/check out"; do
+      if "$vm" create co --template nixarchy-clone --checkout "$bad" > "$work/clone-run" 2>&1; then die "--checkout $bad was accepted"; fi
+    done
+    if "$vm" create co --template shell --checkout "$repo" > "$work/clone-run" 2>&1; then die "--checkout was accepted for another template"; fi
+    "$vm" create co --template nixarchy-clone --checkout "$repo" > /dev/null
+    for marker in one two; do
+      echo "$marker" > "$repo/flake.nix"
+      : > "$work/builds"
+      if BUILD_REPO=$repo BUILD_LOG=$work/builds "$prebuilt_vm" run co > "$work/clone-run" 2>&1 < /dev/null; then die "a failed checkout build started a VM"; fi
+      grep -Fq "does not build, so 'co' was not started" "$work/clone-run" || die "no word about the failed checkout: $(cat "$work/clone-run")"
+      [ "$(sed 1d "$work/builds")" = "$marker" ] && grep -q "^build .*$repo#microvm-nixarchy-clone" "$work/builds" ||
+        die "the build was not one of the checkout as it is: $(cat "$work/builds")"
+    done
+    if "$vm" run --prebuilt co > "$work/clone-run" 2>&1 < /dev/null; then die "--prebuilt started a clone with a checkout"; fi
+    grep -Fq "is built from its checkout at every launch" "$work/clone-run" || die "--prebuilt with a checkout: $(cat "$work/clone-run")"
+    mv "$repo" "$repo.gone"
+    refuses "which is gone" co
+    "$vm" rm co > /dev/null
+  ) || exit 1
 
-  # Mirror permissions: 0700 root, no group or other bits, writable dirs.
-  chmod 0755 "$HOME" && mkdir -p "$HOME/ro" && echo r > "$HOME/ro/f" && chmod 0555 "$HOME/ro"
-  passes twin
-  [ "$(stat -c %a "$m")" = 700 ] || die "mirror root is not 0700"
-  [ -z "$(find "$m" ! -type l -perm /077 -print -quit)" ] || die "mirror has group or other bits"
-  [ -z "$(find "$m" -type d ! -perm -u+w -print -quit)" ] || die "mirror has a read-only directory"
-  chmod 0755 "$HOME/ro"
-
-  # rsync failures fail the launch; a scan that cannot read fails it too.
-  echo u > "$HOME/unreadable" && chmod 000 "$HOME/unreadable"
-  refuses "rsync exit 23" twin
-  [ ! -e "$cstate/twin/clone-scan-ok" ] || die "clone-scan-ok survived a failed rsync"
-  rm -f "$HOME/unreadable"
-  passes twin
-  echo r > "$HOME/r.txt"
-  passes twin
-  chmod 000 "$HOME/r.txt" "$m/r.txt"
-  rm -f "$cstate/twin/clone-scan-ok"
-  refuses "could not read every copied file" twin
-  [ ! -e "$cstate/twin/clone-scan-ok" ] || die "clone-scan-ok survived a failed scan"
-  chmod 600 "$HOME/r.txt" "$m/r.txt"
-  passes twin
-
-  # A future clone-scan-ok forces a full scan: a key planted in an unchanged
-  # mirror file (same size and mtime, so rsync skips it) is found.
-  printf '%-64s\n' x > "$HOME/plain.txt"
-  passes twin
-  printf '%-64s\n' '-----BEGIN OPENSSH PRIVATE KEY-----' > "$m/plain.txt"
-  touch -r "$HOME/plain.txt" "$m/plain.txt"
-  touch -d '+1 day' "$cstate/twin/clone-scan-ok"
-  refuses "plain.txt" twin
-  absent plain.txt
-
-  # A private key under any name refuses twice, the source unchanged, until excluded.
-  mkdir -p "$HOME/proj" && printf '%s\n' '-----BEGIN RSA PRIVATE KEY-----' abc > "$HOME/proj/key.pem"
-  cp "$HOME/proj/key.pem" "$work/key.copy"
-  refuses "proj/key.pem" twin
-  absent proj/key.pem
-  refuses "proj/key.pem" twin
-  cmp -s "$HOME/proj/key.pem" "$work/key.copy" || die "the scan changed the source"
-  owner_exclude proj/key.pem
-  passes twin
-  absent proj/key.pem
-
-  # --detach also releases the GC roots when the build fails.
-  rm -f "$work/nix-called"
-  NIX_CALL_MARKER="$work/nix-called" "$vm" run --detach twin > "$work/clone-run" 2>&1 || true
-  [ -e "$work/nix-called" ] || die "detached launch was refused: $(cat "$work/clone-run")"
-  [ ! -e "$cstate/twin/clone-gcroots" ] || die "clone-gcroots outlived a failed detached launch"
-
-  # Plan step 3: shares of a clone. Sources that are, contain or lie in a
+  # Shares of a clone. Sources that are, contain or lie in a
   # protected path, and targets that would hide the home, are refused at create.
   create_refuses() {
     local why=$1
@@ -1186,11 +1070,27 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
   refuses "share source $HOME/Documents overlaps protected path" switch
   "$vm" rm switch > /dev/null
 
+  # A protected file hard-linked into a share; an ordinary pair of links is fine.
+  mkdir -p "$work/linkshare" "$HOME/Documents" "$HOME/.ssh"
+  echo private > "$HOME/Documents/linked"
+  echo private > "$HOME/.ssh/linked"
+  echo plain > "$work/linkshare/a"
+  ln "$work/linkshare/a" "$work/linkshare/b"
+  "$vm" create links --template nixarchy-clone --share "$work/linkshare:/data:ro" > /dev/null
+  launch links
+  [ -e "$work/nix-called" ] || die "a share with its own hard links was refused: $(cat "$work/clone-run")"
+  for protected in Documents .ssh; do
+    ln "$HOME/$protected/linked" "$work/linkshare/c"
+    refuses "linkshare/c is a hard link to a protected file" links
+    rm "$work/linkshare/c"
+  done
+  "$vm" rm links > /dev/null
+
   # --prebuilt takes the run flags, refuses --detach, and refuses a runner
   # built for the other template.
   launch --prebuilt --detach twin
   grep -Fq -- "--prebuilt cannot be combined with --detach" "$work/clone-run" || die "--prebuilt --detach was not refused"
-  launch --prebuilt --clone-max-gib 2 twin
+  launch --prebuilt --no-gpg-agent twin
   grep -Fq "has a runner built for another template" "$work/clone-run" || die "a clone launched a runner without the clone-home tag"
   launch --prebuilt -- twin
   grep -Fq "has a runner built for another template" "$work/clone-run" || die "'--prebuilt -- <name>' stopped working"
@@ -1207,28 +1107,9 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
   if ! unshare --user --map-root-user --mount --propagation private true 2> "$work/userns"; then
     echo "SKIP bind-mount: $(cat "$work/userns")"
   else
-    export vm work cstate m
-    export -f die launch passes refuses absent present create_refuses owner_exclude
+    export vm work cstate
+    export -f die launch passes refuses create_refuses
     in_ns() { unshare --user --map-root-user --mount --propagation private bash -euo pipefail -c "$1"; }
-    echo bindmarker > "$HOME/Documents/bind-marker"
-    in_ns 'mkdir -p "$HOME/alias" && mount --bind "$HOME/Documents" "$HOME/alias"
-      passes twin
-      absent alias/bind-marker
-      grep -q "not copied: .*alias" "$work/clone-run" || die "the notice did not name alias"' || die "bind case: Documents at alias"
-    in_ns 'mkdir -p "$HOME/archive" && echo archmarker > "$HOME/archive/m" && mount --bind "$HOME/archive" "$HOME/Documents"
-      passes twin
-      absent archive/m' || die "bind case: archive over Documents"
-    in_ns 'mkdir -p "$HOME/archive2" "$HOME/Documents/project" && echo a2 > "$HOME/archive2/m"
-      mount --bind "$HOME/archive2" "$HOME/Documents/project"
-      passes twin
-      absent archive2/m
-      create_refuses "backed by the same files as protected" --template nixarchy-clone --share "$HOME/archive2:/a:ro"' || die "bind case: archive2 at Documents/project"
-    in_ns 'mkdir -p "$HOME/Documents/up" && mount --bind "$(dirname "$HOME")" "$HOME/Documents/up"
-      refuses "Documents/up shows your whole home" twin' || die "bind case: home parent at Documents/up"
-    in_ns 'touch "$HOME/f" && mount --bind "$HOME/Documents/x" "$HOME/f"
-      passes twin
-      absent f
-      grep -q "not copied: .*\bf\b" "$work/clone-run" || die "the notice did not name f"' || die "bind case: file mount"
     in_ns 'mkdir -p "$work/outside/inner" && "$vm" create sharer --template nixarchy-clone --share "$work/outside:/o:ro" > /dev/null
       mount --bind "$HOME/Documents" "$work/outside/inner"
       refuses "has a mount point below it: $work/outside/inner" sharer
@@ -1240,25 +1121,7 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
       create_refuses "is backed" --template nixarchy-clone --share "$work/outside/Documents/sub:/o:ro"
       "$vm" create okbind --template nixarchy-clone --share "$work/outside/proj:/o:ro" > /dev/null || die "an ordinary directory under a home bind was refused"
       "$vm" rm okbind > /dev/null' || die "bind case: share under a home bind"
-    # findmnt escapes a line break; decoded, it would split into two paths.
-    export NLDIR="$HOME/bind"$'\n'"m"
-    in_ns 'mkdir -p "$NLDIR" && mount --bind "$HOME/Documents" "$NLDIR"
-      refuses "line break in its name" twin' || die "bind case: mount point with a line break"
-    rm -rf "$NLDIR"
-    rm -f "$HOME/f" && rm -rf "$HOME/alias" "$HOME/archive" "$HOME/archive2" "$HOME/Documents/up" "$HOME/Documents/project"
   fi
-
-  # A protected directory that cannot be read through has unknown inodes, so
-  # its hard links cannot be checked: refuse rather than trust a partial walk.
-  mkdir -p "$HOME/Documents/locked" && chmod 000 "$HOME/Documents/locked"
-  refuses "cannot read everything under" twin
-  chmod 700 "$HOME/Documents/locked" && rmdir "$HOME/Documents/locked"
-  # A protected path whose resolved name has a line break cannot be one rule.
-  for nl in "$HOME/nl"$'\n'"dir" "$HOME/nltail"$'\n'; do
-    mv "$HOME/.local/state/llm-index" "$nl" && ln -s "$nl" "$HOME/.local/state/llm-index"
-    refuses "line break" twin
-    rm "$HOME/.local/state/llm-index" && mv "$nl" "$HOME/.local/state/llm-index"
-  done
 
   # mcp-connect needs this launch's token, so a stopped clone has none to send;
   # the run flags that turn the clone's default forwarding off parse.
@@ -1266,14 +1129,12 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
   grep -Fq "is not running" "$work/clone-run" || die "mcp-connect refused without 'is not running': $(cat "$work/clone-run")"
   passes --no-ssh-agent --no-gpg-agent twin
 
-  # A mirror is never a share; other templates get no mirror and no launch record.
-  if "$vm" create sharemirror --share "$m:/x:ro" > /dev/null 2>&1; then die "a mirror was accepted as a share"; fi
+  # Other templates get no launch record.
   "$vm" create desk --template nixarchy-desktop > /dev/null
   passes desk
-  [ ! -e "$cstate/desk/home" ] && [ ! -e "$cstate/desk/clone-launch.json" ] || die "a desktop VM got a mirror"
+  [ ! -e "$cstate/desk/clone-launch.json" ] || die "a desktop VM got a clone's launch record"
   "$vm" rm desk > /dev/null
   "$vm" rm twin > /dev/null
-  [ ! -e "$cstate/twin" ] || die "rm left the mirror"
 ) || fail=1
 
 [ "$fail" -eq 0 ]

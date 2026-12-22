@@ -70,18 +70,17 @@ the AI Mirror desktop listener or the agent template's egress policy.
 Their port-7000 and controlled SSH-destination probes require those respective
 templates. A passing shell run cannot supply that evidence.
 
-`tests/microvm-clone-home-live.sh` boots the `nixarchy-clone` template on a
-fixture home copied by the production CLI (#2369). It has the forwarding
-script's host needs plus socat and a free `/home/fixture` alias, and must not
-run where `/etc/profiles/per-user/clonefixture` exists. Agents never run it:
-the owner runs it, or approves the run at that time.
+`tests/microvm-clone-home-live.sh` boots the `nixarchy-clone` template with
+dummy logins (#2377). Its CLI is the shipped one with a copy program that
+writes the dummies, so no real login is read. It has the forwarding script's
+host needs plus strace. The owner runs it, or approves the run.
 
 ```bash
 check=.#checks.x86_64-linux.microvm-clone-home
-bash tests/microvm-clone-home-live.sh kvm "$cli_output" \
+bash tests/microvm-clone-home-live.sh kvm \
+  "$(nix build --no-link --print-out-paths "$check.fixtureCli")" \
   "$(nix build --no-link --print-out-paths "$check.liveRunner")" \
-  "$(nix build --no-link --print-out-paths "$check.desktopRunner")" \
-  "$(nix build --no-link --print-out-paths "$check.fixtureProfile")"
+  "$(nix build --no-link --print-out-paths "$check.desktopRunner")"
 ```
 
 It prints one `PASS` or `FAIL` line per case and exits non-zero on any

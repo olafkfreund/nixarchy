@@ -1,8 +1,8 @@
-# The guest half of the nixarchy-clone template (#2369). The host mirrors the
-# owner's $HOME into this VM's state and exports it read-only on the
-# `clone-home` virtiofs tag; here it becomes the lower of an overlay at
-# /home/dev whose upper is a dedicated tmpfs, so nothing the guest writes
-# reaches the mirror, let alone the owner's files.
+# The guest half of the nixarchy-clone template (#2369, #2377). The host copies
+# the owner's logins for this launch and exports them read-only on the
+# `clone-home` virtiofs tag: `files/` becomes the lower layer of an overlay at
+# /home/dev whose upper is a dedicated tmpfs, and `keyring.json` is stored in
+# the guest's own keyring. Nothing the guest writes reaches the host.
 #
 # Fail closed: every way in as dev (the session, the display manager, every
 # console login, host commands and agent forwarding) requires the mount and
@@ -21,25 +21,55 @@ let
   lower = "/mnt/.clone-lower";
   tokenFile = "/run/nixarchy-clone/mcp-token";
 
-  # --daemonize so the daemon outlives this oneshot; when one is already
-  # running, --unlock unlocks that one.
-  keyringUnlock = pkgs.writeText "nixarchy-clone-keyring.py" ''
-    import runpy
+  # The copied keyring entries, into Omarchy's own default keyring. Values go in
+  # on stdin only: never argv, never the journal.
+  keyringStore = pkgs.writeText "nixarchy-clone-keyring.py" ''
+    import json
     import subprocess
     import sys
 
-    try:
-        values = runpy.run_path(${builtins.toJSON "${./secrets-shell.py}"})["read_secrets"]()
-    except (OSError, ValueError, StopIteration, SystemExit):
-        values = {}
-    password = values.get(b"KEYRING_PASSWORD")
-    if not password:
-        print("no KEYRING_PASSWORD in this VM's secrets; the copied login keyring stays locked")
-        sys.exit(0)
-    result = subprocess.run(
-        ["${pkgs.gnome-keyring}/bin/gnome-keyring-daemon", "--daemonize", "--unlock"],
-        input=password.rstrip(b"\n"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    print("login keyring unlocked" if result.returncode == 0 else "gnome-keyring-daemon --unlock failed")
+    with open("${lower}/keyring.json", "rb") as handle:
+        entries = json.load(handle)
+    failed = 0
+    for entry in entries:
+        attributes = [part for pair in entry["attributes"].items() for part in pair]
+        done = subprocess.run(["${pkgs.libsecret}/bin/secret-tool", "store", "--label=" + entry["label"], *attributes],
+                              input=entry["secret"].encode(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        failed += done.returncode != 0
+    print(f"{len(entries) - failed} of {len(entries)} keyring entries stored")
+    sys.exit(failed != 0)
+  '';
+
+  # The host's own Chrome, Claude, Codex and agy, from the shared store: Chrome's
+  # files fit that version, and these are unfree, so the template carries none.
+  hostPrograms = "/run/nixarchy-clone/bin";
+  hostWrappers = pkgs.runCommandLocal "nixarchy-clone-programs" { } ''
+    mkdir -p $out/bin $out/share/applications
+    for name in google-chrome-stable claude codex agy; do
+      cat > $out/bin/$name <<EOF
+    #!${pkgs.runtimeShell}
+    [ -x ${hostPrograms}/$name ] || { echo "the host has no $name to share" >&2; exit 127; }
+    EOF
+    done
+    # Chrome waits for its key.
+    cat >> $out/bin/google-chrome-stable <<'EOF'
+    ${pkgs.systemd}/bin/systemctl --user start nixarchy-clone-keyring.service || true
+    exec ${hostPrograms}/google-chrome-stable --password-store=gnome-libsecret --no-first-run "$@"
+    EOF
+    for name in claude codex agy; do
+      echo "exec ${hostPrograms}/$name \"\$@\"" >> $out/bin/$name
+    done
+    chmod +x $out/bin/*
+    cat > $out/share/applications/google-chrome.desktop <<'EOF'
+    [Desktop Entry]
+    Type=Application
+    Name=Google Chrome
+    Exec=google-chrome-stable %U
+    Icon=google-chrome
+    StartupWMClass=google-chrome
+    Categories=Network;WebBrowser;
+    MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+    EOF
   '';
 
   # The vsock listener's per-connection command: read one line, unbuffered so
@@ -92,6 +122,8 @@ let
     "greetd.service"
     "nixarchy-commands.service"
     "nixarchy-agent-forwarding.service"
+    # Home Manager fills in around the copied files, so they must be there first.
+    "home-manager-dev.service"
   ];
   gate = {
     requiredBy = gated;
@@ -122,7 +154,7 @@ in
         tag = "clone-home";
         proto = "virtiofs";
         # Relative, so each VM resolves it in its own directory; the CLI runs
-        # virtiofsd --readonly on the mirror (pkgs/microvm.nix).
+        # virtiofsd --readonly on this launch's copy (pkgs/microvm.nix).
         socket = "clone-home.sock";
         source = "clone-home";
         mountPoint = lower;
@@ -134,7 +166,7 @@ in
     systemd = {
       services = {
         nixarchy-clone-home = gate // {
-          description = "Mount the owner's copied home at /home/dev";
+          description = "Lay the owner's copied logins under /home/dev";
           # Before anything that could mount over /home (the order of work-mounts.nix).
           after = [ "local-fs-pre.target" ] ++ volumeUnits;
           before = gate.before ++ [ "umount.target" ];
@@ -155,8 +187,8 @@ in
               echo "${lower} is not the clone-home share (found: ''${source:-nothing})" >&2
               exit 1
             fi
-            if [ -z "$(ls -A ${lower})" ]; then
-              echo "the copied home is empty" >&2
+            if [ ! -f ${lower}/manifest ]; then
+              echo "the copy of the owner's logins is incomplete" >&2
               exit 1
             fi
             # Its own tmpfs, so the upper does not share /run's allowance.
@@ -166,12 +198,16 @@ in
             install -d -m 0700 /run/clone-home/work
             mkdir -p /home/dev
             mount -t overlay clone-home \
-              -o lowerdir=${lower},upperdir=/run/clone-home/upper,workdir=/run/clone-home/work /home/dev
+              -o lowerdir=${lower}/files,upperdir=/run/clone-home/upper,workdir=/run/clone-home/work /home/dev
+            # Omarchy's keyring, before any keyring service starts: one that is
+            # already running does not notice a new default keyring.
+            HOME=/home/dev setpriv --reuid=dev --regid=users --clear-groups \
+              ${pkgs.runtimeShell} -e ${config.programs.nixarchy.package}/share/omarchy/install/user/default-keyring.sh
           '';
         };
 
         nixarchy-clone-owner = gate // {
-          description = "Link the owner's home path and profile into the clone";
+          description = "Link the owner's home path and programs into the clone";
           requires = [
             "nixarchy-launch-data.service"
             "nixarchy-clone-home.service"
@@ -193,12 +229,11 @@ in
               [[ $owner =~ ^/home/[a-z_][a-z0-9_-]{0,31}$ ]] || { echo "invalid owner_home" >&2; exit 1; }
               if [ "$owner" != /home/dev ]; then ln -sfnT /home/dev "$owner"; fi
             fi
-            profile=$(jq -r '.user_profile // empty' "$record")
-            if [ -n "$profile" ]; then
-              [[ $profile =~ ^/nix/store/[a-z0-9]{32}-[^/]+$ && -e $profile ]] || { echo "invalid user_profile" >&2; exit 1; }
-              install -d -m 0755 /run/nixarchy-clone
-              ln -sfnT "$profile" /run/nixarchy-clone/profile
-            fi
+            install -d -m 0755 /run/nixarchy-clone ${hostPrograms}
+            jq -r '.programs // {} | to_entries[] | "\(.key) \(.value)"' "$record" | while read -r name path; do
+              [[ $name =~ ^[a-z-]+$ && $path =~ ^/nix/store/[a-z0-9]{32}-[^/]+/ && -x $path ]] || { echo "invalid program $name" >&2; exit 1; }
+              ln -sfnT "$path" "${hostPrograms}/$name"
+            done
           '';
         };
 
@@ -218,6 +253,15 @@ in
           '';
         };
 
+        # A host command right after boot would find gh and agy signed out.
+        nixarchy-commands.serviceConfig.ExecStartPre = pkgs.writeShellScript "nixarchy-clone-await-logins" ''
+          for _ in $(${pkgs.coreutils}/bin/seq 120); do
+            [ -e /run/user/${devUid}/nixarchy-clone-logins ] && exit 0
+            ${pkgs.coreutils}/bin/sleep 0.5
+          done
+          echo "the copied keyring entries are not stored yet; taking commands anyway" >&2
+        '';
+
         # Nested shares mount on top of the home overlay, not under it.
         nixarchy-work-mounts = {
           after = [ "nixarchy-clone-home.service" ];
@@ -230,22 +274,34 @@ in
         "serial-getty@" = consoleGate;
       };
       user.services = {
-        # ai-mirror `launch` and Do-not-disturb's omarchy-shell come from the owner's profile.
-        ai-mirror-vsock.path = [ "/run/nixarchy-clone/profile" ];
-        ai-mirror-autoconfirm.path = [ "/run/nixarchy-clone/profile" ];
-        # The copied login keyring, unlocked with the password `vm secret import`
-        # put in this VM's secrets as KEYRING_PASSWORD. On stdin only: never argv,
-        # never the journal.
         nixarchy-clone-keyring = {
-          description = "Unlock the copied login keyring";
-          wantedBy = [ "graphical-session-pre.target" ];
+          description = "Store the owner's copied keyring entries";
+          # Not the graphical session: that waits for boot, and boot for this (below).
+          wantedBy = [ "default.target" ];
           before = [ "graphical-session-pre.target" ];
+          onFailure = [ "nixarchy-clone-keyring-failed.service" ];
           unitConfig.ConditionUser = "dev";
           serviceConfig = {
             Type = "oneshot";
             RemainAfterExit = true;
-            ExecStart = "${pkgs.python3}/bin/python3 -I ${keyringUnlock}";
+            TimeoutStartSec = 30;
+            ExecStart = "${pkgs.python3}/bin/python3 -I ${keyringStore}";
+            # Host commands wait for this, stored or not.
+            ExecStartPost = "${pkgs.coreutils}/bin/touch %t/nixarchy-clone-logins";
+            ExecStopPost = "${pkgs.coreutils}/bin/touch %t/nixarchy-clone-logins";
           };
+        };
+        nixarchy-clone-keyring-failed = {
+          description = "Say that the copied keyring entries were not stored";
+          serviceConfig.Type = "oneshot";
+          # The shell that shows it may still be starting.
+          script = ''
+            for _ in $(seq 60); do
+              ${pkgs.libnotify}/bin/notify-send -u critical "Some logins are missing" \
+                "The copied keyring entries were not stored, so Chrome and gh may ask you to sign in." && exit 0
+              sleep 1
+            done
+          '';
         };
       };
     };
@@ -253,24 +309,16 @@ in
     nixarchy.workMounts.cloneHome = true;
 
     environment = {
-      # The owner's own programs first, when the host found a profile.
-      extraInit = ''
-        if [ "$(${pkgs.coreutils}/bin/id -u)" = "${devUid}" ] && [ -e /run/nixarchy-clone/profile ]; then
-          export PATH="/run/nixarchy-clone/profile/bin:$PATH"
-          export XDG_DATA_DIRS="/run/nixarchy-clone/profile/share''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
-        fi
-      '';
-      # secret-tool, for the live check and for the owner.
-      systemPackages = [ pkgs.libsecret ];
-      etc."nixarchy-clone/hyprland.lua".text = ''
-        dofile("${config.programs.nixarchy.package}/share/omarchy/config/hypr/hyprland.lua")
-        hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
-      '';
+      # secret-tool, for the live check.
+      systemPackages = [
+        pkgs.libsecret
+        hostWrappers
+      ];
+      # Sync would download the owner's history and open tabs.
+      etc."opt/chrome/policies/managed/nixarchy-clone.json".text = builtins.toJSON {
+        SyncDisabled = true;
+      };
     };
-
-    # Omarchy's config, then a catch-all monitor: the owner's monitors.lua names
-    # their real outputs, and the guest has only Virtual-1.
-    programs.nixarchy.sessionHyprlandConfig = "/etc/nixarchy-clone/hyprland.lua";
 
     nixarchy.aiMirrorGuest.listener = "${tokenGate {
       token = tokenFile;

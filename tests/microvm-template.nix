@@ -53,6 +53,7 @@ let
   # nothing to say why.
   dirtyRev = "0000000000000000000000000000000000000000";
   dirtyVm = pkgs.callPackage ../pkgs/microvm.nix {
+    cloneSeed = "unused-in-this-check";
     self = {
       dirtyRev = "${dirtyRev}-dirty";
     };
@@ -72,6 +73,7 @@ let
   prebuiltVm =
     variantForTest:
     pkgs.callPackage ../pkgs/microvm.nix {
+      cloneSeed = "unused-in-this-check";
       inherit variantForTest;
       profileRegistry = pkgs.writeText "microvm-profiles.json" (
         builtins.toJSON {
@@ -93,6 +95,7 @@ let
     substituteInPlace "$out/bin/microvm-run" --replace-fail "stub guest running" "second stub running"
   '';
   prebuiltVmUnfree = pkgs.callPackage ../pkgs/microvm.nix {
+    cloneSeed = "unused-in-this-check";
     variantForTest = "kvm";
     self.rev = dirtyRev;
     prebuilt.shell = stubRunner;
@@ -100,6 +103,7 @@ let
   };
   # A dirty tree has no `rev`: the prebuilt runner is never used (#2088 review).
   prebuiltVmNoRev = pkgs.callPackage ../pkgs/microvm.nix {
+    cloneSeed = "unused-in-this-check";
     variantForTest = "kvm";
     self.dirtyRev = "${dirtyRev}-dirty";
     prebuilt.shell = stubRunner;
@@ -1245,9 +1249,9 @@ pkgs.runCommand "nixarchy-microvm-template"
     fi
     rm -f "$vmdir/sandbox/home.img"
 
-    # (c) templates --json is the catalogue, name for name.
+    # (c) templates --json is the catalogue, name for name; the clone is off here (#2377).
     idx=$(grep -o 'templates=/nix/store/[^ ]*' "$vm" | head -1 | cut -d= -f2)/index.tsv
-    if [ "$($vm templates --json 2>/dev/null | jq -r '.[].name' 2>/dev/null)" != "$(cut -f1 "$idx")" ]; then
+    if [ "$($vm templates --json 2>/dev/null | jq -r '.[].name' 2>/dev/null)" != "$(cut -f1 "$idx" | grep -vx nixarchy-clone)" ]; then
       echo "(c) 'templates --json' names do not match the catalogue ($idx)" >&2
       fail=1
     fi

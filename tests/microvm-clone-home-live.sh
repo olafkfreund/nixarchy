@@ -323,7 +323,8 @@ link_runner "$c" "$live_runner"
 
 # ---- boot A: default lanes, the launch under strace ------------------------
 phase="boot A"
-pre=("$fx/strace" -f -o "$root/strace-run.log" -e trace=execve -s 4096)
+# --seccomp-bpf: plain -f stops QEMU on every system call, too slow for the session to start in 30 s.
+pre=("$fx/strace" --seccomp-bpf -f -o "$root/strace-run.log" -e trace=execve -s 4096)
 launch "$c"
 pre=()
 wait_ready "$c" || die "clone A never reached a dev console"
@@ -355,12 +356,18 @@ check "the ro shares are visible below /home/dev and at /home/shared" guest "$c"
     need grep -q $(mark shared) /home/shared/project/visible"
 
 session_env='export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+    # The report restarts the display manager, so only an instance with the fixture bind loaded counts.
     sig=""
-    for _ in $(seq 300); do sig=$(ls "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1 || true); [ -n "$sig" ] && break; sleep 1; done
-    need test -n "$sig"
-    export HYPRLAND_INSTANCE_SIGNATURE=$sig'
+    for _ in $(seq 150); do
+        for s in $(ls "$XDG_RUNTIME_DIR/hypr" 2>/dev/null || true); do
+            export HYPRLAND_INSTANCE_SIGNATURE=$s
+            if grep -q "Clone fixture bind" <<<"$(hyprctl binds -j 2>&1 || true)"; then sig=$s; break 2; fi
+        done
+        sleep 2
+    done
+    need test -n "$sig"'
 check "O2: the owner bind, theme value and Virtual-1 reach the session" guest "$c" "$session_env"'
-    sleep 45  # Omarchy first run
+    sleep 45  # Omarchy first run, which must leave the owner config in place
     need grep -q "Clone fixture bind" <<<"$(hyprctl binds -j)"
     need grep -Eq "\"int\": *7" <<<"$(hyprctl getoption general:border_size -j)"
     need grep -q "Virtual-1" <<<"$(hyprctl monitors -j)"'
@@ -374,6 +381,12 @@ check "O2: the session has the profile on PATH and an unlocked keyring" guest "$
 
 phase="token A"
 check "mcp-connect answers, and again after the gate's alarm" mcp_session "$c"
+# One run saw no answer for 30 s with a live session: say what the listener was doing.
+if (( failed )); then
+    "$cli" exec "$c" -- sh -c 'cat /proc/uptime /proc/loadavg; ls -l /run/user/1000/hypr
+        ps -eo pid,ppid,etimes,stat,wchan:24,args | grep -E "[s]ocat|[t]oken-gate|[a]i-mirror|[h]yprctl|[H]yprland"
+        journalctl --user -b --no-pager -u ai-mirror-vsock -u ai-mirror-autoconfirm | tail -30' </dev/null >&2 || true
+fi
 check "the right token and an initialize in one write are answered" test "$(vsock_try "$c" right)" = answered
 check "a wrong token gets no answer" test "$(vsock_try "$c" wrong)" = silent
 check "no token gets no answer" test "$(vsock_try "$c" none)" = silent

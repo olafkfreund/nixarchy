@@ -162,9 +162,26 @@ Revert the commit. Nothing is written to disk, so there is no state to undo.
 
 ## Deviations
 
-None yet.
+- Step 1 also adds `tests/stale-shell-tree.sh`, the script that
+  `tests/stale-shell-tree.nix` runs. `files:` names only the Nix file.
+- Step 1: `lib.mkAfter` is caught by the options case only. The full startup run
+  can still end on the right tree with the lines after the rc.
 
 ## Evidence
+
+- 1: `nix build .#checks.x86_64-linux.options-{system,home,microvm,files,shards}` → rc 0; both new cases on=1, off empty
+- 1: `nix build` of all 251 generated checks (`.github/scripts/generated-checks.sh`) → rc 0; `stale-shell-tree` 37 PASS, 0 FAIL
+- 1: `nix build .#checks.x86_64-linux.coexistence` → rc 0
+- 1 red: lines emptied → `FAIL: bash: all stale`, and the same in zsh and fish
+- 1 red: PATH step only when OMARCHY_PATH was stale → `FAIL: <shell>: only PATH stale` in all four, and nothing else
+- 1 red: `${PATH//"$OMARCHY_PATH/"/...}` in zsh → `FAIL: zsh: all stale`
+- 1 red: a store-name pattern that crosses slashes → `FAIL: bash: a nested lookalike`, also bash -u and zsh
+- 1 red: `lib.mkAfter` → `shellTreeBeforeTheRc` on=false
+- 1 red: the lines leaked into fish on a disabled machine → `shellTreeInEveryShell` off=true
+- 1 red: fish's rc line renamed → `shellTreeBeforeTheRc` on=false
+- 2: `docs/manual/plugins.md`, with the docs checks in the 251 above → rc 0
+- O1: `stale-shell-tree` "all stale", "only PATH stale" and "full startup, all stale" → PASS in bash, zsh and fish
+- O2: `stale-shell-tree` "a checkout", "unset" and "same as without the lines" → PASS in bash, zsh and fish
 
 ## Review triage
 
@@ -173,3 +190,9 @@ None yet.
 - codex-plan r1 F2 O2 promised more than the rc files allow => fixed (plan/2026-12-22-2379-stale-shell-tree.md)
 - codex-plan r1 F3 the system-shell limit was missing from O1, the manual and the options case => fixed (plan/2026-12-22-2379-stale-shell-tree.md)
 - codex-plan r1 F4 two break proofs could stay green => fixed (plan/2026-12-22-2379-stale-shell-tree.md)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 the bash and zsh pattern crossed slashes and could replace an unrelated directory => fixed (modules/shell-tree.nix)
+- codex-diff r1 F2 the options case could miss a leak into one shell => fixed (tests/options.nix)
+- codex-diff r1 F3 the order case could not tell a missing rc from a correct one => fixed (tests/options.nix)
+- codex-diff r1 F4 no evidence was recorded => fixed (plan/2026-12-22-2379-stale-shell-tree.md)
+- codex-diff r1 F5 the test script was not accounted for => fixed (plan/2026-12-22-2379-stale-shell-tree.md)

@@ -51,8 +51,11 @@ Decisions carried from the approved spec:
 - Files are copied with their journal and compared before and after, five tries.
 - Refresh tokens and MCP logins are left out. The VM cannot renew a login; a new
   launch copies a fresh one.
-- Keyring entries go through the launch snapshot only, into Omarchy's own default
-  keyring in the guest, which opens without a password.
+- Keyring entries live in the launch snapshot only, in a directory of their own and
+  never among the VM's secrets, which every guest command gets in its environment.
+  They end in Omarchy's own default keyring, which opens without a password.
+- A private key in any form stops the launch, also inside a cloud login file.
+- PR #2383, #2381 and nixos_config#3875 are closed without merging (done 2026-12-22).
 - The guest is a stock nixarchy desktop with every shipped plugin enabled.
 - `--checkout PATH` builds the guest from a directory.
 - The whole-home copy and everything that served it is removed.
@@ -61,18 +64,18 @@ Decisions carried from the approved spec:
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 clean desktop, listed logins only | live: guest home file list equals the table | pre-merge |
+| O1 clean desktop, listed logins only | seed manifest equals the table; live: stock theme, planted text absent | pre-merge |
 | O2 Chrome signed in while the host's Chrome runs | live on p620, owner's home | pre-merge |
 | O3 five programs answer, host not signed out | live, then the same programs on the host | pre-merge |
-| O4 every plugin on, Nixi answers | live: enabled ids equal the installed ids | pre-merge |
-| O5 a checkout with uncommitted changes | live: a marker file is in the guest | pre-merge |
+| O4 every plugin on, Nixi answers | live: installed and enabled ids both equal the shipped catalogue | pre-merge |
+| O5 a checkout with uncommitted changes | live: a marker changed between two runs | pre-merge |
 | O6 under 10 s and 200 MiB | live: the seed's own timing and size | pre-merge |
 | O7 only the listed keyring entries, no login password | live: entry count and labels | pre-merge |
-| O8 no history, tabs, documents, AI sessions | the same file list as O1 | pre-merge |
-| O9 no private key, home unchanged | fixture test with a planted key, live home check | pre-merge |
+| O8 no history, tabs, documents, AI sessions | the same manifest and planted text as O1 | pre-merge |
+| O9 no private key, home unchanged | planted keys in four forms; live home check, see step 2 on GitLab | pre-merge |
 | O10 more logins by name, unknown refused | ai-mirror unit tests | pre-merge |
 | O11 other templates and VMs unchanged | microVM checks and mutation tests | pre-merge |
-| O12 only where turned on | `create` refused without the setting; razer after deploy | post-merge |
+| O12 only where turned on | hidden and refused everywhere when off; razer with `Profile 2` | post-merge |
 
 ## Steps
 
@@ -85,47 +88,72 @@ Decisions carried from the approved spec:
    `src/ai_mirror/seed.py` with the table of logins and `main`; `flake.nix:91-118`
    wraps it as `ai-mirror-seed`; `flake.nix:336` adds the `testDesktop` options and
    the JSON file; `docs/usage.md` and the code map in `AGENTS.md`.
-   - `--out DIR` must be an empty directory of the caller with mode 0700. It writes
-     `files/` (home-relative) and `keyring.json` (label, attributes, secret), all 0600.
+   - `--out DIR` must exist, be empty, not be a symlink, belong to the caller and have
+     mode 0700. It writes `files/` (home-relative), `keyring.json` (label, attributes,
+     secret) and `manifest` (the relative paths), all 0600. On any failure it empties
+     DIR again.
    - Chrome's storage key is taken from the default keyring only.
    - Claude keeps the access token and the account part of `.claude.json`. Codex and
      GitLab lose the refresh token. GitLab: run `glab api user` on the host first, as
      its access token lasts two hours and only a use renews it; a failure prints one
-     line.
+     line. That use writes glab's own config on the host, as any use of glab does. It
+     is the one host file a launch may change.
+   - Cloud logins: a file with a private key in it is refused by name, not trimmed.
+     Checked forms: PEM and age text, the same inside JSON strings, base64 that decodes
+     to one, and kubeconfig `client-key-data` or a path to a key.
    - Output is names, sizes and seconds. Errors never quote file contents.
    → verify by `python3 -m unittest tests.test_seed` with a fixture home of dummy
-   logins and a fake keyring reader: exact file list, no refresh token anywhere in the
-   output, changed-file retry and refusal, unknown name, missing login, an existing or
-   open `--out` refused, no dummy value on stdout or stderr; `nix flake check`.
+   logins and a fake keyring reader: exact manifest, no refresh token anywhere in the
+   output, a dummy project name in `.claude.json` absent, each key form refused,
+   changed-file retry and refusal, unknown name, missing login, a non-empty, symlinked
+   or group-readable `--out` refused, DIR empty after a failure half-way, no dummy
+   value on stdout or stderr; the packaged program once with dummy input;
+   `nix flake check`.
    Deps: 1
    Traps: stdlib only, plus PyGObject as for a11y. `tests/test_seed.py` asserts that no
    MCP tool and no `ai-mirror` subcommand reaches it. Both repositories are public.
    Skills: none
-3. `flake.lock`: ai-mirror to step 2's merge. `pkgs/microvm.nix:592` (`create_vm`):
-   refuse the template when `test-desktop.json` is missing or off, and name the
-   setting. `pkgs/microvm.nix:1074-1470`: `clone_prepare` runs the seed into a new
-   0700 directory, runs the existing key scan over `files/`, hands `keyring.json` to
-   the launch snapshot and deletes it from the directory. Remove the rsync, its rule
-   helpers, `--clone-max-gib`, the profile pinning and
-   `data/microvm-clone-exclude.txt`. `pkgs/microvm.nix:1472,1524` (`launch_gate`,
-   `detach_vm`): seed without holding the lifecycle lock.
-   → verify by `tests/microvm-mutations.sh` and `tests/microvm-secrets.py` with a stub
-   seed: refused when off, planted key refused, entries in the snapshot and not in the
-   stored secrets or the served directory, all removed after stop, failure and
-   SIGTERM, `vm list` answers during a slow seed.
+3. `flake.lock`: ai-mirror to step 2's merge. In `pkgs/microvm.nix`:
+   - **Opt-in.** With `test-desktop.json` missing or off, the template is not listed
+     (`:312`, and so not over MCP), and `create` (`:592`), `set-template` (`:1626`) and
+     every launch of an existing clone refuse, naming the setting.
+   - **One seed per launch.** `exec_vm` (`:951`) makes the snapshot (`:968`). Right after,
+     and before any share daemon starts, it seeds into `.snapshots/<name>/<id>/clone/`
+     (0700), runs the key scan over it, and serves exactly that directory as the
+     `clone-home` share (`:897`, today `$PWD/home`). Both entry points, `--prebuilt`
+     (`:1511`) and the detached unit (`:1530`), reach `exec_vm`, so neither seeds in
+     `launch_gate` (`:1472`) any more and no lifecycle lock is held while copying. The
+     snapshot's own cleanup removes it on failure, signal and stop; stale ones go as
+     stale snapshots do today. A detached launch shows a seed failure to its caller.
+   - **No old password.** A clone's snapshot leaves out a stored `KEYRING_PASSWORD` and
+     prints one line (`pkgs/microvm-secrets.py:449`).
+   - **Old clones.** A clone with a whole-home `home/` directory is refused with the
+     command to create it again. Nothing is deleted.
+   - Remove the rsync, its rule helpers (`:1074-1470` except the owner alias and token),
+     `--clone-max-gib`, the profile pinning and `data/microvm-clone-exclude.txt`.
+   → verify by `tests/microvm-mutations.sh`, `tests/microvm-secrets.py` and
+   `tests/microvm_mcp.py:570` (now expects a refusal when off, the notice when on) with a
+   stub seed: every opt-in path above; a planted key refused; the served directory is
+   this launch's own after a same-name relaunch and a template change; an old clone
+   refused; no seed left after stop, build failure, SIGTERM and a killed launcher;
+   `vm list` answers during a slow seed.
    Deps: 2
-   Traps: the forwarding helper reads the clone's launch record
-   (`pkgs/microvm-agent-forwarding.py:541-556`); keep its token part. Other templates
-   must build the same runner as before.
+   Traps: a clone is recognised by its launch record, and the token is written apart
+   from it (`pkgs/microvm-agent-forwarding.py:460,541-556`). Keep and test both. Other
+   templates must build the same runner as before.
    Skills: microvm-nix
 4. `modules/microvm/templates/nixarchy-clone.nix`: drop the `home-manager.users`
-   override. `modules/microvm/clone-home.nix`: replace the `KEYRING_PASSWORD` unlock
-   and the owner's profile on PATH with a unit that stores the entries, before Chrome
+   override and turn on every optional plugin's own switch. `modules/microvm/clone-home.nix`:
+   mount `clone/files` as the overlay's lower layer; replace the `KEYRING_PASSWORD` unlock
+   and the owner's profile on PATH with a unit that stores `clone/keyring.json`, before Chrome
    and autostart, with a time limit and a notification on failure; a unit that runs
-   `omarchy plugin enable` for every installed plugin; Nixi's companion on, without
+   `omarchy plugin enable` for every plugin of the shipped catalogue; Nixi's companion on, without
    the WhatsApp link and machine list; Chrome from the shared store.
-   → verify by `nix build .#checks.x86_64-linux.microvm-clone-home` and a sandboxed
-   boot with a dummy keyring entry, read back with `secret-tool`.
+   → verify by `nix build .#checks.x86_64-linux.microvm-clone-home`, whose
+   `tests/microvm-clone-home.nix:113` now requires the Home Manager user it rejected
+   before and compares the plugins with the catalogue, a normally gated one included;
+   and a boot with a dummy entry, read back with `secret-tool`, that is absent from the
+   environment of `nixarchy vm exec` and a login shell.
    Deps: 3
    Traps: the keyring service must know Omarchy's keyring file, so restart it when it
    started first. Never write `shell.json` while the shell runs (`modules/AGENTS.md:69`).
@@ -133,9 +161,11 @@ Decisions carried from the approved spec:
    instead of below it, and record the deviation.
    Skills: microvm-nix
 5. `pkgs/microvm.nix:592,722-772`: `create --checkout PATH` records the path; `run`
-   builds the runner from it.
-   → verify by a mutation test: a dirty tracked file reaches the build, a missing path
-   and another template are refused.
+   builds the runner from it, never a prebuilt runner (`:737`) or the fallback
+   revision (`:762`).
+   → verify by a mutation test with a usable prebuilt runner present: a tracked marker
+   changed between two runs reaches both builds, a checkout that does not build fails
+   the launch, a missing path and another template are refused.
    Deps: 3
    Traps: Nix ignores untracked files in a git checkout; print one line that says so.
    Skills: none
@@ -159,8 +189,8 @@ Decisions carried from the approved spec:
    on razer. Its own small pull request.
 2. After nixarchy reaches `edge`: `just p620`, then `just deploy-via-p620 razer`. Not
    p510.
-3. O12: create and open a clone on razer; `create` on a host without the setting is
-   refused.
+3. O12: on razer, with its own `Profile 2` and Chrome running on the host, webmail opens
+   signed in in a clone. On a host without the setting the template is not listed.
 4. Tell the owner to delete `~/.config/nixarchy/clone-exclude` and recreate `shadow`.
 
 ## Tests
@@ -190,4 +220,12 @@ None yet.
 
 ## Review triage
 
-Waiting for codex r1.
+- codex r1: 8 findings
+- codex r1 F1 [blocker] keyring entries and an old password reach guest commands => fixed (plan steps 3, 4)
+- codex r1 F2 [blocker] the served files are not bound to one launch => fixed (plan step 3)
+- codex r1 F3 [blocker] the opt-in misses listing, set-template and relaunch => fixed (plan step 3)
+- codex r1 F4 cloud files can hold keys the scan misses; GitLab renewal writes on the host => fixed (plan step 2)
+- codex r1 F5 the plugin check can pass with plugins missing => fixed (plan step 4, O4)
+- codex r1 F6 O1 and O8 compare with the wrong set => fixed (plan steps 2, 4, O1, O8)
+- codex r1 F7 the checkout check can use a prebuilt runner => fixed (plan step 5)
+- codex r1 F8 `--out` rules contradict; razer check and closed items missing => fixed (plan step 2, post-merge 3)

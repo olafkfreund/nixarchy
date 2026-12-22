@@ -344,12 +344,12 @@ ssh_includes_bridges() {
 }
 
 write_ssh_config() {' \
-      --replace-fail '    mkdir -p -m 700 "$(dirname "$config")"' '    if [[ -f $config && ! -w $(dirname "$config") ]]; then
-      ssh_includes_bridges "$config" || left_alone "ssh does not know the bridge: ~/.ssh/config is read-only." \
-        "If it is not included already, add this to your Home Manager configuration: programs.ssh.includes = [ \"${SSH_INCLUDE#Include }\" ];"
-      return 0
-    fi
-    mkdir -p -m 700 "$(dirname "$config")"' \
+      --replace-fail '  if [[ ! -f $config ]] || ! grep -qxF "$SSH_INCLUDE" "$config"; then' '  if [[ -f $config && ! -w $(dirname "$config") ]]; then
+    [[ -z $(bridges) ]] || ssh_includes_bridges "$config" || left_alone "ssh does not know the bridge: ~/.ssh/config is read-only." \
+      "If it is not included already, add this to your Home Manager configuration: programs.ssh.includes = [ \"${SSH_INCLUDE#Include }\" ];"
+    return 0
+  fi
+  if [[ ! -f $config ]] || ! grep -qxF "$SSH_INCLUDE" "$config"; then' \
       --replace-fail '    file=$(readlink -f "$CONFIG_HOME/$file")' '    local link="$CONFIG_HOME/$file"
     file=$(readlink -f "$link")
     if [[ ! -w $(dirname "$file") ]]; then

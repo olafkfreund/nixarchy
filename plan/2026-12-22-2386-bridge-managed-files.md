@@ -140,7 +140,9 @@ Revert the commit on `edge-candidate`.
 
 ## Deviations
 
-None yet.
+- Step 1 (codex-diff F2, F3): the ssh guard comes before upstream's own `grep`, not after
+  it, because that `grep` also accepts an unindented `Include` under a `Host`. It warns
+  only while a bridge exists, so `remove` does not ask for an include.
 
 ## Evidence
 

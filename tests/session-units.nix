@@ -191,13 +191,14 @@ pkgs.runCommand "nixarchy-session-units"
           bridge() {
             env -i HOME="$PWD/$1" XDG_RUNTIME_DIR="$PWD/run" PATH="$PWD/fake:$PATH" \
               CALLS="$PWD/$1.calls" NOTES="$PWD/$1.notes" START_RC="$rc" \
-              ${pkgs.runtimeShell} "$2" "''${@:3}" < /dev/null > "$1.out" 2>&1
+              ${pkgs.runtimeShell} "$2" "''${@:3}" < /dev/null > "$1.out" 2> "$1.err"
           }
           include='~/.config/omarchy/ssh/tailscale-bridges.conf'
           sshWarning='ssh does not know the bridge' webWarning='A browser does not open the bridge websites'
+          sshFix="programs.ssh.includes = [ \"$include\" ];"
           owned() { mkdir "$1.ro"; cat > "$1.ro/file"; chmod 555 "$1.ro"; ln -s "$PWD/$1.ro/file" "$1/$2"; }
           warns() { # <home> <text> <yes|no>
-            for where in "$1.out" "$1.notes"; do
+            for where in "$1.err" "$1.notes"; do
               got=no; if [ -e "$where" ] && grep -qF "$2" "$where"; then got=yes; fi
               [ "$got" = "$3" ] || fail "'$2' in $where: $got, want $3"
             done
@@ -206,9 +207,10 @@ pkgs.runCommand "nixarchy-session-units"
           # What ssh itself does with the include of a case.
           proxied() {
             sed "s|~/|$PWD/$1/|g" "$1/.ssh/config" > "$1.sshconf"
-            ssh -G -F "$1.sshconf" server.example.com.local | grep -q '^proxycommand omarchy-tailscale-bridge connect'
+            effective=$(ssh -G -F "$1.sshconf" server.example.com.local) || fail "ssh cannot read the configuration"
+            [[ $effective == *"proxycommand omarchy-tailscale-bridge connect"* ]]
           }
-          for case in plain nossh managed included scoped flags failing; do
+          for case in plain nossh managed included scoped unindented flags failing; do
             h=home-$case rc=0
             mkdir -p "$h/.config"
             [ "$case" = nossh ] || mkdir -m 700 "$h/.ssh"
@@ -218,6 +220,7 @@ pkgs.runCommand "nixarchy-session-units"
               managed) echo 'Host x' | owned "$h" .ssh/config; wantSsh=yes ;;
               included) printf '%s\n' "Include ~/other.conf $include" "" 'Host x' | owned "$h" .ssh/config ;;
               scoped) printf '%s\n' 'Host x' "  Include $include" | owned "$h" .ssh/config; wantSsh=yes ;;
+              unindented) printf '%s\n' 'Host x' "Include $include" | owned "$h" .ssh/config; wantSsh=yes ;;
               flags) echo 'Host x' > "$h/.ssh/config"; echo --flag | owned "$h" .config/chromium-flags.conf; wantWeb=yes ;;
             esac
             if [ -e "$h.ro" ]; then
@@ -232,13 +235,15 @@ pkgs.runCommand "nixarchy-session-units"
               [ ! -e "$state" ] || fail "a failed start leaves the bridge's state"
               continue
             fi
-            bridge "$h" "$script" add example.com || { cat "$h.out" >&2; fail "add fails"; }
+            bridge "$h" "$script" add example.com || { cat "$h.err" >&2; fail "add fails"; }
             grep -qx -- "--user start $bothUnits" "$h.calls" || fail "add does not start both units"
             grep -qx 'MAGICDNS=ex.ts.net' "$state/env" || fail "add does not save the MagicDNS name"
             warns "$h" "$sshWarning" "$wantSsh"
+            warns "$h" "$sshFix" "$wantSsh"
             warns "$h" "$webWarning" "$wantWeb"
+            warns "$h" "$PWD/$h/.config/chromium-flags.conf" "$wantWeb"
             case $case in
-              scoped | managed) if proxied "$h"; then fail "ssh reaches the bridge, so the warning is wrong"; fi ;;
+              scoped | unindented | managed) if proxied "$h"; then fail "ssh reaches the bridge, so the warning is wrong"; fi ;;
               *) proxied "$h" || fail "ssh does not reach the bridge" ;;
             esac
             case $case in plain | nossh)
@@ -249,7 +254,10 @@ pkgs.runCommand "nixarchy-session-units"
               bridge "up-$h" "$upstream" add example.com || fail "upstream's own add fails"
               diff <(files "up-$h") <(files "$h") >&2 || fail "add writes other files than upstream's" ;;
             esac
-            bridge "$h" "$script" remove example.com || { cat "$h.out" >&2; fail "remove fails"; }
+            rm -f "$h.notes"
+            bridge "$h" "$script" remove example.com || { cat "$h.err" >&2; fail "remove fails"; }
+            warns "$h" "$sshWarning" no
+            warns "$h" "$webWarning" no
             grep -qx -- "--user disable --now $bothUnits" "$h.calls" || fail "remove does not disable both units"
             [ ! -e "$state" ] || fail "remove leaves the bridge's state"
             if grep -rq 'example.com' "$h/.config/omarchy"; then fail "remove leaves the bridge in a generated file"; fi

@@ -116,6 +116,34 @@ nixarchy android pair 192.168.1.74:41234
 nixarchy android connect 192.168.1.74:33811
 ```
 
+## Phone, on edge
+
+Omarchy's quattro, which nixarchy follows on edge, has its own Phone: a launcher
+that mirrors the phone, one that opens a single app from it in a window, and
+`omarchy phone`, which lets an agent see and operate it. Pick
+_Install > Phone_, or:
+
+```bash
+nixarchy-app-enable phone
+nixarchy-apply
+```
+
+That brings scrcpy, `adb` and the server the phone runs, so you need neither of
+the two apps above. Then turn on USB debugging or wireless debugging on the
+phone and connect it:
+
+```bash
+omarchy setup phone
+omarchy phone status
+```
+
+Nothing here turns debugging on for you. While it is on and the phone is
+connected, any agent running as you can read its screen and press its controls,
+so turn it off again when you are done.
+
+On the stable channel, Omarchy has no Phone yet: enabling it installs nothing
+and the rebuild says so.
+
 ## Waydroid
 
 ```bash

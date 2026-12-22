@@ -566,7 +566,7 @@ So twenty-six skills ship here instead, with eight Nix skills beside them:
 | **`omarchy-contribute`** | Upstream's, new in quattro: reporting a bug or sending a fix, rewritten here to route NixOS problems to Nixarchy and the rest to Omarchy |
 | **`omarchy-computer`** | Upstream's, new in quattro: sees and operates desktop apps with `omarchy agent computer` (windows, screenshots, a window's text and controls, clicks and keys), through the AT-SPI tools nixarchy packages for NixOS (#2295) |
 | **`omarchy-browser`** | Upstream's, new in quattro: does a task on the web with `omarchy agent browser` in the agent's own Chromium on its hidden workspace, out of the person's way (#2297) |
-| **`omarchy-phone`** | Upstream's, new in quattro: sees and operates an Android phone with `omarchy phone` (open apps, list and press controls, read the screen, tap and type). Not usable here yet: it needs `omarchy-android-control`, which nixarchy does not package, and `omarchy install phone` only prints the declarative route |
+| **`omarchy-phone`** | Upstream's, new in quattro: sees and operates an Android phone with `omarchy phone` (open apps, list and press controls, read the screen, tap and type). Enable Phone first: Install > Phone, or `nixarchy-app-enable phone`, then `omarchy setup phone` (#2351) |
 | **`ai-mirror`** | Testing an app or driving a desktop with ai-mirror. It asks first: a disposable microVM from the `nixarchy-desktop` template, or this host's real desktop with a human-granted control. Then it runs that path end to end, with `mirror-vm` driving the guest over vsock |
 | **`microvm-sandbox`** | Running disposable MicroVMs for builds, tests, and agent workloads, including file staging, worktree sharing, and cleanup |
 

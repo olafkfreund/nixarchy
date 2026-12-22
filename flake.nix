@@ -3064,6 +3064,10 @@
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;
           };
+          stale-shell-tree = import ./tests/stale-shell-tree.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
           sleep-lock-generation = import ./tests/sleep-lock-generation.nix {
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;

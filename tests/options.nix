@@ -635,6 +635,29 @@ let
       ];
     }).config;
 
+  # Whether bash, zsh and fish all name the machine's own tree in their startup
+  # text, and `ok` holds for what comes before that line in each.
+  shellTreeIn =
+    extra: ok:
+    let
+      machine = configBeside {
+        imports = [ extra ];
+        programs.zsh.enable = true;
+        programs.fish.enable = true;
+      };
+      plain = builtins.unsafeDiscardStringContext;
+      tree = plain "${machine.programs.nixarchy.tree}";
+      holds =
+        line: text:
+        let
+          parts = pkgs.lib.splitString line (plain text);
+        in
+        builtins.length parts == 2 && ok (builtins.head parts);
+    in
+    holds "export OMARCHY_PATH=${tree} ;;" machine.programs.bash.interactiveShellInit
+    && holds "export OMARCHY_PATH=${tree} ;;" machine.programs.zsh.interactiveShellInit
+    && holds "set -gx OMARCHY_PATH ${tree}\n" machine.programs.fish.interactiveShellInit;
+
   # loaderOff's twin with the module not imported at all. Mode A's promise is
   # that the two are the same system, and only a drvPath says so for all of it.
   notImported =
@@ -864,6 +887,24 @@ let
     commandNotFoundLeavesAdopterAlone = {
       on = hasPackageNamed defaultMachine "comma-with-db";
       off = hasPackageNamed loaderOff "comma-with-db";
+    };
+
+    # A new shell moves itself onto this machine's tree, whatever integration
+    # is on; a machine that only imported the module gets none of it (#2379).
+    shellTreeInEveryShell = {
+      on = shellTreeIn {
+        programs.nixarchy = {
+          bashIntegration = false;
+          shellIntegration = false;
+        };
+      } (_: true);
+      off = shellTreeIn { programs.nixarchy.enable = pkgs.lib.mkForce false; } (_: true);
+    };
+
+    # Before the rc, which reads OMARCHY_PATH.
+    shellTreeBeforeTheRc = {
+      on = shellTreeIn { } (before: !pkgs.lib.hasInfix "/share/omarchy/default/" before);
+      off = shellTreeIn { } (before: pkgs.lib.hasInfix "/share/omarchy/default/" before);
     };
 
     # nixarchy-apply needs flakes. A user adding one feature of their own must

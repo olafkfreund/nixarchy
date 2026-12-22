@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2377
 intent: intent/2026-12-22-2377-clone-real-home.md
 ---

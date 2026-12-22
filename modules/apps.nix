@@ -1736,11 +1736,12 @@ in
 
         The runner is built from this system's own inputs, so a host that
         makes nixarchy's nixpkgs follow its own gets a runner built with that
-        nixpkgs. With NIXPKGS_ALLOW_UNFREE set, `run` uses a second runner built
-        with unfree allowed (for `agent-claude`, the one with claude-code),
-        which exists only when this system allows unfree. It is not used on a
-        machine without KVM, or when nixarchy came from a dirty tree; those
-        runs build as before.
+        nixpkgs. With NIXPKGS_ALLOW_UNFREE set, `run` starts `agent-claude`
+        from a second runner, the one with claude-code; the other templates
+        use the same runner as an ordinary run. Both need a system that
+        allows unfree. A prebuilt runner is not used on a machine without
+        KVM, or when nixarchy came from a dirty tree; those runs build as
+        before.
       '';
     };
   };
@@ -4370,20 +4371,28 @@ in
                 prebuilt = lib.genAttrs cfg.vm.prebuild (
                   t: inputs.self.packages.${pkgs.stdenv.hostPlatform.system}."microvm-${t}"
                 );
-                # What `NIXPKGS_ALLOW_UNFREE=1 nixarchy vm run` builds: unfree allowed
-                # by the checker, config.allowUnfree still false. Only on a host that
+                # What `NIXPKGS_ALLOW_UNFREE=1 nixarchy vm run` starts. A template that
+                # probes for unfree packages gets a second runner: unfree allowed by the
+                # checker, config.allowUnfree still false. The rest reuse the plain one,
+                # which saves a whole NixOS evaluation each (#2387). Only on a host that
                 # allows unfree itself, since it builds unfree packages (claude-code).
                 prebuiltUnfree = lib.optionalAttrs (pkgs.config.allowUnfree or false) (
                   lib.genAttrs cfg.vm.prebuild (
                     t:
-                    inputs.self.lib.mkMicrovm {
-                      system = pkgs.stdenv.hostPlatform.system;
-                      template = (import ../data/microvm-templates.nix).${t}.module;
-                      modules = [
-                        ./microvm/work-slots.nix
-                        { nixpkgs.config.allowUnfreePredicate = _: true; }
-                      ];
-                    }
+                    let
+                      template = (import ../data/microvm-templates.nix).${t};
+                    in
+                    if template.probesUnfree or false then
+                      inputs.self.lib.mkMicrovm {
+                        system = pkgs.stdenv.hostPlatform.system;
+                        template = template.module;
+                        modules = [
+                          ./microvm/work-slots.nix
+                          { nixpkgs.config.allowUnfreePredicate = _: true; }
+                        ];
+                      }
+                    else
+                      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}."microvm-${t}"
                   )
                 );
               })

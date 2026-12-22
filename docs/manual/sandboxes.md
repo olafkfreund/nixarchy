@@ -552,12 +552,11 @@ instead, which needs no evaluation and no network, and `list --json` reports
 - **The runner is built from this system's inputs.** If your flake makes
   nixarchy's `nixpkgs` follow your own, the prebuilt runner uses that
   `nixpkgs`, which matches the system it ships with.
-- **With `NIXPKGS_ALLOW_UNFREE` set**, `run` uses a second runner built with
-  unfree allowed: for `agent-claude` that is the one with `claude-code`, and
-  for a template with nothing unfree it is the same runner, so it costs no
-  extra disk. It is built only when the system allows unfree
-  (`programs.nixarchy.allowUnfree`, on by default); without it, an unfree
-  run builds as before.
+- **With `NIXPKGS_ALLOW_UNFREE` set**, `run` starts `agent-claude` from a
+  second runner, the one with `claude-code`. The other templates look for
+  nothing unfree, so they use the same runner as an ordinary run. Both cases
+  need a system that allows unfree (`programs.nixarchy.allowUnfree`, on by
+  default); without it, an unfree run builds as before.
 - **It is not used** on a machine without KVM (the TCG runner still
   builds), or when nixarchy came from a dirty tree. Those runs build as
   before.

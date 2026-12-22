@@ -110,9 +110,16 @@ let
         profile.write_text(setup.profile_text("us", "none"))
       start(package)
 
+    # omarchy-setup-input restarts the daemon and returns before it answers.
     def group():
-      name = run("fcitx5-remote", "-q").stdout.strip()
-      require(bool(name), "fcitx5-remote -q returned no group")
+      name = ""
+      for _ in range(100):
+        result = run("fcitx5-remote", "-q", check=False)
+        name = result.stdout.strip() if result.returncode == 0 else ""
+        if name:
+          break
+        time.sleep(0.1)
+      require(bool(name), "fcitx5-remote -q returned no group within 10 s")
       response = run("busctl", "--user", "--json=short", "call", "org.fcitx.Fcitx5",
                      "/controller", "org.fcitx.Fcitx.Controller1", "InputMethodGroupInfo", "s", name)
       return json.loads(response.stdout)["data"][:2]

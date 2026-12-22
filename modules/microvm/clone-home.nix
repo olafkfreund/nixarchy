@@ -52,6 +52,9 @@ let
             print("login keyring unlocked")
             sys.exit(0)
         time.sleep(0.25)
+    if locked != b"b true\n":
+        print(f"could not check the login keyring (gnome-keyring-daemon exit {result.returncode})")
+        sys.exit(0)
     print("login keyring still locked: the KEYRING_PASSWORD given to this VM did not open it"
           f" (gnome-keyring-daemon exit {result.returncode})")
     # Read by nixarchy-clone-keyring-notice, once there is a session to show it in.

@@ -431,9 +431,10 @@ check "the token is in no host execve (launch and mcp-connect)" not_in_files "$r
 check "the keyring password is in no host execve" not_in_files "$root/keyring-password" "$root/strace-run.log"
 check "the keyring password is in no launch output" not_in_files "$root/keyring-password" "$root/$c.log"
 not_in_closure() {
-    local hits
-    hits=$(nix-store -qR "$1" | xargs -P 16 -n 8 grep -rlsFf "$root/keyring-password" -- | wc -l) || true
-    [[ $hits == 0 ]] || { reason="$hits store files hold it"; return 1; }
+    nix-store -qR "$1" > "$root/closure" && [[ -s $root/closure ]] || { reason="cannot list the closure"; return 1; }
+    # Only grep's 1 (no match) clears a batch; xargs reports any other as a failure.
+    xargs -P 16 -n 8 sh -c 'rc=0; grep -rqFf "$0" -- "$@" || rc=$?; [ "$rc" = 1 ]' "$root/keyring-password" \
+        < "$root/closure" || { reason="found in the closure, or a file was unreadable"; return 1; }
 }
 check "the keyring password is in no file of the runner closure" not_in_closure "$live_runner"
 check "mcp-connect on a stopped clone refuses" sh -c "! '$cli' mcp-connect '$c' </dev/null >/dev/null 2>&1"
@@ -456,6 +457,16 @@ check "a wrong keyring password: desktop up, keyring locked, notice delivered" g
     need grep -qx ExecMainStatus=0 <<<"$sent"
     need sh -c "! grep -qx ExecMainExitTimestampMonotonic=0" <<<"$sent"
     need grep -q "keyring still locked" <<<"$(journalctl --user -b -o cat -u nixarchy-clone-keyring)"'
+check "the wrong password is in no guest argv or journal" guest "$c" '
+    sudo journalctl -b -o cat > /tmp/journal
+    sudo ausearch -m EXECVE -i > /tmp/audit
+    need grep -q notify-send /tmp/audit
+    cat /run/nixarchy-secrets/KEYRING_PASSWORD > /tmp/needle-password
+    need test -s /tmp/needle-password
+    absent_in -f /tmp/needle-password /tmp/journal /tmp/audit'
+# The wrong password ends in the right one, so the same needle finds it.
+check "the wrong password is in no host execve or launch output" \
+    not_in_files "$root/keyring-password" "$root/strace-run.log" "$root/$c.log"
 check "each launch has its own token" fresh_token "$root/token-a" "$state/$c/mcp-token"
 sup=$(supervisor_of "$c") || die "no supervisor for $c"
 kill -TERM "$sup"
@@ -486,6 +497,8 @@ check "token and GC roots gone after a pinning failure" gone mcp-token clone-gcr
 # ---- an empty mirror: every dev entry point fails on its dependency --------
 phase="empty mirror"
 "$cli" create "$e" --template nixarchy-clone > /dev/null
+# Its own password, so a host with cloneKeyringPasswordFile never lends the owner's.
+"$cli" secret import "$e" KEYRING_PASSWORD --stdin < "$root/keyring-password"
 link_runner "$e" "$live_runner"
 printf '*\n' > "$HOME/.config/nixarchy/clone-exclude"
 launch "$e" --ssh-agent --gpg-agent

@@ -1305,7 +1305,7 @@ writeShellApplication {
           home=$(clone_realpath "$HOME") || exit 1
 
           # Protected paths that resolve elsewhere inside $HOME, and the state dir.
-          for p in Documents .local/state/llm-index .ssh .gnupg .config/op .password-store .config/sops .age .config/age; do
+          for p in Documents .local/state/llm-index .ssh .gnupg .config/op .password-store .config/sops .age .config/age .config/syncthing .local/state/syncthing .config/systemd/user; do
             rp=$(clone_realpath "$home/$p") || exit 1
             if [[ $rp != "$home/$p" && $rp == "$home/"* ]]; then rules+=("- /$(clone_rule_path "''${rp#"$home/"}")"); fi
           done

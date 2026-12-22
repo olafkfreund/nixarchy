@@ -11,8 +11,8 @@
 - *.pfx
 
 # Privacy: never copied.
-- /Documents/
-- /.local/state/llm-index/
+- /Documents
+- /.local/state/llm-index
 
 # ssh: public and config files only.
 + /.ssh/
@@ -38,22 +38,22 @@
 - /.gnupg/**
 
 # Password stores and secret tooling.
-- /.config/op/
-- /.password-store/
-- /.config/sops/
-- /.age/
-- /.config/age/
+- /.config/op
+- /.password-store
+- /.config/sops
+- /.age
+- /.config/age
 
 # Services that would act on the owner's behalf from a second machine.
-- /.config/syncthing/
-- /.local/state/syncthing/
-- /.config/systemd/user/
+- /.config/syncthing
+- /.local/state/syncthing
+- /.config/systemd/user
 
 # Locks, caches and disk images.
 - Singleton*
-- /.cache/
-- /.local/share/containers/
-- /.local/share/Trash/
+- /.cache
+- /.local/share/containers
+- /.local/share/Trash
 - *.qcow2
 - *.img
 - *.iso

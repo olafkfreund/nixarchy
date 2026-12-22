@@ -1063,6 +1063,23 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
   present archive.d/x
   rm -r "$HOME/Documents" "$HOME/arch[1]" && mv "$HOME/archive.d" "$HOME/Documents"
 
+  # Symlinked excluded directories and symlinked parents of excluded directories.
+  mkdir -p "$HOME/dotfiles/user-units" && echo unit > "$HOME/dotfiles/user-units/x.service" && echo keep > "$HOME/dotfiles/keep"
+  mv "$HOME/.config/systemd/user" "$work/systemd-user.saved" && ln -s "$HOME/dotfiles/user-units" "$HOME/.config/systemd/user"
+  passes twin
+  absent .config/systemd/user dotfiles/user-units/x.service
+  present dotfiles/keep
+  rm "$HOME/.config/systemd/user" && mv "$work/systemd-user.saved" "$HOME/.config/systemd/user"
+  rm -r "$HOME/dotfiles"
+
+  mkdir -p "$HOME/dotfiles/systemd/user" && echo unit > "$HOME/dotfiles/systemd/user/x.service" && echo keep > "$HOME/dotfiles/keep" && echo other > "$HOME/dotfiles/systemd/other"
+  mv "$HOME/.config/systemd" "$work/systemd.saved" && ln -s "$HOME/dotfiles/systemd" "$HOME/.config/systemd"
+  passes twin
+  absent dotfiles/systemd/user
+  present dotfiles/keep dotfiles/systemd/other
+  rm "$HOME/.config/systemd" && mv "$work/systemd.saved" "$HOME/.config/systemd"
+  rm -r "$HOME/dotfiles"
+
   # Hard links to a privacy file, in the home, behind a symlink, and in a share.
   ln "$HOME/Documents/x" "$HOME/notes.txt"
   refuses "notes.txt" twin

@@ -151,10 +151,11 @@ before=$(home_sum)
 
 # ---- launching and probing -----------------------------------------------
 # An attached `run --prebuilt`, kept on a dtach console whose output is logged.
+# --foreground: a background process group is stopped at its first tty access.
 pre=()
 launch() {
     local name=$1 cmd; shift
-    printf -v cmd '%q ' "${pre[@]}" timeout -k 10 900 "$cli" run --prebuilt "$@" "$name"
+    printf -v cmd '%q ' "${pre[@]}" timeout --foreground -k 10 900 "$cli" run --prebuilt "$@" "$name"
     rm -f "$root/$name.log"
     dtach -n "$root/$name.dtach" env SHELL="$BASH" script --quiet --flush --return --command "$cmd" "$root/$name.log"
 }
@@ -177,11 +178,19 @@ wait_ready() {
     chmod 644 "$share/ready-check"
     wait_for 900 ready "$1"
 }
+started() {
+    [[ -e $state/$1/share/started ]] && return 0
+    if (( SECONDS >= next_probe )); then
+        next_probe=$((SECONDS + 5))
+        console_input "$1" 'bash /mnt/host/run-probe' || true
+    fi
+    return 1
+}
 # A probe on the guest console. Every assertion fails closed: need and refuse
 # exit with a message; -e and pipefail catch the rest.
 guest() {
     local share=$state/$1/share
-    rm -f "$share/result" "$share/out"
+    rm -f "$share/result" "$share/out" "$share/started"
     {
         printf '%s\n' 'set -euo pipefail'
         printf '%s\n' 'need() { "$@" || { echo "failed: $*"; exit 1; }; }'
@@ -190,10 +199,15 @@ guest() {
         printf '%s\n' 'absent_in() { local rc=0; sudo grep -qF "$@" || rc=$?; [ "$rc" = 1 ] || { echo "found or unreadable ($rc): $*"; exit 1; }; }'
         printf '%s\n' "$2"
     } > "$share/probe"
-    printf '%s\n' 'bash /mnt/host/probe > /tmp/probe.out 2>&1; echo $? | sudo tee /mnt/host/result >/dev/null; sudo cp /tmp/probe.out /mnt/host/out' > "$share/run-probe"
+    # A sudo still finishing can flush typed input, so the line is typed again
+    # until the guest marks its start; result is written last, by rename.
+    printf '%s\n' '[ ! -e /mnt/host/started ] || exit 0' 'sudo touch /mnt/host/started' \
+        'bash /mnt/host/probe > /tmp/probe.out 2>&1; echo $? > /tmp/probe.rc' 'sudo cp /tmp/probe.out /mnt/host/out' \
+        'sudo cp /tmp/probe.rc /mnt/host/result.new' 'sudo mv /mnt/host/result.new /mnt/host/result' > "$share/run-probe"
     chmod 644 "$share/probe" "$share/run-probe"
-    console_input "$1" 'bash /mnt/host/run-probe'
-    wait_for 240 test -s "$share/result" || { reason="probe timed out"; return 1; }
+    next_probe=0
+    wait_for 60 started "$1" || { reason="probe never started"; return 1; }
+    wait_for 420 test -s "$share/result" || { reason="probe timed out"; return 1; }
     reason=$(tail -3 "$share/out" 2>/dev/null | tr '\n' ' ')
     [[ $(cat "$share/result") == 0 ]]
 }
@@ -322,7 +336,11 @@ check "the token is absent from vm list --json" not_in_files "$root/token-a" "$r
 check "clone-gcroots holds a root while running" test -n "$(ls -A "$state/$c/clone-gcroots")"
 
 check "every clone unit and dev entry point started" guest "$c" '
-    sudo journalctl -b -o cat -u nixarchy-clone-report > /tmp/report
+    for _ in $(seq 60); do
+        sudo journalctl -b -o cat -u nixarchy-clone-report > /tmp/report
+        grep -q "CLONE-REPORT done" /tmp/report && break
+        sleep 2
+    done
     need grep -q "CLONE-REPORT done" /tmp/report
     refuse grep -Eq "CLONE-REPORT state .* (failed|inactive)$" /tmp/report
     need test "$(grep -c "CLONE-REPORT start .* rc=0 state=active" /tmp/report)" = 6'

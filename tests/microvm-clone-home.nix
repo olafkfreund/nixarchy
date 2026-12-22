@@ -31,11 +31,12 @@ let
   # What the live script starts itself and expects to be refused on an empty mirror.
   started = [
     "user@1000"
-    "display-manager"
     "serial-getty@ttyS0"
     "getty@tty1"
     "getty@tty2"
     "nixarchy-commands"
+    # Last: it conflicts with getty@tty1, so starting that later would end the session.
+    "display-manager"
   ];
   modules = [ ../modules/microvm/work-slots.nix ];
   clone =

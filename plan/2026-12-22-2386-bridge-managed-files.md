@@ -39,30 +39,38 @@ stays, so the bridge counts as existing. `add_failed` is not reached.
 - **O1.** Where `~/.ssh/config` cannot be written, `add` still brings the bridge up. It
   says that ssh does not know the bridge yet and names the line to add:
   `programs.ssh.includes = [ "~/.config/omarchy/ssh/tailscale-bridges.conf" ];`.
-- **O2.** With that line in place `add` says nothing about ssh, also when Home Manager
-  joins it with other includes on one `Include` line.
+- **O2.** With that line in place, ssh reaches the bridge's machines and `add` gives no
+  warning about the ssh configuration, also when Home Manager joins the file with other
+  includes on one line.
 - **O3.** Where a browser flags file cannot be written, `add` still brings the bridge up,
   and says which file it left alone and that browsers do not reach the bridge's websites.
-- **O4.** `remove` works in the same cases. With ordinary files both commands write what
-  upstream writes.
+- **O4.** `remove` works in the same cases, and a failed start still rolls back. With
+  files the command can write, or none yet, both commands do what upstream does.
 
 ## Design
 
 Both edits go in the bridge block of `quattro-script-ports.sh`, with `--replace-fail`.
 
-- ssh: upstream looks for its exact `Include` line with `grep -qxF`. Home Manager writes
-  one `Include` line with every entry on it (`modules/programs/ssh.nix`), so the test
-  becomes: some `Include` line names the file. When none does and the directory of the
-  resolved file is not writable (`[[ -w ]]`), the function prints the hint and returns 0.
-- browsers: when the directory of the resolved flags file is not writable, print the
+- ssh: upstream's test and its writable path stay as they are. Only where upstream is
+  about to write, a new guard asks whether the file exists and its directory is not
+  writable. A home without `~/.ssh` still gets one. If the guard holds, the function
+  writes nothing and returns 0, and it warns unless Home Manager's form is there: an
+  `Include` line before the first `Host` or `Match`, with the file as one whole entry.
+  Home Manager writes all includes on one such line (`modules/programs/ssh.nix`).
+  Another spelling, such as an absolute path or a glob, gets the warning although it
+  works, so the text says "if it is not included already".
+- browsers: when the file exists and the directory of the resolved flags file is not writable, print the
   hint if there are rules to write, then `continue`.
 
 The hints go to stderr and through the script's own `notify`, because the panel runs
 `add` with no terminal. Upstream does the same for a git configuration it cannot write.
 They are plain English: the translated strings are upstream's files.
 
-`add` writes its configuration twice, so a hint can appear twice, as upstream's git hint
-does.
+`add` writes its configuration again once it knows the bridge's MagicDNS name, so a hint
+can appear twice, as upstream's git hint does.
+
+Not changed: `~/.config/omarchy/{ssh,git}/tailscale-bridges.conf`. Those files are this
+command's own output and say so in their first line.
 
 Rejected:
 
@@ -77,9 +85,9 @@ Rejected:
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 add works with a managed ssh config and names the line | `checks.session-units` runs the built `add` with `~/.ssh/config` a link into a read-only directory | pre-merge |
-| O2 the Home Manager line is recognised | the same check, with one `Include` line naming two files | pre-merge |
+| O2 the Home Manager line is recognised | the same check, with one `Include` line naming two files, and `ssh -G` answering with the bridge's `ProxyCommand` | pre-merge |
 | O3 add works with a managed flags file | the same check, with `chromium-flags.conf` a link into a read-only directory | pre-merge |
-| O4 remove works, and ordinary files are written as upstream does | the same check runs upstream's and the built functions on ordinary files and compares the results | pre-merge |
+| O4 remove, rollback and writable files | the same check: `remove` disables both units and leaves no state; a failed start rolls back; the files written for an ordinary home and for one without `~/.ssh` equal those upstream's script writes | pre-merge |
 
 ## Steps
 
@@ -91,11 +99,18 @@ Rejected:
    Skills: nixarchy-contribute
 2. `tests/session-units.nix`, the `shipsBridge` block: run the whole built script, `add
    example.com` then `remove example.com`, with a temporary `HOME` and stubs for
-   `tailscale`, `systemctl` and the `omarchy-*` helpers. Cases: ordinary files; managed
-   ssh config; managed ssh config with the include already there; managed flags file.
-   Each asserts the exit status, that the units were started, that the managed target is
-   unchanged and no `.omarchy-tmp` is left, and the hint or its absence → verify red with
-   each edit removed, and with the wider `Include` test put back to upstream's
+   `tailscale` (with a MagicDNS suffix, so the second write runs), `systemctl` and the
+   `omarchy-*` helpers. Cases: ordinary files; no `~/.ssh` yet; managed ssh config;
+   managed with Home Manager's include; managed with the include under an unrelated
+   `Host`, which must warn; managed flags file; a start that fails.
+   After `add`: exit status, units started, the warning or its absence on stderr and in
+   the notification, the managed link and its target unchanged, no `.omarchy-tmp` left.
+   After `remove`: both units disabled, no state directory, the generated files empty of
+   bridges. The first two cases also run upstream's own script and compare the files.
+   For the include cases `ssh -G -F` on the fixture, with an absolute include, shows
+   whether the `ProxyCommand` applies.
+   → verify red with: the ssh guard removed; the browser guard removed; the guard without
+   its "file exists" half; the `Host` boundary ignored; the warning removed
    Deps: 1
    Traps: a build sandbox may let the builder write in `/nix/store` itself, so the
    managed target sits in a `chmod 555` directory, and the check first proves that
@@ -130,3 +145,10 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 5 findings
+- codex-plan r1 F1 [blocker] a home without `~/.ssh` reads as not writable => fixed (the guard needs an existing file; a case for it)
+- codex-plan r1 F2 [blocker] the two generated files under ~/.config/omarchy may be managed too => rejected: they are this command's own output, marked as overwritten; the plan now says so
+- codex-plan r1 F3 [blocker] an Include line that names the file does not prove ssh uses it => fixed (only before the first Host or Match, as a whole entry; `ssh -G` in the check)
+- codex-plan r1 F4 the wider test would change writable files => fixed (used only where the file cannot be written)
+- codex-plan r1 F5 the checks pass with a broken remove or an untested second write => fixed (step 2's assertions)

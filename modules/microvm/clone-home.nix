@@ -21,12 +21,16 @@ let
   lower = "/mnt/.clone-lower";
   tokenFile = "/run/nixarchy-clone/mcp-token";
 
+  keyringLocked = "nixarchy-clone-keyring-locked";
+
   # --daemonize so the daemon outlives this oneshot; when one is already
   # running, --unlock unlocks that one.
   keyringUnlock = pkgs.writeText "nixarchy-clone-keyring.py" ''
+    import os
     import runpy
     import subprocess
     import sys
+    import time
 
     try:
         values = runpy.run_path(${builtins.toJSON "${./secrets-shell.py}"})["read_secrets"]()
@@ -39,7 +43,19 @@ let
     result = subprocess.run(
         ["${pkgs.gnome-keyring}/bin/gnome-keyring-daemon", "--daemonize", "--unlock"],
         input=password.rstrip(b"\n"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    print("login keyring unlocked" if result.returncode == 0 else "gnome-keyring-daemon --unlock failed")
+    # The exit status does not say whether the password was right; Locked does.
+    query = ["${pkgs.systemd}/bin/busctl", "--user", "get-property", "org.freedesktop.secrets",
+             "/org/freedesktop/secrets/collection/login", "org.freedesktop.Secret.Collection", "Locked"]
+    for _ in range(20):
+        locked = subprocess.run(query, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+        if locked == b"b false\n":
+            print("login keyring unlocked")
+            sys.exit(0)
+        time.sleep(0.25)
+    print("login keyring still locked: the KEYRING_PASSWORD given to this VM did not open it"
+          f" (gnome-keyring-daemon exit {result.returncode})")
+    # Read by nixarchy-clone-keyring-notice, once there is a session to show it in.
+    open(os.environ["XDG_RUNTIME_DIR"] + "/${keyringLocked}", "w").close()
   '';
 
   # The vsock listener's per-connection command: read one line, unbuffered so
@@ -245,6 +261,23 @@ in
             Type = "oneshot";
             RemainAfterExit = true;
             ExecStart = "${pkgs.python3}/bin/python3 -I ${keyringUnlock}";
+          };
+        };
+        # Retries until the shell's notification service is up.
+        nixarchy-clone-keyring-notice = {
+          description = "Say that the copied login keyring stayed locked";
+          wantedBy = [ "graphical-session.target" ];
+          after = [ "graphical-session.target" ];
+          unitConfig = {
+            ConditionUser = "dev";
+            ConditionPathExists = "%t/${keyringLocked}";
+            StartLimitIntervalSec = 0;
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            Restart = "on-failure";
+            RestartSec = 5;
+            ExecStart = "${pkgs.libnotify}/bin/notify-send --urgency=critical 'Login keyring is locked' 'The keyring password this clone was given is wrong. Saved logins will not work until it is unlocked.'";
           };
         };
       };

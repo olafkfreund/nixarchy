@@ -965,7 +965,12 @@ writeShellApplication {
           trap stop_share_processes EXIT
           trap 'launch_signal 130' INT
           trap 'launch_signal 143' TERM
-          snapshot_id=$(secret_state prepare "$name" "$(runner_capability)") || exit 1
+          local -a prepare_args
+          prepare_args=("$(runner_capability)")
+          if [ "''${prepare_args[0]}" = current ] && [ "$(cat "$dir/template")" = nixarchy-clone ]; then
+            prepare_args+=(clone)
+          fi
+          snapshot_id=$(secret_state prepare "$name" "''${prepare_args[@]}") || exit 1
           if [ -n "''${snapshot_fd:-}" ]; then
             printf '%s\n' "$snapshot_id" >&"$snapshot_fd"
             exec {snapshot_fd}>&-

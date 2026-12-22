@@ -429,13 +429,33 @@ check "O7: token and GC roots gone after stop" gone mcp-token clone-gcroots
 check "O5: the mirror is unchanged by the guest" test "$(mirror_sum "$c")" = "$mirror_a"
 check "the token is in no host execve (launch and mcp-connect)" not_in_files "$root/token-a" "$root/strace-run.log" "$root/strace-mcp.log"
 check "the keyring password is in no host execve" not_in_files "$root/keyring-password" "$root/strace-run.log"
+check "the keyring password is in no launch output" not_in_files "$root/keyring-password" "$root/$c.log"
+not_in_closure() {
+    local hits
+    hits=$(nix-store -qR "$1" | xargs -P 16 -n 8 grep -rlsFf "$root/keyring-password" -- | wc -l) || true
+    [[ $hits == 0 ]] || { reason="$hits store files hold it"; return 1; }
+}
+check "the keyring password is in no file of the runner closure" not_in_closure "$live_runner"
 check "mcp-connect on a stopped clone refuses" sh -c "! '$cli' mcp-connect '$c' </dev/null >/dev/null 2>&1"
 
 # ---- boot B: one lane, a new token, then SIGTERM to the supervisor ---------
 phase="boot B"
+# A wrong keyring password must not stop the clone, and it must say so (#2381).
+printf 'wrong-%s' "$keyring_password" | "$cli" secret import "$c" KEYRING_PASSWORD --stdin
 launch "$c" --no-ssh-agent
 wait_ready "$c" || die "clone B never reached a dev console"
 check "O7: --no-ssh-agent forwards only gpg" lanes_are "$c" '["gpg"]'
+check "a wrong keyring password: desktop up, keyring locked, notice delivered" guest "$c" "$session_env"'
+    need test "$(busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/collection/login \
+        org.freedesktop.Secret.Collection Locked)" = "b true"
+    for _ in $(seq 60); do
+        sent=$(systemctl --user show nixarchy-clone-keyring-notice -p ExecMainStatus -p ExecMainExitTimestampMonotonic)
+        grep -qx ExecMainStatus=0 <<<"$sent" && ! grep -qx ExecMainExitTimestampMonotonic=0 <<<"$sent" && break
+        sleep 2
+    done
+    need grep -qx ExecMainStatus=0 <<<"$sent"
+    need sh -c "! grep -qx ExecMainExitTimestampMonotonic=0" <<<"$sent"
+    need grep -q "keyring still locked" <<<"$(journalctl --user -b -o cat -u nixarchy-clone-keyring)"'
 check "each launch has its own token" fresh_token "$root/token-a" "$state/$c/mcp-token"
 sup=$(supervisor_of "$c") || die "no supervisor for $c"
 kill -TERM "$sup"

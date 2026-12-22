@@ -25,8 +25,12 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
+class Cancelled(ValueError):
+    pass
+
+
 def cancelled(_signum, _frame):
-    raise ValueError("secret operation interrupted")
+    raise Cancelled("secret operation interrupted")
 
 
 def opened(stack, name, flags, parent=None):
@@ -118,6 +122,8 @@ def names(storage):
 HOST_ROOT = "/"
 HOST_UID = 0
 POLICY = "/etc/nixarchy/microvm-secret-providers.json"
+CLONE_KEYRING = "/etc/nixarchy/microvm-clone-keyring.json"
+KEYRING_PASSWORD = "KEYRING_PASSWORD"
 PATH_FD = os.O_PATH | os.O_NOFOLLOW
 
 
@@ -273,6 +279,33 @@ def publish(vm, storage, key, publication_lock, *selection):
 EXPORTING = "exporting"
 SNAPSHOT = "identity"
 EXPORT = "export"
+
+
+def host_keyring_password():
+    """The password file the host names for clones (#2381), or None. Never stops a launch."""
+    path = "the host's setting"
+    try:
+        with ExitStack() as stack:
+            try:
+                policy = host_file(stack, CLONE_KEYRING)
+            except FileNotFoundError:
+                return None
+            with open(f"/proc/self/fd/{policy}", "rb") as stream:
+                setting = json.load(stream)["passwordFile"]
+            parts(setting)
+            path = setting
+            fd = agenix_file(stack, [os.path.dirname(path)], path)
+            with open(f"/proc/self/fd/{fd}", "rb") as stream:
+                value = stream.read(65537)
+        require(value.strip(b"\n") and len(value) <= 65536 and b"\0" not in value, "invalid password file")
+        return value
+    except Cancelled:
+        raise
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        reason = error.strerror if isinstance(error, OSError) else str(error)
+        print(f"nixarchy-vm: no keyring password from {path} ({reason}); the clone's keyring stays locked",
+              file=sys.stderr)
+        return None
 
 
 def boot_id():
@@ -470,6 +503,15 @@ def snapshot_operation(stack, state, op, name, storage, args, verify):
                 with os.fdopen(src, "rb", closefd=False) as inp, os.fdopen(dst, "wb", closefd=False) as out:
                     shutil.copyfileobj(inp, out)
                 still_named(storage, entry, src)
+        # A clone's own import wins. The host's value goes in the snapshot only,
+        # so every launch reads the current one.
+        if args == ("current", "clone") and KEYRING_PASSWORD not in entries:
+            password = host_keyring_password()
+            if password is not None:
+                with ExitStack() as files:
+                    dst = opened(files, KEYRING_PASSWORD, os.O_WRONLY | os.O_CREAT | os.O_EXCL, snap)
+                    with os.fdopen(dst, "wb", closefd=False) as out:
+                        out.write(password)
         verify()
         still_named(state, ".snapshots", root)
         still_named(root, name, control)
@@ -488,7 +530,7 @@ def transaction(stack, path, op, name, *args):
                 "expected NAME (--stdin | --op FIELD | --agenix PATH)")
     else:
         require((op in ("list", "clear") and not args) or (op == "remove" and len(args) == 1) or
-                (op == "prepare" and args in (("legacy",), ("current",))) or
+                (op == "prepare" and args in (("legacy",), ("current",), ("current", "clone"))) or
                 (op in ("leased", "finish") and len(args) == 1),
                 "invalid operation")
 

@@ -203,6 +203,8 @@ def providers(root, packaged_cli):
         "            return os.stat_result((info.st_mode | 0o2000, *info[1:]))\n"
         "        return info\n"
         "    os.fstat = fstat\n"
+        "if os.environ.get('NIXARCHY_TEST_CANCEL') == '1':\n"
+        "    main.__globals__['agenix_file'] = lambda *_: main.__globals__['cancelled'](15, None)\n"
         "main()\n"
     )
     command = root / "vm"
@@ -336,6 +338,10 @@ def providers(root, packaged_cli):
     alias.symlink_to("/outside")
     put("--agenix", ref)
 
+    alias.unlink()
+    alias.symlink_to("/run/agenix.d/2")
+    clone_keyring(driver, env, vm, policy.with_name("microvm-clone-keyring.json"), alias)
+
     # Swap the leaf after validation, before the read. Only the already-open inode is eligible.
     alias.unlink()
     alias.symlink_to("/run/agenix.d/2")
@@ -348,6 +354,73 @@ def providers(root, packaged_cli):
         leaf.unlink()
         leaf.symlink_to(outside / "key")
         assert Path(f"/proc/self/fd/{fd}").read_bytes() == payload
+
+
+def clone_keyring(driver, env, vm, policy, alias):
+    """The host's keyring password file reaches a clone's snapshot, and only that (#2381)."""
+    name = "KEYRING_PASSWORD"
+    path = "/run/agenix/login"
+    old, new = b"old-host-password", b"new-host-password"
+    generations = alias.with_name("agenix.d")
+    for generation, value in (("1", old), ("2", new)):
+        (generations / generation / "login").write_bytes(value + b"\n")
+        (generations / generation / "login").chmod(0o400)
+
+    def prepare(*args, ok=True, message=b"", **extra):
+        with open(vm / ".lock", "a") as lock:
+            os.dup2(lock.fileno(), 9)
+            try:
+                result = subprocess.run([sys.executable, "-I", driver, vm.parent, "prepare", "demo", *args],
+                                        env={**env, **extra}, capture_output=True, timeout=10, pass_fds=(9,))
+            finally:
+                os.close(9)
+        assert not any(v in result.stdout + result.stderr for v in (old, new)), "password printed"
+        assert (result.returncode == 0) == ok, result.stderr
+        if ok:
+            # The launcher reads stdout as the snapshot id.
+            assert re.fullmatch(rb"[^\n]+:[0-9a-f]{32}\n", result.stdout), result.stdout
+            assert result.stderr.count(b"\n") == bool(message) and message in result.stderr, result.stderr
+        assert not (vm / "secrets" / name).exists() or stored, "host password stored in the VM"
+        found = list((vm.parent / ".snapshots").glob(f"demo/*/{name}"))
+        assert all(stat.S_IMODE(f.stat().st_mode) == 0o600 for f in found)
+        return [f.read_bytes() for f in found]
+
+    stored = False
+    clone = ("current", "clone")
+    assert prepare(*clone) == []  # no policy: silent
+    policy.write_text(json.dumps({"passwordFile": path}))
+    assert prepare("current") == []  # another template
+    assert prepare("current", "other", ok=False) == []
+    assert prepare("legacy", "clone", ok=False) == []
+    alias.unlink()
+    alias.symlink_to("/run/agenix.d/1")
+    assert prepare(*clone) == [old + b"\n"]
+    alias.unlink()
+    alias.symlink_to("/run/agenix.d/2")
+    assert prepare(*clone) == [new + b"\n"]  # changed on the host, no new import
+
+    assert prepare(*clone, ok=False, NIXARCHY_TEST_CANCEL="1") == []
+    leaf = generations / "2/login"
+    refused = path.encode()
+    leaf.chmod(0)
+    assert prepare(*clone, message=refused) == []
+    leaf.chmod(0o600)
+    for bad in (b"nul\0", b"\n", b"x" * 70000):
+        leaf.write_bytes(bad)
+        assert prepare(*clone, message=refused) == []
+    leaf.unlink()
+    assert prepare(*clone, message=refused) == []
+    for bad in ("not json", "[]", "{}", '{"passwordFile": 1}', '{"passwordFile": "relative"}'):
+        policy.write_text(bad)
+        assert prepare(*clone, message=b"keyring password") == []
+
+    policy.write_text(json.dumps({"passwordFile": path}))
+    leaf.write_bytes(new)
+    stored = True
+    (vm / "secrets" / name).write_bytes(b"by hand")
+    (vm / "secrets" / name).chmod(0o600)
+    assert prepare(*clone) == [b"by hand"]
+    (vm / "secrets" / name).unlink()
 
 
 with tempfile.TemporaryDirectory() as tmp:

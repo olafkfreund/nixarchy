@@ -190,6 +190,21 @@ in
       );
     };
 
+    cloneKeyringPasswordFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "/run/agenix/login-keyring-password";
+      description = ''
+        Runtime path of a file holding your login keyring's password. Every
+        launch of a `nixarchy-clone` VM reads it, so the clone starts with its
+        copied keyring unlocked. The file must be readable by the account that
+        launches the VM, and its directory managed by root, as agenix does.
+        Never a store path: the store is world-readable.
+
+        Anything running in the clone can read the password.
+      '';
+    };
+
     profiles = lib.mkOption {
       default = { };
       description = ''
@@ -342,6 +357,13 @@ in
     (lib.mkIf (cfg.enable && svc.secretProviders != null) {
       environment.etc."nixarchy/microvm-secret-providers.json" = {
         text = builtins.toJSON svc.secretProviders;
+        mode = "0444";
+      };
+    })
+
+    (lib.mkIf (cfg.enable && svc.cloneKeyringPasswordFile != null) {
+      environment.etc."nixarchy/microvm-clone-keyring.json" = {
+        text = builtins.toJSON { passwordFile = svc.cloneKeyringPasswordFile; };
         mode = "0444";
       };
     })

@@ -322,6 +322,24 @@ its password: `nixarchy vm secret import shadow KEYRING_PASSWORD --stdin`. That
 password then sits in the VM's secret state, readable by anything running as
 dev in the guest, until you clear it.
 
+To unlock every clone without typing the password, let the host name a file
+that holds it, for example an agenix secret readable by your account only:
+
+```nix
+programs.nixarchy.services.microvm.cloneKeyringPasswordFile =
+  config.age.secrets.login-keyring-password.path;
+```
+
+Every launch of a clone reads that file again, so a changed password needs no
+step per VM, and the value is not kept in the VM's secret state. A password you
+imported by hand wins. If the file is missing or unreadable, the launch says so
+and goes on with the keyring locked. If the password is wrong, the clone shows
+a notification.
+
+Either way the password is not hidden from the clone. Like every VM secret, it
+is in the environment of whatever `nixarchy-secrets-shell` and `nixarchy vm
+exec` start there. On the host, any program running as you can read the file.
+
 ### Agents and MCP
 
 A clone forwards your SSH and GPG agents by default, so signing works without

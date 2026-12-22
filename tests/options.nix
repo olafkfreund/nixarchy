@@ -2793,6 +2793,19 @@ let
         || (mvPolicyDisabled.environment.etc ? "nixarchy/microvm-secret-providers.json");
     };
 
+    microvmCloneKeyring = {
+      on =
+        let
+          policy = mvPolicyOnly.environment.etc."nixarchy/microvm-clone-keyring.json";
+        in
+        policy.mode == "0444"
+        && builtins.fromJSON policy.text == { passwordFile = "/run/agenix/login"; }
+        && !mvPolicyOnly.microvm.host.enable;
+      off =
+        (mvOff.environment.etc ? "nixarchy/microvm-clone-keyring.json")
+        || (mvPolicyDisabled.environment.etc ? "nixarchy/microvm-clone-keyring.json");
+    };
+
     microvmHostUser = {
       on = mvOn.users.users ? microvm;
       off = mvOff.users.users ? microvm;
@@ -3793,11 +3806,13 @@ let
   };
   mvPolicyOnly = configWith {
     services.microvm.secretProviders = mvProviderPolicy;
+    services.microvm.cloneKeyringPasswordFile = "/run/agenix/login";
     services.microvm.profiles.dev.tcg = pkgs.hello;
   };
   mvPolicyDisabled = configWith {
     enable = false;
     services.microvm.secretProviders = mvProviderPolicy;
+    services.microvm.cloneKeyringPasswordFile = "/run/agenix/login";
     services.microvm.profiles.dev.tcg = pkgs.hello;
   };
   mvOn = configWith {

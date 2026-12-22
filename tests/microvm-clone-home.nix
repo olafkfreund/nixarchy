@@ -56,6 +56,9 @@ let
       enable = true;
       rules = [ "-a exit,always -F arch=b64 -S execve" ];
     };
+    environment.etc."clone-plugin-ids".text = lib.concatMapStrings (p: p.id + "\n") (
+      lib.attrValues plugins
+    );
     systemd.services.nixarchy-clone-report = {
       wantedBy = [ "multi-user.target" ];
       after = map (u: "${u}.service") (cloneServices ++ gated);

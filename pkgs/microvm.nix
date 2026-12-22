@@ -1346,6 +1346,10 @@ writeShellApplication {
           need_vm locked "usage: nixarchy vm run --prebuilt <name>" "$@"
           apply_lanes
           vm_owner "$name" >/dev/null
+          # Only a person gets here with a clone: its detached launch is supervised.
+          if [ "$(cat "$dir/template")" = nixarchy-clone ] && [ -f "$dir/checkout" ]; then
+            share_error "'$name' is built from its checkout at every launch; run 'nixarchy vm run $name' without --prebuilt."
+          fi
           # A runner built before set-template must not start under the other
           # template's policy: a desktop runner's listener has no token (#2369).
           local cloneTag

@@ -247,6 +247,10 @@ nothing unless called.
 - 5: `nixarchy vm run co` twice from a checkout, an uncommitted marker changed between → "one", then "two"
 - 6: `python3 tests/microvm-secrets.py CLI` with the pseudo-terminal case → passed
 - O8: `History` and `Sync Data` in the VM's Chrome after 50 s of mail → 0 rows, an empty database
+- 7 red: `codex exec` in the first VM with the owner's logins → "codex is not installed", exit 127
+- 7: `bash tests/microvm-clone-home-live.sh kvm FIXTURE-CLI LIVE-RUNNER DESKTOP-RUNNER` → 50 PASS, exit 0
+- O1: `find /mnt/.clone-lower/files` with the owner's logins → only the listed programs' files; the live run's dummies are the only text of the home
+- O9: `bash tests/microvm-clone-home-live.sh …` → "the owner's home is unchanged"; planted keys: `tests.test_seed` in ai-mirror
 - O2: `google-chrome-stable https://mail.google.com` in the VM, the host's Chrome open → "Inbox" title, no sign-in
 - O3: `gh, glab, claude, codex, agy` in the VM, then on the host → all exit 0 or READY in both
 - O4: `omarchy-plugin-list --json` against the installed plugins → 18 installed, none off; `nixi --ask` exit 0
@@ -275,3 +279,9 @@ nothing unless called.
 - codex-diff r1 F4 [blocker] kubeconfig keys in flow layout pass => fixed (test added)
 - codex-diff r1 F5 [blocker] a SQLite write-ahead log is left behind => fixed (test added)
 - codex-diff r1 F6 keys are looked for after parts are left out => fixed (test added)
+- codex-diff r2: 5 findings (steps 3 to 7)
+- codex-diff r2 F1 [blocker] the hint for an old password clears every secret => fixed (the text says so)
+- codex-diff r2 F2 `run --prebuilt` starts a stale checkout runner => fixed (refused, with a mutation test)
+- codex-diff r2 F3 the live plugin check misses one that was not installed => fixed (compared with the catalogue)
+- codex-diff r2 F4 nothing checks that the keyring value stays out of environments => fixed (two live checks)
+- codex-diff r2 F5 no evidence for step 7, O1 and O9 => fixed (the live run in Evidence)

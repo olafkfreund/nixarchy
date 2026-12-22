@@ -1032,6 +1032,8 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
       [ "$(sed 1d "$work/builds")" = "$marker" ] && grep -q "^build .*$repo#microvm-nixarchy-clone" "$work/builds" ||
         die "the build was not one of the checkout as it is: $(cat "$work/builds")"
     done
+    if "$vm" run --prebuilt co > "$work/clone-run" 2>&1 < /dev/null; then die "--prebuilt started a clone with a checkout"; fi
+    grep -Fq "is built from its checkout at every launch" "$work/clone-run" || die "--prebuilt with a checkout: $(cat "$work/clone-run")"
     mv "$repo" "$repo.gone"
     refuses "which is gone" co
     "$vm" rm co > /dev/null

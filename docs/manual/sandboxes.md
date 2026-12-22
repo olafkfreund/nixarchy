@@ -312,8 +312,9 @@ claude mcp add ai-mirror-shadow -- nixarchy vm mcp-connect shadow
 A clone made before this change holds a copy of your whole home and does not
 start any more. Make it again with `nixarchy vm rm shadow` and the `create`
 line above. `~/.config/nixarchy/clone-exclude`, `--clone-max-gib` and a stored
-`KEYRING_PASSWORD` are no longer used; delete the file, and clear the password
-with `nixarchy vm secret clear shadow` if you keep the VM.
+`KEYRING_PASSWORD` are no longer used. Delete the file. If you keep the VM,
+`nixarchy vm secret clear shadow` drops the password, together with every other
+value you imported into it.
 
 ## Running an agent that cannot phone home
 

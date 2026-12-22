@@ -459,7 +459,7 @@ def snapshot_operation(stack, state, op, name, storage, args, verify):
     if args == ("clone",) and "KEYRING_PASSWORD" in entries:
         entries.remove("KEYRING_PASSWORD")
         print("nixarchy-vm: KEYRING_PASSWORD is not used any more and stays out of the VM; "
-              f"remove it with: nixarchy vm secret clear {name}", file=sys.stderr)
+              f"to drop every imported value: nixarchy vm secret clear {name}", file=sys.stderr)
     if args == ("legacy",):
         require(not entries, "runner lacks the secrets export; rebuild the disposable runner")
         verify()

@@ -323,6 +323,11 @@ session_env='export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix
 check "O7: a first host command finds the dummy keyring entry" sh -c "
     '$cli' exec '$c' -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
         secret-tool lookup service gh:example username dummy </dev/null | grep -qx dummy-value"
+no_value() {
+    "$cli" exec "$c" -- "$@" </dev/null > "$root/env.out" && grep -q '^PATH=' "$root/env.out" && ! grep -q dummy-value "$root/env.out"
+}
+check "the keyring entry is not in a host command's environment" no_value env
+check "the keyring entry is not in a login shell's environment" no_value bash -lc env
 check "O1: the dummy logins are there, private to dev" guest "$c" '
     for f in .config/gh/hosts.yml .claude/.credentials.json .codex/auth.json; do
         need grep -q "clone-[f]ixture-login" "/home/dev/$f"  # the audit log keeps argv
@@ -333,12 +338,13 @@ check "O4: every shipped plugin is installed and on" guest "$c" "$session_env"'
     for _ in $(seq 80); do
         for d in "$XDG_RUNTIME_DIR"/hypr/*; do export HYPRLAND_INSTANCE_SIGNATURE=${d##*/}; done
         for w in "$XDG_RUNTIME_DIR"/wayland-?; do export WAYLAND_DISPLAY=${w##*/}; done
-        off=$(comm -23 <(ls /home/dev/.config/omarchy/plugins | sort) \
+        off=$(comm -23 <({ cat /etc/clone-plugin-ids; ls /home/dev/.config/omarchy/plugins; } | sort -u) \
             <(omarchy-plugin-list --json 2>/dev/null | jq -r ".[] | select(.enabled) | .id" | sort))
         [ -n "$off" ] || break
         sleep 3
     done
-    need test "$(ls /home/dev/.config/omarchy/plugins | wc -l)" -gt 10
+    need test "$(wc -l < /etc/clone-plugin-ids)" -gt 10
+    need test -z "$(comm -23 <(sort /etc/clone-plugin-ids) <(ls /home/dev/.config/omarchy/plugins | sort))"
     need test -z "$off"
     need test "$(omarchy-default-browser)" = chrome'
 
@@ -423,7 +429,7 @@ check "token and copied logins gone after a pinning failure" gone mcp-token
 phase="empty copy"
 "$cli" create "$e" --template nixarchy-clone > /dev/null
 link_runner "$e" "$live_runner"
-export CLONE_FIXTURE=empty
+export CLONE_FIXTURE=empty NIXARCHY_VM_DETACH_TIMEOUT=300
 launch "$e" --ssh-agent --gpg-agent
 reported() { grep -q 'CLONE-REPORT done' "$root/$e.log"; }
 wait_for 900 reported || die "no report from the empty-copy boot"
@@ -454,6 +460,7 @@ check "the empty-copy launch ends with the readiness timeout" grep -q 'guest age
 
 # ---- a desktop VM ------------------------------------------------------------
 phase=desktop
+export NIXARCHY_VM_DETACH_TIMEOUT=600
 "$cli" create "$d" --template nixarchy-desktop > /dev/null
 link_runner "$d" "$desktop_runner"
 launch "$d"

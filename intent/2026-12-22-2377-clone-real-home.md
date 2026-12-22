@@ -1,81 +1,88 @@
 ---
-status: approved
+status: draft
 issue: 2377
 author: olafkfreund
 ---
 
-# Intent: nixarchy-clone copies a real home, and still keeps private keys out
+# Intent: nixarchy-clone carries the owner's logins, and nothing else
+
+This replaces the version approved earlier on 2026-12-22, which kept copying the
+whole home and made that copy smaller. The owner then said what the clone is for:
+"Just the password and auth and the same nixarchy applications running if needed
+for testing. That is it."
 
 ## Problem
 
-`nixarchy-clone` (#2369, #2373) starts a VM with a copy of the owner's home. It
-was tested with a throwaway home. A real one ran into five problems:
+`nixarchy-clone` (#2369, #2373) copies the owner's whole home except for a list
+of things to leave out. For a real home that is 229 GiB and 4 million files, and
+111 GiB without its caches. Launches take half an hour, the key scan names
+hundreds of files, and documents, source code and session history end up in a VM
+that never needed them.
 
-1. **Keys are found where there are none.** The scan looks for a key's first
-   line anywhere in a file. It named 705 files. Only 72 begin with that line,
-   and many of those are test files inside packages. Most of the rest are
-   programs, source code and agent transcripts that only mention it. Transcripts
-   change all the time, so any later launch can be refused at random.
-2. **Data that can be fetched again is copied.** Only `~/.cache` is left out as
-   a cache. Caches inside browser and Electron profiles, Chrome's on-device
-   model, `~/.npm`, `~/go/pkg/mod` and `node_modules` are all copied. The first
-   copy measured 173 GiB against a limit of 40.
-3. **The scan runs last.** One refused launch first copied 107 GiB and took 28
-   minutes.
-4. **`nixarchy vm list` hangs while a clone is copying.** It waits for each VM's
-   lifecycle lock, and the launch holds that lock until the copy ends.
-5. **One unreadable folder stops the launch** with only `rsync exit 23`. It does
-   not say which folder, or that it can be left out.
+The clone is for testing, checking and showcases while logged in as the owner.
+That needs the logins:
 
-The owner can work around these with a long `clone-exclude` file. That is not a
-safe answer: the more false alarms there are, the easier it is to exclude a real
-key's warning along with them.
+| | size |
+|---|---|
+| Chrome logins, saved passwords and settings, all four profiles | 54 MiB |
+| login keyring, which unlocks them | 0.1 MiB |
+| command-line logins (GitHub, GitLab and similar) | 0.4 MiB |
+
+That such a copy stays logged in is already shown: in a clone of the real home,
+Chrome opened webmail with no sign-in (#2369). That run had the whole profile;
+whether the 54 MiB is enough is not proven yet.
 
 ## Proposed outcome
 
-- **O1.** A file that only mentions a key's first line does not refuse a launch.
-  A file that holds a private key still does, also when the key sits inside JSON
-  or in the middle of a larger file.
-- **O2.** Browser and app caches, on-device models and package caches are left
-  out by default. Logins and settings are still copied.
-- **O3.** A home with a private key is refused before any file is copied, and
-  the refusal names the files. A key that appears while the copy runs still
-  never reaches the VM.
-- **O4.** `nixarchy vm list` answers within 2 seconds while a clone is copying.
-- **O5.** When something in the home cannot be read, the refusal names it and
-  says how to leave it out.
+- **O1.** A clone starts as a clean nixarchy desktop that holds the owner's
+  logins from a short, fixed list. Nothing outside the list is in the VM.
+- **O2.** Chrome in the clone opens a site the owner is logged in to, without
+  signing in, also when Chrome is running on the host during the launch.
+- **O3.** With the default list, preparing the copy takes under 10 seconds and
+  it is under 200 MiB, on the owner's real home.
+- **O4.** The owner can add more by name (another Chrome profile, a cloud
+  login, extensions), and a name that is not known is refused.
+- **O5.** Programs the owner installed for their own user run in the clone.
+- **O6.** Browsing history, open tabs and documents are not in the clone, so a
+  recording does not show them.
+- **O7.** No private key reaches the VM, and nothing is written back to the
+  owner's home. Both hold today.
 
 ## Affected users and systems
 
-- Anyone who starts a `nixarchy-clone` VM, by command or through the
-  `nixarchy vm` MCP server. Agents may do this too (#2369, decision 6).
-- `pkgs/microvm.nix` (copy, scan, lock, list), `data/microvm-clone-exclude.txt`,
-  the microVM checks and the manual's clone page.
-- `nixarchy vm list --json` is read by the desktop's VM panel (#762), so its
-  fields may only grow.
+- Anyone who uses `nixarchy-clone`. It was merged on 2026-12-22 and is in no
+  release, so its behaviour can change without a migration.
+- `pkgs/microvm.nix`, `modules/microvm/templates/nixarchy-clone.nix`,
+  `data/microvm-clone-exclude.txt`, the microVM checks and the manual.
 
 ## Constraints
 
-- **A private key must never reach the VM.** When the scan cannot decide or
-  cannot read a file, it refuses. That is today's rule, and it stays.
-- The allowlists for `.ssh` and `.gnupg`, and the protected folders, do not
-  change.
-- The owner's home is only ever read.
-- No key material is printed or logged: file names only.
-- Existing `clone-exclude` files keep working.
-- The scan of a large home must not make a launch slower than it is today.
+- **Copy, never mount the live folders.** Read-only, Chrome does not run
+  properly; writable, the clone changes the real profile; and two Chromes on one
+  profile can corrupt it.
+- Chrome keeps its password database locked while it runs, so the copy must work
+  without opening it, and must notice a file that changed half-way.
+- ssh and gpg signing stay forwarded from the host. Key files are not copied.
+- Default and extra names come from one list in the repository. The owner picks
+  names, not paths.
 
-## Open questions
+## Known limits, to be stated in the manual
 
-1. **What should happen when a real key is found?** Today the launch is refused
-   until the owner excludes the file. The alternative is to leave the file out
-   of the copy, say so, and start. The VM is equally free of the key either way.
-   Recommendation: **keep refusing.** Files that go missing are easy to overlook,
-   and #2369's decision 8 chose refusal.
-2. **Test keys inside packages and source code.** They are real keys in form, and
-   nothing in the file tells them from the owner's own. Recommendation: **they
-   refuse like any other key.** Most of them disappear with the package caches
-   (O2), and the owner excludes the rest by name.
-3. **Should `node_modules` be left out everywhere?** It is large and full of test
-   keys, but a project in the VM then needs a fresh install before it runs.
-   Recommendation: **leave it out,** and say so in the manual.
+- Some sites tie a login to the computer. Those will ask to sign in again.
+- Some services replace a login each time it is used. Using the clone can then
+  sign the host out, or the other way round.
+- The clone shows who the owner is: the Chrome account, web page contents, and
+  the name in `git` and `gh`.
+- Programs installed for the whole host, such as 1Password, are not in it.
+
+## Decisions for the owner
+
+1. **Which Chrome profile by default?** Recommendation: only `Default`, others by
+   name. For showcases, a separate Chrome profile with test accounts is safest.
+2. **Which command-line logins by default?** Recommendation: GitHub and GitLab.
+   AWS, Azure, Google Cloud, Kubernetes, Docker and the AI tools by name, because
+   agents can use this VM and its network is open.
+3. **Whose desktop look?** Recommendation: the clean nixarchy look, with the
+   owner's theme and keybindings available by name.
+4. **Remove the whole-home copy?** Recommendation: yes, together with its exclude
+   file and size limit. Keeping both means testing both.

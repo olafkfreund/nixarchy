@@ -28,6 +28,7 @@ pkgs.runCommand "nixarchy-phone"
   {
     nativeBuildInputs = [ pkgs.python3 ];
     hasPhone = lib.boolToString omarchy.hasPhone;
+    menu = vm.config.environment.etc."nixarchy/omarchy-menu.jsonc".source;
     installed = lib.boolToString (installs enabled);
     warned = toString (warnings enabled);
     quiet = toString (warnings vm);
@@ -37,6 +38,10 @@ pkgs.runCommand "nixarchy-phone"
     app=${omarchy-phone} tree=${omarchy}/share/omarchy
     export HOME=$PWD/home OMARCHY_PATH=$tree
     mkdir -p "$HOME" stub
+
+    # The flag against the shipped tree: read wrong, it would skip the rest here.
+    if [ -e "$tree/bin/omarchy-launch-phone" ]; then ships=true; else ships=false; fi
+    [ "$hasPhone" = "$ships" ] || fail "hasPhone=$hasPhone, but the tree shipping omarchy-launch-phone is $ships"
 
     # ---- the option ----
     [ "$quiet" = 0 ] || fail "the vm warns about Phone without enabling it"
@@ -56,6 +61,18 @@ pkgs.runCommand "nixarchy-phone"
       touch $out
       exit 0
     fi
+
+    # ---- the menu row dims for the app, and not for scrcpy or adb alone ----
+    python3 -c '
+    import json, re, sys
+    raw = re.sub(r"^\s*//[^\n]*(\n|$)", "", open(sys.argv[1]).read(), flags=re.M)
+    print(json.loads(re.sub(r",(\s*[}\]])", r"\1", raw))["install.phone"]["disabled"])
+    ' "$menu" > disabled.sh
+    dims() { PATH=$1:${lib.makeBinPath [ pkgs.gnugrep ]} ${pkgs.runtimeShell} disabled.sh 2>/dev/null; }
+    if dims ${pkgs.scrcpy}/bin:${pkgs.android-tools}/bin; then
+      cat disabled.sh; fail "Install > Phone dims with only scrcpy and adb installed"
+    fi
+    dims "$app/bin" || { cat disabled.sh; fail "Install > Phone does not dim with the app installed"; }
 
     # ---- upstream's installer, with plain scrcpy and then with the bundle ----
     for c in omarchy-setup-phone omarchy-launch-phone update-desktop-database; do

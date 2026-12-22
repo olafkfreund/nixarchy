@@ -370,7 +370,9 @@ pkgs.runCommand "nixarchy-review-pins"
       cd "$app_fixture"
       printf 'version = "0-unstable-2026-01-01";\nrev = "%s";\n' "$rev" > pkgs/apps/branch.nix
       gh() {
+        [ "$compared" != unreachable ] || return 1
         case "$2" in
+          "repos/omacom/branch/compare/$rev...HEAD") echo "$compared" ;;
           repos/omacom/branch) echo main ;;
           repos/omacom/branch/commits/main) echo headsha ;;
           "repos/omacom/branch/compare/$rev...headsha")
@@ -387,6 +389,7 @@ pkgs.runCommand "nixarchy-review-pins"
       fi
     )
     branch_row_case 'branch moved' ahead '| branch | 2ba3aacf1 (*d) | main | *2 commits behind main since 2026-01-02* |*' 1
+    branch_row_case 'branch unreachable' unreachable '| branch | 0-unstable-2026-01-01 | ? | *cannot reach GitHub*' 1
     branch_row_case 'branch unmoved' identical '| branch | 2ba3aacf1 (*d) | at main | ok |*' 0
     rm -r "$app_fixture"
 

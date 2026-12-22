@@ -400,6 +400,11 @@ app_row() {
   if [[ "$have" =~ -unstable-([0-9]{4}-[0-9]{2}-[0-9]{2})$ ]]; then
     at=$(sed -n 's/.*rev = "\([0-9a-f]\{40\}\)".*/\1/p' "$file" | head -1)
     epoch=$(date -u -d "${BASH_REMATCH[1]}" +%s)
+    # rev_verdict reads a failed lookup as "not comparable", which passes.
+    if ! gh api "repos/$repo/compare/$at...HEAD" --jq .status >/dev/null 2>&1; then
+      finding "$name" "$have" "?" "cannot reach GitHub, or the pinned commit is gone"
+      return
+    fi
     rev_verdict "$name" "$repo" "$at" "$((($(date +%s) - epoch) / 86400))" "$epoch"
     return
   fi

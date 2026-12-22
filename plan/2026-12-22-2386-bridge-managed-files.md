@@ -146,6 +146,17 @@ Revert the commit on `edge-candidate`.
 
 ## Evidence
 
+- 1: `nix build .#checks.x86_64-linux.session-units` → rc 0
+- 1 red: the same check on the built package without the ssh guard → `FAIL: bridge, managed: add fails`
+- 1 red: without the browser guard → `FAIL: bridge, flags: add fails`
+- 2: eight more edits to the built script, each red on its own case: no "file exists" half, no `Host` boundary, the guard after upstream's grep, the exact line only, no warning, no remedy in it, a warning on `remove`, a `remove` that keeps the state; an unedited copy is green
+- 3: all 255 generated checks, `bin-ledger` and the manual's among them, under edge's pin and main's v4.6.1 → rc 0
+- O1: session-units, cases managed, scoped and unindented → pass
+- O2: session-units, case included, with `ssh -G` → pass
+- O3: session-units, case flags → pass
+- O4: session-units, cases plain, nossh and failing → pass
+- O1 O2 O3 O4: four NixOS VMs with a private headscale answering as Tailscale's control server, an unmodified client and real Home Manager files (a one-off, not in the tree) → pass: the script before this change stops with `Read-only file system`; with it, ssh, web and a sent file go through the bridge, the printed line works after a Home Manager switch, both bridges return after a reboot, and `remove` leaves nothing. Chromium's request reached the site with ordinary flags and not with managed ones, as the warning says
+
 ## Review triage
 
 - codex-plan r1: 5 findings
@@ -154,3 +165,8 @@ Revert the commit on `edge-candidate`.
 - codex-plan r1 F3 [blocker] an Include line that names the file does not prove ssh uses it => fixed (only before the first Host or Match, as a whole entry; `ssh -G` in the check)
 - codex-plan r1 F4 the wider test would change writable files => fixed (used only where the file cannot be written)
 - codex-plan r1 F5 the checks pass with a broken remove or an untested second write => fixed (step 2's assertions)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 [blocker] `ssh -G` piped into `grep -q` fails checks.grep-q-pipefail and hides an ssh error => fixed (d095276a)
+- codex-diff r1 F2 an unindented Include under a Host skips the warning => fixed (d095276a)
+- codex-diff r1 F3 `remove` asks for the include after the last bridge is gone => fixed (d095276a)
+- codex-diff r1 F4 the check does not read the remedy, the file name or stderr => fixed (d095276a)

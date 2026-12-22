@@ -111,35 +111,49 @@ pkgs.runCommand "nixarchy-session-units"
           printf '%s\n' "default.target.wants/$main@work.service -> /etc/systemd/user/$main@.service" \
             "graphical-session.target.wants/$recv@work.service -> /etc/systemd/user/$recv@.service" > want
           # The four links the old `add` made, to a build that has been collected.
-          d=old/systemd/user gone=/nix/store/00000000000000000000000000000000-gone/share/systemd/user
+          d=old/systemd/user gone=/nix/store/00000000000000000000000000000000-omarchy-edge-gone/share/systemd/user
           mkdir -p "$d/default.target.wants" "$d/graphical-session.target.wants"
           ln -s "$gone/$main@.service" "$d/$main@work.service"
           ln -s "$gone/$recv@.service" "$d/$recv@work.service"
           ln -s "$gone/$main@.service" "$d/default.target.wants/$main@work.service"
           ln -s "$gone/$recv@.service" "$d/graphical-session.target.wants/$recv@work.service"
+          cp -a old oldlinks
           enable old || { echo "FAIL: enable_units failed over an old bridge's links" >&2; exit 1; }
           links old | diff want - >&2 || { echo "FAIL: an old bridge's links are not replaced by the two /etc links" >&2; exit 1; }
           printf '%s\n' '--user daemon-reload' "--user start $main@work.service $recv@work.service" | diff - calls >&2 ||
             { echo "FAIL: enable_units does not reload and start both units" >&2; exit 1; }
           enable old || { echo "FAIL: a second add fails on its own links" >&2; exit 1; }
           for n in $(seq 20); do
+            mkdir -p "pair$n" && cp -a oldlinks/. "pair$n/"
             enable "pair$n" & a=$!
             enable "pair$n" & b=$!
             { wait "$a" && wait "$b"; } || { echo "FAIL: two adds at once: one fails" >&2; exit 1; }
             links "pair$n" | diff want - >&2 || { echo "FAIL: two adds at once leave other links" >&2; exit 1; }
           done
           # What the user put there stays.
-          for kind in mask file link; do
+          for kind in mask file link store; do
             mkdir -p "$kind/systemd/user"
             unit=$kind/systemd/user/$main@work.service
             case $kind in
               mask) ln -s /dev/null "$unit" ;;
               file) echo mine > "$unit" ;;
               link) ln -s "$PWD/mine@.service" "$unit" ;;
+              store) ln -s "/nix/store/00000000000000000000000000000000-my-units/share/systemd/user/$main@.service" "$unit" ;;
             esac
             before=$(stat -c '%F %N' "$unit")
             enable "$kind" || { echo "FAIL: enable_units fails beside the user's own $kind" >&2; exit 1; }
             [ "$(stat -c '%F %N' "$unit")" = "$before" ] || { echo "FAIL: enable_units replaced the user's own $kind" >&2; exit 1; }
+          done
+          for kind in wmask wfile; do
+            mkdir -p "$kind/systemd/user/default.target.wants"
+            unit=$kind/systemd/user/default.target.wants/$main@work.service
+            case $kind in
+              wmask) ln -s /dev/null "$unit" ;;
+              wfile) echo mine > "$unit" ;;
+            esac
+            before=$(stat -c '%F %N' "$unit")
+            if enable "$kind"; then echo "FAIL: enable_units does not report the user's own .wants entry ($kind)" >&2; exit 1; fi
+            [ "$(stat -c '%F %N' "$unit")" = "$before" ] || { echo "FAIL: enable_units replaced the user's own .wants entry ($kind)" >&2; exit 1; }
           done
           if START_RC=1 enable failing; then
             echo "FAIL: enable_units hides a unit that did not start" >&2

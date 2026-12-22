@@ -160,7 +160,11 @@ Revert the commit on `edge-candidate`. Links already made keep working: they poi
 
 ## Deviations
 
-None yet.
+- Step 1 (codex-diff F1): an old link counts as ours only when it names an omarchy
+  package, `/nix/store/*-omarchy-*/share/systemd/user/<template>`, not any store path.
+- Step 1 (codex-diff F2): the `.wants` link is made with `ln -s`, not `ln -sfn`. The
+  same link is accepted, an old one of ours is replaced, and anything else makes `add`
+  fail with a message and stays.
 
 ## Evidence
 

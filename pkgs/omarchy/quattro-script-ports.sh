@@ -311,14 +311,18 @@ if [ -e "$src/bin/omarchy-system-session" ]; then
     substituteInPlace "$bridge" \
       --replace-fail 'systemctl --user enable --now $(units "$name")' 'enable_units "$name"' \
       --replace-fail 'socket() { echo' 'enable_units() {
-  local dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user" unit template wants old
+  local dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user" unit template wants link
   for unit in $(units "$1"); do
     template="${unit%%@*}@.service" wants=default.target.wants
     [[ $template == *-receive@.service ]] && wants=graphical-session.target.wants
-    # Only the link `enable` wrote: a mask or a unit of the user stays.
-    old=$(readlink "$dir/$unit" || true)
-    [[ $old != /nix/store/*/"$template" ]] || rm -f "$dir/$unit" || return 1
-    mkdir -p "$dir/$wants" && ln -sfn "/etc/systemd/user/$template" "$dir/$wants/$unit" || return 1
+    # Only the links `enable` wrote, to a build of this package: anything of the user stays.
+    for link in "$dir/$unit" "$dir/$wants/$unit"; do
+      [[ $(readlink "$link") != /nix/store/*-omarchy-*/share/systemd/user/"$template" ]] || rm -f "$link" || return 1
+    done
+    mkdir -p "$dir/$wants" || return 1
+    ln -s "/etc/systemd/user/$template" "$link" 2>/dev/null ||
+      [[ $(readlink "$link") == "/etc/systemd/user/$template" ]] ||
+      { echo "$link is not a link this command made. Move it away and try again." >&2; return 1; }
   done
   # shellcheck disable=SC2046
   systemctl --user daemon-reload && systemctl --user start $(units "$1")

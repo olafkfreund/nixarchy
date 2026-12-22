@@ -64,7 +64,7 @@ Decisions carried from the approved spec:
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 clean desktop, listed logins only | seed manifest equals the table; live: stock theme, planted text absent | pre-merge |
+| O1 clean desktop, listed logins only | seed manifest equals the table; live: stock theme, no planted text | pre-merge |
 | O2 Chrome signed in while the host's Chrome runs | live on p620, owner's home | pre-merge |
 | O3 five programs answer, host not signed out | live, then the same programs on the host | pre-merge |
 | O4 every plugin on, Nixi answers | live: installed and enabled ids both equal the shipped catalogue | pre-merge |
@@ -117,7 +117,7 @@ Decisions carried from the approved spec:
    - **Opt-in.** With `test-desktop.json` missing or off, the template is not listed
      (`:312`, and so not over MCP), and `create` (`:592`), `set-template` (`:1626`) and
      every launch of an existing clone refuse, naming the setting.
-   - **One seed per launch.** `exec_vm` (`:951`) makes the snapshot (`:968`). Right after,
+   - **One seed per launch.** `exec_vm` (`:954`) makes the snapshot (`:968`). Right after,
      and before any share daemon starts, it seeds into `.snapshots/<name>/<id>/clone/`
      (0700), runs the key scan over it, and serves exactly that directory as the
      `clone-home` share (`:897`, today `$PWD/home`). Both entry points, `--prebuilt`
@@ -220,7 +220,7 @@ None yet.
 
 ## Review triage
 
-- codex r1: 8 findings
+- codex r1: 9 findings
 - codex r1 F1 [blocker] keyring entries and an old password reach guest commands => fixed (plan steps 3, 4)
 - codex r1 F2 [blocker] the served files are not bound to one launch => fixed (plan step 3)
 - codex r1 F3 [blocker] the opt-in misses listing, set-template and relaunch => fixed (plan step 3)
@@ -228,4 +228,5 @@ None yet.
 - codex r1 F5 the plugin check can pass with plugins missing => fixed (plan step 4, O4)
 - codex r1 F6 O1 and O8 compare with the wrong set => fixed (plan steps 2, 4, O1, O8)
 - codex r1 F7 the checkout check can use a prebuilt runner => fixed (plan step 5)
-- codex r1 F8 `--out` rules contradict; razer check and closed items missing => fixed (plan step 2, post-merge 3)
+- codex r1 F8 the `--out` rules contradict each other => fixed (plan step 2)
+- codex r1 F9 razer's signed-in check and the closed items are missing => fixed (post-merge 3, decisions)

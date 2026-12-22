@@ -94,11 +94,18 @@ Revert the commit.
 
 ## Deviations
 
-None yet.
+- O4 was measured with the change applied to the edge revision p620 uses, because p620 sets an option main lacks.
+- Codex drafted step 1; the manager corrected `prebuilt`'s scope and a test that could not pass.
 
 ## Evidence
 
-None yet.
+- 1: b6a1bbff05
+- 1 red: `nix build .#checks.x86_64-linux.options-microvm` with the old module → `vmPrebuildUnfree: on= off=`
+- 2: 6aa910cb29
+- O1: `nix build .#checks.x86_64-linux.options-microvm` → rc 0
+- O2: `nix build .#checks.x86_64-linux.options-microvm` → rc 0, two runners for `agent-claude`
+- O3: `nix build .#checks.x86_64-linux.microvm-template .#checks.x86_64-linux.option-descriptions` → rc 0
+- O4: `nix eval` of p620 with `NIX_SHOW_STATS=1` → 48.9 M thunks, was 63.6 M (23% fewer)
 
 ## Review triage
 
@@ -108,3 +115,6 @@ None yet.
 - agy-plan r1 F3 step 2's check does not read the edited text => fixed (plan/2026-12-22-2387-prebuild-variants.md)
 - agy-plan r1 F4 `nixarchy-clone` changes in the same way => fixed (plan/2026-12-22-2387-prebuild-variants.md)
 - agy-plan r1 F5 O4 names no exact command => fixed (plan/2026-12-22-2387-prebuild-variants.md)
+- agy-diff r1: 2 findings
+- agy-diff r1 F1 the option text omits "as an ordinary run" => fixed (6aa910cb29)
+- agy-diff r1 F2 the fields list omits `probesUnfree` => fixed (6aa910cb29)

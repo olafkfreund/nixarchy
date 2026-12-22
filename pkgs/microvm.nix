@@ -1257,6 +1257,34 @@ writeShellApplication {
           done < "$1/work"
         }
 
+        # A protected file hard-linked into a share has no path that gives it away.
+        # Run at every launch; most shares have no hard link, which ends it early.
+        clone_check_share_links() {
+          local source id p got
+          local -a protected=()
+          local -A linked=()
+          [ -f "$1/work" ] || return 0
+          while IFS=$'\t' read -r _ source _ _; do
+            while IFS=$'\t' read -r -d "" id p; do linked[$id]=$p; done \
+              < <(find "$source" -type f -links +1 -printf '%D:%i\t%p\0' 2>/dev/null || true)
+          done < "$1/work"
+          ((''${#linked[@]})) || return 0
+          got=$(clone_secret_paths) || exit 1
+          mapfile -t protected <<<"$got"
+          for p in "''${protected[@]}"; do
+            p=$(clone_realpath "$p") || exit 1
+            [ -e "$p" ] || continue
+            # A partial walk would miss a file, so an unreadable entry refuses.
+            got=$(find "$p" -type f -links +1 -printf '%D:%i\n' 2>/dev/null) ||
+              share_error "cannot read everything under $p, so hard links to it cannot be checked."
+            while IFS= read -r id; do
+              if [ -n "$id" ] && [ -n "''${linked[$id]:-}" ]; then
+                share_error "''${linked[$id]} is a hard link to a protected file in $p; move or unlink it."
+              fi
+            done <<<"$got"
+          done
+        }
+
         # Called from launch_gate under the VM lock, so before any build.
         clone_prepare() {
           local json program found path programs='{}'
@@ -1269,6 +1297,7 @@ writeShellApplication {
             share_error "'$name' is an older clone with a copy of your whole home. Make it again: 'nixarchy vm rm $name', then 'nixarchy vm create $name --template nixarchy-clone'."
           fi
           clone_check_recorded_shares "$dir"
+          clone_check_share_links "$dir"
           json=$(mktemp -- "$dir/.clone-launch.XXXXXX")
           # The host's own programs for the copied logins, which the guest reads from
           # the shared store; rooted, so a clean-up cannot take them from a running VM.

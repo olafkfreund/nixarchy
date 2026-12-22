@@ -304,8 +304,8 @@ claude mcp add ai-mirror-shadow -- nixarchy vm mcp-connect shadow
   services that track devices may notice it: revoke it at the provider.
 - A writable share is outside the no-write-back guarantee: the guest writes
   straight to it. `/home/dev` itself cannot be a share target.
-- The mount-point checks of a share run at launch. A bind mount made in a live
-  share afterwards is not caught.
+- The hard-link and mount-point checks of a share run at launch. A hard link or
+  bind mount made in a live share afterwards is not caught.
 
 ### Upgrading from a clone with your whole home
 

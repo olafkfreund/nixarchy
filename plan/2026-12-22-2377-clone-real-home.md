@@ -211,7 +211,7 @@ nothing unless called.
 - 2: `gcloud` is not offered. It has no login without its refresh token, and none is copied.
 - 3: the logins are at `.snapshots/<name>/clone/`, not `<name>/<id>/clone/`: there is one
   snapshot per VM, removed and made again at each launch. The checks that protect `--share`
-  stay; they were not part of the copy. The host's Chrome, Claude, Codex and agy are kept
+  stay, the hard-link one too (it was part of the copy step); the others were not. The host's Chrome, Claude, Codex and agy are kept
   from the garbage collector at `clone-programs` in the VM's directory.
 - 4: no unit of our own enables the plugins: nixarchy's first-login hook already turns every
   installed one on, in about three minutes. Omarchy's keyring file is made before the session,
@@ -285,3 +285,5 @@ nothing unless called.
 - codex-diff r2 F3 the live plugin check misses one that was not installed => fixed (compared with the catalogue)
 - codex-diff r2 F4 nothing checks that the keyring value stays out of environments => fixed (two live checks)
 - codex-diff r2 F5 no evidence for step 7, O1 and O9 => fixed (the live run in Evidence)
+- codex-bot r1: 1 finding (the pull request's bot)
+- codex-bot r1 F1 a hard link in a share exposes a protected file => fixed (check restored for shares, tests/microvm-mutations.sh)

@@ -929,7 +929,7 @@ assert not Path("/proc/self/fd/9").exists(), "the seed inherited the VM lock"
 (out / "files/login").write_text((root / "login").read_text())
 (root / "seeding").write_text(str(os.getpid()))
 while (root / "hold-seed").exists():
-    time.sleep(.02)
+    time.sleep(.02)  # why: polls for the test to release the copy; its caller has the deadline
 if (root / "fail-seed").exists():
     sys.exit("ai-mirror-seed: chrome: no such profile")
 print("total: 1 file")

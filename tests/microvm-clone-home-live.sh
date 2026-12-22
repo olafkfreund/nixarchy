@@ -279,7 +279,8 @@ gpgconf --launch gpg-agent
 phase=create
 refused() { ! "$cli" create "x$tag" --template nixarchy-clone > "$root/off.out" 2>&1 && grep -q testDesktop.enable "$root/off.out"; }
 check "O12: refused while the setting is off" refused
-check "O12: not listed while the setting is off" sh -c "! '$cli' templates | grep -q nixarchy-clone"
+unlisted() { "$cli" templates > "$root/templates" && ! grep -q nixarchy-clone "$root/templates"; }
+check "O12: not listed while the setting is off" unlisted
 echo '{"chromeProfile":"Default","extraLogins":[]}' > "$HOME/.config/ai-mirror/test-desktop.json"
 before=$(home_sum)
 "$cli" create "$c" --template nixarchy-clone \
@@ -320,9 +321,11 @@ check "the ro shares are visible below /home/dev and at /home/shared" guest "$c"
     need grep -q $(mark shared) /home/shared/project/visible"
 
 session_env='export XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus'
-check "O7: a first host command finds the dummy keyring entry" sh -c "
-    '$cli' exec '$c' -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
-        secret-tool lookup service gh:example username dummy </dev/null | grep -qx dummy-value"
+first_lookup() {
+    [[ $("$cli" exec "$c" -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
+        secret-tool lookup service gh:example username dummy </dev/null) == dummy-value ]]
+}
+check "O7: a first host command finds the dummy keyring entry" first_lookup
 no_value() {
     "$cli" exec "$c" -- "$@" </dev/null > "$root/env.out" && grep -q '^PATH=' "$root/env.out" && ! grep -q dummy-value "$root/env.out"
 }

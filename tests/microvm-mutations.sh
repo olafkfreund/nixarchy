@@ -936,7 +936,7 @@ if grep -q nixarchy-clone <<< "$("$vm" templates; "$vm" templates --json)"; then
 fi
 mkdir -p "$HOME/.config/ai-mirror" && echo '{"chromeProfile":"Default","extraLogins":[]}' > "$HOME/.config/ai-mirror/test-desktop.json"
 grep -q nixarchy-clone <<< "$("$vm" templates)" || { echo 'FAIL: nixarchy-clone is not listed when on' >&2; fail=1; }
-clone_says() { grep -Fq "is a nixarchy-clone" "$1" && tr -s "\n " " " < "$1" | grep -Fq "stays valid after it stops"; }
+clone_says() { grep -Fq "is a nixarchy-clone" "$1" && grep -Fq "stays valid after it stops" <<< "$(tr -s "\n " " " < "$1")"; }
 "$vm" create twin --template nixarchy-clone > "$work/clone-out"
 clone_says "$work/clone-out" || { echo 'FAIL: create of a clone printed no notice' >&2; fail=1; }
 "$vm" create plain --template nixarchy-desktop > "$work/clone-out"
@@ -1069,6 +1069,22 @@ clone_says "$work/clone-out" || { echo 'FAIL: set-template into a clone printed 
   printf 'work0\t%s\t/data\tro\n' "$HOME/Documents" > "$cstate/switch/work"
   refuses "share source $HOME/Documents overlaps protected path" switch
   "$vm" rm switch > /dev/null
+
+  # A protected file hard-linked into a share; an ordinary pair of links is fine.
+  mkdir -p "$work/linkshare" "$HOME/Documents" "$HOME/.ssh"
+  echo private > "$HOME/Documents/linked"
+  echo private > "$HOME/.ssh/linked"
+  echo plain > "$work/linkshare/a"
+  ln "$work/linkshare/a" "$work/linkshare/b"
+  "$vm" create links --template nixarchy-clone --share "$work/linkshare:/data:ro" > /dev/null
+  launch links
+  [ -e "$work/nix-called" ] || die "a share with its own hard links was refused: $(cat "$work/clone-run")"
+  for protected in Documents .ssh; do
+    ln "$HOME/$protected/linked" "$work/linkshare/c"
+    refuses "linkshare/c is a hard link to a protected file" links
+    rm "$work/linkshare/c"
+  done
+  "$vm" rm links > /dev/null
 
   # --prebuilt takes the run flags, refuses --detach, and refuses a runner
   # built for the other template.

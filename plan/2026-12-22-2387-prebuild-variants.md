@@ -1,0 +1,104 @@
+---
+status: draft
+issue: 2387
+coders:
+  1: codex # the owner asked for Codex and agy to do the work; independent of every other task
+tiers:
+  1: "standard: decides which VM runners a host evaluates, with an evaluation test for both cases"
+  2: "light: one bullet in the manual and one option description, read by the existing docs checks"
+reviewers:
+  - "agy (plan): the owner asked for agy; Codex did the design investigation"
+  - "agy (diff): a provider other than the implementer"
+files:
+  - plan/2026-12-22-2387-prebuild-variants.md
+  - data/microvm-templates.nix    # marks the template that probes for unfree packages
+  - modules/apps.nix              # the unfree runners, and the option's description
+  - tests/options.nix             # both cases
+  - docs/manual/sandboxes.md      # what an unfree run starts
+dependencies: []
+---
+
+# Plan: evaluate the unfree VM runner only where it can differ
+
+## Why
+
+On a host that allows unfree packages, `programs.nixarchy.vm.prebuild` evaluates each listed template twice: once as
+the plain runner, once with unfree allowed. Each is a whole NixOS evaluation.
+
+Measured on p620 on 2026-12-22, prebuilding only `nixarchy-desktop`: 63.7 M thunks with both runners, 48.9 M with
+one. That is 23% of the host's evaluation, on every rebuild.
+
+Only `agent-claude` looks for an unfree package (`modules/microvm/templates/agent-claude.nix`, `claude-code`). The
+manual already says that a template with nothing unfree uses the same runner.
+
+## Proposed outcome
+
+- **O1.** A listed template that does not probe for unfree packages is evaluated once.
+- **O2.** `agent-claude` still gets its second runner, with `claude-code`, on a host that allows unfree.
+- **O3.** An unfree run of any listed template still starts from a prebuilt runner.
+- **O4.** p620 evaluates at least 20% fewer thunks with this change.
+
+## Design
+
+- `data/microvm-templates.nix`: `agent-claude` gets `probesUnfree = true;`. No other template sets it.
+- `modules/apps.nix`: in `prebuiltUnfree`, a template without the flag uses the plain runner from `prebuilt`. A
+  template with it calls `mkMicrovm` as today. Both keep the `unfree/<template>` entry, so `pkgs/microvm.nix` and the
+  way `run` picks a runner do not change.
+- **What changes for users:** `nixarchy-desktop` with `NIXPKGS_ALLOW_UNFREE=1` starts the plain runner. Today it gets
+  a second one with the same installed packages; the traced difference is how two nixarchy commands inside the guest
+  report the licence policy.
+- **Rejected: choosing the runner in `pkgs/microvm.nix`.** It needs the same flag in a second place, and open PR 2385
+  is rewriting that file.
+- **Rejected: a new option.** Users would have to know which templates contain unfree packages.
+- Risk: a later template probes for unfree packages without setting the flag. An unfree run would then start without
+  that package. The comment on the flag says so.
+- Open PR 2385 also edits `data/microvm-templates.nix`, `tests/options.nix` and the manual. If it merges first, this
+  branch merges main before its checks run.
+
+## Done when
+
+| Outcome | Proven by | When |
+| --- | --- | --- |
+| O1 one evaluation for a plain template | `checks.x86_64-linux.options`: the `shell` unfree entry is the plain runner | pre-merge |
+| O2 agent-claude keeps its second runner | `checks.x86_64-linux.options`: its two entries differ | pre-merge |
+| O3 an unfree run stays prebuilt | `checks.x86_64-linux.microvm-template`, unchanged, and the entries checked for O1 and O2 | pre-merge |
+| O4 at least 20% fewer thunks on p620 | p620 evaluated with `--override-input nixarchy` before and after | pre-merge |
+
+## Steps
+
+1. data/microvm-templates.nix:117-124, modules/apps.nix:4373-4390, tests/options.nix:2805-2825: add the flag with a
+   one-line comment, use the plain runner for templates without it, and extend `vmPrebuildUnfree` with the O1 and O2
+   cases, comparing derivation paths without building a runner → verify by
+   `nix build .#checks.x86_64-linux.options .#checks.x86_64-linux.microvm-template`
+   Deps: none
+   Traps: the test must fail on the old code; keep the case that a host without unfree gets no unfree entry.
+   Skills: none
+2. docs/manual/sandboxes.md:595-600, modules/apps.nix:1736-1745: say that only a template that looks for unfree
+   packages gets a second runner → verify by `nix build .#checks.x86_64-linux.options`
+   Deps: 1
+   Traps: keep the wording user-facing.
+   Skills: none
+
+## Post-merge
+
+1. Nothing to do here. The host picks the change up with its next nixarchy update.
+
+## Tests
+
+The two checks above pass, and the new O1 case fails on the code before the change.
+
+## Rollback
+
+Revert the commit.
+
+## Deviations
+
+None yet.
+
+## Evidence
+
+None yet.
+
+## Review triage
+
+None yet.

@@ -54,17 +54,22 @@ def pin_lanes(lanes):
     with ExitStack() as stack:
         pins = {}
         for lane in lanes:
-            if lane == "ssh":
-                path = os.environ.get("SSH_AUTH_SOCK")
-            elif lane == "gpg":
-                path = subprocess.check_output(
-                    ["gpgconf", "--list-dirs", "agent-extra-socket"], timeout=5
-                ).removesuffix(b"\n")
-            else:
+            if lane not in ("ssh", "gpg"):
                 raise ValueError("unknown forwarding lane")
-            if not path:
-                raise ValueError(f"{lane} requires an agent socket path")
-            pins[lane] = stack.enter_context(pin_endpoint(path))
+            try:
+                if lane == "ssh":
+                    path = os.environ.get("SSH_AUTH_SOCK")
+                else:
+                    path = subprocess.check_output(
+                        ["gpgconf", "--list-dirs", "agent-extra-socket"], timeout=5
+                    ).removesuffix(b"\n")
+                if not path:
+                    raise ValueError(f"{lane} requires an agent socket path")
+                pins[lane] = stack.enter_context(pin_endpoint(path))
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                # A clone forwards both by default (#2369): the error says which.
+                error.add_note(f"lane:{lane}")
+                raise
         yield pins
 
 
@@ -451,6 +456,14 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
         with tempfile.TemporaryDirectory(prefix=".launch-", dir=".") as directory:
             launch = Path(directory).name
             route = None
+            if is_clone():
+                private_write(Path(directory, "clone.json"), json.dumps(json.loads(Path("clone-launch.json").read_text())))
+                # The ai-mirror listener's per-launch token: the guest reads it from
+                # the launch data, `nixarchy vm mcp-connect` from the VM directory.
+                token = secrets.token_hex(32) + "\n"
+                private_write(Path(directory, "mcp-token"), token)
+                Path("mcp-token").unlink(missing_ok=True)
+                private_write(Path("mcp-token"), token)
 
             async def revoke_commands():
                 nonlocal route
@@ -524,6 +537,34 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                         await asyncio.gather(*clients)
 
 
+def is_clone():
+    """A nixarchy-clone launch, with the record the CLI's clone_prepare wrote (#2369)."""
+    try:
+        return Path("template").read_text().strip() == "nixarchy-clone" and Path("clone-launch.json").is_file()
+    except OSError:
+        return False
+
+
+# Whether this process holds the runner lock on fd 9, so a clone's token and
+# GC roots are its to remove (#2369). The detach parent hands the lock to its
+# unit's `receive` process, which holds it from its dup2 on.
+holds_lock = False
+
+
+def clone_cleanup():
+    try:
+        if holds_lock and Path("template").read_text().strip() == "nixarchy-clone":
+            Path("mcp-token").unlink(missing_ok=True)
+            shutil.rmtree("clone-gcroots", ignore_errors=True)
+    except OSError:
+        pass
+
+
+def private_write(path, data):
+    with open(path, "x", opener=lambda name, flags: os.open(name, flags | os.O_NOFOLLOW, 0o600)) as out:
+        out.write(data)
+
+
 def remaining(deadline):
     left = deadline - time.monotonic()
     require(left > 0, "forwarding handoff timed out")
@@ -585,6 +626,8 @@ def detach(cli, lanes, pins, deadline):
                 raise LaunchError(response[6:].decode("ascii", errors="replace"))
             require(response == b"owned", "detached owner did not start")
             write_detach_timing()
+            global holds_lock
+            holds_lock = False
             os.close(9)
             os.close(6)
             conn.settimeout(remaining(deadline))
@@ -618,6 +661,8 @@ def host_main(args, snapshot):
             require(peer(conn) == int(parent), "unexpected handoff sender")
             with receive_pins(conn, lanes) as (lock, pins):
                 os.dup2(lock, 9)
+                global holds_lock
+                holds_lock = True
                 try:
                     return asyncio.run(supervise(cli, lanes, pins, conn, deadline, snapshot))
                 except LaunchError as error:
@@ -641,9 +686,13 @@ if __name__ == "__main__" and sys.argv[1:] != ["guest"]:
         if sys.argv[1] in ("list", "stop"):
             sys.exit(query_owner(sys.argv[1]))
         with tempfile.TemporaryFile() as snapshot:
+            # Attached and detach start with the CLI's runner lock on fd 9.
+            holds_lock = sys.argv[1] in ("attached", "detach")
             try:
                 sys.exit(host_main(sys.argv[1:], snapshot))
             finally:
+                # Before fd 9 closes, so a later launch cannot write its own first.
+                clone_cleanup()
                 snapshot.seek(0)
                 generation = snapshot.read(128).strip()
                 if generation:
@@ -658,4 +707,6 @@ if __name__ == "__main__" and sys.argv[1:] != ["guest"]:
             cause = cause.exceptions[0]
         sys.exit(f"nixarchy-vm: {cause if isinstance(cause, LaunchError) else 'vsock listener or bridge failed'}")
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-        sys.exit(f"nixarchy-vm: forwarding {sys.argv[1]} failed ({type(error).__name__})")
+        lane = next((n[5:] for n in getattr(error, "__notes__", []) if n.startswith("lane:")), None)
+        hint = f"; start the {lane} agent, or run with --no-{lane}-agent" if lane else ""
+        sys.exit(f"nixarchy-vm: forwarding {sys.argv[1]} failed ({type(error).__name__}){hint}")

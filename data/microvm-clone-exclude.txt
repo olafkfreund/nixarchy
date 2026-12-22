@@ -1,0 +1,59 @@
+# The built-in denylist of the nixarchy-clone mirror (#2369), in rsync filter
+# syntax, anchored at the owner's $HOME. `nixarchy vm run` merges it after the
+# rules it generates (resolved symlinks, the state dir, mount points) and after
+# the owner's own ~/.config/nixarchy/clone-exclude, so an owner line can leave
+# out even an allowlisted file. A test asserts every entry
+# (tests/microvm-mutations.sh), because this file is the privacy boundary.
+
+# Key containers, wherever they are.
+- *.ppk
+- *.p12
+- *.pfx
+
+# Privacy: never copied.
+- /Documents
+- /.local/state/llm-index
+
+# ssh: public and config files only.
++ /.ssh/
++ /.ssh/config
++ /.ssh/config.d/
++ /.ssh/config.d/**
++ /.ssh/known_hosts*
++ /.ssh/authorized_keys
++ /.ssh/*.pub
+- /.ssh/**
+
+# gpg: public keyrings and config only. public-keys.d is keyboxd's store.
++ /.gnupg/
++ /.gnupg/pubring.kbx
++ /.gnupg/trustdb.gpg
++ /.gnupg/gpg.conf
++ /.gnupg/gpg-agent.conf
++ /.gnupg/dirmngr.conf
++ /.gnupg/sshcontrol
++ /.gnupg/common.conf
++ /.gnupg/public-keys.d/
++ /.gnupg/public-keys.d/**
+- /.gnupg/**
+
+# Password stores and secret tooling.
+- /.config/op
+- /.password-store
+- /.config/sops
+- /.age
+- /.config/age
+
+# Services that would act on the owner's behalf from a second machine.
+- /.config/syncthing
+- /.local/state/syncthing
+- /.config/systemd/user
+
+# Locks, caches and disk images.
+- Singleton*
+- /.cache
+- /.local/share/containers
+- /.local/share/Trash
+- *.qcow2
+- *.img
+- *.iso

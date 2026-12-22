@@ -38,6 +38,14 @@ about ten: Chrome's storage key, the GitHub accounts and agy. Copying it whole,
 as today, hands the VM every other secret in it, and needs the owner's login
 password inside the VM to open it.
 
+## Scope
+
+This is one extra kind of VM beside nixarchy's other microVMs. It replaces none of
+them. "Whole-home copy" below means only how `nixarchy-clone` itself works today.
+
+It is for the owner's own test machines, razer and p620. The code ships with
+nixarchy, so it is switched off for everybody until a host turns it on.
+
 ## Proposed outcome
 
 - **O1.** A clone starts as a clean nixarchy desktop with Omarchy's own default
@@ -63,10 +71,18 @@ password inside the VM to open it.
 - **O10.** The owner can add more by name, such as another Chrome profile or a
   cloud login. A name that is not known is refused.
 
+- **O11.** Every other microVM template, permanent VM and existing VM works as
+  before, and none of them receives a login from this change.
+- **O12.** The clone can be created only on a host whose configuration turns it
+  on. The owner's configuration does so on razer and p620. Elsewhere it is not
+  offered, and asking for it by name says how to turn it on.
+
 ## Affected users and systems
 
 - Anyone who uses `nixarchy-clone`. It was merged on 2026-12-22 and is in no
   release, so its behaviour can change without a migration.
+- razer and p620, through one setting each in the owner's own configuration.
+- Existing `nixarchy-clone` VMs have to be created again.
 - `pkgs/microvm.nix`, `modules/microvm/templates/nixarchy-clone.nix`,
   `data/microvm-clone-exclude.txt`, the microVM checks and the manual.
 
@@ -100,17 +116,23 @@ password inside the VM to open it.
 
 The owner decided on 2026-12-22:
 
-1. **Chrome:** the `Default` profile. Others by name.
+1. **Chrome:** the `Default` profile. Others by name. razer has no profile of that
+   name: Chrome there last used `Profile 2`. So the profile is a setting per host,
+   `Default` unless set.
 2. **Command-line logins:** GitHub, GitLab, Claude, Codex and agy. AWS, Azure,
    Google Cloud, Kubernetes and Docker by name.
 3. **Desktop:** clean, with Omarchy's theme and all of nixarchy's plugins on.
 4. **Purpose:** mostly testing and showing nixarchy's own services, and verifying
-   configuration and code.
+   configuration and code, in a full test environment.
+5. **Scope:** an extra VM next to the existing microVMs, never a replacement, on
+   razer and p620 only.
 
 ## Open questions
 
-1. **Remove the whole-home copy?** Recommendation: yes, together with its exclude
+1. **Remove `nixarchy-clone`'s whole-home copy?** Recommendation: yes, together with its exclude
    file and size limit. Keeping both means testing both.
 2. **Nixi's companion** can connect to the owner's WhatsApp and to other
    machines. Recommendation: it is on in the clone, but without the owner's
    WhatsApp link and machine list, so a test cannot send a real message.
+3. **Which Chrome profile on razer?** Recommendation: `Profile 2`, the one last
+   used there.

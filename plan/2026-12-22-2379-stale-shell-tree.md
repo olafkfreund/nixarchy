@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2379
 tiers:
   1: "standard: new logic in every interactive shell's startup, with a check that runs it in all three shells"

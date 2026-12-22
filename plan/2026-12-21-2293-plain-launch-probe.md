@@ -72,8 +72,12 @@ None yet.
 
 ## Evidence
 
-None yet.
+- 1: `nix build .#checks.x86_64-linux.update-launch`, `nix fmt -- --ci`, `statix check .`, `deadnix --fail .` → all rc 0
+- 1 red: `update-launch-vm` for plain with class `not-plain` → rc 1, "launch-verdict plain FAIL: no new app-owned window within 45 seconds", with plain's window open in the client list
+- O1: `nix build .#plain` → rc 0; the built `plain --version` prints "plain 0.4.3"
+- O2: `NIXARCHY_LAUNCH_APPS='["plain"]' nix build --impure .#checks.x86_64-linux.update-launch-vm` → rc 0, "launch-verdict plain PASS"
 
 ## Review triage
 
-None yet.
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 the package and window-probe results are not recorded => fixed (Evidence 1 red, O1 and O2)

@@ -44,7 +44,7 @@ manual already says that a template with nothing unfree uses the same runner.
 - `modules/apps.nix`: in `prebuiltUnfree`, a template without the flag uses the plain runner from `prebuilt`. A
   template with it calls `mkMicrovm` as today. Both keep the `unfree/<template>` entry, so `pkgs/microvm.nix` and the
   way `run` picks a runner do not change.
-- **What changes for users:** `nixarchy-desktop` with `NIXPKGS_ALLOW_UNFREE=1` starts the plain runner. Today it gets
+- **What changes for users:** `nixarchy-desktop` and `nixarchy-clone` with `NIXPKGS_ALLOW_UNFREE=1` start the plain runner. Today it gets
   a second one with the same installed packages; the traced difference is how two nixarchy commands inside the guest
   report the licence policy.
 - **Rejected: choosing the runner in `pkgs/microvm.nix`.** It needs the same flag in a second place, and open PR 2385
@@ -59,22 +59,23 @@ manual already says that a template with nothing unfree uses the same runner.
 
 | Outcome | Proven by | When |
 | --- | --- | --- |
-| O1 one evaluation for a plain template | `checks.x86_64-linux.options`: the `shell` unfree entry is the plain runner | pre-merge |
-| O2 agent-claude keeps its second runner | `checks.x86_64-linux.options`: its two entries differ | pre-merge |
+| O1 one evaluation for a plain template | `checks.x86_64-linux.options-microvm`: both `nixarchy-desktop` entries are the plain runner | pre-merge |
+| O2 agent-claude keeps its second runner | `checks.x86_64-linux.options-microvm`: its two entries differ | pre-merge |
 | O3 an unfree run stays prebuilt | `checks.x86_64-linux.microvm-template`, unchanged, and the entries checked for O1 and O2 | pre-merge |
-| O4 at least 20% fewer thunks on p620 | p620 evaluated with `--override-input nixarchy` before and after | pre-merge |
+| O4 at least 20% fewer thunks on p620 | `NIX_SHOW_STATS=1 nix eval --raw --option eval-cache false --override-input nixarchy path:<tree>` of the p620 toplevel `drvPath`, `nrThunks` before and after | pre-merge |
 
 ## Steps
 
 1. data/microvm-templates.nix:117-124, modules/apps.nix:4373-4390, tests/options.nix:2805-2825: add the flag with a
    one-line comment, use the plain runner for templates without it, and extend `vmPrebuildUnfree` with the O1 and O2
    cases, comparing derivation paths without building a runner → verify by
-   `nix build .#checks.x86_64-linux.options .#checks.x86_64-linux.microvm-template`
+   `nix build .#checks.x86_64-linux.options-microvm .#checks.x86_64-linux.microvm-template`
    Deps: none
-   Traps: the test must fail on the old code; keep the case that a host without unfree gets no unfree entry.
+   Traps: the O1 case must use `nixarchy-desktop` and fail on the old code. `shell` and `hyprland-ai-mirror` give
+   the same runner either way, so they prove nothing. Keep the case that a host without unfree gets no unfree entry.
    Skills: none
 2. docs/manual/sandboxes.md:595-600, modules/apps.nix:1736-1745: say that only a template that looks for unfree
-   packages gets a second runner → verify by `nix build .#checks.x86_64-linux.options`
+   packages gets a second runner → verify by `nix build .#checks.x86_64-linux.option-descriptions`; the manual text is checked in the diff review
    Deps: 1
    Traps: keep the wording user-facing.
    Skills: none
@@ -101,4 +102,9 @@ None yet.
 
 ## Review triage
 
-None yet.
+- agy-plan r1: 5 findings
+- agy-plan r1 F1 [blocker] `checks.x86_64-linux.options` does not exist; the case runs in `options-microvm` => fixed (plan/2026-12-22-2387-prebuild-variants.md)
+- agy-plan r1 F2 [blocker] a `shell` test case passes on the old code; use `nixarchy-desktop` => fixed (plan/2026-12-22-2387-prebuild-variants.md)
+- agy-plan r1 F3 step 2's check does not read the edited text => fixed (plan/2026-12-22-2387-prebuild-variants.md)
+- agy-plan r1 F4 `nixarchy-clone` changes in the same way => fixed (plan/2026-12-22-2387-prebuild-variants.md)
+- agy-plan r1 F5 O4 names no exact command => fixed (plan/2026-12-22-2387-prebuild-variants.md)

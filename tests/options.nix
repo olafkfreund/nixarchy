@@ -3252,7 +3252,7 @@ let
     )
     ++ pkgs.lib.mapAttrsToList (_: s: s.menuId) (pkgs.lib.filterAttrs (_: s: s ? menuId) services);
 
-  # menuId=binary, for every `ours` app with an Install row. The binary is
+  # menuId=binary=id, for every `ours` app with an Install row. The binary is
   # read off the flake's own package -- meta.mainProgram, falling back to the
   # app id the way modules/apps.nix does -- so this is ground truth for the
   # row's "already installed" dim probe: the command the package actually
@@ -3268,7 +3268,7 @@ let
         let
           probe = builtins.tryEval (inputs.self.packages.${system}.${app.attr}.meta.mainProgram or name);
         in
-        "${app.menuId}=${if probe.success then probe.value else name}"
+        "${app.menuId}=${if probe.success then probe.value else name}=${name}"
       )
       (
         pkgs.lib.filterAttrs (_: a: (a.ours or false) && a ? menuId && a ? attr) (import ../data/apps.nix)

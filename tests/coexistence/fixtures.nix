@@ -507,6 +507,13 @@ in
     services.displayManager.sddm.theme = "omarchy";
   };
 
+  # Phone beside the plain scrcpy and adb apps: all three name the same files (#2351).
+  phone-own-scrcpy.programs.nixarchy.apps = {
+    phone.enable = true;
+    scrcpy.enable = true;
+    android-tools.enable = true;
+  };
+
   # nixarchy-voice ships omarchy-voice, and so does quattro (#2200).
   voice-on.home-manager.users.omarchy.programs.omarchy-voice.enable = true;
 }

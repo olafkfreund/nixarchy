@@ -19,6 +19,7 @@ raw = open(os.environ["menuFile"]).read()
 raw = re.sub(r"^\s*//[^\n]*(\n|$)", "", raw, flags=re.M)
 raw = re.sub(r",(\s*[}\]])", r"\1", raw)
 
+upstream_ids = set(json.loads(raw))
 rows = {
     k
     for k, v in json.loads(raw).items()
@@ -133,9 +134,20 @@ print(f"all {len(menu)} menu rows name commands that exist")
 # machine that HAS the app. $oursBinaries (tests/options.nix) carries the
 # binary each `ours` package really installs, read off the flake's own
 # packages, so this compares what the menu probes against ground truth.
+#
+# A row upstream's own menu lacks is dropped by the generator, so it has no
+# probe to check: only the pin's menu may excuse it, never our own (#2351).
 wrong = []
+checked = 0
 for pair in os.environ["oursBinaries"].split():
-    row_id, binary = pair.split("=", 1)
+    row_id, binary, app = pair.split("=")
+    if row_id not in upstream_ids:
+        print(f"{row_id}: not in this pin's menu, nothing to dim")
+        continue
+    checked += 1
+    action = menu.get(row_id, {}).get("action")
+    if action != f"nixarchy-app-enable {app}":
+        wrong.append(f"{row_id}: runs `{action}`, not `nixarchy-app-enable {app}`")
     disabled = str(menu.get(row_id, {}).get("disabled", ""))
     if f"command -v {binary} >" not in disabled:
         probed = re.search(r"command -v (\S+)", disabled)
@@ -145,9 +157,9 @@ for pair in os.environ["oursBinaries"].split():
         )
 if wrong:
     sys.exit(
-        "these Install rows dim on a command their package does not install, "
-        "so they never dim on a machine that has the app:\n  "
+        "these Install rows do not enable their app, or dim on a command its "
+        "package does not install, so never on a machine that has it:\n  "
         + "\n  ".join(wrong)
     )
-print(f"all {len(os.environ['oursBinaries'].split())} packaged apps' rows dim on the command they install")
+print(f"all {checked} packaged apps' rows dim on the command they install")
 

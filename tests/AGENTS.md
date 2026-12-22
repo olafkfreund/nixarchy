@@ -57,6 +57,7 @@ The full text and its cases: `docs/internals/tests/writing-checks.md`.
 | `install-stock-iso` | the upstream minimal ISO installs through local TLS caches | weekly, self-hosted |
 | `free-space` | installing beside an existing OS without eating it | self-hosted |
 | `session` | a booted desktop; **does not run locally**, CI only | self-hosted |
+| `microvm-unfree-variants` | `probesUnfree` marks exactly the templates unfree changes (#2387) | the two desktops: only that their guest allows unfree |
 | `microvm-boot` | a guest actually boots, not just builds | `-tcg` runner |
 | `microvm-dev-twin-boot` | Home Manager activates in both launch modes, with excluded inputs and ungranted host data absent | nightly, `-tcg` runner |
 

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2377
 author: olafkfreund
 ---
@@ -127,12 +127,12 @@ The owner decided on 2026-12-22:
 5. **Scope:** an extra VM next to the existing microVMs, never a replacement, on
    razer and p620 only.
 
+Settled with the approval on 2026-12-22:
+
+6. `nixarchy-clone`'s whole-home copy goes, with its exclude file and size limit.
+7. Nixi's companion is on, without the owner's WhatsApp link and machine list.
+8. Chrome profile: `Default` on p620, `Profile 2` on razer.
+
 ## Open questions
 
-1. **Remove `nixarchy-clone`'s whole-home copy?** Recommendation: yes, together with its exclude
-   file and size limit. Keeping both means testing both.
-2. **Nixi's companion** can connect to the owner's WhatsApp and to other
-   machines. Recommendation: it is on in the clone, but without the owner's
-   WhatsApp link and machine list, so a test cannot send a real message.
-3. **Which Chrome profile on razer?** Recommendation: `Profile 2`, the one last
-   used there.
+None.

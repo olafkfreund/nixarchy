@@ -651,6 +651,14 @@ with the native session's units in `lib/systemd/user`, rewritten to
 `omarchy-tailscale-bridge` enables named instances. A NixOS `wantedBy` would
 instead link the bare template into `default.target.wants` (#2350).
 
+The package changes how the command enables them. `/etc/systemd/user/<unit>` is
+a symlink into the store, and `systemctl --user enable` saves the resolved path
+in `~/.config/systemd/user`, both as a link for the instance and in `.wants`.
+The unit then loads from that build, and once the build is collected systemd
+says `Unit ... not found`. `enable_units` writes only the `.wants` links, to
+`/etc/systemd/user/<template>`, and `systemctl --user disable` still removes
+them. `add-wants` writes the same store links as `enable` (#2350).
+
 Each omarchy-*unit gets /run/current-system/sw on its PATH. NixOS gives
 every unit a stub PATH of coreutils, findutils, grep, sed and systemd,
 and unlike the copies upstream drops in ~/.config/systemd/user that stub

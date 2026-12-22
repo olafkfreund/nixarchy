@@ -304,6 +304,27 @@ if [ -e "$src/bin/omarchy-system-session" ]; then
       install -Dm444 "$src/default/systemd/user/$unit" "$out/lib/systemd/user/$unit"
     fi
   done
+  # `enable` resolves /etc/systemd/user and saves this build's store path, which a collection deletes.
+  # Why: docs/internals/modules/nixos.md, the bridge paragraph (#2350)
+  bridge=$tree/bin/omarchy-tailscale-bridge
+  if [ -e "$bridge" ]; then
+    substituteInPlace "$bridge" \
+      --replace-fail 'systemctl --user enable --now $(units "$name")' 'enable_units "$name"' \
+      --replace-fail 'socket() { echo' 'enable_units() {
+  local dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user" unit template wants old
+  for unit in $(units "$1"); do
+    template="${unit%%@*}@.service" wants=default.target.wants
+    [[ $template == *-receive@.service ]] && wants=graphical-session.target.wants
+    # Only the link `enable` wrote: a mask or a unit of the user stays.
+    old=$(readlink "$dir/$unit" || true)
+    [[ $old != /nix/store/*/"$template" ]] || rm -f "$dir/$unit" || return 1
+    mkdir -p "$dir/$wants" && ln -sfn "/etc/systemd/user/$template" "$dir/$wants/$unit" || return 1
+  done
+  # shellcheck disable=SC2046
+  systemctl --user daemon-reload && systemctl --user start $(units "$1")
+}
+socket() { echo'
+  fi
   # The hooks run from the store, not the profile: a stopping session must not run the next generation's bash.
   # ExecStart's start-hyprland is replaced by the module's drop-in (modules/nixos.nix).
   bash=$(command -v bash)

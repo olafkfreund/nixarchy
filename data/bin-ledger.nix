@@ -297,10 +297,10 @@
     allow = "ctl-set";
   };
   "omarchy-tailscale-bridge" = {
-    class = "vendor";
+    class = "patch";
     edge = "only";
     upstreamFile = "bin/omarchy-tailscale-bridge";
-    reason = "Vendored unchanged. It enables and starts the omarchy-tailscale-bridge@ and -receive@ user units, which the package installs with the native session's units (#2350); they run only where the system profile has tailscaled (#2281). Since quattro e9c385f it also writes a git proxy include for bridged domains and adds it to the global git config with git config --global; where home-manager owns that file the add fails and the script says so.";
+    reason = "One edit: systemctl --user enable saved this build's store path in ~/.config/systemd/user, so a bridge was gone after a garbage collection; enable_units links /etc/systemd/user instead (#2350). The omarchy-tailscale-bridge@ and -receive@ user units come with the native session's units; they run only where the system profile has tailscaled (#2281). Since quattro e9c385f it also writes a git proxy include for bridged domains and adds it to the global git config with git config --global; where home-manager owns that file the add fails and the script says so.";
     allow = "systemctl-user";
   };
   "omarchy-apply-pacman" = {

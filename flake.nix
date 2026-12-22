@@ -3228,6 +3228,12 @@
             inherit mkMicrovmSystem;
           };
 
+          microvm-unfree-variants = import ./tests/microvm-unfree-variants.nix {
+            inherit inputs lib;
+            pkgs = pkgsFor.${system};
+            inherit mkMicrovmSystem;
+          };
+
           microvm-refused-shares = import ./tests/microvm-refused-shares.nix {
             pkgs = pkgsFor.${system};
             inherit (self.lib) refusedShare;

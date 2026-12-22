@@ -52,6 +52,9 @@
 #            store, the host-directory share, user networking, autologin, and
 #            the runtime hostname. A template imports nothing else nixarchy
 #            ships -- see the bar above.
+#   probesUnfree
+#            Optional. True when the template looks for an unfree package, so an
+#            unfree run needs its own runner (#2387).
 #   note     What the template gives you and what it costs, same job as the
 #            `note` field in every other catalogue here.
 #
@@ -80,12 +83,12 @@
     note = "The stock nixarchy desktop -- its keybindings, bar and omarchy-* commands -- for the guest's dev user, with ai-mirror inside so an MCP agent can drive it; control is granted without asking, because starting the VM is the consent. Connect from the host with 'claude mcp add ai-mirror-<name> -- socat - VSOCK-CONNECT:$(cat ~/.local/state/nixarchy/microvm/<name>/vsock-cid):7000' after the first start; each VM picks its own CID, so several can run at once (a declared machine keeps it in /var/lib/microvms/<name>/vsock-cid). The monitor is Virtual-1 at 1280x800, 8 GiB of RAM and 4 vCPUs. The guest renders in software (no host GPU is behind its virtio GPU, #1506), so GL-heavy apps are slow. Notifications start on do-not-disturb: an agent testing them runs 'omarchy-shell notifications setDnd off'. The largest template: the guest closure is 17.7 GiB, most of which a nixarchy host built from the same revision already has in its store, so the first run on a host without those paths is long. The vsock port opens only once omarchy's first run has finished, about 45 s after a cold boot under KVM and longer under TCG; an MCP client that connects before then fails, so connect after that. Control is then granted within a second or two. Its ai-mirror still words things as \"your real desktop\" and \"human-confirmed\".";
   };
 
-  # The nixarchy desktop again, but as a shadow copy of the owner's own home
-  # (#2369). Choosing it is the opt-in: no other template copies anything.
+  # The nixarchy desktop again, signed in as the owner (#2369, #2377). Listed
+  # only on a host that turned it on: no other template copies anything.
   nixarchy-clone = {
-    label = "Nixarchy clone of your desktop";
+    label = "Nixarchy desktop, signed in as you";
     module = ../modules/microvm/templates/nixarchy-clone.nix;
-    note = "The nixarchy desktop running as a copy of your own home: your settings, browser profiles and logins. Choosing this template is the opt-in, and an agent can create one too. On every launch the host copies $HOME into this VM's state, leaving out Documents, the llm-index database, VM state, private ssh and gpg keys, password stores and caches; add your own exclusions to ~/.config/nixarchy/clone-exclude. The guest mounts the copy read-only under a throwaway layer, so nothing it writes reaches your files. ssh and gpg agents are forwarded by default and the network is open. Sessions and plain-text tokens in the copy (gh, cloud CLIs, browser cookies) are real: a login used or refreshed in the VM stays valid after it stops. Connect an MCP client with 'nixarchy vm mcp-connect <name>', which sends this launch's token; the plain vsock port refuses without it.";
+    note = "A clean nixarchy desktop, signed in as you, with every plugin on. Only on a host that sets programs.ai-mirror.testDesktop.enable. Each launch copies the logins that setting allows: one Chrome profile, GitHub, GitLab, Claude, Codex, agy and any extras. Nothing else of your home is copied, and the copy is deleted when the VM stops. What runs in the VM can act as you while it runs, and a browser session it used stays valid after it stops. ssh and gpg agents are forwarded by default and the network is open. Connect an MCP client with 'nixarchy vm mcp-connect <name>', which sends this launch's token; the plain vsock port refuses without it.";
   };
 
   python = {
@@ -118,6 +121,8 @@
   # second sentence: what you get depends on whether the evaluation that
   # built the runner allowed it.
   agent-claude = {
+    # A template that probes for an unfree package must set this, or an unfree run starts without that package.
+    probesUnfree = true;
     label = "Agent (Claude)";
     module = ../modules/microvm/templates/agent-claude.nix;
     note = "Agent's egress fence with codex and opencode preinstalled, and api.anthropic.com, api.openai.com, github.com and codeload.github.com allowed without listing them; host-side policy/allow-hosts adds to that. claude-code is included only when unfree is allowed -- NIXPKGS_ALLOW_UNFREE=1 before 'nixarchy vm run', or allowUnfree on a permanent machine -- and is never served by the public cache.";

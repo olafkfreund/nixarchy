@@ -1,17 +1,35 @@
-# The `nixarchy-clone` template: the nixarchy desktop running as a shadow copy
-# of the owner's own home (#2369). The host mirrors $HOME, minus a denylist,
-# into this VM's state on every launch; the guest mounts that mirror read-only
-# under a tmpfs overlay at /home/dev (../clone-home.nix).
-#
-# The guest's own home-manager for dev is removed: its activation would write
-# a seeded ~/.config over the owner's. The owner's own home-manager profile
-# goes on dev's PATH instead.
-{ lib, ... }:
+# The `nixarchy-clone` template: a clean nixarchy desktop, signed in as the
+# owner, with every plugin nixarchy ships turned on (#2369, #2377). The host
+# copies only the owner's logins for each launch; ../clone-home.nix puts them
+# under dev's home and in dev's keyring.
 {
   imports = [
     ./nixarchy-desktop.nix
     ../clone-home.nix
   ];
 
-  home-manager.users = lib.mkForce { };
+  # The switches of the plugins that are off without them. nixarchy's own
+  # first-login hook then turns on everything in `defaultPluginSet`;
+  # tests/microvm-clone-home.nix fails when a new one is gated off here.
+  programs.nixarchy = {
+    menu.default = "nixarchy";
+    services = {
+      boxes.enable = true;
+      devenv.enable = true;
+    };
+  };
+
+  virtualisation.podman.enable = true;
+
+  home-manager.users.dev = {
+    # Its defaults leave out the owner's WhatsApp link and other machines.
+    services.nixi.companion.enable = true;
+    xdg.configFile."omarchy/hooks/post-boot.d/clone-browser" = {
+      executable = true;
+      text = ''
+        #!/usr/bin/env bash
+        if [ -e /run/nixarchy-clone/bin/google-chrome-stable ]; then exec omarchy-default-browser chrome; fi
+      '';
+    };
+  };
 }

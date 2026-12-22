@@ -456,7 +456,8 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
         with tempfile.TemporaryDirectory(prefix=".launch-", dir=".") as directory:
             launch = Path(directory).name
             route = None
-            if is_clone():
+            clone = is_clone()
+            if clone:
                 private_write(Path(directory, "clone.json"), json.dumps(json.loads(Path("clone-launch.json").read_text())))
                 # The ai-mirror listener's per-launch token: the guest reads it from
                 # the launch data, `nixarchy vm mcp-connect` from the VM directory.
@@ -508,7 +509,8 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                                     require(offered and data == b"commit", "invoker left during startup")
                                     committed = True
                                     channel.sendall(b"active")
-                            if ready == set(lanes) and not offered:
+                            if ready == set(lanes) and not offered and (
+                                    not clone or Path(directory, "seeded").exists()):
                                 offered = True
                                 if channel:
                                     channel.sendall(b"ready")
@@ -522,7 +524,11 @@ async def supervise(cli, lanes, pins, channel, deadline, snapshot):
                     # reaping the runner and answering retries if it stays alive.
                     while runner.poll() is None and not terminate_requested.is_set():
                         await asyncio.sleep(.1)
-                require(committed, "runner stopped before guest agent readiness")
+                try:
+                    failure = Path(directory, "launch-error").read_text()
+                except FileNotFoundError:
+                    failure = "runner stopped before guest agent readiness"
+                require(committed, failure)
                 return runner.returncode if runner.returncode is not None else 1
             finally:
                 try:
@@ -545,8 +551,8 @@ def is_clone():
         return False
 
 
-# Whether this process holds the runner lock on fd 9, so a clone's token and
-# GC roots are its to remove (#2369). The detach parent hands the lock to its
+# Whether this process holds the runner lock on fd 9, so a clone's token is
+# its to remove (#2369). The detach parent hands the lock to its
 # unit's `receive` process, which holds it from its dup2 on.
 holds_lock = False
 
@@ -555,7 +561,6 @@ def clone_cleanup():
     try:
         if holds_lock and Path("template").read_text().strip() == "nixarchy-clone":
             Path("mcp-token").unlink(missing_ok=True)
-            shutil.rmtree("clone-gcroots", ignore_errors=True)
     except OSError:
         pass
 
@@ -607,7 +612,10 @@ def detach(cli, lanes, pins, deadline):
         Path("console.sock").unlink(missing_ok=True)
         subprocess.run(["systemd-run", "--user", "--collect", "--quiet",
                         f"--unit=nixarchy-vm-{name}", f"--working-directory={Path.cwd()}",
-                        f"--setenv=XDG_STATE_HOME={Path.cwd().parents[2]}", "--",
+                        f"--setenv=XDG_STATE_HOME={Path.cwd().parents[2]}",
+                        # Where the clone's login copy finds this host's setting (#2377).
+                        *(f"--setenv={key}={os.environ[key]}" for key in ("XDG_CONFIG_HOME",) if key in os.environ),
+                        "--",
                         shutil.which("dtach"), "-N", "console.sock", "-z",
                         sys.executable, "-I", __file__, "receive", cli, path, str(os.getpid()),
                         str(deadline), *lanes], timeout=remaining(deadline), check=True)
@@ -631,7 +639,10 @@ def detach(cli, lanes, pins, deadline):
             os.close(9)
             os.close(6)
             conn.settimeout(remaining(deadline))
-            require(conn.recv(16) == b"ready", "detached guest did not become ready")
+            response = conn.recv(4096)
+            if response.startswith(b"error "):
+                raise LaunchError(response[6:].decode(errors="replace"))
+            require(response == b"ready", "detached guest did not become ready")
             conn.sendall(b"commit")
             conn.settimeout(remaining(deadline))
             require(conn.recv(16) == b"active", "owner did not acknowledge startup")
@@ -666,7 +677,7 @@ def host_main(args, snapshot):
                 try:
                     return asyncio.run(supervise(cli, lanes, pins, conn, deadline, snapshot))
                 except LaunchError as error:
-                    conn.sendall(f"error {error}".encode())
+                    conn.sendall(f"error {error}".encode()[:4096])
                     raise
                 except ExceptionGroup:
                     conn.sendall(b"error vsock listener or forwarding bridge failed")

@@ -142,7 +142,7 @@ let
     ln -s ${cfg.package}/share/omarchy/etc/systemd/user/app-graphical.slice "$dest"
   '';
   # Hyprland from the store entry point, as both session starts pass it.
-  hyprlandStart = "${config.programs.hyprland.package}/bin/start-hyprland -- --config ${cfg.sessionHyprlandConfig}";
+  hyprlandStart = "${config.programs.hyprland.package}/bin/start-hyprland -- --config ${cfg.package}/share/omarchy/config/hypr/hyprland.lua";
   installedEtc = lib.attrNames (
     lib.filterAttrs (
       _: row:
@@ -334,6 +334,8 @@ let
   # Declare nix-locate: writeShellApplication prepends runtimeInputs but also
   # inherits the caller's PATH. Without it, one machine may work while another
   # reports "nothing provides that command" for a missing tool.
+  shellTree = import ./shell-tree.nix "${cfg.tree}";
+
   commandNotFound = pkgs.writeShellApplication {
     name = "nixarchy-command-not-found";
     runtimeInputs = [
@@ -649,17 +651,6 @@ in
         module path from $HOME/.config and nothing else. Editing those changes
         both sessions.
       '';
-    };
-
-    # A sibling of `session`, which is a Boolean with its own callers. The
-    # nixarchy-clone microVM template points it at an entry config that loads
-    # this default and then adds a catch-all monitor (#2369).
-    sessionHyprlandConfig = lib.mkOption {
-      type = lib.types.str;
-      default = "${cfg.package}/share/omarchy/config/hypr/hyprland.lua";
-      defaultText = lib.literalExpression ''"''${config.programs.nixarchy.package}/share/omarchy/config/hypr/hyprland.lua"'';
-      internal = true;
-      description = "The hyprland.lua the Nixarchy session passes to Hyprland's --config.";
     };
 
     displayManager = lib.mkOption {
@@ -1550,7 +1541,12 @@ in
       # mention -- Arch's env-bootstrap and bash_completion -- are both behind
       # `[ -r ... ]` guards, and their jobs are already done by this module and
       # by NixOS respectively.
+      #
+      # The tree lines come first in all three shells, because the rc reads
+      # OMARCHY_PATH. No integration option gates them: this module sets that
+      # variable for every shell, so it also keeps it current (#2379).
       bash.interactiveShellInit = lib.mkMerge [
+        (lib.mkBefore shellTree.posix)
         (lib.mkIf cfg.bashIntegration ''
           source ${cfg.package}/share/omarchy/default/bash/rc
         '')
@@ -1572,6 +1568,7 @@ in
       # no zsh writes an rc nothing reads, and turning zsh on for someone who
       # did not ask is not this module's business.
       zsh.interactiveShellInit = lib.mkMerge [
+        (lib.mkIf config.programs.zsh.enable (lib.mkBefore shellTree.posix))
         (lib.mkIf (cfg.shellIntegration && config.programs.zsh.enable) ''
           source ${cfg.package}/share/omarchy/default/zsh/rc
         '')
@@ -1587,6 +1584,7 @@ in
       # files rather than translating them, so it tracks upstream the way the
       # other two do.
       fish.interactiveShellInit = lib.mkMerge [
+        (lib.mkIf config.programs.fish.enable (lib.mkBefore shellTree.fish))
         (lib.mkIf (cfg.shellIntegration && config.programs.fish.enable) ''
           source ${cfg.package}/share/omarchy/default/fish/rc
         '')

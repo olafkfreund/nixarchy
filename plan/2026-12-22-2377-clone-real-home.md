@@ -206,7 +206,9 @@ nothing unless called.
 
 ## Deviations
 
-None yet.
+- 2: Chrome's `Sync Data` is not copied. It holds synced tabs and history, which O8 rules
+  out. Step 4 turns Chrome's sync off in the guest, so they are not downloaded either.
+- 2: `gcloud` is not offered. It has no login without its refresh token, and none is copied.
 
 ## Evidence
 
@@ -217,6 +219,10 @@ None yet.
 - 1 red: `glab api user` in the VM with an expired access token → "session has expired and cannot be renewed"
 - 1: `glab api user` in the VM after a use on the host renewed it → exit 0
 - 1: `glab api user` on the host afterwards → still signed in; Claude and Codex files unchanged
+
+- 2 red: `python3 -m unittest tests.test_seed` before `seed.py` handled links, WAL and encoded keys → codex-diff r1
+- 2: `python3 -m unittest tests.test_seed` in ai-mirror → 13 tests, OK
+- 2: `ai-mirror-seed --out DIR` on the owner's home, Chrome open → 6 logins, 33.8 MiB, 1.3 s
 
 ## Review triage
 
@@ -230,3 +236,10 @@ None yet.
 - codex r1 F7 the checkout check can use a prebuilt runner => fixed (plan step 5)
 - codex r1 F8 the `--out` rules contradict each other => fixed (plan step 2)
 - codex r1 F9 razer's signed-in check and the closed items are missing => fixed (post-merge 3, decisions)
+- codex-diff r1: 6 findings (step 2, ai-mirror#170)
+- codex-diff r1 F1 [blocker] gcloud's refresh token is copied => fixed (gcloud removed)
+- codex-diff r1 F2 [blocker] a link brings in another file => fixed (test added)
+- codex-diff r1 F3 [blocker] base64 age keys pass => fixed (test added)
+- codex-diff r1 F4 [blocker] kubeconfig keys in flow layout pass => fixed (test added)
+- codex-diff r1 F5 [blocker] a SQLite write-ahead log is left behind => fixed (test added)
+- codex-diff r1 F6 keys are looked for after parts are left out => fixed (test added)

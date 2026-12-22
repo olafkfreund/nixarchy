@@ -8,6 +8,7 @@
   "monologue": {"kind": "gui", "class": "monologue"},
   "omacalc": {"kind": "manual", "reason": "calculator startup has no verified window signature"},
   "omacut": {"kind": "gui", "class": "omacut"},
+  "omarchy-android-control": {"kind": "manual", "reason": "runs on an Android phone, so nothing starts here"},
   "omarchy-hyprland-titlebars": {"kind": "manual", "reason": "Hyprland plugin has no standalone launcher"},
   "omarchy-local-ai": {"kind": "manual", "reason": "model runner needs Podman and a startup probe"},
   "omarchy-screensaver": {"kind": "manual", "reason": "screensaver entry point is installed under lib"},

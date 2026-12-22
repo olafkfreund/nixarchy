@@ -1279,6 +1279,8 @@
             cards = callPackage ./pkgs/apps/cards.nix { };
             checkmate = callPackage ./pkgs/apps/checkmate.nix { };
             omarchy-local-ai = callPackage ./pkgs/apps/omarchy-local-ai.nix { };
+            # Edge's Install > Phone (#2351): the server that runs on the phone.
+            omarchy-android-control = callPackage ./pkgs/apps/omarchy-android-control.nix { };
             signed = callPackage ./pkgs/apps/signed.nix { };
             disktree = callPackage ./pkgs/apps/disktree.nix { };
             # Against the flake's Hyprland, the one Omarchy's session runs; final.hyprland
@@ -1722,6 +1724,7 @@
             cards
             checkmate
             omarchy-local-ai
+            omarchy-android-control
             signed
             disktree
             omarchy-hyprland-titlebars

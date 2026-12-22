@@ -286,6 +286,10 @@ notification offers it (or run `omarchy-restart-shell`). Until you do,
 Add Plugin still opens the old prompt: the running shell keeps the
 generation it started with, so the desktop never changes under you.
 
+New terminals don't wait for that restart: in bash, zsh or fish, when your
+system configuration enables it, they use the updated Omarchy at once. A
+terminal that is already open keeps the old one until you open it again.
+
 **If you installed it by hand before,** remove your copy before switching:
 `rm -rf ~/.config/omarchy/plugins/io.github.olafkfreund.nixarchy-plugin-browser`.
 nixarchy won't replace a real directory. It stays enabled, and the managed

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2387
 coders:
   1: codex # the owner asked for Codex and agy to do the work; independent of every other task

@@ -52,6 +52,9 @@
 #            store, the host-directory share, user networking, autologin, and
 #            the runtime hostname. A template imports nothing else nixarchy
 #            ships -- see the bar above.
+#   probesUnfree
+#            Optional. True when the template looks for an unfree package, so an
+#            unfree run needs its own runner (#2387).
 #   note     What the template gives you and what it costs, same job as the
 #            `note` field in every other catalogue here.
 #

@@ -1736,12 +1736,12 @@ in
 
         The runner is built from this system's own inputs, so a host that
         makes nixarchy's nixpkgs follow its own gets a runner built with that
-        nixpkgs. With NIXPKGS_ALLOW_UNFREE set, `run` starts
-        `agent-claude` from a second runner, the one with claude-code; the
-        other templates use the same runner. Both need a system that allows
-        unfree. It is not used on a
-        machine without KVM, or when nixarchy came from a dirty tree; those
-        runs build as before.
+        nixpkgs. With NIXPKGS_ALLOW_UNFREE set, `run` starts `agent-claude`
+        from a second runner, the one with claude-code; the other templates
+        use the same runner as an ordinary run. Both need a system that
+        allows unfree. A prebuilt runner is not used on a machine without
+        KVM, or when nixarchy came from a dirty tree; those runs build as
+        before.
       '';
     };
   };

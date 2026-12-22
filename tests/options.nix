@@ -2382,6 +2382,48 @@ let
       });
     };
 
+    # #2369: internal sibling of `session` pointing Hyprland's --config at an
+    # entry config (used by nixarchy-clone). The launcher script's text itself
+    # is not reachable by evaluation, so check both option values and that
+    # omarchy.desktop's Exec= launcher path changes when overridden.
+    sessionHyprlandConfig =
+      let
+        customPath = "/etc/nixarchy-clone/hyprland.lua";
+        custom = configWith { sessionHyprlandConfig = customPath; };
+        defaultPath = "${defaultMachine.programs.nixarchy.package}/share/omarchy/config/hypr/hyprland.lua";
+        sessionExec =
+          c:
+          let
+            pkg = pkgs.lib.findFirst (
+              p: builtins.elem "omarchy" (p.passthru.providedSessions or [ ])
+            ) (throw "no omarchy session") c.services.displayManager.sessionPackages;
+          in
+          pkgs.lib.findFirst (pkgs.lib.hasPrefix "Exec=") (throw "no Exec= in omarchy.desktop") (
+            pkgs.lib.splitString "\n" pkg.text
+          );
+        defaultExec = sessionExec defaultMachine;
+        customExec = sessionExec custom;
+        # Quattro's native session names the config in its user unit, not in the
+        # launcher (#2258), so there the unit must change and the launcher not.
+        native = defaultMachine.systemd.user.services ? omarchy-hyprland;
+        unitNames =
+          c: path:
+          pkgs.lib.hasSuffix " --config ${path}" (
+            pkgs.lib.last c.systemd.user.services.omarchy-hyprland.serviceConfig.ExecStart
+          );
+        follows = if native then unitNames custom customPath else customExec != defaultExec;
+      in
+      {
+        on =
+          custom.programs.nixarchy.sessionHyprlandConfig == customPath
+          && pkgs.lib.hasSuffix "-omarchy-session" customExec
+          && follows;
+        off =
+          defaultMachine.programs.nixarchy.sessionHyprlandConfig != defaultPath
+          || !(pkgs.lib.hasSuffix "-omarchy-session" defaultExec)
+          || (native && !(unitNames defaultMachine defaultPath));
+      };
+
     displayManager = {
       on =
         let

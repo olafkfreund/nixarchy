@@ -149,8 +149,10 @@ class EndpointTests(unittest.TestCase):
                 self.assertEqual(list(pins), ["ssh"])
             lookup.assert_not_called()
             before = set(os.listdir("/proc/self/fd"))
-            with self.assertRaises(FileNotFoundError), helper.pin_lanes(["ssh", "gpg"]):
+            with self.assertRaises(FileNotFoundError) as failed, helper.pin_lanes(["ssh", "gpg"]):
                 self.fail("published partial endpoint set")
+            # The launch error names the lane, so it can name its --no-*-agent flag (#2369).
+            self.assertIn("lane:gpg", failed.exception.__notes__)
             self.assertEqual(set(os.listdir("/proc/self/fd")), before)
             command = lookup.call_args.args[0]
             self.assertEqual([os.path.basename(command[0]), *command[1:]],

@@ -362,7 +362,7 @@
 
     # Why: docs/internals/flake.md#221-222
     microvm = {
-      url = "github:microvm-nix/microvm.nix/b3d2faec8b67921d5ddbd424c52bef040f5d17d7";
+      url = "github:microvm-nix/microvm.nix/030f2256cafaefee7b3545829b563a4ac86244dc";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -3250,6 +3250,14 @@
             inherit inputs;
             pkgs = pkgsFor.${system};
             mkMicrovm = mkMicrovmWith inputs;
+          };
+
+          # nixarchy-clone (#2369): built and read, not booted (no vsock in the sandbox).
+          microvm-clone-home = import ./tests/microvm-clone-home.nix {
+            inherit inputs lib;
+            pkgs = pkgsFor.${system};
+            mkMicrovm = mkMicrovmWith inputs;
+            inherit mkMicrovmSystem;
           };
 
           microvm-refused-shares = import ./tests/microvm-refused-shares.nix {

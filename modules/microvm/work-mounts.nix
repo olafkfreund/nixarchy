@@ -16,6 +16,18 @@
     '';
   };
 
+  options.nixarchy.workMounts.cloneHome = lib.mkOption {
+    type = lib.types.bool;
+    default = false;
+    description = ''
+      Whether /home/dev is a nixarchy-clone home (#2369). Then a share may not
+      hide it: /home, /home/dev, an ancestor of either, and /mnt/.clone-lower
+      or anything at or above it are refused. Below /home/dev is allowed. The
+      host CLI refuses the owner's alias (/home/<owner>); launch data is not
+      mounted yet when this runs.
+    '';
+  };
+
   config.systemd.services.nixarchy-work-mounts = {
     description = "Mount the host folders shared with this guest";
     wantedBy = [ "local-fs.target" ];
@@ -65,8 +77,16 @@
             return 1
             ;;
         esac
+        ${lib.optionalString config.nixarchy.workMounts.cloneHome ''
+          case $real/ in
+            /home/ | /home/dev/ | /mnt/.clone-lower/*)
+              echo "refused guest path: $target" >&2
+              return 1
+              ;;
+          esac
+        ''}
         # Nor a parent of one: /mnt would hide /mnt/host.
-        for protected in /nix /mnt/host /mnt/.work /mnt/.share /proc /sys /dev /run /etc; do
+        for protected in /nix /mnt/host /mnt/.work /mnt/.share /proc /sys /dev /run /etc${lib.optionalString config.nixarchy.workMounts.cloneHome " /home/dev /mnt/.clone-lower"}; do
           case $protected/ in
             "$real"/*)
               echo "refused guest path: $target" >&2

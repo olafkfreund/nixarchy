@@ -70,6 +70,25 @@ the AI Mirror desktop listener or the agent template's egress policy.
 Their port-7000 and controlled SSH-destination probes require those respective
 templates. A passing shell run cannot supply that evidence.
 
+`tests/microvm-clone-home-live.sh` boots the `nixarchy-clone` template on a
+fixture home copied by the production CLI (#2369). It has the forwarding
+script's host needs plus socat and a free `/home/fixture` alias, and must not
+run where `/etc/profiles/per-user/clonefixture` exists. Agents never run it:
+the owner runs it, or approves the run at that time.
+
+```bash
+check=.#checks.x86_64-linux.microvm-clone-home
+bash tests/microvm-clone-home-live.sh kvm "$cli_output" \
+  "$(nix build --no-link --print-out-paths "$check.liveRunner")" \
+  "$(nix build --no-link --print-out-paths "$check.desktopRunner")" \
+  "$(nix build --no-link --print-out-paths "$check.fixtureProfile")"
+```
+
+It prints one `PASS` or `FAIL` line per case and exits non-zero on any
+failure; exit 77 means KVM or host vsock is unavailable. `liveRunner` adds an
+execve audit rule and a unit that reports the clone units' states, so the
+script can show the token reached no argv and every dev entry point started.
+
 For #2029, use the same host and prebuilt outputs, with Git on PATH.
 
 ```bash

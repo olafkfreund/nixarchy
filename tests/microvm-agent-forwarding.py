@@ -552,7 +552,7 @@ class LifecycleTests(unittest.TestCase):
         nix = root / "nix"
         nix.write_text(f'#!{shell}\nln -sfn "$HOME/runner" "${{@: -1}}"\n')
         nix.chmod(0o700)
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith("BASH_FUNC_")}
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("BASH_FUNC_") and k != "XDG_CONFIG_HOME"}
         self.env.update(HOME=str(root), XDG_STATE_HOME=str(root / "state"), XDG_RUNTIME_DIR=str(root),
                         SSH_AUTH_SOCK=str(root / "ssh.sock"), PATH=str(root) + ":" + os.environ["PATH"],
                         NIXARCHY_VM_DETACH_TIMEOUT="4", NIXARCHY_VM_STOP_TIMEOUT="4",
@@ -907,6 +907,131 @@ class LifecycleTests(unittest.TestCase):
         self.assert_clean()
         (self.dir / ".launch-stale").mkdir()
         self.assertEqual(self.listing()["forwarding"], [])
+
+    def make_clone(self):
+        """The sample VM as a nixarchy-clone, with stand-ins for the seed and virtiofsd (#2377)."""
+        (self.dir / "template").write_text("nixarchy-clone\n")
+        setting = self.root / ".config/ai-mirror/test-desktop.json"
+        setting.parent.mkdir(parents=True)
+        setting.write_text("{}")
+        for tag in ("work0", "secrets", "clone-home"):
+            share = self.root / "runner/share/microvm/virtiofs" / tag
+            share.mkdir(parents=True)
+            (share / "socket").write_text(f"{tag}.sock\n")
+        seed = self.root / "seed"
+        seed.write_text(f"""#!{sys.executable}
+import os, sys, time
+from pathlib import Path
+root, out = Path({str(self.root)!r}), Path(sys.argv[2])
+assert sys.argv[1] == "--out" and not any(out.iterdir()) and out.stat().st_mode & 0o777 == 0o700
+assert not Path("/proc/self/fd/9").exists(), "the seed inherited the VM lock"
+(out / "files").mkdir()
+(out / "files/login").write_text((root / "login").read_text())
+(root / "seeding").write_text(str(os.getpid()))
+while (root / "hold-seed").exists():
+    time.sleep(.02)
+if (root / "fail-seed").exists():
+    sys.exit("ai-mirror-seed: chrome: no such profile")
+print("total: 1 file")
+""")
+        daemon = self.root / "virtiofsd"
+        daemon.write_text(f"""#!{sys.executable}
+import signal, socket, sys
+from pathlib import Path
+args = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+name, shared = args["--socket-path"], Path(args["--shared-dir"])
+if name == "clone-home.sock":
+    assert "--readonly" in sys.argv
+    Path({str(self.root)!r}, "served").write_text(str(shared) + "\\n" + (shared / "files/login").read_text())
+if name == "secrets.sock":
+    Path({str(self.root)!r}, "secret-names").write_text(" ".join(sorted(p.name for p in shared.iterdir())))
+with socket.socket(socket.AF_UNIX) as server:
+    server.bind(name)
+    server.listen()
+    signal.pause()
+""")
+        for program in (seed, daemon):
+            program.chmod(0o700)
+        script = self.vm.read_text()
+        script, seeds = re.subn(r"/nix/store/\S+/libexec/ai-mirror-seed", str(seed), script)
+        script, daemons = re.subn(r"/nix/store/\S+/bin/virtiofsd ", f"{daemon} ", script)
+        self.assertTrue(seeds == 1 and daemons, "the CLI no longer runs the seed or virtiofsd")
+        self.vm.write_text(script)
+        self.env["BASH_FUNC_virtiofsd%%"] = f"() {{ exec {daemon} \"$@\"; }}"
+        self.env["BASH_FUNC_unshare%%"] = "() { return 0; }"
+        (self.root / "login").write_text("first")
+        self.snapshot = self.dir.parent / ".snapshots/sample"
+
+    def again(self):
+        for name in ("exit", "booted"):
+            (self.dir / name).unlink(missing_ok=True)
+
+    def test_clone_serves_this_launchs_logins(self):
+        self.make_clone()
+        secrets_dir = self.dir / "secrets"
+        secrets_dir.mkdir(mode=0o700)
+        for name in ("KEYRING_PASSWORD", "TOKEN"):
+            (secrets_dir / name).write_text("dummy")
+            (secrets_dir / name).chmod(0o600)
+        for login, start in (("first", ["run", "--detach"]), ("second", ["run", "--detach", "--no-ssh-agent", "--no-gpg-agent"])):
+            (self.root / "login").write_text(login)
+            self.call(*start, "sample")
+            # Without lanes, `run --detach` returns before the guest boots.
+            self.await_state(lambda: (self.dir / "booted").exists())
+            self.assertEqual((self.root / "served").read_text().split("\n"), [str(self.snapshot / "clone"), login])
+            self.assertEqual((self.root / "secret-names").read_text(), "TOKEN")
+            self.assertTrue((self.dir / "mcp-token").exists())
+            self.call("stop", "sample")
+            self.assert_clean()
+            self.await_state(lambda: not self.snapshot.exists())
+            self.assertFalse((self.dir / "mcp-token").exists())
+            self.again()
+        # Another template gets no logins, even where one was served before.
+        (self.dir / "template").write_text("shell\n")
+        shutil.rmtree(self.root / "runner/share/microvm/virtiofs/clone-home")
+        (self.root / "seeding").unlink()
+        self.call("run", "--detach", "--ssh-agent", "sample")
+        self.assertFalse((self.root / "seeding").exists() or (self.snapshot / "clone").exists())
+        self.assertEqual((self.root / "secret-names").read_text(), "KEYRING_PASSWORD TOKEN")
+
+    def test_clone_seed_failures_reach_the_caller(self):
+        self.make_clone()
+        fake_key = "-----BEGIN OPENSSH " + "PRIVATE KEY-----"
+        for start in (["--detach"], [], ["--detach", "--no-ssh-agent", "--no-gpg-agent"]):
+            (self.root / "fail-seed").touch()
+            r = self.call("run", *start, "sample", check=False)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("could not copy your logins: ai-mirror-seed: chrome: no such profile", r.stderr)
+            (self.root / "fail-seed").unlink()
+            (self.root / "login").write_text(fake_key)
+            r = self.call("run", *start, "sample", check=False)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("a private key is in the copied logins: files/login", r.stderr)
+            self.assertNotIn(fake_key, r.stderr)
+            (self.root / "login").write_text("first")
+            self.await_state(lambda: not self.snapshot.exists())
+            self.assertFalse((self.dir / "booted").exists())
+
+    def test_clone_interrupted_seed_leaves_nothing(self):
+        self.make_clone()
+        (self.root / "hold-seed").touch()
+        for number in (signal.SIGTERM, signal.SIGKILL):
+            (self.root / "seeding").unlink(missing_ok=True)
+            with subprocess.Popen([self.vm, "run", "sample"], env=self.env, stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as run:
+                self.await_state(lambda: (self.root / "seeding").exists() and (self.root / "seeding").read_text())
+                seed = Path("/proc", (self.root / "seeding").read_text())
+                self.assertEqual(self.listing()["name"], "sample")  # answers while the logins are copied
+                self.assertTrue((self.snapshot / "clone/files/login").exists())
+                # SIGTERM to the supervisor; SIGKILL to the launcher under it.
+                parent = int((seed / "stat").read_text().rsplit(")", 1)[1].split()[1])
+                os.kill(run.pid if number == signal.SIGTERM else parent, number)
+                run.wait(5)
+            self.await_state(lambda: not seed.exists())
+            self.await_state(lambda: not self.snapshot.exists())
+        (self.root / "hold-seed").unlink()
+        self.call("run", "--detach", "sample")
+        self.assertEqual((self.root / "served").read_text().split("\n")[1], "first")
 
     def test_stop_resends_a_lost_power_off(self):
         self.set_shutdown('echo call >> power-calls\n'

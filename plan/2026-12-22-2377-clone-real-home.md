@@ -209,6 +209,20 @@ nothing unless called.
 - 2: Chrome's `Sync Data` is not copied. It holds synced tabs and history, which O8 rules
   out. Step 4 turns Chrome's sync off in the guest, so they are not downloaded either.
 - 2: `gcloud` is not offered. It has no login without its refresh token, and none is copied.
+- 3: the logins are at `.snapshots/<name>/clone/`, not `<name>/<id>/clone/`: there is one
+  snapshot per VM, removed and made again at each launch. The checks that protect `--share`
+  stay; they were not part of the copy. The host's Chrome, Claude, Codex and agy are kept
+  from the garbage collector at `clone-programs` in the VM's directory.
+- 4: no unit of our own enables the plugins: nixarchy's first-login hook already turns every
+  installed one on, in about three minutes. Omarchy's keyring file is made before the session,
+  so no keyring service has to be restarted. Claude, Codex and agy come from the host's store
+  paths like Chrome: they are unfree, and the template has none. The default browser is set to
+  Chrome. The option `sessionHyprlandConfig` had no user left and is removed.
+- 4: the keyring entries are stored at the user manager's start, and host commands wait for
+  that. A first `agy` ran before them and found no login. Waiting on the graphical session
+  would never end, since that waits for the boot.
+- 7: the live script's CLI has a copy program that writes dummies, so it never reads the
+  owner's keyring.
 
 ## Evidence
 
@@ -223,6 +237,24 @@ nothing unless called.
 - 2 red: `python3 -m unittest tests.test_seed` before `seed.py` handled links, WAL and encoded keys → codex-diff r1
 - 2: `python3 -m unittest tests.test_seed` in ai-mirror → 13 tests, OK
 - 2: `ai-mirror-seed --out DIR` on the owner's home, Chrome open → 6 logins, 33.8 MiB, 1.3 s
+- 3 red: `nixarchy-vm create old --template nixarchy-clone` with main's CLI, setting off → "Created 'old'"
+- 3: `nixarchy-vm create new --template nixarchy-clone`, setting off → refused, names testDesktop.enable, exit 1
+- 3: `nix build .#checks.x86_64-linux.microvm-mcp` → exit 0
+- 3: `nix build .#checks.x86_64-linux.microvm-template` → exit 0
+- 4 red: `nixarchy vm exec ow -- agy -p` straight after boot, without the wait → "authentication required", exit 1
+- 4: `nixarchy vm exec ow -- agy -p` straight after boot, with the wait → READY, exit 0; boot 34 s
+- 4: `nix build .#checks.x86_64-linux.microvm-clone-home` → exit 0
+- 5: `nixarchy vm run co` twice from a checkout, an uncommitted marker changed between → "one", then "two"
+- 6: `python3 tests/microvm-secrets.py CLI` with the pseudo-terminal case → passed
+- O8: `History` and `Sync Data` in the VM's Chrome after 50 s of mail → 0 rows, an empty database
+- O2: `google-chrome-stable https://mail.google.com` in the VM, the host's Chrome open → "Inbox" title, no sign-in
+- O3: `gh, glab, claude, codex, agy` in the VM, then on the host → all exit 0 or READY in both
+- O4: `omarchy-plugin-list --json` against the installed plugins → 18 installed, none off; `nixi --ask` exit 0
+- O5: `nixarchy vm run co` with the marker changed → the second launch shows the new value
+- O6: `nixarchy vm run ow`, the seed's own line → 33.8 MiB in 1.4 to 1.9 s
+- O7: `jq '.[].label' keyring.json` → 5 entries: Chrome's key, three of gh's, agy's; no login password
+- O10: `python3 -m unittest tests.test_seed` in ai-mirror → 13 tests, OK
+- O11: `nix build .#checks.x86_64-linux.options-system` → exit 0
 
 ## Review triage
 

@@ -567,8 +567,16 @@ class Ownership(ToolFixture):
         self.assertFalse((self.vm.parent / "partial").exists())
         self.assertFalse(list(self.vm.parent.glob(".create.*")))
 
-    def test_create_clone_returns_notice(self):
-        # Choosing nixarchy-clone is the opt-in, so the caller is told what it copies (#2369).
+    def test_create_clone_needs_the_setting(self):
+        # Off on this host: not offered and not made (#2377).
+        self.assertNotIn("nixarchy-clone", str(self.exchange(self.call("templates", {}))[0]["result"]))
+        r = self.exchange(self.call("create", {"name": "twin", "template": "nixarchy-clone"}))[0]
+        self.assertTrue(r["result"]["isError"], r)
+        self.assertIn("programs.ai-mirror.testDesktop.enable", str(r))
+        setting = Path(self.env["XDG_CONFIG_HOME"], "ai-mirror/test-desktop.json")
+        setting.parent.mkdir(parents=True)
+        setting.write_text('{"chromeProfile": "Default", "extraLogins": []}')
+        self.assertIn("nixarchy-clone", str(self.exchange(self.call("templates", {}))[0]["result"]))
         r = self.exchange(self.call("create", {"name": "twin", "template": "nixarchy-clone"}))[0]
         self.assertFalse(r["result"]["isError"], r)
         text = r["result"]["content"][0]["text"]

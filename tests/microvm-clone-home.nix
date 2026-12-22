@@ -3,9 +3,9 @@
 # vhost-vsock device (templates/vsock-cid.sh), so no flake check can boot one
 # (tests/microvm-ai-mirror.nix records the same limit). The guest outcomes are
 # proven by tests/microvm-clone-home-live.sh on the owner's host, which takes
-# the runners and fixture profile in passthru as its arguments:
+# the runners and CLI in passthru as its arguments:
 #
-#   nix build .#checks.x86_64-linux.microvm-clone-home.liveRunner   (and .desktopRunner, .fixtureProfile)
+#   nix build .#checks.x86_64-linux.microvm-clone-home.liveRunner   (and .desktopRunner, .fixtureCli)
 {
   inputs,
   pkgs,
@@ -27,6 +27,7 @@ let
     "greetd"
     "nixarchy-commands"
     "nixarchy-agent-forwarding"
+    "home-manager-dev"
   ];
   # What the live script starts itself and expects to be refused on an empty mirror.
   started = [
@@ -86,38 +87,57 @@ let
     modules = modules ++ [ report ];
   };
   desktopRunner = inputs.self.packages.${system}."microvm-nixarchy-desktop";
-  # The owner profile the clone puts on PATH, and the host tools the live
-  # script needs: a fixture login keyring, strace and socat.
-  fixtureProfile = pkgs.buildEnv {
-    name = "clone-fixture-profile";
-    paths = [
-      (pkgs.writeShellScriptBin "clone-fixture-program" "echo clone-fixture-program")
-      pkgs.gnome-keyring
-      pkgs.libsecret
-      pkgs.dbus
-      pkgs.strace
-      pkgs.socat
-    ];
+  # The CLI with a copy program that writes dummies, for the live script: it must
+  # never read a real login. CLONE_FIXTURE=empty copies nothing, manifest included.
+  fixtureCli = pkgs.callPackage ../pkgs/microvm.nix {
+    inherit (inputs) self;
+    sandboxSkillDir = "${pkgs.omarchy}/share/omarchy/default/agents/skills/microvm-sandbox";
+    cloneSeed = pkgs.writeShellScript "clone-fixture-seed" ''
+      set -eu
+      umask 077
+      out=$2
+      mkdir -p "$out/files/.config/gh" "$out/files/.codex" "$out/files/.claude"
+      [ "''${CLONE_FIXTURE:-logins}" != empty ] || exit 0
+      echo clone-fixture-login > "$out/files/.config/gh/hosts.yml"
+      echo '{"dummy":"clone-fixture-login"}' > "$out/files/.codex/auth.json"
+      echo '{"dummy":"clone-fixture-login"}' > "$out/files/.claude/.credentials.json"
+      echo '[{"label":"dummy","attributes":{"service":"gh:example","username":"dummy"},"secret":"dummy-value"}]' > "$out/keyring.json"
+      echo dummy > "$out/manifest"
+      echo "total: dummies"
+    '';
   };
 
   stub = pkgs.writeShellScript "ai-mirror-stub" ''
     echo "STUB $1"
     exec ${pkgs.coreutils}/bin/cat
   '';
+  dev = clone.home-manager.users.dev;
+  plugins = dev.programs.nixarchy.defaultPluginSet;
+  gatedOff = lib.filterAttrs (
+    name: p: !(p.gate && (dev.programs.nixarchy.defaultPlugins.${name} or true))
+  ) plugins;
+  enableHook =
+    pkgs.writeText "default-plugins"
+      dev.xdg.configFile."omarchy/hooks/post-boot.d/default-plugins".text;
   gate = clone.nixarchy.clone.tokenGate {
     token = "/build/clone-token";
     aiMirror = "${stub}";
   };
 in
 assert lib.assertMsg (
-  !(clone.home-manager.users ? dev)
-) "nixarchy-clone still has a home-manager user for dev";
+  gatedOff == { }
+) "plugins off in nixarchy-clone: ${toString (lib.attrNames gatedOff)}";
 assert lib.assertMsg (
-  clone.programs.nixarchy.sessionHyprlandConfig == "/etc/nixarchy-clone/hyprland.lua"
-) "nixarchy-clone does not start from its entry config";
+  plugins ? devenv
+) "the gated devenv plugin is gone; compare another gated one";
+assert lib.assertMsg (
+  dev.services.nixi.companion.enable
+  && !dev.services.nixi.companion.whatsapp.enable
+  && dev.services.nixi.companion.peers == [ ]
+) "Nixi's companion is off, or has the owner's WhatsApp link or machines";
 pkgs.runCommand "nixarchy-microvm-clone-home"
   {
-    passthru = { inherit liveRunner desktopRunner fixtureProfile; };
+    passthru = { inherit liveRunner desktopRunner fixtureCli; };
   }
   ''
     fail=0
@@ -141,11 +161,18 @@ pkgs.runCommand "nixarchy-microvm-clone-home"
     done
     # autovt@ is getty@ under another name, so the getty@ drop-in gates it.
     [ "$(readlink "$units/autovt@.service")" = getty@.service ] || no "autovt@ is not an alias of getty@"
-    [ ! -e "$units/home-manager-dev.service" ] || no "home-manager-dev.service exists"
-    for unit in ai-mirror-vsock ai-mirror-autoconfirm; do
-      grep -q '^Environment="PATH=.*/run/nixarchy-clone/profile/bin' "$sys/etc/systemd/user/$unit.service" ||
-        no "$unit has no owner profile on PATH"
+    [ -f "$units/home-manager-dev.service" ] || no "dev has no Home Manager, so no nixarchy desktop"
+    todo=$(grep '^ *for id in .*; do$' ${enableHook} | head -n 1)
+    for id in ${lib.escapeShellArgs (lib.mapAttrsToList (_: p: p.id) plugins)}; do
+      case " ''${todo//[;\']/ } " in *" $id "*) ;; *) no "$id is not turned on at the first login" ;; esac
     done
+    [ "$(cat "$sys/etc/opt/chrome/policies/managed/nixarchy-clone.json")" = '{"SyncDisabled":true}' ] || no "Chrome may sync history and tabs"
+    for name in claude codex agy; do
+      if "$sys/sw/bin/$name" 2> said; then no "$name ran without a host program"; fi
+      grep -q "the host has no $name to share" said || no "$name: $(cat said)"
+    done
+    [ -x "$sys/sw/bin/google-chrome-stable" ] && [ -f "$sys/sw/share/applications/google-chrome.desktop" ] || no "no launcher for the host's Chrome"
+    grep -q '^ExecStartPre=.*await-logins' "$units/nixarchy-commands.service" || no "host commands do not wait for the logins"
     grep -q 'EXEC:.*ai-mirror-token-gate' "$sys/etc/systemd/user/ai-mirror-vsock.service" || no "the listener has no token gate"
 
     # The production token gate, on a fixture token and a stub ai-mirror.
@@ -159,5 +186,5 @@ pkgs.runCommand "nixarchy-microvm-clone-home"
     if printf 'right-token\n' | ${gate} >/dev/null; then no "a missing token file was accepted"; fi
 
     [ "$fail" = 0 ] || exit 1
-    echo "nixarchy-clone gates every dev entry point on its home, has no home-manager for dev, and checks the listener's token" > "$out"
+    echo "nixarchy-clone gates every dev entry point on its home, turns every plugin on, and checks the listener's token" > "$out"
   ''

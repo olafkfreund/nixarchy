@@ -226,7 +226,13 @@ def op_source(stack, policy, ref):
 @contextmanager
 def source(mode, ref=None):
     if mode == "--stdin":
-        yield sys.stdin.buffer
+        if sys.stdin.isatty():
+            import getpass
+            import io
+
+            yield io.BytesIO(getpass.getpass("Value (not shown): ").encode())
+        else:
+            yield sys.stdin.buffer
         return
     try:
         with ExitStack() as stack:
@@ -273,6 +279,7 @@ def publish(vm, storage, key, publication_lock, *selection):
 EXPORTING = "exporting"
 SNAPSHOT = "identity"
 EXPORT = "export"
+CLONE = "clone"  # a nixarchy-clone launch's copied logins (#2377)
 
 
 def boot_id():
@@ -348,6 +355,8 @@ def reclaim(stack, root, name, expected=None):
                 "snapshot teardown unverified or busy")
     still_named(root, name, control)
     still_named(control, EXPORT, snap)
+    with suppress(FileNotFoundError):
+        shutil.rmtree(CLONE, dir_fd=control)
     for entry in names(snap):
         os.unlink(entry, dir_fd=snap)
     for key in (EXPORTING, SNAPSHOT):
@@ -447,6 +456,10 @@ def snapshot_operation(stack, state, op, name, storage, args, verify):
     if op != "prepare":
         return
     entries = names(storage) if storage is not None else []
+    if args == ("clone",) and "KEYRING_PASSWORD" in entries:
+        entries.remove("KEYRING_PASSWORD")
+        print("nixarchy-vm: KEYRING_PASSWORD is not used any more and stays out of the VM; "
+              f"remove it with: nixarchy vm secret clear {name}", file=sys.stderr)
     if args == ("legacy",):
         require(not entries, "runner lacks the secrets export; rebuild the disposable runner")
         verify()
@@ -488,7 +501,7 @@ def transaction(stack, path, op, name, *args):
                 "expected NAME (--stdin | --op FIELD | --agenix PATH)")
     else:
         require((op in ("list", "clear") and not args) or (op == "remove" and len(args) == 1) or
-                (op == "prepare" and args in (("legacy",), ("current",))) or
+                (op == "prepare" and args in (("legacy",), ("current",), ("clone",))) or
                 (op in ("leased", "finish") and len(args) == 1),
                 "invalid operation")
 
@@ -625,6 +638,9 @@ def main():
             return
         with ExitStack() as stack:
             transaction(stack, *sys.argv[1:])
+    except KeyboardInterrupt:
+        print("\nnixarchy-vm: cancelled; nothing was imported", file=sys.stderr)
+        sys.exit(130)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         # An unexpected filename can contain arbitrary bytes. Never echo it.
         message = error.strerror if isinstance(error, OSError) else str(error)

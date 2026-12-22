@@ -37,21 +37,30 @@ the Herdr server would fix it and would end every agent running in it.
 
 ## Proposed outcome
 
-- **O1.** After an update, a new interactive bash, zsh or fish shell started by
-  an older program has the updated system's `OMARCHY_PATH` and no PATH entry
-  from the old tree.
-- **O2.** A shell whose `OMARCHY_PATH` is outside the store (`omarchy dev link`,
-  a checkout) or unset is left exactly as it was.
+- **O1.** After an update, a new interactive shell started by an older program
+  has the updated system's `OMARCHY_PATH` and no PATH entry from an old tree,
+  for each of bash, zsh and fish that is enabled in the system configuration.
+- **O2.** For a shell whose `OMARCHY_PATH` is outside the store (`omarchy dev
+  link`, a checkout) or unset, startup ends with the same `OMARCHY_PATH` and
+  PATH as without this change.
 - **O3.** In a new Herdr pane on p620, `omarchy phone status` works after an
   update without restarting Herdr.
 
 ## Design
 
 The system's interactive startup file is rebuilt with every update, so it can
-carry the new tree's path as text. A few lines at its start compare that with
-the inherited `OMARCHY_PATH`. If the inherited one is a different store path,
-they replace it, and replace the old tree's prefix in PATH. There are two such
-entries in practice, `bin` and `agent-dispatch`.
+carry the new tree's path as text. A few lines at its start do two things:
+
+1. An `OMARCHY_PATH` in the store becomes the new tree.
+2. If `OMARCHY_PATH` is now the new tree, each PATH entry under *any* Omarchy
+   tree in the store is moved to the new one, in place. A tree is recognised by
+   its name: `*-nixarchy-omarchy-tree`, or `*-omarchy-*/share/omarchy` where the
+   apps module generates none. There are two such entries in practice, `bin` and
+   `agent-dispatch`.
+
+The two are separate because they can be stale separately: Home Manager's
+`.zshenv` can set the new `OMARCHY_PATH` before these lines run, while PATH is
+still the old one (review, F1).
 
 - The lines go in `programs.{bash,zsh,fish}.interactiveShellInit` with
   `lib.mkBefore`, because Omarchy's own rc, sourced there, reads `OMARCHY_PATH`.
@@ -81,6 +90,9 @@ that talk to the desktop already accept a caller from another tree.
 
 ### Risks
 
+- A menu command from the new tree reaches the old desktop's plugins until the
+  shell restarts. Which shell it reaches is settled (review); whether each newer
+  command suits an older plugin is not checked. An ssh login does this today.
 - A store path set on purpose, in an interactive shell, is replaced. Export it
   after the shell starts instead.
 - Not covered: shells already open; non-interactive shells, which inherit from
@@ -104,22 +116,26 @@ that talk to the desktop already accept a caller from another tree.
    register it beside `shell-session` in `flake.nix`. Add a case to
    `tests/options.nix` → verify by `checks.stale-shell-tree`, `checks.options-*`.
    - The check runs the real text in real bash, `bash -u`, zsh and fish, with
-     `__NIXOS_SET_ENVIRONMENT_DONE=1`, for five inherited values: an old store
-     tree, an old one that has no PATH entry, a checkout, unset, and the current
-     tree. It compares the whole PATH, so order and unrelated entries count.
-   - The options case reads the evaluated `interactiveShellInit` of all three
-     shells and finds the machine's own tree; a machine without nixarchy enabled
-     has none of the lines. A second assertion holds them before the rc's
-     `source` line.
-   - Red first: with the lines emptied, with zsh's PATH line written as
-     `${PATH//"$OMARCHY_PATH/"/...}` (which silently replaces nothing in zsh,
-     found while drafting), and with `mkBefore` removed.
+     `__NIXOS_SET_ENVIRONMENT_DONE=1`, for these inherited states: all stale;
+     only PATH stale; a stale package tree; the current tree; a checkout; unset.
+     It compares the whole PATH, so order and unrelated entries count.
+   - It also runs each shell's full evaluated `interactiveShellInit`, Omarchy's
+     rc included. All stale must end on the new tree. A checkout and unset must
+     end the same as with the lines removed (O2).
+   - The options case enables zsh and fish on both machines. It finds the
+     machine's own tree in all three texts, also with `bashIntegration` and
+     `shellIntegration` off, and none of the lines where nixarchy is not
+     enabled. A second assertion holds them before the rc's `source` line.
+   - Red first, each on its own: the lines emptied; the PATH step made to run
+     only when `OMARCHY_PATH` was stale (F1's case); zsh's PATH written as
+     `${PATH//"$OMARCHY_PATH/"/...}`, which replaces nothing in zsh; the lines
+     moved to after the rc with `lib.mkAfter`.
    Deps: none
    Traps: in a Nix `''` string `''${` escapes `${`; a bash or zsh started in a
    test without the guard variable runs NixOS's own setup and hides the result.
    Skills: none
-2. `docs/manual/plugins.md:284`: say that new terminals use the updated Omarchy
-   at once, that the bar and menu follow at the shell restart, and that open
+2. `docs/manual/plugins.md:284`: say that new terminals (in a shell the system
+   configuration enables) use the updated Omarchy at once, that the bar and menu follow at the shell restart, and that open
    terminals keep the old one until reopened → verify by the docs checks.
    Deps: 1
    Traps: house style in `docs/AGENTS.md`.
@@ -128,8 +144,11 @@ that talk to the desktop already accept a caller from another tree.
 ## Post-merge
 
 1. Edge takes it with its next merge of `main`; p620 with its next update.
-2. O3: in a new Herdr pane there, `echo $OMARCHY_PATH` matches
-   `/etc/set-environment`, and `omarchy phone status` works.
+2. O3: before that update, record the Herdr server's pid and its old tree. After
+   it, confirm that `/etc/set-environment` names a different tree and that the
+   server is the same process. Then, in a new pane of that server,
+   `echo $OMARCHY_PATH` matches `/etc/set-environment` and `omarchy phone
+   status` works.
 
 ## Tests
 
@@ -148,3 +167,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 PATH can stay stale when Home Manager has already set the new OMARCHY_PATH => fixed (plan/2026-12-22-2379-stale-shell-tree.md)
+- codex-plan r1 F2 O2 promised more than the rc files allow => fixed (plan/2026-12-22-2379-stale-shell-tree.md)
+- codex-plan r1 F3 the system-shell limit was missing from O1, the manual and the options case => fixed (plan/2026-12-22-2379-stale-shell-tree.md)
+- codex-plan r1 F4 two break proofs could stay green => fixed (plan/2026-12-22-2379-stale-shell-tree.md)

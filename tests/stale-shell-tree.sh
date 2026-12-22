@@ -4,6 +4,8 @@ set -euo pipefail
 : "${TEST_BASH:?}" "${TREE:?}" "${PACKAGE:?}"
 old=/nix/store/00000000000000000000000000000000-nixarchy-omarchy-tree
 oldpkg=/nix/store/00000000000000000000000000000000-omarchy-4.6.0/share/omarchy
+tool=/nix/store/00000000000000000000000000000000-tools/share
+near=$tool/x-nixarchy-omarchy-tree/bin:$tool/x-omarchy-1/share/omarchy/bin
 ln -s "$PACKAGE" checkout
 mine=$PWD/checkout
 tools=$PATH
@@ -53,6 +55,9 @@ for shell in bash bash-u zsh fish; do
     "[$TREE] /u/bin:$TREE/agent-dispatch:$TREE/bin:$tools"
   is "$shell: a stale package tree" \
     "$(run "$shell" "$f" "$oldpkg" "$oldpkg/bin:$tools")" "[$TREE] $TREE/bin:$tools"
+  # Only the store object's own name counts, not a lookalike inside another.
+  is "$shell: a nested lookalike" \
+    "$(run "$shell" "$f" "$old" "$near:$tools")" "[$TREE] $near:$tools"
   is "$shell: already current" \
     "$(run "$shell" "$f" "$TREE" "$TREE/bin:$tools")" "[$TREE] $TREE/bin:$tools"
   is "$shell: a checkout" \

@@ -635,8 +635,9 @@ let
       ];
     }).config;
 
-  # Whether bash, zsh and fish all name the machine's own tree in their startup
-  # text, and `ok` holds for what comes before that line in each.
+  # For bash, zsh and fish each: whether the startup text names the machine's own
+  # tree once, and `ok` holds for the text before and after that line. A list,
+  # because "not all three" would hide a leak into one.
   shellTreeIn =
     extra: ok:
     let
@@ -648,15 +649,23 @@ let
       plain = builtins.unsafeDiscardStringContext;
       tree = plain "${machine.programs.nixarchy.tree}";
       holds =
-        line: text:
+        shell: line:
         let
-          parts = pkgs.lib.splitString line (plain text);
+          parts = pkgs.lib.splitString line (plain machine.programs.${shell}.interactiveShellInit);
         in
-        builtins.length parts == 2 && ok (builtins.head parts);
+        builtins.length parts == 2 && ok shell (builtins.head parts) (pkgs.lib.last parts);
     in
-    holds "export OMARCHY_PATH=${tree} ;;" machine.programs.bash.interactiveShellInit
-    && holds "export OMARCHY_PATH=${tree} ;;" machine.programs.zsh.interactiveShellInit
-    && holds "set -gx OMARCHY_PATH ${tree}\n" machine.programs.fish.interactiveShellInit;
+    [
+      (holds "bash" "export OMARCHY_PATH=${tree} ;;")
+      (holds "zsh" "export OMARCHY_PATH=${tree} ;;")
+      (holds "fish" "set -gx OMARCHY_PATH ${tree}\n")
+    ];
+  shellTreeFirst =
+    shell: before: after:
+    let
+      rc = "/share/omarchy/default/${shell}/rc\n";
+    in
+    !pkgs.lib.hasInfix rc before && pkgs.lib.hasInfix rc after;
 
   # loaderOff's twin with the module not imported at all. Mode A's promise is
   # that the two are the same system, and only a drvPath says so for all of it.
@@ -892,19 +901,38 @@ let
     # A new shell moves itself onto this machine's tree, whatever integration
     # is on; a machine that only imported the module gets none of it (#2379).
     shellTreeInEveryShell = {
-      on = shellTreeIn {
-        programs.nixarchy = {
-          bashIntegration = false;
-          shellIntegration = false;
-        };
-      } (_: true);
-      off = shellTreeIn { programs.nixarchy.enable = pkgs.lib.mkForce false; } (_: true);
+      on = builtins.all pkgs.lib.id (
+        shellTreeIn
+          {
+            programs.nixarchy = {
+              bashIntegration = false;
+              shellIntegration = false;
+            };
+          }
+          (
+            _: _: _:
+            true
+          )
+      );
+      off = builtins.any pkgs.lib.id (
+        shellTreeIn { programs.nixarchy.enable = pkgs.lib.mkForce false; } (
+          _: _: _:
+          true
+        )
+      );
     };
 
-    # Before the rc, which reads OMARCHY_PATH.
+    # Before the rc, which reads OMARCHY_PATH; with no rc there is no order.
     shellTreeBeforeTheRc = {
-      on = shellTreeIn { } (before: !pkgs.lib.hasInfix "/share/omarchy/default/" before);
-      off = shellTreeIn { } (before: pkgs.lib.hasInfix "/share/omarchy/default/" before);
+      on = builtins.all pkgs.lib.id (shellTreeIn { } shellTreeFirst);
+      off = builtins.any pkgs.lib.id (
+        shellTreeIn {
+          programs.nixarchy = {
+            bashIntegration = false;
+            shellIntegration = false;
+          };
+        } shellTreeFirst
+      );
     };
 
     # nixarchy-apply needs flakes. A user adding one feature of their own must

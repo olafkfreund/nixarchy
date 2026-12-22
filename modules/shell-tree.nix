@@ -18,15 +18,22 @@ tree: {
         _nixarchy_dir=''${_nixarchy_rest%%:*}
         _nixarchy_rest=''${_nixarchy_rest#*:}
         case $_nixarchy_dir in
-          /nix/store/*-nixarchy-omarchy-tree/*)
-            _nixarchy_dir=${tree}/''${_nixarchy_dir#*-nixarchy-omarchy-tree/} ;;
-          /nix/store/*-omarchy-*/share/omarchy/*)
-            _nixarchy_dir=${tree}/''${_nixarchy_dir#*/share/omarchy/} ;;
+          /nix/store/*/*)
+            # <store name>:<path in it>. `*` also matches a slash, so the name
+            # is cut out first; a PATH entry never holds a colon of its own.
+            _nixarchy_sub=''${_nixarchy_dir#/nix/store/}
+            _nixarchy_sub=''${_nixarchy_sub%%/*}:''${_nixarchy_sub#*/}
+            case $_nixarchy_sub in
+              *-nixarchy-omarchy-tree:*) _nixarchy_dir=${tree}/''${_nixarchy_sub#*:} ;;
+              *-omarchy-*:share/omarchy/*)
+                _nixarchy_dir=${tree}/''${_nixarchy_sub#*:share/omarchy/} ;;
+            esac
+            ;;
         esac
         _nixarchy_path=$_nixarchy_path:$_nixarchy_dir
       done
       PATH=''${_nixarchy_path#:}
-      unset _nixarchy_rest _nixarchy_path _nixarchy_dir
+      unset _nixarchy_rest _nixarchy_path _nixarchy_dir _nixarchy_sub
     fi
   '';
 

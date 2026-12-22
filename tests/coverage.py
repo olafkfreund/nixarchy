@@ -107,7 +107,14 @@ tree_raw = re.sub(r",(\s*[}\]])", r"\1", tree_raw)
 menu = json.loads(tree_raw)
 have = set(os.listdir(os.path.join(os.environ["omarchyPath"], "bin")))
 have |= set(os.listdir(os.path.join(os.environ["vm"], "sw", "bin")))
-not_invocations = {"omarchy-emacs", "omarchy-webapp-handler", "nixarchy-plugin-browser"}
+# A fourth (#2351): install.phone's dim probe asks whether Phone is installed, by
+# the command only its app has. The dim check below holds it to that package.
+not_invocations = {
+    "omarchy-emacs",
+    "omarchy-webapp-handler",
+    "nixarchy-plugin-browser",
+    "omarchy-android-control",
+}
 
 missing = {}
 for key, row in menu.items():

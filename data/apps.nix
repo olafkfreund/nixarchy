@@ -22,6 +22,8 @@
 #   note       Anything a reader would otherwise have to discover the hard way.
 #   preinstall Omarchy installs this app by default; on by default here through
 #              omarchyApps.enable, which follows preinstalls (#1572).
+#   needsOmarchy  A passthru flag of the Omarchy package. Where the pin's is not
+#              true, enabling the app installs nothing and warns.
 #   arch       Upstream's Arch package name. Kept solely so the CI cross-check
 #              can match rows; nothing at runtime reads it.
 {
@@ -690,7 +692,7 @@
     #
     # No menuId, and that is not an oversight. The row generator FAILS on a
     # menuId upstream does not ship, and the vendored omarchy-menu.jsonc has no
-    # install row for scrcpy, android or phone. So it is reachable as
+    # install row for scrcpy alone; edge's Phone row is `phone` below. So it is reachable as
     # programs.nixarchy.apps.scrcpy and through nixarchy-app-enable, and gains
     # a menu row for free if upstream ever adds one.
     #
@@ -702,6 +704,19 @@
     label = "scrcpy";
     category = "Utility";
     attr = "scrcpy";
+  };
+  phone = {
+    # scrcpy, adb, Omarchy's Phone launchers and the server `omarchy phone`
+    # uses, which is what its installer would pacman and write (#2351).
+    menuId = "install.phone";
+    edge = "only";
+    needsOmarchy = "hasPhone";
+    label = "Phone";
+    category = "Utility";
+    attr = "omarchy-phone";
+    ours = true;
+    arch = "omarchy-android-control";
+    note = "Turn on USB debugging or wireless debugging on the phone, then run `omarchy setup phone`. While the phone is connected, agents can see and operate it.";
   };
 
   omacut = {

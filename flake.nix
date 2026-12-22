@@ -1279,6 +1279,11 @@
             cards = callPackage ./pkgs/apps/cards.nix { };
             checkmate = callPackage ./pkgs/apps/checkmate.nix { };
             omarchy-local-ai = callPackage ./pkgs/apps/omarchy-local-ai.nix { };
+            # Edge's Install > Phone (#2351): the server that runs on the phone.
+            omarchy-android-control = callPackage ./pkgs/apps/omarchy-android-control.nix { };
+            omarchy-phone = callPackage ./pkgs/apps/omarchy-phone.nix {
+              inherit (final.nixarchy-apps) omarchy-android-control;
+            };
             signed = callPackage ./pkgs/apps/signed.nix { };
             disktree = callPackage ./pkgs/apps/disktree.nix { };
             # Against the flake's Hyprland, the one Omarchy's session runs; final.hyprland
@@ -1456,6 +1461,7 @@
             omasnap
             omarchy-speedtest
             omarchy-screensaver
+            omarchy-android-control
             ;
         };
 
@@ -1722,6 +1728,8 @@
             cards
             checkmate
             omarchy-local-ai
+            omarchy-android-control
+            omarchy-phone
             signed
             disktree
             omarchy-hyprland-titlebars
@@ -2503,6 +2511,13 @@
           # anything. See tests/substitutable.nix.
           substitutable = import ./tests/substitutable.nix {
             pkgs = pkgsFor.${system};
+          };
+
+          # Edge's Phone, and what the option does on a pin without it (#2351).
+          phone = import ./tests/phone.nix {
+            pkgs = pkgsFor.${system};
+            vm = self.nixosConfigurations.vm;
+            inherit (self.packages.${system}) omarchy omarchy-phone;
           };
 
           # Why: tests/unavailable-apps.nix

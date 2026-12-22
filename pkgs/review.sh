@@ -151,6 +151,7 @@ monologue	pkgs/apps/monologue.nix	omacom/monologue
 cards	pkgs/apps/cards.nix	omacom/cards
 checkmate	pkgs/apps/checkmate.nix	omacom/checkmate
 omarchy-local-ai	pkgs/apps/omarchy-local-ai.nix	omacom/omarchy-local-ai
+omarchy-android-control	pkgs/apps/omarchy-android-control.nix	omacom/omarchy-android-control
 signed	pkgs/apps/signed.nix	omacom/signed
 omarchy-hyprland-titlebars	pkgs/apps/omarchy-hyprland-titlebars.nix	omacom/omarchy-hyprland-titlebars
 disktree	pkgs/apps/disktree.nix	tobi/disktree
@@ -392,9 +393,21 @@ latest_tag() {
 }
 
 app_row() {
-  local name=$1 file=$2 repo=$3 have candidate_tag latest ordered pinned_tag status
+  local name=$1 file=$2 repo=$3 have candidate_tag latest ordered pinned_tag status at epoch
   local dotted='^[0-9]+([.][0-9]+)*$'
   have=$(pinned_version "$file")
+  # No releases to compare: a branch pin asks whether the branch has moved.
+  if [[ "$have" =~ -unstable-([0-9]{4}-[0-9]{2}-[0-9]{2})$ ]]; then
+    at=$(sed -n 's/.*rev = "\([0-9a-f]\{40\}\)".*/\1/p' "$file" | head -1)
+    epoch=$(date -u -d "${BASH_REMATCH[1]}" +%s)
+    # rev_verdict reads a failed lookup as "not comparable", which passes.
+    if ! gh api "repos/$repo/compare/$at...HEAD" --jq .status >/dev/null 2>&1; then
+      finding "$name" "$have" "?" "cannot reach GitHub, or the pinned commit is gone"
+      return
+    fi
+    rev_verdict "$name" "$repo" "$at" "$((($(date +%s) - epoch) / 86400))" "$epoch"
+    return
+  fi
   candidate_tag=$(latest_tag "$repo")
   latest=${candidate_tag#v}
   if [ -z "$candidate_tag" ]; then

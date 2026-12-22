@@ -124,6 +124,25 @@ let
       failingMessages = map (a: a.message) failing;
     };
 
+  # The profile's own priorities, over only the packages that share names (#2351).
+  # Empty on a pin without Phone, where the app installs nothing.
+  phoneProfile =
+    let
+      c = configOf fixtures.phone-own-scrcpy;
+    in
+    lib.optionalString c.programs.nixarchy.package.hasPhone "${pkgs.buildEnv {
+      name = "phone-own-scrcpy";
+      paths = builtins.filter (
+        p:
+        builtins.elem (p.pname or p.name or "") [
+          "scrcpy"
+          "android-tools"
+          "omarchy-phone"
+        ]
+      ) c.environment.systemPackages;
+      ignoreCollisions = true;
+    }}";
+
   miseOwnCheck =
     let
       c = configOf fixtures.mise-own;
@@ -1105,6 +1124,13 @@ pkgs.runCommand "nixarchy-coexistence"
     ${lib.concatStrings keyboardScripts}
     ${lib.concatStrings sddmScripts}
     ${lib.concatStrings laptopScripts}
+    ${lib.optionalString (phoneProfile != "") ''
+      if ! grep -qx 'Exec=omarchy-launch-phone' ${phoneProfile}/share/applications/scrcpy.desktop \
+        || ! [ -x ${phoneProfile}/bin/fastboot ]; then
+        echo 'phone-own-scrcpy: FAIL plain scrcpy hides the Phone launcher, or android-tools lost its other programs' >&2
+        fail=1
+      fi
+    ''}
     ${lib.optionalString (!tlpMkdefaultConflict) ''
       echo 'tlp-mkdefault: FAIL want exactly one failing assertion, naming power-profiles-daemon and tlp' >&2
       fail=1

@@ -67,7 +67,7 @@ twenty-six skills instead of upstream's few, and eight Nix skills beside them:
 | `omarchy-computer` | see and operate desktop apps on your behalf
 | `omarchy-browser` | do a task on the web in the agent's own browser
 | `omarchy-contribute` | reporting a bug or sending a fix, routed to Nixarchy for NixOS problems and to Omarchy otherwise (upstream's, new in quattro) |
-| `omarchy-phone` | operating an Android phone with `omarchy phone` (upstream's, new in quattro; not usable here yet: nixarchy does not package `omarchy-android-control`) |
+| `omarchy-phone` | operating an Android phone with `omarchy phone` (upstream's, new in quattro; enable [Phone](android#phone-on-edge) first) |
 | `ai-mirror` | testing an app or driving a desktop: asks whether to use a disposable microVM (`nixarchy-desktop`) or the real desktop, then runs that path, with `mirror-vm` for the guest |
 | `microvm-sandbox` | choosing, running, and cleaning up disposable MicroVMs for builds, tests, and agent workloads, with file staging and worktree sharing |
 

@@ -128,6 +128,7 @@
   omasnap,
   wl-screenrec,
   ttfx,
+  omarchy-android-control,
   omarchy-speedtest,
   omarchy-screensaver,
   # Build-time only: the font the boot splash's animation frames are set in.
@@ -201,6 +202,7 @@ let
   hasPapers = builtins.elem "papers" basePackages;
   hasFiles = builtins.elem "folio" basePackages;
   hasOmaview = builtins.elem "omaview" basePackages;
+  hasPhone = builtins.pathExists "${src}/default/phone/omarchy_phone/device.py";
   hasPlain = builtins.elem "plain" basePackages;
   hasScreensaverPackage = builtins.elem "omarchy-screensaver" basePackages;
   preinstallsMoonlight = lib.hasInfix "moonlight-qt" (
@@ -2426,6 +2428,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   '';
 
   postInstall = ''
+    ${lib.optionalString hasPhone ''
+      # The server `omarchy phone` pushes to the phone (#2351).
+      substituteInPlace $out/share/omarchy/default/phone/omarchy_phone/device.py \
+        --replace-fail '"/usr/share/omarchy-android-control/' '"${omarchy-android-control}/share/omarchy-android-control/'
+    ''}
     # The install phase captures qtOpts and loaderActive from the upstream lines.
     if [[ -n $qtOpts ]] && ! grep -qxF 'output=$(LC_ALL=C.UTF-8 QT_QPA_PLATFORMTHEME="" QT_NO_XDG_DESKTOP_PORTAL=1 timeout --kill-after=1s "$ipc_timeout" qs ipc --pid "$session_pid" call -- "$@" 2>/dev/null)' "$shellBin"; then
       echo 'FAIL: #2155 IPC Qt options port lost QT_QPA_PLATFORMTHEME="" or QT_NO_XDG_DESKTOP_PORTAL=1 on the PID-based qs ipc call' >&2
@@ -2650,6 +2657,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       hasQtengine
       hasFiles
       hasOmaview
+      hasPhone
       hasPlain
       basePackages
       preinstallsMoonlight

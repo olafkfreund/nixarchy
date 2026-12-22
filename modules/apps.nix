@@ -126,11 +126,15 @@ let
     ) available
   );
 
+  # An app for a part of Omarchy the pin may lack: its launchers would name
+  # commands that are not there (#2351).
+  omarchyHas = app: !(app ? needsOmarchy) || (cfg.package.${app.needsOmarchy} or false);
+
   # A value, not a structure, so this one may read config freely.
   appPackages = lib.concatLists (
     lib.mapAttrsToList (
       name: app:
-      lib.optional ((app ? attr) && cfg.apps.${name}.enable) (
+      lib.optional ((app ? attr) && cfg.apps.${name}.enable && omarchyHas app) (
         (if app.preinstall or false then lib.lowPrio else lib.id) cfg.apps.${name}.package
       )
     ) available
@@ -1863,7 +1867,11 @@ in
             ++ lib.mapAttrsToList (
               name: app:
               "nixarchy: ${app.label} is enabled (normally in ~/.config/nixarchy/apps.nix) but is not available on NixOS: ${app.unavailable} It installs nothing; remove `${name}.enable`."
-            ) (lib.filterAttrs (name: _: cfg.apps.${name}.enable) unavailable);
+            ) (lib.filterAttrs (name: _: cfg.apps.${name}.enable) unavailable)
+            ++ lib.mapAttrsToList (
+              name: app:
+              "nixarchy: ${app.label} is enabled (normally in ~/.config/nixarchy/apps.nix) but needs a newer Omarchy than ${cfg.package.version}. It installs nothing until then; remove `${name}.enable` to silence this."
+            ) (lib.filterAttrs (name: app: cfg.apps.${name}.enable && !omarchyHas app) available);
 
           # Exported so the Home Manager module can seed it, and so a user can
           # always diff their file against the current full list.

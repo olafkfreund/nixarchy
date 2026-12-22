@@ -35,6 +35,7 @@ let
     "cards"
     "checkmate"
     "omarchy-local-ai"
+    "omarchy-android-control"
     "signed"
     "omarchy-hyprland-titlebars"
     "disktree"
@@ -270,8 +271,11 @@ pkgs.runCommand "nixarchy-review-pins"
       /^ok() {/p
       /^finding() {/,/^}/p
       /^app_row() {/,/^}/p
+      /^compare_tsv() {/,/^}/p
+      /^rev_row() {/,/^}/p
+      /^rev_verdict() {/,/^}/p
     ' ${../pkgs/review.sh})
-    for fn in pinned_version latest_tag row ok finding app_row; do
+    for fn in pinned_version latest_tag row ok finding app_row compare_tsv rev_row rev_verdict; do
       declare -F "$fn" >/dev/null || {
         echo "review: could not load $fn for the app row fixture" >&2
         exit 1
@@ -357,6 +361,36 @@ pkgs.runCommand "nixarchy-review-pins"
       app_row_case "compare $comparison" v0.20.3 0.20.3 "$app_indeterminate" 1 "" v0.20.3...v0.20.4 "$comparison"
     done
     app_row_case 'unorderable tag' 404 0.21.0-rc1 "$app_indeterminate" 1 '[{"name":"v0.21.0-rc1"}]'
+    # A branch pin has no release to compare: app_row must ask rev_verdict, or
+    # it reports "cannot reach GitHub" every night and never a moved branch (#2351).
+    branch_row_case() (
+      set -euo pipefail
+      local label=$1 compared=$2 want=$3 count=$4 rows="" findings=0
+      local rev=2ba3aacf132b0e6f411165a940f21a2ba997d45a
+      cd "$app_fixture"
+      printf 'version = "0-unstable-2026-01-01";\nrev = "%s";\n' "$rev" > pkgs/apps/branch.nix
+      gh() {
+        [ "$compared" != unreachable ] || return 1
+        case "$2" in
+          "repos/omacom/branch/compare/$rev...HEAD") echo "$compared" ;;
+          repos/omacom/branch) echo main ;;
+          repos/omacom/branch/commits/main) echo headsha ;;
+          "repos/omacom/branch/compare/$rev...headsha")
+            printf '{"status":"%s","ahead_by":2,"commits":[{"commit":{"committer":{"date":"2026-01-02T00:00:00Z"}}}]}\n' "$compared"
+            ;;
+          *) return 1 ;;
+        esac
+      }
+      app_row branch pkgs/apps/branch.nix omacom/branch
+      # shellcheck disable=SC2053
+      if [[ "$rows" != $want || "$findings" != "$count" ]]; then
+        printf 'review: branch row for %s (findings=%s):\n%s' "$label" "$findings" "$rows" >&2
+        exit 1
+      fi
+    )
+    branch_row_case 'branch moved' ahead '| branch | 2ba3aacf1 (*d) | main | *2 commits behind main since 2026-01-02* |*' 1
+    branch_row_case 'branch unreachable' unreachable '| branch | 0-unstable-2026-01-01 | ? | *cannot reach GitHub*' 1
+    branch_row_case 'branch unmoved' identical '| branch | 2ba3aacf1 (*d) | at main | ok |*' 0
     rm -r "$app_fixture"
 
     # The weekly arm64 build is non-gating, so the review is the only place

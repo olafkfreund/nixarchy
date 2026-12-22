@@ -40,11 +40,6 @@
     edge = "only";
     reason = "Claude Desktop has no mapped Linux package; Claude Code CLI is a separate app selection.";
   };
-  # quattro 4f2a358 (#2281).
-  "install.phone" = {
-    edge = "only";
-    reason = "Phone installs scrcpy and omarchy-android-control and writes its launchers. nixarchy does not package omarchy-android-control, so the row cannot deliver Phone; scrcpy alone is its own app selection.";
-  };
   "install.package" = "installs an arbitrary named package; the row IS the mechanism.";
   "install.preinstalls" =
     "re-runs Omarchy's own preinstall set, which this port expresses as modules.";

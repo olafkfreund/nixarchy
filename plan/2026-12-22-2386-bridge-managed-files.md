@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2386
 tiers:
   1: "standard — two functions of a vendored script changed in quattro-script-ports.sh; checked by step 2"

@@ -151,6 +151,7 @@ PR.
 
 - `session-units`, `bin-ledger`, `install-phase-budget`, `patched-files`, `grep-q-pipefail`.
 - The generated checks under edge's pin and main's v4.6.1 pin (`carries.md`).
+- the same 255 under main's pin v4.6.1, in a scratch tree → rc 0
 - `nix fmt -- --ci`, statix, deadnix, `shellcheck`.
 
 ## Rollback
@@ -168,6 +169,25 @@ Revert the commit on `edge-candidate`. Links already made keep working: they poi
 
 ## Evidence
 
+- 1: 6121b0a3
+- 1: 411ed66d
+- 2: `nix build .#checks.x86_64-linux.session-units` at 411ed66d → rc 0
+- 2 red: the real check on copies of the built package with one edit each, a copy without an edit is green →
+  - link to a store path → `FAIL: an old bridge's links are not replaced by the two /etc links`
+  - one caller deleted → `FAIL: 1 of the bridge's 2 callers run enable_units and add_failed`
+  - any store link counts as ours → `FAIL: enable_units replaced the user's own store`
+  - `ln -sfn` over anything → `FAIL: enable_units does not report the user's own .wants entry (wmask)`
+  - old instance links kept → `FAIL: an old bridge's links are not replaced by the two /etc links`
+  - a failed start hidden → `FAIL: enable_units hides a unit that did not start`
+  - an existing correct link refused → `FAIL: a second add fails on its own links`
+- 3: `nix build .#checks.x86_64-linux.bin-ledger` → rc 0
+- 3: other `systemctl --user enable` callers read: agent-resume, audio and camera tuning write regular unit files under `~/.config`; the rest enable units nixarchy does not ship → no exception
+- O1: `nix build .#checks.x86_64-linux.session-units` → rc 0
+- O2: the same check → rc 0; `systemctl --user disable --now` of both units on p620 → rc 0, no link left
+- generated checks (`generated-checks.sh`, `--keep-going`, 411ed66d), edge's pin 88171d0 → 255 targets, rc 0
+- the same 255 under main's pin v4.6.1, in a scratch tree → rc 0
+- `nix fmt -- --ci`, statix, deadnix → 0; shellcheck on the built script → only upstream's own SC2088 and SC2174
+
 ## Review triage
 
 - codex-plan r1: 4 findings
@@ -175,3 +195,6 @@ Revert the commit on `edge-candidate`. Links already made keep working: they poi
 - codex-plan r1 F2 [blocker] no rule for which instance link may be replaced => fixed (only a symlink into the store naming the template)
 - codex-plan r1 F3 two adds of one bridge can meet in the helper => fixed (`ln -sfn`, and a case that runs it twice at once)
 - codex-plan r1 F4 the ledger class must become patch => fixed (step 3)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 any store link with the template's name counts as ours => fixed (411ed66d)
+- codex-diff r1 F2 `ln -sfn` replaces the user's own .wants entry => fixed (411ed66d)

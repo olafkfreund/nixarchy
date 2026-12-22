@@ -9,13 +9,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "omarchy-local-ai";
-  version = "0.25.0";
+  version = "0.26.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omarchy-local-ai";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-OvZZcpxJi2LCz4OrqWA0Hf4VORO1hBcJR3KMGcj/7Vs=";
+    hash = "sha256-UvGfvRhDL6638rEyV9LY6cWPitLKansDYG2nHiPvOcA=";
   };
 
   nativeBuildInputs = [ python3 ];
@@ -24,9 +24,12 @@ stdenv.mkDerivation (finalAttrs: {
   # through a symlink, and #!/usr/bin/python3 does not exist in the sandbox.
   # 0.6.8's engine-test.sh also writes stub scripts whose #!/bin/bash sits in a
   # Python string, where patchShebangs cannot reach it.
+  # 0.26.0's launcher tests run the image scripts with PATH=os.defpath, where
+  # the sandbox has no mktemp; give them the build's PATH instead.
   postPatch = ''
     patchShebangs omarchy-local-ai tests
     substituteInPlace tests/engine-test.sh --replace-fail '"#!/bin/bash\n' '"#!${stdenv.shell}\n'
+    substituteInPlace tests/engine-test.sh --replace-fail '{os.defpath}' '{os.environ["PATH"]}'
   '';
 
   # The entry script finds agent_local.py and the catalog through

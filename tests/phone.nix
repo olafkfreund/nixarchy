@@ -23,6 +23,12 @@ let
   enabled = extend [ "phone" ];
   installs = c: lib.any (p: (p.name or "") == "omarchy-phone") c.config.environment.systemPackages;
   warnings = c: lib.length (lib.filter (lib.hasInfix "phone.enable") c.config.warnings);
+  # The generated row's dim test. The two substitutions are MenuModel.js's own.
+  disabled = pkgs.writeText "disabled.py" ''
+    import json, re, sys
+    raw = re.sub(r"^\s*//[^\n]*(\n|$)", "", open(sys.argv[1]).read(), flags=re.M)
+    print(json.loads(re.sub(r",(\s*[}\]])", r"\1", raw))["install.phone"]["disabled"])
+  '';
 in
 pkgs.runCommand "nixarchy-phone"
   {
@@ -63,11 +69,7 @@ pkgs.runCommand "nixarchy-phone"
     fi
 
     # ---- the menu row dims for the app, and not for scrcpy or adb alone ----
-    python3 -c '
-    import json, re, sys
-    raw = re.sub(r"^\s*//[^\n]*(\n|$)", "", open(sys.argv[1]).read(), flags=re.M)
-    print(json.loads(re.sub(r",(\s*[}\]])", r"\1", raw))["install.phone"]["disabled"])
-    ' "$menu" > disabled.sh
+    python3 ${disabled} "$menu" > disabled.sh
     dims() { PATH=$1:${lib.makeBinPath [ pkgs.gnugrep ]} ${pkgs.runtimeShell} disabled.sh 2>/dev/null; }
     if dims ${pkgs.scrcpy}/bin:${pkgs.android-tools}/bin; then
       cat disabled.sh; fail "Install > Phone dims with only scrcpy and adb installed"

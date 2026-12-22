@@ -47,8 +47,9 @@ is collected, and nothing says so.
 - **O1.** After `omarchy tailscale bridge add`, no link the command made in
   `~/.config/systemd/user` names a store path. Each `.wants` link points at
   `/etc/systemd/user/<template>`, and there is no instance link.
-- **O2.** `add` still starts both units and still tears down when they do not start;
-  `remove` still removes every link.
+- **O2.** `add` still starts both units. When they do not start, it still calls
+  upstream's `add_failed`, which tears down only a bridge this attempt created.
+  `remove` still removes both links. A unit the user masked or replaced stays as it is.
 - **O3.** On a real desktop, after an authenticated `add`, both instances are enabled
   and active and `tailscale --socket=$XDG_RUNTIME_DIR/omarchy-tailscale-bridge-<name>.sock
   status` answers. This replaces the earlier plan's O3.
@@ -61,14 +62,23 @@ and replaces the two `systemctl --user enable --now $(units "$name")` calls with
 other ports. `|| add_failed …` stays as upstream wrote it.
 
 `enable_units` makes the two `.wants` links itself, to `/etc/systemd/user/<template>`,
-removes an instance link left by an earlier `add`, reloads, and starts both units,
-returning non-zero when any step fails. The function body is called on the left of
+removes an old instance link, reloads, and starts both units, returning non-zero when
+any step fails.
+
+- It writes the links with `ln -sfn`, so an identical link is not an error. Two `add`s
+  of one bridge can meet here, because upstream has released its lock by then.
+- It removes an instance entry only when that is a symlink whose text matches
+  `/nix/store/*/<template>`, dangling or not. That is what `enable` wrote. A mask
+  (`/dev/null`), a regular file or any other link stays, and then decides what happens:
+  measured, `start` fails on a mask, and `add` reports it as before.
+
+ The function body is called on the left of
 `||`, where `set -e` is off, so each step is chained with `&&`.
 
-Measured on p620 for the main unit: with only a `.wants` link to
-`/etc/systemd/user/…`, the unit loads from `/etc/systemd/user`, `is-enabled` says
-`enabled`, `start` returns 0, and `systemctl --user disable` removes the link. So
-upstream's `teardown` needs no change.
+Measured on p620 for both units: with only a `.wants` link to `/etc/systemd/user/…`,
+each loads from `/etc/systemd/user` and `is-enabled` says `enabled`. Upstream's
+`systemctl --user disable --now` returns 0 and leaves no link. So upstream's
+`teardown` needs no change.
 
 The targets (`default.target`, `graphical-session.target`) repeat the templates'
 `[Install]`. `checks.session-units` already pins both, so a change upstream goes red.
@@ -96,8 +106,8 @@ PR.
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 no link names a store path | `checks.session-units` runs the built `enable_units` with a stub `systemctl` and reads the links | pre-merge |
-| O2 start, failure and removal still work | the same check: both units started, a failing start returns non-zero; `disable` measured on p620 | pre-merge |
-| O3 a signed-in bridge runs on a real desktop | the owner signs in to a second tailnet on p620 or razer | post-merge |
+| O2 start, failure and removal still work | the same check: both units started, a failing start returns non-zero, both callers keep `add_failed`; `disable --now` of both units measured on p620 | pre-merge |
+| O3 a signed-in bridge runs on a real desktop | the owner signs in to a second tailnet on p620 or razer: `is-enabled` and `is-active` for each unit, `status` over the bridge's socket, then `remove` leaves no link | post-merge |
 
 ## Steps
 
@@ -109,15 +119,22 @@ PR.
    replacement that matches nothing must fail the build; main's v4.6.1 has no such script.
    Skills: nixarchy-contribute
 2. `tests/session-units.nix`, inside the `shipsBridge` block: extract `units` and
-   `enable_units` from the built script, run them with a temporary `XDG_CONFIG_HOME`,
-   an old store-path instance link in place and a stub `systemctl` that records its
-   arguments. Assert the two exact links, no other link, both units started, and a
-   non-zero return when the stub fails. Also assert no `enable --now $(units` is left →
-   verify red with step 1 removed, and red with a link to the store
+   `enable_units` from the built script and run them with a temporary
+   `XDG_CONFIG_HOME` and a stub `systemctl` that records its arguments. Cases:
+   - old links of all four kinds, to a store path that does not exist → exactly the two
+     `/etc/systemd/user` links are left, and both units were started;
+   - run twice, and twice at once → the same two links, both return 0;
+   - an instance entry that is a mask, a regular file or a link elsewhere → unchanged;
+   - the stub fails → non-zero.
+   Also assert that the script has exactly two
+   `enable_units "$name" || add_failed "$name" "$attempt"` lines and no
+   `enable --now $(units` → verify red with: a link to the store path; one caller
+   deleted; the ownership test removed; the final status swallowed
    Deps: 1
    Traps: `set -e` does not stop inside a function called with `||`; `grep -q` in a pipe.
    Skills: nixarchy-contribute
-3. `data/bin-ledger.nix` (the row says "Vendored unchanged") and
+3. `data/bin-ledger.nix` (`class = "vendor"` becomes `"patch"`, the reason no longer
+   says "Vendored unchanged", `allow` stays) and
    `docs/internals/modules/nixos.md` (the bridge paragraph): say what is changed and why.
    Check the other `systemctl --user enable` callers → verify by
    `nix build .#checks.x86_64-linux.bin-ledger`
@@ -148,3 +165,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 [blocker] the check passes with a caller deleted, and removal was measured for one unit => fixed (step 2 counts both callers; both units measured)
+- codex-plan r1 F2 [blocker] no rule for which instance link may be replaced => fixed (only a symlink into the store naming the template)
+- codex-plan r1 F3 two adds of one bridge can meet in the helper => fixed (`ln -sfn`, and a case that runs it twice at once)
+- codex-plan r1 F4 the ledger class must become patch => fixed (step 3)

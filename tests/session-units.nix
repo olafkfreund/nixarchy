@@ -35,8 +35,15 @@ pkgs.runCommand "nixarchy-session-units"
       pkgs.coreutils
       pkgs.diffutils
       pkgs.findutils
+      pkgs.gawk
+      pkgs.git
       pkgs.gnugrep
       pkgs.gnused
+      pkgs.iproute2
+      pkgs.jq
+      pkgs.openssh
+      pkgs.python3
+      pkgs.util-linux
     ];
   }
   (
@@ -94,7 +101,7 @@ pkgs.runCommand "nixarchy-session-units"
             { echo "FAIL: the bridge receiver does not run the package's omarchy-tailscale-receive" >&2; exit 1; }
 
           # #2350: `add` must save no store path, which a collection deletes; run the built function.
-          script=${omarchy}/share/omarchy/bin/omarchy-tailscale-bridge
+          script=${omarchy}/share/omarchy/bin/omarchy-tailscale-bridge upstream=${omarchy.src}/bin/omarchy-tailscale-bridge
           callers=$(grep -cxF '  enable_units "$name" || add_failed "$name" "$attempt"' "$script" || true)
           [ "$callers" = 2 ] || { echo "FAIL: $callers of the bridge's 2 callers run enable_units and add_failed" >&2; exit 1; }
           if grep -nF 'enable --now $(units' "$script" >&2; then
@@ -159,6 +166,103 @@ pkgs.runCommand "nixarchy-session-units"
             echo "FAIL: enable_units hides a unit that did not start" >&2
             exit 1
           fi
+
+          # #2386: the whole script, where Home Manager owns the files it edits.
+          fail() { echo "FAIL: bridge, $case: $*" >&2; exit 1; }
+          stub() { { echo '#!${pkgs.runtimeShell}'; cat; } > "fake/$1"; chmod +x "fake/$1"; }
+          mkdir fake run
+          stub tailscale <<'EOF'
+          case "$*" in
+            *status*) echo '{"BackendState":"Running","CurrentTailnet":{"Name":"example.com","MagicDNSSuffix":"ex.ts.net"}}' ;;
+            *) echo '[]' ;;
+          esac
+          EOF
+          stub systemctl <<'EOF'
+          echo "$*" >> "$CALLS"
+          case "$2" in start | enable) exit "$START_RC" ;; esac
+          EOF
+          stub omarchy-notification-send <<'EOF'
+          echo "$*" >> "$NOTES"
+          EOF
+          for c in omarchy-i18n omarchy-runs-browser omarchy-restart-browser omarchy-shell omarchy-refresh-shell; do stub "$c" < /dev/null; done
+          sock=$PWD/run/omarchy-tailscale-bridge-example.com.sock
+          python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$sock"
+          # bridge <home> <script> <args>: its status, with output in <home>.out
+          bridge() {
+            env -i HOME="$PWD/$1" XDG_RUNTIME_DIR="$PWD/run" PATH="$PWD/fake:$PATH" \
+              CALLS="$PWD/$1.calls" NOTES="$PWD/$1.notes" START_RC="$rc" \
+              ${pkgs.runtimeShell} "$2" "''${@:3}" < /dev/null > "$1.out" 2>&1
+          }
+          include='~/.config/omarchy/ssh/tailscale-bridges.conf'
+          sshWarning='ssh does not know the bridge' webWarning='A browser does not open the bridge websites'
+          owned() { mkdir "$1.ro"; cat > "$1.ro/file"; chmod 555 "$1.ro"; ln -s "$PWD/$1.ro/file" "$1/$2"; }
+          warns() { # <home> <text> <yes|no>
+            for where in "$1.out" "$1.notes"; do
+              got=no; if [ -e "$where" ] && grep -qF "$2" "$where"; then got=yes; fi
+              [ "$got" = "$3" ] || fail "'$2' in $where: $got, want $3"
+            done
+          }
+          files() { (cd "$1" && find . -type f ! -path './.local/*' | sort | while read -r f; do echo "== $f $(stat -c %a "$f")"; cat "$f"; done); }
+          # What ssh itself does with the include of a case.
+          proxied() {
+            sed "s|~/|$PWD/$1/|g" "$1/.ssh/config" > "$1.sshconf"
+            ssh -G -F "$1.sshconf" server.example.com.local | grep -q '^proxycommand omarchy-tailscale-bridge connect'
+          }
+          for case in plain nossh managed included scoped flags failing; do
+            h=home-$case rc=0
+            mkdir -p "$h/.config"
+            [ "$case" = nossh ] || mkdir -m 700 "$h/.ssh"
+            wantSsh=no wantWeb=no
+            case $case in
+              plain | failing) echo 'Host x' > "$h/.ssh/config"; echo --flag > "$h/.config/chromium-flags.conf" ;;
+              managed) echo 'Host x' | owned "$h" .ssh/config; wantSsh=yes ;;
+              included) printf '%s\n' "Include ~/other.conf $include" "" 'Host x' | owned "$h" .ssh/config ;;
+              scoped) printf '%s\n' 'Host x' "  Include $include" | owned "$h" .ssh/config; wantSsh=yes ;;
+              flags) echo 'Host x' > "$h/.ssh/config"; echo --flag | owned "$h" .config/chromium-flags.conf; wantWeb=yes ;;
+            esac
+            if [ -e "$h.ro" ]; then
+              cp "$h.ro/file" "$h.before"
+              if touch "$h.ro/probe" 2>/dev/null; then fail "the read-only directory is writable, so this proves nothing"; fi
+            fi
+            state=$h/.local/state/omarchy/tailscale-bridges/example.com
+            bothUnits="omarchy-tailscale-bridge@example.com.service omarchy-tailscale-bridge-receive@example.com.service"
+            if [ "$case" = failing ]; then
+              rc=1
+              if bridge "$h" "$script" add example.com; then fail "add hides a failed start"; fi
+              [ ! -e "$state" ] || fail "a failed start leaves the bridge's state"
+              continue
+            fi
+            bridge "$h" "$script" add example.com || { cat "$h.out" >&2; fail "add fails"; }
+            grep -qx -- "--user start $bothUnits" "$h.calls" || fail "add does not start both units"
+            grep -qx 'MAGICDNS=ex.ts.net' "$state/env" || fail "add does not save the MagicDNS name"
+            warns "$h" "$sshWarning" "$wantSsh"
+            warns "$h" "$webWarning" "$wantWeb"
+            case $case in
+              scoped | managed) if proxied "$h"; then fail "ssh reaches the bridge, so the warning is wrong"; fi ;;
+              *) proxied "$h" || fail "ssh does not reach the bridge" ;;
+            esac
+            case $case in plain | nossh)
+              mkdir -p "up-$h/.config"
+              if [ "$case" = plain ]; then
+                mkdir -m 700 "up-$h/.ssh"; echo 'Host x' > "up-$h/.ssh/config"; echo --flag > "up-$h/.config/chromium-flags.conf"
+              fi
+              bridge "up-$h" "$upstream" add example.com || fail "upstream's own add fails"
+              diff <(files "up-$h") <(files "$h") >&2 || fail "add writes other files than upstream's" ;;
+            esac
+            bridge "$h" "$script" remove example.com || { cat "$h.out" >&2; fail "remove fails"; }
+            grep -qx -- "--user disable --now $bothUnits" "$h.calls" || fail "remove does not disable both units"
+            [ ! -e "$state" ] || fail "remove leaves the bridge's state"
+            if grep -rq 'example.com' "$h/.config/omarchy"; then fail "remove leaves the bridge in a generated file"; fi
+            case $case in plain | nossh)
+              bridge "up-$h" "$upstream" remove example.com || fail "upstream's own remove fails"
+              diff <(files "up-$h") <(files "$h") >&2 || fail "remove writes other files than upstream's" ;;
+            esac
+            if [ -e "$h.ro" ]; then
+              cmp "$h.before" "$h.ro/file" || fail "the managed file changed"
+              [ "$(ls -A "$h.ro")" = file ] || fail "a file was left beside the managed one"
+              [ -n "$(find "$h" -type l -lname "$PWD/$h.ro/file")" ] || fail "the managed link was replaced"
+            fi
+          done
         ''}
         # Every hook interpreter is a store path, so a stopping session cannot run the next generation's.
         hooks=$(grep -hoE '^Exec[A-Za-z]+=-?[^ ]+' "$units/omarchy-hyprland.service" | grep -v '^ExecStart=' || true)

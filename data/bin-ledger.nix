@@ -300,7 +300,7 @@
     class = "patch";
     edge = "only";
     upstreamFile = "bin/omarchy-tailscale-bridge";
-    reason = "One edit: systemctl --user enable saved this build's store path in ~/.config/systemd/user, so a bridge was gone after a garbage collection; enable_units links /etc/systemd/user instead (#2350). The omarchy-tailscale-bridge@ and -receive@ user units come with the native session's units; they run only where the system profile has tailscaled (#2281). Since quattro e9c385f it also writes a git proxy include for bridged domains and adds it to the global git config with git config --global; where home-manager owns that file the add fails and the script says so.";
+    reason = "Three edits. Two leave a read-only ~/.ssh/config or browser flags file alone, because Home Manager owns it, and say so instead of stopping half way (#2386). The third: systemctl --user enable saved this build's store path in ~/.config/systemd/user, so a bridge was gone after a garbage collection; enable_units links /etc/systemd/user instead (#2350). The omarchy-tailscale-bridge@ and -receive@ user units come with the native session's units; they run only where the system profile has tailscaled (#2281). Since quattro e9c385f it also writes a git proxy include for bridged domains and adds it to the global git config with git config --global; where home-manager owns that file the add fails and the script says so.";
     allow = "systemctl-user";
   };
   "omarchy-apply-pacman" = {

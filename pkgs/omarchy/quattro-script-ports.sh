@@ -328,6 +328,35 @@ if [ -e "$src/bin/omarchy-system-session" ]; then
   systemctl --user daemon-reload && systemctl --user start $(units "$1")
 }
 socket() { echo'
+    # A file Home Manager owns resolves into the read-only store: leave it and say so (#2386).
+    substituteInPlace "$bridge" \
+      --replace-fail 'write_ssh_config() {' 'left_alone() {
+  printf "%s\n%s\n" "$1" "$2" >&2
+  notify --body-text "$2" "$1"
+}
+
+# The form Home Manager writes: an entry of an Include above every Host and Match.
+ssh_includes_bridges() {
+  awk -v want="${SSH_INCLUDE#Include }" '"'"'
+    tolower($1) == "host" || tolower($1) == "match" { exit }
+    tolower($1) == "include" { for (i = 2; i <= NF; i++) if ($i == want) found = 1 }
+    END { exit !found }'"'"' "$1"
+}
+
+write_ssh_config() {' \
+      --replace-fail '  if [[ ! -f $config ]] || ! grep -qxF "$SSH_INCLUDE" "$config"; then' '  if [[ -f $config && ! -w $(dirname "$config") ]]; then
+    [[ -z $(bridges) ]] || ssh_includes_bridges "$config" || left_alone "ssh does not know the bridge: ~/.ssh/config is read-only." \
+      "If it is not included already, add this to your Home Manager configuration: programs.ssh.includes = [ \"${SSH_INCLUDE#Include }\" ];"
+    return 0
+  fi
+  if [[ ! -f $config ]] || ! grep -qxF "$SSH_INCLUDE" "$config"; then' \
+      --replace-fail '    file=$(readlink -f "$CONFIG_HOME/$file")' '    local link="$CONFIG_HOME/$file"
+    file=$(readlink -f "$link")
+    if [[ ! -w $(dirname "$file") ]]; then
+      [[ -z $rules ]] || left_alone "A browser does not open the bridge websites: $link is read-only." \
+        "Home Manager manages it, so it was left alone. ssh and git are not affected."
+      continue
+    fi'
   fi
   # The hooks run from the store, not the profile: a stopping session must not run the next generation's bash.
   # ExecStart's start-hyprland is replaced by the module's drop-in (modules/nixos.nix).

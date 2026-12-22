@@ -783,6 +783,17 @@ programs.nixarchy.services.tailscale.enable = true;   # + trusts the interface
 services.tailscale.useRoutingFeatures = "client";     # upstream's option, untouched
 ```
 
+A Tailscale bridge (`omarchy tailscale bridge add`) adds a line to
+`~/.ssh/config`. If Home Manager manages that file, add the line there instead:
+
+```nix
+programs.ssh.includes = [ "~/.config/omarchy/ssh/tailscale-bridges.conf" ];
+```
+
+A browser flags file that Home Manager manages, such as
+`~/.config/chromium-flags.conf`, is left alone. That browser then does not open
+the bridge's websites; ssh still works.
+
 All eleven entries of `data/services.nix`:
 
 | Service | Category | What you write |

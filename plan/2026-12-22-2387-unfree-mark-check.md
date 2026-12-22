@@ -65,6 +65,10 @@ None yet.
 - 1 red: the mark removed → `probesUnfree` is missing or wrong for agent-claude
 - 1 red: a claude-code probe in `python` → `probesUnfree` is missing or wrong for python
 - 1 red: `allowUnfree = false` in the desktop guest → a desktop template's guest no longer allows unfree
-- O1: the three breaks above → each red
+- 1 red: a mark on `nixarchy-desktop` → `probesUnfree` is missing or wrong for nixarchy-desktop
+- O1: the breaks above → each red
 
 ## Review triage
+
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 a needless mark on a desktop template passes => fixed (the same assertion covers it)

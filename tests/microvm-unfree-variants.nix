@@ -22,16 +22,18 @@ let
     "nixarchy-desktop"
     "nixarchy-clone"
   ];
-  wrong = lib.filter (
-    name:
-    let
-      template = templates.${name};
-      runner = modules: drvOf (guest name modules).config.microvm.declaredRunner;
-      # What modules/apps.nix gives the second runner.
-      differs = runner [ ] != runner [ { nixpkgs.config.allowUnfreePredicate = _: true; } ];
-    in
-    differs != (template.probesUnfree or false)
-  ) (lib.subtractLists desktops (lib.attrNames templates));
+  marked = name: templates.${name}.probesUnfree or false;
+  wrong =
+    lib.filter (
+      name:
+      let
+        runner = modules: drvOf (guest name modules).config.microvm.declaredRunner;
+        # What modules/apps.nix gives the second runner.
+        differs = runner [ ] != runner [ { nixpkgs.config.allowUnfreePredicate = _: true; } ];
+      in
+      differs != marked name
+    ) (lib.subtractLists desktops (lib.attrNames templates))
+    ++ lib.filter marked desktops;
 in
 assert lib.assertMsg (
   wrong == [ ]

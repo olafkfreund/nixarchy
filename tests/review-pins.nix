@@ -376,7 +376,7 @@ pkgs.runCommand "nixarchy-review-pins"
           "repos/omacom/branch/compare/$rev...HEAD") echo "$compared" ;;
           repos/omacom/branch) echo main ;;
           repos/omacom/branch/commits/main) echo headsha ;;
-          "repos/omacom/branch/compare/$rev...headsha")
+          "repos/omacom/branch/compare/$rev...headsha?per_page=100")
             printf '{"status":"%s","ahead_by":2,"commits":[{"commit":{"committer":{"date":"2026-01-02T00:00:00Z"}}}]}\n' "$compared"
             ;;
           *) return 1 ;;

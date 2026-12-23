@@ -116,6 +116,18 @@ None yet.
 
 ## Evidence
 
+- 1: 89c109d5
+- 1: `nix build .#checks.x86_64-linux.{pin-fix,skills-relink}` → rc 0
+- 1: `.github/scripts/readme-counts.sh --check` → rc 0
+- 2: 79feba48
+- 2: `nix build .#checks.x86_64-linux.{review-pins,grep-q-pipefail}` → rc 0
+- 2 red: `review-pins with our limit back at a week` → "4 behind main" is ok where a finding is expected
+- 2 red: `review-pins without the ref dispatch` → the row says "10d old", ok
+- 2 red: `review-pins without the identical change` → the row says "at v1.0.0", ok
+- O1: `git ls-remote nix-skills HEAD` → f5c8e8b3b325, the locked commit, on 2026-12-23
+- O2: `bash pkgs/review.sh` → ai-mirror "1 behind master", nixi "at master", nixi-companion "8 behind main"
+- O3: `review-pins` → ok at 48 hours, a finding one second later
+
 ## Review triage
 
 - codex-plan r1: 6 findings

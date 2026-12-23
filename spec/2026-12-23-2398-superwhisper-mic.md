@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2398
 intent: intent/2026-12-23-2398-superwhisper-mic.md
 ---

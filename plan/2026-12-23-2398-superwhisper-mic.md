@@ -24,10 +24,18 @@ Omarchy's migration `1797249403` sets Superwhisper's `keepMicrophoneReady` to fa
 users who never chose. `main` declines it. Edge runs it untested, and there a preferences file that
 Home Manager manages makes it exit 1, which blocks every later migration for that user.
 
-Decisions from the spec:
+Decisions from the spec, with three additions from the plan review (marked **new**):
 
-- Upstream's script runs with one guard. When our `store_owned` helper says the preferences file is
+- Upstream's script runs with a guard. When our `store_owned` helper says the preferences file is
   Home Manager's, it prints which setting to write and exits 0.
+- **New:** the guard asks the same about the file's folder. When Home Manager links the whole folder
+  to the user's own dotfiles, the file itself looks ordinary.
+- **New:** a `wireplumber.conf.d` or `wireplumber/scripts` folder that Home Manager owns is skipped
+  when links are removed. Upstream's `rm` fails there and would block later migrations for good
+  (reproduced: exit 1). Only the folder is asked about: Superwhisper's own links point into the Nix
+  store here, and those must still go.
+- **New:** a preferences file that is not a JSON object is left alone with a message. Upstream exits
+  5 on it at every login (reproduced).
 - The guard comes before the service check, so a running Superwhisper is not told to change a file it
   cannot write.
 - One `ported` row serves both branches. The runner does not change: exit 75 still holds the queue
@@ -38,27 +46,26 @@ Decisions from the spec:
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 no choice made becomes false, the rest is unchanged | `checks.user-migrations`: service stopped, and service running (one `superwhisper audio set` call, no file edit) | pre-merge |
+| O1 no choice made in an existing file becomes false, the rest is unchanged | `checks.user-migrations`: service stopped, the file; service running, exactly one `superwhisper audio set keepMicrophoneReady false` and no file edit. What the running app then saves is its own, and not tested | pre-merge |
 | O2 an explicit true stays | the same check, byte for byte | pre-merge |
-| O3 only links into a Superwhisper tree go | the same check: an unrelated link and a plain file stay | pre-merge |
-| O4 no battery or no Superwhisper changes nothing | the same check | pre-merge |
-| O5 a store-managed file is left alone and later migrations run | the same check, red with the guard removed | pre-merge |
+| O3 only links into a Superwhisper tree go | the same check: a link into a store path's `superwhisper/` tree goes; an unrelated link and a plain file stay | pre-merge |
+| O4 no battery or no Superwhisper changes nothing | the same check, comparing the preferences and WirePlumber trees (the runner still writes its marker) | pre-merge |
+| O5 a managed file is left alone and later migrations run | the same check, five cases: file link, folder link to a writable dotfiles folder, managed WirePlumber folder, a file that is not an object, and "starting" (75), where both markers are absent and then both appear. The first four are red with the guards removed | pre-merge |
 | O6 both branches behave the same | `checks.user-migrations-ledger` and `checks.user-migrations` on main's pin and on quattro 30b046f | pre-merge |
 
 ## Steps
 
 1. `tests/user-migrations/run`: `case_1797249403`, called with the other cases. It writes its own
    `systemctl`, `omarchy-battery-present` and `omarchy-pkg-present` stubs into `$HOME/bin`, as
-   `case_1677` does, and runs only this id through `run_ids`. For O5 the list has a second, harmless
-   entry after it, which must run → verify by `checks.user-migrations`, first with the row set to
-   `ported` and `run = "upstream"`: the O5 case must be red
+   `case_1677` does, and runs through `run_ids`. For O5 a second
+   listed migration that both pins have runs after it, and its marker must appear → verify by `checks.user-migrations`, first with the row set to
+   `ported` and `run = "upstream"`: the first four O5 cases must be red
    Deps: none
-   Traps: the store file for O5 must be a real store path (`pkgs.writeText`-style, or a file already
-   in the harness's inputs), because `store_owned` looks for `/nix/store/`; no `grep -q` on a pipe
+   Traps: the store file for O5 must be a real store path (`FIXTURE_A` is one), because `store_owned` looks for `/nix/store/`; no `grep -q` on a pipe
    Skills: nixarchy-contribute
 2. `pkgs/omarchy/user-migrations.nix`: an `edited` case for `1797249403` that puts the guard after
-   upstream's `[[ -f $superwhisper_prefs ]] || exit 0` line with `--replace-fail`, so a rewritten
-   script stops the build. `data/user-migrations.nix`: the row becomes `ported`, `run = "edited"` →
+   upstream's `[[ -f $superwhisper_prefs ]] || exit 0` line, and the folder test on its
+   `if [[ -L $wp_link ]]; then` line, both with `--replace-fail`, so a rewritten script stops the build. `data/user-migrations.nix`: the row becomes `ported`, `run = "edited"` →
    verify by `checks.user-migrations` and `checks.user-migrations-ledger`
    Deps: 1
    Traps: the helper is sourced from the tree, as `iconGuard` does; the script runs under `set -euo
@@ -89,3 +96,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 [blocker] a folder linked through the store to writable dotfiles passes the guard => fixed (plan/2026-12-23-2398-superwhisper-mic.md)
+- codex-plan r1 F2 a managed WirePlumber folder, or preferences that are not an object, still block later migrations => fixed (plan/2026-12-23-2398-superwhisper-mic.md)
+- codex-plan r1 F3 a link target like ../superwhisper/../other.conf matches upstream's pattern => rejected: nothing writes such a link, and narrowing the pattern would fork upstream's script
+- codex-plan r1 F4 the running-service case proves the request, not the saved result => fixed (plan/2026-12-23-2398-superwhisper-mic.md)

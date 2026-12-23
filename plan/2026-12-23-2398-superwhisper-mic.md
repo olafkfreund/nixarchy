@@ -103,6 +103,12 @@ changed by the migration.
 - 1 red: `nix build .#checks.x86_64-linux.user-migrations` with `run = "upstream"` and a `fail` that keeps going → red for managed-file, managed-folder, managed-wireplumber and not-an-object, and for no other case
 - 2: pkgs/omarchy/user-migrations.nix
 - 2 red: `the same run` → `managed-file: failed, so every later migration waits`; `managed-folder: changed the user's files`
+- 2 red: `the new cases against the first guard` → `managed-above: removed a link from the user's dotfiles`; `read-only-prefs` and `read-only-wireplumber`: `failed, so every later migration waits`
+- O1: `nix build .#checks.x86_64-linux.user-migrations` → `all cases passed` (unset, running)
+- O2: `the same run` → `all cases passed` (explicit)
+- O3: `the same run` → `all cases passed` (unset, plain-file)
+- O4: `the same run` → `all cases passed` (no-battery, no-superwhisper)
+- O5: `the same run` → `all cases passed` (managed-file, managed-folder, managed-above, managed-wireplumber, not-an-object, starting)
 - O6: `nix build .#checks.x86_64-linux.{user-migrations,user-migrations-ledger}` on quattro 30b046f → `user migrations: all cases passed`
 
 ## Review triage

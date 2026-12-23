@@ -17,6 +17,7 @@ let
   hmLinks = pkgs.runCommand "nixarchy-superwhisper-hm-links" { } ''
     mkdir -p $out/wireplumber.conf.d
     ln -s /build/superwhisper-dotfiles $out/superwhisper
+    ln -s /build/superwhisper-wireplumber $out/wireplumber
     ln -s /opt/superwhisper/x.conf $out/wireplumber.conf.d/superwhisper-keep-inputs-ready.conf
   '';
   common = {

@@ -22,8 +22,17 @@ let
       echo "$superwhisper_prefs is not a JSON object, so it is left alone." >&2
       exit 0
     fi
-    if store_owned "$superwhisper_prefs" || store_owned "$(dirname -- "$superwhisper_prefs")"; then
-      echo "Home Manager owns $superwhisper_prefs. Set keepMicrophoneReady to false in your configuration to let the sound chip sleep." >&2
+    # The link into the store can be any folder above the file.
+    held() {
+      local path=$1
+      while [[ $path == /*/* ]]; do
+        ! store_owned "$path" || return 0
+        path=$(dirname -- "$path")
+      done
+      return 1
+    }
+    if held "$superwhisper_prefs" || [[ ! -w $(dirname -- "$(readlink -f -- "$superwhisper_prefs")") ]]; then
+      echo "$superwhisper_prefs is read-only or Home Manager's. Set keepMicrophoneReady to false in your configuration to let the sound chip sleep." >&2
       exit 0
     fi
   '';
@@ -352,7 +361,7 @@ runCommand "nixarchy-user-migrations"
                   )
                 } \
                 --replace-fail 'if [[ -L $wp_link ]]; then' \
-                  'if [[ -L $wp_link ]] && ! store_owned "$(dirname -- "$wp_link")"; then'
+                  'if [[ -L $wp_link && -w $(dirname -- "$wp_link") ]] && ! held "$(dirname -- "$wp_link")"; then'
               ;;
             *) echo "no edit defined for $id" >&2; exit 1 ;;
           esac

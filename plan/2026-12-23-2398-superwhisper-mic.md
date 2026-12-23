@@ -93,6 +93,9 @@ changed by the migration.
 
 - `tests/user-migrations.nix` also changes: a folder linked through the store and a folder inside it
   can only come from a derivation, so the check builds both.
+- The guard goes further than step 2 says, after the diff review: it looks at every folder above the
+  file, not only the one it is in, and it also leaves a read-only folder outside the store alone.
+  Both would otherwise change the user's own files or fail at every login.
 
 ## Evidence
 
@@ -109,3 +112,9 @@ changed by the migration.
 - codex-plan r1 F2 a managed WirePlumber folder, or preferences that are not an object, still block later migrations => fixed (plan/2026-12-23-2398-superwhisper-mic.md)
 - codex-plan r1 F3 a link target like ../superwhisper/../other.conf matches upstream's pattern => rejected: nothing writes such a link, and narrowing the pattern would fork upstream's script
 - codex-plan r1 F4 the running-service case proves the request, not the saved result => fixed (plan/2026-12-23-2398-superwhisper-mic.md)
+- codex-diff r1: 5 findings
+- codex-diff r1 F1 [blocker] a store link higher up than the file's own folder is not seen => fixed (pkgs/omarchy/user-migrations.nix)
+- codex-diff r1 F2 [blocker] a read-only folder outside the store fails at every login => fixed (pkgs/omarchy/user-migrations.nix)
+- codex-diff r1 F3 the message test matches upstream's first line => fixed (tests/user-migrations/run)
+- codex-diff r1 F4 no plain file at a path the script visits => fixed (tests/user-migrations/run)
+- codex-diff r1 F5 the unchanged test drops trailing newlines => fixed (tests/user-migrations/run)

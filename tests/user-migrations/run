@@ -1146,7 +1146,7 @@ sw_done() {
   sw_run || fail "$case: failed, so every later migration waits: $(cat "$HOME/out" "$HOME/journal.log")"
   [[ -e $OMARCHY_MIGRATION_STATE/1797249403.sh && -e $OMARCHY_MIGRATION_STATE/1794839007.sh ]] || fail "$case: markers missing"
 }
-sw_files() { (cd "$HOME" && find .config/superwhisper .config/wireplumber .local/share/wireplumber -printf '%p %y %l\n' | sort; cat "$sw_prefs"); }
+sw_files() { (cd "$HOME" && find .config/superwhisper .config/wireplumber .local/share/wireplumber -printf '%p %y %l\n' | sort; sha256sum "$sw_prefs"); }
 sw_unchanged() {
   local before
   before=$(sw_files)
@@ -1196,7 +1196,7 @@ case_1797249403() {
   sw_setup managed-file
   ln -sf "$FIXTURE_A" "$sw_prefs"
   sw_unchanged
-  grep -F keepMicrophoneReady "$HOME/out" >/dev/null || fail "$case: does not say which setting to write"
+  grep -F 'Set keepMicrophoneReady to false in your configuration' "$HOME/out" >/dev/null || fail "$case: does not say which setting to write"
 
   sw_setup managed-folder
   dotfiles=$(readlink "$HM_LINKS/superwhisper")
@@ -1211,6 +1211,32 @@ case_1797249403() {
   ln -s "$HM_LINKS/wireplumber.conf.d" "$wp_conf"
   sw_done
   [[ $(jq .keepMicrophoneReady "$sw_prefs") == false ]] || fail "$case: the setting was not written"
+
+  # The store link is one folder higher, so the folder itself looks ordinary.
+  sw_setup managed-above
+  dotfiles=$(readlink "$HM_LINKS/wireplumber")
+  mkdir -p "$dotfiles/wireplumber.conf.d"
+  ln -s /opt/superwhisper/x.conf "$dotfiles/wireplumber.conf.d/superwhisper-keep-inputs-ready.conf"
+  rm -r "$XDG_CONFIG_HOME/wireplumber"
+  ln -s "$HM_LINKS/wireplumber" "$XDG_CONFIG_HOME/wireplumber"
+  sw_done
+  [[ -L $dotfiles/wireplumber.conf.d/superwhisper-keep-inputs-ready.conf ]] || fail "$case: removed a link from the user's dotfiles"
+
+  sw_setup read-only-prefs
+  chmod a-w "$sw_dir"
+  sw_unchanged
+  chmod u+w "$sw_dir"
+
+  sw_setup read-only-wireplumber
+  ln -s /opt/superwhisper/x.conf "$wp_conf/superwhisper-keep-inputs-ready.conf"
+  chmod a-w "$wp_conf"
+  sw_done
+  chmod u+w "$wp_conf"
+
+  sw_setup plain-file
+  printf '%s\n' mine > "$wp_conf/superwhisper-keep-inputs-ready.conf"
+  sw_done
+  [[ ! -L $wp_conf/superwhisper-keep-inputs-ready.conf && $(cat "$wp_conf/superwhisper-keep-inputs-ready.conf") == mine ]] || fail "$case: changed a plain file"
 
   sw_setup not-an-object
   printf '%s\n' '[]' > "$sw_prefs"

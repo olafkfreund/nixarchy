@@ -32,21 +32,27 @@ host: 19 s of p620's 76 s, and 20 s more on razer.
 - **O1.** A second start of the same VM, from the same nixarchy commit, does not evaluate a
   flake and needs no network.
 - **O2.** A runner is never reused when it could be a different one: another commit, system or
-  template, KVM or TCG, a dirty tree, an unfree run, a checkout, or the fallback to `main`.
+  template, KVM or TCG, `NIXPKGS_ALLOW_UNFREE` set or not, a dirty tree, a checkout, or the
+  fallback to `main`.
 
 Not covered: the first start of a new VM still evaluates. `vm.prebuild` stays the answer there.
 
 ## Design
 
 - Each VM already keeps its runner rooted at `$dir/current`. After a successful
-  `nix build "$flakeUrl#$attr"`, `build_vm` writes `$dir/built`: the commit, the system, `attr`
-  and the store path `current` points at. `attr` already tells KVM and TCG apart.
-- Before that build it reads `$dir/built`. It skips the build when all four still match and
+  `nix build "$flakeUrl#$attr"`, `build_vm` writes `$dir/built`: the commit, the system, `attr`,
+  whether the run was unfree, and the store path `current` points at. `attr` already tells KVM and TCG apart.
+- Before that build it reads `$dir/built`. It skips the build when all five still match and
   `current/bin/microvm-run` is executable, and records the build source as `reused`.
 - Any other build moves `current`, so the recorded path no longer matches and nothing has to be
   cleared. A missing or odd file means the build runs as today.
-- It writes and reads only when `self ? rev` holds and `NIXPKGS_ALLOW_UNFREE` is unset, since an
-  unfree run is impure. The host's prebuilt runner, profiles and checkouts return earlier.
+- It writes and reads only when `self ? rev` holds. The host's prebuilt runner, profiles and
+  checkouts return earlier.
+- An unfree run reuses only an unfree runner. The first version of this plan excluded these
+  runs, but the owner's hosts all set `NIXPKGS_ALLOW_UNFREE=1`, so it never helped them (found
+  with a real VM; the owner approved this change on 2026-12-23). Known limit: an unfree run is
+  impure, so a change to another setting it reads, such as `NIXPKGS_CONFIG`, is not noticed
+  until nixarchy is updated.
 - No new root and no shared state: `run` and `run --detach` both hold the VM's lock here, and
   `nixarchy vm rm` removes the file with the VM.
 - Rejected: one saved runner per template, shared by all VMs. New VMs would start fast too, but
@@ -73,7 +79,7 @@ Not covered: the first start of a new VM still evaluates. `vm.prebuild` stays th
    retry that builds the pin.
    Skills: nixarchy-contribute
 2. `modules/apps.nix`, the `vm.prebuild` description, and `docs/manual/try-it-in-a-vm.md`: later
-   starts of the same VM reuse its runner; `vm.prebuild` still covers new VMs and unfree runs →
+   starts of the same VM reuse its runner; `vm.prebuild` still covers the first start of new VMs →
    verify by the documentation checks
    Deps: 1
    Traps: read `docs/AGENTS.md` and `modules/AGENTS.md` first
@@ -86,7 +92,8 @@ Not covered: the first start of a new VM still evaluates. `vm.prebuild` stays th
 
 ## Tests
 
-`checks.x86_64-linux.microvm-template`, and one real start and restart of a `shell` VM.
+`checks.x86_64-linux.microvm-template`, and one real start and restart of a `shell` VM
+with `NIXPKGS_ALLOW_UNFREE=1`.
 
 ## Rollback
 

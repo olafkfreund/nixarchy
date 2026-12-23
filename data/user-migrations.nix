@@ -791,8 +791,8 @@
   };
   "1797249403" = {
     decision = "ported";
-    run = "upstream";
-    reason = "on a laptop with Superwhisper, sets keepMicrophoneReady to false in ~/.config/superwhisper/preferences.json when the user never chose, and removes WirePlumber links into a superwhisper tree, so audio DSP can suspend; omarchy-pkg-present answers for superwhisper-bin by the superwhisper command, so it runs only where the user installed it (#2281)";
+    run = "edited";
+    reason = "on a laptop with Superwhisper, sets keepMicrophoneReady to false in ~/.config/superwhisper/preferences.json when the user never chose, and removes WirePlumber links into a superwhisper tree, so the sound chip can sleep; files Home Manager owns, and preferences that are not a JSON object, are left alone (#2398)";
   };
   "1797258432" = {
     edge = "only";

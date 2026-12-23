@@ -1122,6 +1122,126 @@ case_runner_stop() {
   [[ $(cat "$HOME/order") == $'first\nsecond' ]] || fail 'runner-stop: recovery order wrong'
   [[ -e $OMARCHY_MIGRATION_STATE/100.sh && -e $OMARCHY_MIGRATION_STATE/200.sh ]] || fail 'runner-stop: recovery markers missing'
 }
+# sw_setup <name>: a laptop with Superwhisper, its service stopped, no choice made.
+sw_setup() {
+  setup "1797249403-$1" "$FIXTURE_C"
+  case=1797249403-$1
+  sw_dir=$XDG_CONFIG_HOME/superwhisper
+  sw_prefs=$sw_dir/preferences.json
+  wp_conf=$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d
+  wp_scripts=$XDG_DATA_HOME/wireplumber/scripts
+  mkdir -p "$HOME/bin" "$sw_dir" "$wp_conf" "$wp_scripts"
+  printf '%s\n' '{"volume":3}' > "$sw_prefs"
+  : > "$HOME/calls.log"
+  printf '%s\n' inactive > "$HOME/sw-state"
+  printf '%s\n' "#!$BASH" 'if [[ "$*" == *show*superwhisper.service ]]; then cat "$HOME/sw-state"; elif [[ "$*" == *show* ]]; then echo active; else echo "systemctl $*" >> "$HOME/calls.log"; fi' > "$HOME/bin/systemctl"
+  printf '%s\n' "#!$BASH" '[[ ! -e $HOME/no-battery ]]' > "$HOME/bin/omarchy-battery-present"
+  printf '%s\n' "#!$BASH" '[[ ! -e $HOME/no-superwhisper ]]' > "$HOME/bin/omarchy-pkg-present"
+  printf '%s\n' "#!$BASH" 'echo "superwhisper $*" >> "$HOME/calls.log"' > "$HOME/bin/superwhisper"
+  chmod +x "$HOME"/bin/*
+}
+# sw_run: this migration, then a later one that does nothing here.
+sw_run() { PATH=$HOME/bin:$PATH run_ids 1797249403 1794839007 > "$HOME/out" 2>&1; }
+sw_done() {
+  sw_run || fail "$case: failed, so every later migration waits: $(cat "$HOME/out" "$HOME/journal.log")"
+  [[ -e $OMARCHY_MIGRATION_STATE/1797249403.sh && -e $OMARCHY_MIGRATION_STATE/1794839007.sh ]] || fail "$case: markers missing"
+}
+sw_files() { (cd "$HOME" && find .config/superwhisper .config/wireplumber .local/share/wireplumber -printf '%p %y %l\n' | sort; sha256sum "$sw_prefs"); }
+sw_unchanged() {
+  local before
+  before=$(sw_files)
+  sw_done
+  [[ $(sw_files) == "$before" ]] || fail "$case: changed the user's files"
+  [[ ! -s $HOME/calls.log ]] || fail "$case: called $(cat "$HOME/calls.log")"
+}
+case_1797249403() {
+  local ids dotfiles
+  case=1797249403
+  ids=$(applicable 1797249403)
+  if skip_empty $ids; then return 0; fi
+
+  sw_setup unset
+  ln -s /nix/store/x-superwhisper/lib/superwhisper/keep.conf "$wp_conf/superwhisper-keep-inputs-ready.conf"
+  ln -s /opt/other/scripts "$wp_scripts/superwhisper"
+  printf '%s\n' mine > "$wp_conf/mine.conf"
+  sw_done
+  [[ $(jq -c . "$sw_prefs") == '{"volume":3,"keepMicrophoneReady":false}' ]] || fail "$case: preferences are $(cat "$sw_prefs")"
+  [[ ! -L $wp_conf/superwhisper-keep-inputs-ready.conf ]] || fail "$case: Superwhisper's own link stayed"
+  [[ $(readlink "$wp_scripts/superwhisper") == /opt/other/scripts && $(cat "$wp_conf/mine.conf") == mine ]] || fail "$case: a file that is not Superwhisper's changed"
+  [[ $(cat "$HOME/calls.log") == 'systemctl --user restart wireplumber.service' ]] || fail "$case: calls were $(cat "$HOME/calls.log")"
+
+  sw_setup explicit
+  printf '%s\n' '{ "keepMicrophoneReady": true }' > "$sw_prefs"
+  sw_unchanged
+
+  sw_setup running
+  printf '%s\n' active > "$HOME/sw-state"
+  sw_done
+  [[ $(cat "$HOME/calls.log") == 'superwhisper audio set keepMicrophoneReady false' ]] || fail "$case: calls were $(cat "$HOME/calls.log")"
+  [[ $(cat "$sw_prefs") == '{"volume":3}' ]] || fail "$case: edited the file of a running Superwhisper"
+
+  for gone in no-battery no-superwhisper; do
+    sw_setup "$gone"
+    : > "$HOME/$gone"
+    sw_unchanged
+  done
+
+  sw_setup starting
+  printf '%s\n' activating > "$HOME/sw-state"
+  if sw_run; then fail "$case: did not wait for the service"; fi
+  [[ ! -e $OMARCHY_MIGRATION_STATE/1797249403.sh && ! -e $OMARCHY_MIGRATION_STATE/1794839007.sh ]] || fail "$case: marked done while waiting"
+  printf '%s\n' inactive > "$HOME/sw-state"
+  sw_done
+
+  sw_setup managed-file
+  ln -sf "$FIXTURE_A" "$sw_prefs"
+  sw_unchanged
+  grep -F 'Set keepMicrophoneReady to false in your configuration' "$HOME/out" >/dev/null || fail "$case: does not say which setting to write"
+
+  sw_setup managed-folder
+  dotfiles=$(readlink "$HM_LINKS/superwhisper")
+  mkdir -p "$dotfiles"
+  mv "$sw_prefs" "$dotfiles/"
+  rmdir "$sw_dir"
+  ln -s "$HM_LINKS/superwhisper" "$sw_dir"
+  sw_unchanged
+
+  sw_setup managed-wireplumber
+  rmdir "$wp_conf"
+  ln -s "$HM_LINKS/wireplumber.conf.d" "$wp_conf"
+  sw_done
+  [[ $(jq .keepMicrophoneReady "$sw_prefs") == false ]] || fail "$case: the setting was not written"
+
+  # The store link is one folder higher, so the folder itself looks ordinary.
+  sw_setup managed-above
+  dotfiles=$(readlink "$HM_LINKS/wireplumber")
+  mkdir -p "$dotfiles/wireplumber.conf.d"
+  ln -s /opt/superwhisper/x.conf "$dotfiles/wireplumber.conf.d/superwhisper-keep-inputs-ready.conf"
+  rm -r "$XDG_CONFIG_HOME/wireplumber"
+  ln -s "$HM_LINKS/wireplumber" "$XDG_CONFIG_HOME/wireplumber"
+  sw_done
+  [[ -L $dotfiles/wireplumber.conf.d/superwhisper-keep-inputs-ready.conf ]] || fail "$case: removed a link from the user's dotfiles"
+
+  sw_setup read-only-prefs
+  chmod a-w "$sw_dir"
+  sw_unchanged
+  chmod u+w "$sw_dir"
+
+  sw_setup read-only-wireplumber
+  ln -s /opt/superwhisper/x.conf "$wp_conf/superwhisper-keep-inputs-ready.conf"
+  chmod a-w "$wp_conf"
+  sw_done
+  chmod u+w "$wp_conf"
+
+  sw_setup plain-file
+  printf '%s\n' mine > "$wp_conf/superwhisper-keep-inputs-ready.conf"
+  sw_done
+  [[ ! -L $wp_conf/superwhisper-keep-inputs-ready.conf && $(cat "$wp_conf/superwhisper-keep-inputs-ready.conf") == mine ]] || fail "$case: changed a plain file"
+
+  sw_setup not-an-object
+  printf '%s\n' '[]' > "$sw_prefs"
+  sw_unchanged
+}
 case_1794165002() {
   local mime target ids
   case=1794165002
@@ -1429,6 +1549,7 @@ case_2085
 if [[ -f $oracle/migrations/1795602376.sh ]]; then
   ! grep -q $'^1795602376\t' "$NIXARCHY_USER_MIGRATIONS/list" || fail 'quattro: Chromium-to-Chrome offer is in the runner'
 fi
+case_1797249403
 case_quattro_cursor_redraw
 case_quattro_dec2_migrations
 case_quattro_agent_launchers

@@ -702,7 +702,7 @@
   };
   "udev/rules.d/60-omarchy-motorcomm-pm.rules" = {
     class = "native";
-    reason = "Installed byte-identical through services.udev.packages by modules/nixos.nix, gated on the source file, like the Shure rule (#2281). It turns off runtime power management for the Motorcomm YT6801 Ethernet controller; its own DRIVER, vendor and device match on one line is the hardware gate, which checks.hardware-gates asserts.";
+    reason = "Installed byte-identical through services.udev.packages by modules/nixos.nix, gated on the source file, like the Shure rule (#2281). It turns runtime power management on for the Motorcomm YT6801 Ethernet controller, so an unplugged port can suspend; its own DRIVER, vendor and device match on one line is the hardware gate, which checks.hardware-gates asserts.";
   };
   "sudoers.d/omarchy-network-speedtest" = {
     class = "divergent";

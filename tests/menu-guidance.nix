@@ -93,7 +93,9 @@ pkgs.runCommand "nixarchy-menu-guidance"
     run_case "dns Custom" "$TMPDIR/s-gum" out 'networking.nameservers' omarchy-dns Custom
     # Upstream's edit /etc/fstab and enable a unit (#2258).
     for action in setup remove; do
-      run_case "hibernation $action" "$rec" out 'boot.resumeDevice' "omarchy-hibernation-$action"
+      for option in swapDevices boot.resumeDevice; do
+        run_case "hibernation $action ($option)" "$rec" out "$option" "omarchy-hibernation-$action"
+      done
     done
     # edge-only: quattro efcf615 added Setup > Network > Hostname.
     if [ -e "$bin/omarchy-setup-hostname" ]; then

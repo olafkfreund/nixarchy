@@ -141,6 +141,10 @@
     class = "patch";
     reason = "Three edits: the launch carries the agent dispatch directory, because the menu's `bash -c` sources no rc; a missing agent also sends a notification, because a keypress has no terminal; and an `antigravity` case is added, which upstream's launcher has no arm for. Where quattro runs the SSE4.2 check for the distro's agent at /usr/bin, it runs for the system profile's, which is the same Bun build, and the lookup skips agent-dispatch (#2226).";
   };
+  "omarchy-agent-cpu-supported" = {
+    class = "patch";
+    reason = "Leaves out pi, and local, which starts pi: nixpkgs builds Pi for Node, so it does not need the SSE4.2 and POPCNT that upstream's Bun executable does (#2393).";
+  };
   "omarchy-agent-real-path" = {
     class = "new";
     reason = "Not in upstream. PATH without any generation's agent-dispatch directory, so a dispatch entry never reads as the installed CLI and the exec cannot recurse (#1625).";

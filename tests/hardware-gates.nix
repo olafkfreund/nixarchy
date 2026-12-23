@@ -39,19 +39,22 @@ pkgs.runCommand "nixarchy-hardware-gates" { } ''
   fi
 
   ${lib.optionalString ships ''
-    # (b) The Motorcomm rule is upstream's, and still matches only that NIC.
-    rule=${builtins.head motorcomm}/lib/udev/rules.d/${ruleName}
-    content=$(<"$rule")
-    found=0
+    # (b) The rule udev reads is upstream's, and every active line of it is gated on that NIC.
+    rule=${cfg.environment.etc."udev/rules.d".source}/${ruleName}
+    active=0
     while IFS= read -r line; do
-      [[ $line =~ ^[[:space:]]*# ]] && continue
-      if [[ $line == *'DRIVER=="dwmac-motorcomm"'* && $line == *'ATTR{vendor}=="0x1f0a"'* \
-        && $line == *'ATTR{device}=="0x6801"'* ]]; then
-        found=1
-      fi
-    done <<< "$content"
-    if [ "$found" != 1 ]; then
-      echo "hardware-gates (b): no active line of ${ruleName} matches the driver, vendor and device together" >&2
+      [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+      active=1
+      for part in 'DRIVER=="dwmac-motorcomm"' 'ATTR{vendor}=="0x1f0a"' 'ATTR{device}=="0x6801"' \
+        'ATTR{power/control}="auto"'; do
+        if [[ $line != *"$part"* ]]; then
+          echo "hardware-gates (b): an active line of ${ruleName} lacks $part: $line" >&2
+          exit 1
+        fi
+      done
+    done < "$rule"
+    if [ "$active" != 1 ]; then
+      echo "hardware-gates (b): ${ruleName} has no active line" >&2
       exit 1
     fi
     if ! cmp -s "$rule" ${upstreamRule}; then

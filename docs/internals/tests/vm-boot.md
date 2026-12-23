@@ -281,9 +281,9 @@ shutdown, and runtime power management for the Motorcomm YT6801 NIC (#2281).
 unit or drop-in in the reference system's `/etc/systemd/{system,user}` names
 the two unported hooks, read with `grep -R`, which follows the links that tree
 is made of; (b) the Motorcomm rule nixarchy installs is upstream's, byte for
-byte, and one active line still matches the driver, vendor and device
-together, so a rule widened to every NIC fails before the byte comparison
-could stand in for it. Whether the rule powers the NIC down, and whether the
+byte, in the rules directory udev reads, and every active line matches the
+driver, vendor and device together, so a rule widened to every NIC fails even
+when upstream is what widened it. Whether the rule powers the NIC down, and whether the
 hooks would work on NixOS at all, is untested anywhere: a machine with the
 hardware is the only check.
 

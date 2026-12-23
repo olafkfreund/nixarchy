@@ -246,14 +246,23 @@ ci_row() {
   fi
 }
 
+# Is OWNER or OWNER/REPO one of ours? GitHub owner names ignore case.
+ours() {
+  local owner=${1%%/*}
+  [ "${owner,,}" = olafkfreund ]
+}
+
 # A commit pin whose newest version tag it is not behind (or that has no tags):
-# is a newer upstream HEAD a finding? Only when it is somebody else's repo and
-# the oldest commit we lack has existed for more than a week -- that measures
-# how long we have been behind, not the pin's own age. Pure, for fixtures.
+# is a newer upstream HEAD a finding? Only once the oldest commit we lack has
+# existed too long -- that measures how long we have been behind, not the pin's
+# own age. A week for somebody else's repo; 48 hours for ours, which the daily
+# own-inputs job moves, so longer means it is not landing (#2395). Pure, for
+# fixtures.
 #   rev_row NAME OWNER AT AGE BRANCH STATUS AHEAD OLDEST_DATE NOW [NOTE]
 rev_row() {
   local name=$1 owner=$2 at=$3 age=$4 branch=$5 status=$6 ahead=$7 oldest=$8 now=$9 note=${10-}
-  local have="${at:0:9} (${age}d)" pre="${note:+$note; }" oldest_epoch="" days
+  local have="${at:0:9} (${age}d)" pre="${note:+$note; }" oldest_epoch="" limit=$((8 * 86400 - 1))
+  if ours "$owner"; then limit=$((48 * 3600)); fi
   case "$status" in
     identical) ok "$name" "$have" "${pre}at $branch" ;;
     ahead)
@@ -262,8 +271,7 @@ rev_row() {
         ok "$name" "$have" "${pre}$ahead behind $branch, date unreadable"
         return 0
       fi
-      days=$(((now - oldest_epoch) / 86400))
-      if [ "${owner,,}" != olafkfreund ] && [ "$days" -gt 7 ]; then
+      if [ $((now - oldest_epoch)) -gt "$limit" ]; then
         finding "$name" "$have" "$branch" "$ahead commits behind $branch since ${oldest%%T*}"
       else
         ok "$name" "$have" "${pre}$ahead behind $branch"
@@ -659,7 +667,12 @@ while IFS=$'\t' read -r name kind repo at modified; do
             ok "$name" "${at:0:9} (${age}d)" "$newest, not comparable"
             ;;
           identical)
-            ok "$name" "${at:0:9} (${age}d)" "at $newest"
+            # Ours can gain a commit past its newest tag, which the daily job moves to.
+            if ours "$repo"; then
+              rev_verdict "$name" "$repo" "$at" "$age" "$modified" "at $newest"
+            else
+              ok "$name" "${at:0:9} (${age}d)" "at $newest"
+            fi
             ;;
           ahead)
             rev_verdict "$name" "$repo" "$at" "$age" "$modified" "$cmp_ahead commits past $newest"
@@ -709,6 +722,10 @@ while IFS=$'\t' read -r name kind repo at modified; do
           finding "$name" "$at, ${age}d" "-" \
             "a ref chosen on purpose that has not moved in $age days"
         fi
+      elif [ "$at" = "(default)" ] && ours "$repo"; then
+        # Ours, following its default branch: the locked commit is the pin (#2395).
+        at=$(jq -r --arg n "$name" '.nodes[.nodes.root.inputs[$n]].locked.rev' flake.lock)
+        rev_verdict "$name" "$repo" "$at" "$age" "$modified"
       else
         ok "$name" "$at" "${age}d old"
       fi

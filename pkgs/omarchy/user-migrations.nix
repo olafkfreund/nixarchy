@@ -16,6 +16,26 @@ let
     )
   );
   tree = "${omarchy}/share/omarchy";
+  superwhisperGuard = ''
+    . ${tree}/lib/nixarchy-store-owned.sh
+    if ! jq -es 'length == 1 and (.[0] | type == "object")' "$superwhisper_prefs" >/dev/null 2>&1; then
+      echo "$superwhisper_prefs is not a JSON object, so it is left alone." >&2
+      exit 0
+    fi
+    # The link into the store can be any folder above the file.
+    held() {
+      local path=$1
+      while [[ $path == /*/* ]]; do
+        ! store_owned "$path" || return 0
+        path=$(dirname -- "$path")
+      done
+      return 1
+    }
+    if held "$superwhisper_prefs" || [[ ! -w $(dirname -- "$(readlink -f -- "$superwhisper_prefs")") ]]; then
+      echo "$superwhisper_prefs is read-only or Home Manager's. Set keepMicrophoneReady to false in your configuration to let the sound chip sleep." >&2
+      exit 0
+    fi
+  '';
   iconGuard = ''
     . ${tree}/lib/nixarchy-store-owned.sh
     data="''${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -327,6 +347,21 @@ runCommand "nixarchy-user-migrations"
               substituteInPlace "$script" --replace-fail 'omarchy-theme-set-icons || true' ${
                 lib.escapeShellArg (iconGuard + "omarchy-theme-set-icons || true")
               }
+              ;;
+            1797249403)
+              # Files Home Manager owns, and preferences jq cannot read, fail upstream's
+              # script at every login, and a failed migration stops every later one (#2398).
+              substituteInPlace "$script" \
+                --replace-fail '[[ -f $superwhisper_prefs ]] || exit 0' ${
+                  lib.escapeShellArg (
+                    ''
+                      [[ -f $superwhisper_prefs ]] || exit 0
+                    ''
+                    + superwhisperGuard
+                  )
+                } \
+                --replace-fail 'if [[ -L $wp_link ]]; then' \
+                  'if [[ -L $wp_link && -w $(dirname -- "$wp_link") ]] && ! held "$(dirname -- "$wp_link")"; then'
               ;;
             *) echo "no edit defined for $id" >&2; exit 1 ;;
           esac

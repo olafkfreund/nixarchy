@@ -775,7 +775,8 @@
     reason = "rewrites the PATH DEFAULT line Omarchy's Arch installer wrote into /etc/security/pam_env.conf; NixOS generates that file and nixarchy never writes the line, so there is nothing to move";
   };
   "1797249403" = {
-    decision = "declined";
-    reason = "sets keepMicrophoneReady to false in ~/.config/superwhisper/preferences.json on a laptop, removes WirePlumber links into a superwhisper tree and may restart the user's service. Nothing tests those effects yet, so main does not run it until a fixture does (#2398)";
+    decision = "ported";
+    run = "edited";
+    reason = "on a laptop with Superwhisper, sets keepMicrophoneReady to false in ~/.config/superwhisper/preferences.json when the user never chose, and removes WirePlumber links into a superwhisper tree, so the sound chip can sleep; files Home Manager owns, and preferences that are not a JSON object, are left alone (#2398)";
   };
 }

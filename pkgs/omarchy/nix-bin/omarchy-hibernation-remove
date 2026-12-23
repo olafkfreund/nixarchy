@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
 # omarchy:summary=Remove hibernation setup including swap and boot resume settings
-# omarchy:requires-sudo=true
 # nixarchy:stub
 
 # Upstream writes a swap file, /etc/fstab, mkinitcpio and boot-loader drop-ins and a systemd unit (#2258).

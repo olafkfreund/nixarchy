@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797949042,
-        "narHash": "sha256-LaL5VcuRl2g7ziu/fj3EnGog8mgDBQIEudEQKnII3sI=",
+        "lastModified": 1797977164,
+        "narHash": "sha256-tMPm+7v028thu51VDPzZi7/dgpJEbOhlTOiJnAnTGow=",
         "owner": "olafkfreund",
         "repo": "ai-mirror",
-        "rev": "7eb30b0a644f6cb4f3fb9cbfa12834b3270faf15",
+        "rev": "a6f41f8dbff9568367c96c18411d3ef14603c789",
         "type": "github"
       },
       "original": {
@@ -710,17 +710,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1790158809,
-        "narHash": "sha256-CFG7MJuYHTfr3Bx0AqjxMCMEvxEZRXUD9u3AoIDmoDw=",
+        "lastModified": 1790233682,
+        "narHash": "sha256-kpfzu06HYAMP/pmu3CRPQb+skIjZGByxvaUy7F08axw=",
         "owner": "olafkfreund",
         "repo": "nix-skills",
-        "rev": "0ef9aeba8ea349815924f2e622a1811318f0f33f",
+        "rev": "f5c8e8b3b3255e323e5b84192d0b6ed2e79ef4f4",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
-        "ref": "0ef9aeb",
         "repo": "nix-skills",
+        "rev": "f5c8e8b3b3255e323e5b84192d0b6ed2e79ef4f4",
         "type": "github"
       }
     },
@@ -1103,11 +1103,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797632682,
-        "narHash": "sha256-9HNn6Z0RO+TNR9ArhS8fZ+HnuxL1gu9xR6zRAGKjrl8=",
+        "lastModified": 1797938552,
+        "narHash": "sha256-m0vQwx+eX3F0F3rnz9LsrrMNT9E11677SvDQqn4SNug=",
         "owner": "olafkfreund",
         "repo": "nixoarchy-snowflake",
-        "rev": "fcaf584c410f229892c52fa682ebc8781df25131",
+        "rev": "160831a724a641cb07342cd1b5f614e3c319ea04",
         "type": "github"
       },
       "original": {
@@ -1233,16 +1233,16 @@
     "omarchy": {
       "flake": false,
       "locked": {
-        "lastModified": 1796853792,
-        "narHash": "sha256-pzkOoh8cVEwzK1EN12lvPpkQsEFWq4i+raV+8h9t79U=",
+        "lastModified": 1797973232,
+        "narHash": "sha256-ewVuRYIYBb/aR97RStdu0pI/raPIOjfb2dGkYy0OWhU=",
         "owner": "basecamp",
         "repo": "omarchy",
-        "rev": "9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c",
+        "rev": "ce72105dcd52e2708d291c824a55683700d11928",
         "type": "github"
       },
       "original": {
         "owner": "basecamp",
-        "ref": "v4.6.1",
+        "ref": "v4.6.2",
         "repo": "omarchy",
         "type": "github"
       }

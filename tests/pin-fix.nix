@@ -268,7 +268,8 @@ pkgs.runCommand "nixarchy-pin-fix"
     printf '%s' '${builtins.toJSON (import ../data/own-inputs.nix).held}' > real-held.json
     real=$(PIN_FIX_HELD=$PWD/real-held.json bash $P --own ${../flake.lock} ${../flake.nix} olafkfreund 2>&1); rc=$?
     expect "own real tree (rc)" "0" "$rc"
-    expect "own real tree holds mcp-nixarchy and nix-skills" "" "$(grep -E '^(mcp-nixarchy|nix-skills) ' <<<"$real")"
+    expect "own real tree holds mcp-nixarchy" "" "$(grep '^mcp-nixarchy ' <<<"$real")"
+    expect "own real tree: nix-skills moves daily" "nix-skills commit" "$(grep '^nix-skills ' <<<"$real")"
     expect "own real tree: nixi follows a branch" "nixi branch" "$(grep '^nixi ' <<<"$real")"
     unset PIN_FIX_HELD
 

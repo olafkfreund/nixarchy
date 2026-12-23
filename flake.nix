@@ -69,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/v4.6.1";
+      url = "github:basecamp/omarchy/v4.6.2";
       flake = false;
     };
 
@@ -191,7 +191,7 @@
     # repository with no licence grants no right to ship it on every machine,
     # which is what ai-mirror needed too (#773).
     nix-skills = {
-      url = "github:olafkfreund/nix-skills/0ef9aeb";
+      url = "github:olafkfreund/nix-skills/f5c8e8b3b3255e323e5b84192d0b6ed2e79ef4f4";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -429,7 +429,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "4.6.1";
+      omarchyVersion = "4.6.2";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).

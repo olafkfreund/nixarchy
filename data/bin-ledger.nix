@@ -146,6 +146,10 @@
     class = "patch";
     reason = "Quattro runs the SSE4.2 check for the distro's agent at /usr/bin. Here that is the system profile's, the same Bun build, which dies with SIGILL on an older CPU; the lookup skips agent-dispatch (#2226).";
   };
+  "omarchy-agent-cpu-supported" = {
+    class = "patch";
+    reason = "Leaves out pi, and local, which starts pi: nixpkgs builds Pi for Node, so it does not need the SSE4.2 and POPCNT that upstream's Bun executable does (#2393).";
+  };
   "omarchy-agent-real-path" = {
     class = "new";
     reason = "Not in upstream. PATH without any generation's agent-dispatch directory, so a dispatch entry never reads as the installed CLI and the exec cannot recurse (#1625).";
@@ -435,7 +439,7 @@
   "omarchy-hibernation-remove" = {
     class = "replace";
     stub = "true";
-    reason = "Refuses, with the configuration to write instead (#2258). Upstream's swap file, /etc/fstab edit, mkinitcpio and boot-loader drop-ins and omarchy-hibernate-swap.service are all built from the configuration here, and its boot-backend guard compares stdout with `none`, which a refused omarchy-boot-backend never prints, so on edge it ran on into the system writes.";
+    reason = "Refuses, with the configuration to write instead (#2258). Upstream turns the swap file off, disables omarchy-hibernate-swap.service, takes the entry out of /etc/fstab and reruns limine-mkinitcpio. The configuration generates fstab and the initrd here, so there is nothing for it to undo.";
   };
   "omarchy-hibernation-setup" = {
     class = "replace";
@@ -1121,11 +1125,6 @@
   "omarchy-update-available" = {
     class = "replace";
     reason = "Upstream asks pacman and counts commits behind a git checkout of $OMARCHY_PATH, which here is a store path with no history. The replacement checks the installed flake lock against Nixarchy's release refs in one bounded Git call; the bar lights only for a proven newer release.";
-  };
-  "omarchy-update-firmware" = {
-    class = "vendor";
-    reason = "Vendored unchanged. `install -D /usr/lib/fwupd/efi/fwupdx64.efi /boot/EFI/arch/fwupdx64.efi` stages the fwupd EFI binary from a path that does not exist on NixOS, where services.fwupd owns this. Pending because quattro 050b988 replaced that copy with fwupd's Secure Boot configuration, while the v4.6.1 tag still makes it; drop the row once every pin has 050b988.";
-    pending_allow = "boot-write";
   };
   "omarchy-update-keyring" = {
     class = "vendor";

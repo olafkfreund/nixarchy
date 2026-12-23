@@ -292,6 +292,7 @@
     upstream_68a637db93ab5bdfcb839bff3005814445533ab4 = "45c566024503";
     upstream_1b37ae97a9c2f52ed8ad156182f6b6505175d10e = "45c566024503";
     upstream_9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c = "45c566024503";
+    upstream_ce72105dcd52e2708d291c824a55683700d11928 = "45c566024503";
     tag_upstream = "0e08895d8c64";
     anchor = "omarchy update                  # nix flake update + nixos-rebuild switch";
     reason = "The command list uses NixOS commands and names what `omarchy update` runs here. The upstream logout, firmware and split reinstall routes are omitted (#1847, #1882). Tiny reboot is unsupported on NixOS (#1985).";

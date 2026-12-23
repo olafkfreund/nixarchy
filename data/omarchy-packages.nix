@@ -698,14 +698,6 @@
   "dell-xps-touchpad-haptics" = {
     skip = "Dell XPS hardware; not targeted.";
   };
-  "asus-zenbook-a14-ux3407na-support" = {
-    edge = "only";
-    skip = "ASUS Zenbook A14 (Snapdragon, aarch64) camera support; not targeted (#2155).";
-  };
-  "hp-omnibook-3-16-ct0-audio" = {
-    edge = "only";
-    skip = "HP OmniBook 3 (aarch64) audio firmware; not targeted (#2155).";
-  };
   "dell-xps13-sidecar-amps" = {
     retired = true;
     skip = "Dell XPS hardware; not targeted.";
@@ -871,12 +863,17 @@
     edge = "absent";
     skip = "Apple Silicon hardware; this port targets x86_64.";
   };
-  "vulkan-panfrost" = {
-    edge = "only";
-    skip = "Arm Mali GPU on aarch64 boards; this port targets x86_64, and NixOS's Mesa carries panfrost where it applies (#2155).";
-  };
   "vulkan-freedreno" = {
     skip = "Qualcomm GPU; Mesa on NixOS covers freedreno.";
+  };
+  "vulkan-panfrost" = {
+    skip = "Arm Mali GPU on aarch64 boards; this port targets x86_64, and NixOS's Mesa carries panfrost where it applies (#2155).";
+  };
+  "hp-omnibook-3-16-ct0-audio" = {
+    skip = "HP OmniBook 3 (aarch64) audio firmware; not targeted (#2155).";
+  };
+  "asus-zenbook-a14-ux3407na-support" = {
+    skip = "ASUS Zenbook A14 (Snapdragon, aarch64) camera support; not targeted (#2155).";
   };
   "vulkan-intel" = {
     skip = "Mesa on NixOS covers Intel Vulkan.";

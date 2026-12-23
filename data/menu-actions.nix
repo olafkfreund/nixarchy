@@ -157,12 +157,6 @@
     reason = "session: the desktop install path can stop the user's Hermes unit before replacing it; its theme refresh can run a remote command only for a linked Herdr machine.";
     edge = "only";
   };
-  # quattro 8c31a0d: removing the current theme then sets one (#2281). The file is
-  # the one this range adds (7412676), so it marks a pin with that change.
-  "remove.theme" = {
-    reason = "session: after deleting the theme's folder, removing the current theme runs omarchy-theme-set (the bundled theme of that name, else tokyo-night), which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and an enabled Herdr machine.";
-    upstreamFile = "install/hardware/qualcomm/sleep-wakeups.sh";
-  };
   "install.preinstalls" =
     "owned: adds missing launchers only, never overwrites; its one rm is its own marker (decision 2, checks.remove-preinstalls)";
   "install.style.font.bitstream" = "session: restarts the user's shell unit";
@@ -178,6 +172,8 @@
     edge = "absent";
   };
   "remove.development.elixir.phoenix" = "hidden: there is nothing to remove (#1625)";
+  "remove.theme" =
+    "session: after deleting the theme's folder, removing the current theme runs omarchy-theme-set (the bundled theme of that name, else tokyo-night), which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and an enabled Herdr machine.";
   "remove.security.fido2" = "guidance: exits 1 before its writers (decision 7, checks.menu-guidance)";
   "remove.security.sudoless-docker" =
     "guidance: exits 1 before its writers (decision 6, checks.menu-guidance)";
@@ -357,11 +353,6 @@
   "trigger.toggle.crash-capture-off" =
     "session: toggles the user's crash-capture unit. Its crash handler reaches omarchy-models through omarchy-agent, which asks it only for status and overlay, never share (the branch that sets up sshd)";
   "update.config.shell" = "session: restarts the user's shell unit";
-  "update.firmware" = {
-    reason = "unreached: the /boot install runs only if /usr/lib/fwupd/efi/fwupdx64.efi exists, which it never does here (decision 11)";
-    # Shipped with quattro 050b988, which removed the /boot install.
-    upstreamMissing = "test/shell.d/update-firmware-test.sh";
-  };
   "update.hardware.audio" = "session: restarts the user's audio units";
   "update.hardware.bluetooth" = "runtime: resets bluetooth for this boot; nothing a rebuild owns";
   "update.hardware.trackpad" =

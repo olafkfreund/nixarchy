@@ -270,6 +270,11 @@ for f in omarchy-agent omarchy-install-ai-cli; do
       --replace-fail 'grep -vFm1 /omarchy/agent-accounts/bin/' 'grep -vEm1 "/omarchy/agent-accounts/bin/|/agent-dispatch/"'
   fi
 done
+# nixpkgs builds Pi for Node, not as a Bun executable, so that check does not apply to it.
+if grep -qF 'pi | local | claude' "$tree/bin/omarchy-agent-cpu-supported"; then
+  substituteInPlace "$tree/bin/omarchy-agent-cpu-supported" \
+    --replace-fail 'pi | local | claude' 'claude'
+fi
 # The speed test's root branch runs iw by path to abort a Wi-Fi scan (#2226).
 if grep -qF /usr/bin/iw "$tree/bin/omarchy-network-speedtest"; then
   substituteInPlace "$tree/bin/omarchy-network-speedtest" --replace-fail /usr/bin/iw "$7"

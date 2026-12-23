@@ -4,6 +4,5 @@
 {
   held = {
     mcp-nixarchy = "Pinned to a release tag (release-please); the nightly review flags a newer one, and it is bumped deliberately.";
-    nix-skills = "Pinned at or after the commit that added its MIT licence (nix-skills#33); moving it is a reviewed change.";
   };
 }

@@ -448,17 +448,17 @@ jobs:
           set -euo pipefail
           # Start the edge deadline after an image already holding the host finishes.
           bash .github/scripts/vm-host-free.sh shared bash -euo pipefail -s <<'WAIT_FOR_EDGE'
-          # Waits out the whole of edge's verify (~20 min); edge does not wait on an
-          # install still in this step (#1524).
-          deadline=$((SECONDS + 1800))
+          # Waits out the whole of edge's verify (39-65 min, #2399); edge does not wait on
+          # an install still in this step (#1524).
+          deadline=$((SECONDS + 5400))
           while :; do
             rc=0
             what=$(nix shell nixpkgs#gh nixpkgs#jq -c .github/scripts/vm-host-free.sh install 2>&1) || rc=$?
             [ "$rc" = 0 ] && { echo "$what"; exit 0; }
             echo "waiting ($(( (deadline - SECONDS) / 60 )) min left): $what"
             if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "::error::gave up after 30 min waiting on: $what"
-              echo "- install waited 30 min and gave up on: \`$what\`" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::gave up after 90 min waiting on: $what"
+              echo "- install waited 90 min and gave up on: \`$what\`" >> "$GITHUB_STEP_SUMMARY"
               exit 1
             fi
             sleep 60

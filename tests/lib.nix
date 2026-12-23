@@ -12,11 +12,9 @@
   # The vm's copy of a package, by pname. The system is evaluated, not built.
   vmPackage =
     name:
-    builtins.head (
-      builtins.filter (
-        p: (p.pname or p.name or "") == name
-      ) inputs.self.nixosConfigurations.vm.config.environment.systemPackages
-    );
+    inputs.nixpkgs.lib.findFirst (p: (p.pname or p.name or "") == name)
+      (throw "vmPackage: ${name} not found in vm systemPackages")
+      inputs.self.nixosConfigurations.vm.config.environment.systemPackages;
 
   # Pass/fail printers; the script initialises `fails=0`. No trailing newline,
   # so `''${okBad}` on its own line yields exactly the two lines it replaces.

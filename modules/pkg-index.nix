@@ -82,22 +82,20 @@ let
 
   go =
     prefix: set:
-    builtins.concatLists (
-      map (
-        n:
-        let
-          r = builtins.tryEval (builtins.getAttr n set);
-          v = r.value;
-        in
-        if !r.success then
-          [ ]
-        else if try (lib.isDerivation v) false then
-          [ (builtins.tryEval (row (prefix + n) v)) ]
-        else if try (builtins.isAttrs v && (v.recurseForDerivations or false)) false then
-          go (prefix + n + ".") v
-        else
-          [ ]
-      ) (builtins.attrNames set)
-    );
+    builtins.concatMap (
+      n:
+      let
+        r = builtins.tryEval (builtins.getAttr n set);
+        v = r.value;
+      in
+      if !r.success then
+        [ ]
+      else if try (lib.isDerivation v) false then
+        [ (builtins.tryEval (row (prefix + n) v)) ]
+      else if try (builtins.isAttrs v && (v.recurseForDerivations or false)) false then
+        go (prefix + n + ".") v
+      else
+        [ ]
+    ) (builtins.attrNames set);
 in
 map (r: r.value) (builtins.filter (r: r.success) (go "" pkgs))

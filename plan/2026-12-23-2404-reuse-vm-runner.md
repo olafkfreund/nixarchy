@@ -29,50 +29,52 @@ host: 19 s of p620's 76 s, and 20 s more on razer.
 
 ## Proposed outcome
 
-- **O1.** A second start of a built-in template, from the same nixarchy commit, does not
-  evaluate a flake and needs no network. This also holds for another VM of that template.
-- **O2.** A runner is never reused when it could be a different one: another commit, another
+- **O1.** A second start of the same VM, from the same nixarchy commit, does not evaluate a
+  flake and needs no network.
+- **O2.** A runner is never reused when it could be a different one: another commit, system or
   template, KVM or TCG, a dirty tree, an unfree run, a checkout, or the fallback to `main`.
-- **O3.** Runners of older commits do not stay rooted once a newer one is saved.
+
+Not covered: the first start of a new VM still evaluates. `vm.prebuild` stays the answer there.
 
 ## Design
 
-- After a successful `nix build "$flakeUrl#$attr"`, `build_vm` also roots the result at
-  `$stateDir/.runners/<rev>-<attr>`. `attr` already tells KVM and TCG apart.
-- Before that build, it looks for this link. If the link leads to an executable
-  `bin/microvm-run`, it roots that path at `$dir/current` with `nix-store --realise
-  --add-root` and records the build source as `cached`.
-- It saves and reuses only when `self ? rev` holds and `NIXPKGS_ALLOW_UNFREE` is unset. An
-  unfree run is impure, so its result can depend on more than the commit.
-- Saving removes links in `.runners` whose name has another commit. A running VM keeps its
-  own `current` link, so its store paths stay protected.
-- A missing or broken link means the build runs as today. The host's prebuilt runner is
-  still tried first.
-- Cost to know: the newest runner stays rooted after `nixarchy vm rm`. For
-  `nixarchy-desktop` that is up to 17.7 GiB, much of it shared with the host.
-- Rejected: dropping `vm.prebuild`. It still gives a fast first start, which some hosts want.
-- Rejected: relying on Nix's own evaluation cache. The 19 s second start already used it.
+- Each VM already keeps its runner rooted at `$dir/current`. After a successful
+  `nix build "$flakeUrl#$attr"`, `build_vm` writes `$dir/built`: the commit, the system, `attr`
+  and the store path `current` points at. `attr` already tells KVM and TCG apart.
+- Before that build it reads `$dir/built`. It skips the build when all four still match and
+  `current/bin/microvm-run` is executable, and records the build source as `reused`.
+- Any other build moves `current`, so the recorded path no longer matches and nothing has to be
+  cleared. A missing or odd file means the build runs as today.
+- It writes and reads only when `self ? rev` holds and `NIXPKGS_ALLOW_UNFREE` is unset, since an
+  unfree run is impure. The host's prebuilt runner, profiles and checkouts return earlier.
+- No new root and no shared state: `run` and `run --detach` both hold the VM's lock here, and
+  `nixarchy vm rm` removes the file with the VM.
+- Rejected: one saved runner per template, shared by all VMs. New VMs would start fast too, but
+  it needs its own lock, pruning and a root that outlives the VM (up to 17.7 GiB for
+  `nixarchy-desktop`). The first draft had this; the Codex review found the races.
+- Rejected: relying on Nix's evaluation cache. The 19 s second start is what is left with it.
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 no evaluation on the second start | `checks.microvm-template`: the stub records no flake build | pre-merge |
-| O2 no wrong reuse | the same check, one case each: commit, template, TCG, no rev, unfree, fallback | pre-merge |
-| O3 old runners are released | the same check: a link for another commit is gone after a save | pre-merge |
+| O1 no evaluation on the second start | `checks.microvm-template`: with flake builds made to fail, a second start works and `current` is the same path | pre-merge |
+| O2 no wrong reuse | the same check: from a saved runner, one case per difference in O2, each must build | pre-merge |
 
 ## Steps
 
-1. `pkgs/microvm.nix`, `build_vm`; `tests/microvm-template.nix`, beside the cases for #2088 →
-   verify by building `checks.x86_64-linux.microvm-template`
+1. `pkgs/microvm.nix`, `build_vm` and the `set-template` message ("rebuilds it");
+   `tests/microvm-template.nix`, beside the cases for #2088 → verify by building
+   `checks.x86_64-linux.microvm-template`
    Deps: none
-   Traps: the new test must fail before the change. `list` must not show `.runners` as a VM.
-   The stub `nix` accepts only `build … --out-link`, so it may need `nix-store` too. The
-   fallback to `main` must never be saved.
+   Traps: the O1 case must fail before the change. The stub makes its runner under
+   `current.fixture`, so give the cases distinct store-path runners. The existing case named
+   `fallback` succeeds at the pin: O2 needs one where the pin fails and `main` works, then a
+   retry that builds the pin.
    Skills: nixarchy-contribute
-2. `modules/apps.nix`, the `vm.prebuild` description, and `docs/manual/try-it-in-a-vm.md`: say
-   that later starts reuse the runner, so `vm.prebuild` matters only for the first → verify by
-   the documentation checks
+2. `modules/apps.nix`, the `vm.prebuild` description, and `docs/manual/try-it-in-a-vm.md`: later
+   starts of the same VM reuse its runner; `vm.prebuild` still covers new VMs and unfree runs →
+   verify by the documentation checks
    Deps: 1
    Traps: read `docs/AGENTS.md` and `modules/AGENTS.md` first
    Skills: nixarchy-contribute
@@ -88,7 +90,7 @@ host: 19 s of p620's 76 s, and 20 s more on razer.
 
 ## Rollback
 
-Revert the commit. Links left in `.runners` are harmless and can be deleted.
+Revert the commit. A leftover `built` file is ignored and goes away with its VM.
 
 ## Deviations
 
@@ -97,3 +99,9 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 4 findings
+- codex-plan r1 F1 [blocker] the key omits the system => fixed (plan/2026-12-23-2404-reuse-vm-runner.md)
+- codex-plan r1 F2 [blocker] shared saving and pruning can race => fixed (plan/2026-12-23-2404-reuse-vm-runner.md)
+- codex-plan r1 F3 the checks could pass on a stale link => fixed (plan/2026-12-23-2404-reuse-vm-runner.md)
+- codex-plan r1 F4 the `vm.prebuild` text claims too much => fixed (plan/2026-12-23-2404-reuse-vm-runner.md)

@@ -731,7 +731,7 @@ writeShellApplication {
         }
 
         build_vm() {
-          local vmVariant runner runnerFile
+          local vmVariant runner runnerFile built=
           template=$(cat "$dir/template")
           vmVariant=$(variant)
           if ! builtin_template "$template"; then
@@ -774,6 +774,20 @@ writeShellApplication {
             return 0
           fi
 
+          # The runner of a commit never changes, so a VM whose `current` still
+          # is that runner starts without evaluating anything (#2404). A dirty
+          # tree has no commit to go by.
+          # shortcut: an --impure run may read more than NIXPKGS_ALLOW_UNFREE,
+          # so record that too if a template ever depends on it.
+          if [ "$prebuiltUsable" = true ]; then
+            built="$flakeUrl#$attr ${stdenv.hostPlatform.system} unfree=''${NIXPKGS_ALLOW_UNFREE:-}"
+            if [ -f "$dir/built" ] && [ -x "$dir/current/bin/microvm-run" ] &&
+              [ "$(cat "$dir/built")" = "$built $(readlink -- "$dir/current")" ]; then
+              buildSource=reused
+              return 0
+            fi
+          fi
+
           # Never `nix run`: see the header comment on why that would leave this
           # guest's store share unprotected from garbage collection.
           #
@@ -798,6 +812,9 @@ writeShellApplication {
             echo "$fallbackUrl -- the template may differ from the commit" >&2
             echo "this system was built from." >&2
             nix build ''${NIXPKGS_ALLOW_UNFREE:+--impure} "$fallbackUrl#$attr" --out-link "$dir/current"
+          elif [ -n "$built" ]; then
+            # Only saves time, so a failed write must not stop the start.
+            { rm -f -- "$dir/built" && echo "$built $(readlink -- "$dir/current")" > "$dir/built"; } || true
           fi
         }
 
@@ -1538,7 +1555,7 @@ writeShellApplication {
             clone_check_recorded_shares "$dir"
           fi
           echo "$template" > "$dir/template"
-          echo "'$name' now uses the '$template' template; the next 'nixarchy vm run $name' rebuilds it."
+          echo "'$name' now uses the '$template' template, from the next 'nixarchy vm run $name'."
           if [ "$template" = nixarchy-clone ]; then clone_notice "$name"; fi
         }
 

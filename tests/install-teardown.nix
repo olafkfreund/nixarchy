@@ -1,5 +1,16 @@
 { pkgs }:
 let
+  src = pkgs.lib.fileset.toSource {
+    root = ./.;
+    fileset = pkgs.lib.fileset.unions [
+      ./install-teardown.py
+      ./vm-cleanup.py
+      ./install.nix
+      ./free-space.nix
+      ./install-encrypted.nix
+      ./install-iso-net.nix
+    ];
+  };
   wrapper = pkgs.writeText "install-teardown-wrapper.py" (
     import ./with-vm-cleanup.nix pkgs.lib ''
       machine = create_owned_machine("qemu", name="fixture")
@@ -13,6 +24,6 @@ pkgs.runCommand "nixarchy-install-teardown"
     VM_CLEANUP_WRAPPER = wrapper;
   }
   ''
-    python3 ${./.}/install-teardown.py
+    python3 ${src}/install-teardown.py
     touch "$out"
   ''

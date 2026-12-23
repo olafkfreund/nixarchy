@@ -23,9 +23,7 @@ let
       checksPrefix = "checks.${system}.";
     in
     if lib.hasPrefix checksPrefix probe then
-      builtins.elem (lib.removePrefix checksPrefix probe) (
-        builtins.attrNames inputs.self.checks.${system}
-      )
+      builtins.hasAttr (lib.removePrefix checksPrefix probe) inputs.self.checks.${system}
     else
       has inputs.self.packages.${system} probe;
   missing = lib.filterAttrs (_: row: !exists row.probe) table;

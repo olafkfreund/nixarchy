@@ -86,6 +86,9 @@ let
       modules = [
         inputs.self.homeManagerModules.nixarchy
         {
+          # Reuse the caller's pkgs directly instead of letting home-manager's
+          # misc/nixpkgs.nix re-import nixpkgs from pkgs.path on every fixture.
+          _module.args.pkgs = pkgs.lib.mkForce p;
           home = {
             username = "someone";
             homeDirectory = "/home/someone";
@@ -98,6 +101,24 @@ let
     }).config;
 
   homeWith = homeWithPkgs pkgs;
+
+  # Shared NixOS/Home Manager fixtures bound once so repeated cases do not
+  # re-evaluate identical configurations (#738, #747).
+  defaultNamedMachine = configNamed "testbox" { };
+  commandNotFoundOff = configWith { commandNotFound = false; };
+  languageServerOff = configWith { languageServer = false; };
+  nixarchyOffMachine = configWith { enable = false; };
+  aliceFlakeMachine = configWith { flake = "/home/alice/cfg"; };
+  mcpOffHome = homeOn { mcp = false; } { };
+  dictationOnHome = homeOn { dictation.enable = true; } { };
+  everyEditorHome = homeOn everyEditor { };
+  aiMirrorMcpOs = configNamed "testbox" {
+    aiMirror.mcp = true;
+    localAi = {
+      enable = true;
+      allowCpu = true;
+    };
+  };
 
   # The three default fixtures, bound once each. Nix does not memoise a
   # function call, so every `(configWith { })` written out below was another
@@ -257,22 +278,12 @@ let
   # `piMcpReferenceHome` below, the same machine. A second `homeOn` call with identical settings would be
   # a second full evaluation of the same machine, which is exactly the
   # duplication #747's comment above `defaultMachine` warns against.
-  aiMirrorMcpHome =
-    homeOn
-      {
-        aiMirror.mcp = true;
-        localAi = {
-          enable = true;
-          allowCpu = true;
-        };
-      }
-      {
-        imports = [
-          { options.programs.ai-mirror.enable = pkgs.lib.mkEnableOption "stub"; }
-          (piVersionOverlay "0.87.1")
-        ];
-        programs.ai-mirror.enable = true;
-      };
+  aiMirrorMcpHome = homeOnOs aiMirrorMcpOs (pkgsWithPiVersion "0.87.1") {
+    imports = [
+      { options.programs.ai-mirror.enable = pkgs.lib.mkEnableOption "stub"; }
+    ];
+    programs.ai-mirror.enable = true;
+  };
   # #1153: the off state. owe.enable only reads osConfig, so the home side
   # needs no hmSettings of its own.
   oweOffHome = homeOn { owe.enable = false; } { };
@@ -289,16 +300,19 @@ let
   # on it would assert nothing. This passes a real NixOS configuration in
   # through extraSpecialArgs, which is the same route home-manager takes when
   # it is used as a NixOS module.
-  homeOn =
-    osSettings: hmSettings:
+  homeOnOs =
+    osConfig: p: hmSettings:
     (inputs.home-manager.lib.homeManagerConfiguration {
-      inherit pkgs;
+      pkgs = p;
       extraSpecialArgs = {
-        osConfig = configNamed "testbox" osSettings;
+        inherit osConfig;
       };
       modules = [
         inputs.self.homeManagerModules.nixarchy
         {
+          # Reuse the caller's pkgs directly instead of letting home-manager's
+          # misc/nixpkgs.nix re-import nixpkgs from pkgs.path on every fixture.
+          _module.args.pkgs = pkgs.lib.mkForce p;
           home = {
             username = "someone";
             homeDirectory = "/home/someone";
@@ -310,56 +324,33 @@ let
       ];
     }).config;
 
+  homeOn =
+    osSettings: hmSettings:
+    homeOnOs (
+      if osSettings == { } then defaultNamedMachine else configNamed "testbox" osSettings
+    ) pkgs hmSettings;
+
   # #1177: pi reads ~/.pi/agent/mcp.json from 0.99.2; 0.87.1 does not.
-  #
-  # Not a `pkgs` passed in from here, by `.extend` or by a shallow `//`:
-  # every `homeManagerConfiguration` call in this file runs with
-  # home-manager's default `useNixpkgsModule = true` (nothing here sets
-  # `home-manager.useGlobalPkgs`, and the standalone `lib.homeManagerConfiguration`
-  # does not expose that option at all), which makes `modules/misc/nixpkgs.nix`
-  # throw our `pkgs` argument away and rebuild its own from `pkgs.path` plus
-  # `config.nixpkgs.{config,overlays}` -- measured: a shallow `pi-coding-agent`
-  # override on the outer `pkgs` evaluates fine on its own but never reaches
-  # `modules/home.nix`'s `pkgs` argument, so `piMcp` stayed false on the
-  # "newer pi" fixture too and the gate's `on` side would have passed on a
-  # version check that never ran. An overlay survives that rebuild, because
-  # `inherit (pkgs) overlays;` in home-manager's `lib/eval-config.nix` is what
-  # feeds it, so this goes in as one through `nixpkgs.overlays` on the
-  # specific fixture's `hmSettings` instead -- no second top-level pkgs
-  # binding, and every other fixture's `pkgs` thunk is untouched.
+  # Because homeOnOs overrides `_module.args.pkgs` directly, a shallow override
+  # on `pkgs` reaches `modules/home.nix` without re-importing nixpkgs.
   # Both sides of the gate pin pi's version here, never nixpkgs': #1188 moved
   # nixpkgs' pi from 0.87.1 to 0.99.2 and flipped a reference that read the pin.
-  piVersionOverlay = version: {
-    nixpkgs.overlays = [
-      (_: prev: {
-        pi-coding-agent = prev.pi-coding-agent // {
-          inherit version;
-        };
-      })
-    ];
-  };
+  pkgsWithPiVersion =
+    version:
+    pkgs
+    // {
+      pi-coding-agent = pkgs.pi-coding-agent // {
+        inherit version;
+      };
+    };
 
   # The reference machine for #1177's gate: localAi on, pi among its default
-  # agents, with pi held at 0.87.1 (no mcp.json reader). Bound once (#747) because
-  # both piMcpGate and piMcpRemoveGate below read it -- a second `homeOn`
-  # call with the same settings would be a second full nixosSystem-plus-
-  # home-manager evaluation of the same machine.
-  piMcpReferenceHome = homeOn {
-    aiMirror.mcp = true;
-    localAi = {
-      enable = true;
-      allowCpu = true;
-    };
-  } (piVersionOverlay "0.87.1");
+  # agents, with pi held at 0.87.1 (no mcp.json reader). Shares aiMirrorMcpOs
+  # with aiMirrorMcpHome and piMcpNewPiHome so the NixOS side evaluates once.
+  piMcpReferenceHome = homeOnOs aiMirrorMcpOs (pkgsWithPiVersion "0.87.1") { };
   # Same machine, pi at 0.99.2, the first version that
-  # documents ~/.pi/agent/mcp.json. Bound once for the same reason.
-  piMcpNewPiHome = homeOn {
-    aiMirror.mcp = true;
-    localAi = {
-      enable = true;
-      allowCpu = true;
-    };
-  } (piVersionOverlay "0.99.2");
+  # documents ~/.pi/agent/mcp.json.
+  piMcpNewPiHome = homeOnOs aiMirrorMcpOs (pkgsWithPiVersion "0.99.2") { };
 
   # configWith, with a hostname. The nixd option expressions name
   # `nixosConfigurations.<host>`, and every machine configWith builds has an
@@ -545,7 +536,7 @@ let
       && builtins.elem "writeBoundary" defaultHomeOn.home.activation.nixarchySuperwhisperRetire.before;
     off =
       (homeOn { apps.superwhisper.enable = true; } { }).home.activation ? nixarchySuperwhisperRetire
-      || (homeWith { }).home.activation ? nixarchySuperwhisperRetire
+      || defaultHome.home.activation ? nixarchySuperwhisperRetire
       || fixtureNixarchyOff.home.activation ? nixarchySuperwhisperRetire;
   };
   t3CodeThemeCase = {
@@ -827,7 +818,7 @@ let
     # runs nix-index their own way.
     commandNotFoundComma = {
       on = hasPackageNamed defaultMachine "comma-with-db";
-      off = hasPackageNamed (configWith { commandNotFound = false; }) "comma-with-db";
+      off = hasPackageNamed commandNotFoundOff "comma-with-db";
     };
 
     # The PREBUILT database, which is the whole reason this is an input rather
@@ -835,14 +826,14 @@ let
     # that answers nothing until somebody spends an afternoon indexing.
     commandNotFoundDatabase = {
       on = hasPackageNamed defaultMachine "nix-index-with-full-db";
-      off = hasPackageNamed (configWith { commandNotFound = false; }) "nix-index-with-full-db";
+      off = hasPackageNamed commandNotFoundOff "nix-index-with-full-db";
     };
 
     # The handler reachable by name, which is what lets the runCommand below
     # actually RUN it rather than grep for it.
     commandNotFoundHandler = {
       on = hasPackageNamed defaultMachine "nixarchy-command-not-found";
-      off = hasPackageNamed (configWith { commandNotFound = false; }) "nixarchy-command-not-found";
+      off = hasPackageNamed commandNotFoundOff "nixarchy-command-not-found";
     };
 
     # And the hook, per shell, because the three names differ and getting one
@@ -856,11 +847,7 @@ let
     # is the only way that shape is ever found (AGENTS.md §1).
     commandNotFoundBashHook = {
       on = pkgs.lib.hasInfix "command_not_found_handle()" defaultMachine.programs.bash.interactiveShellInit;
-      off =
-        pkgs.lib.hasInfix "command_not_found_handle()"
-          (configWith {
-            commandNotFound = false;
-          }).programs.bash.interactiveShellInit;
+      off = pkgs.lib.hasInfix "command_not_found_handle()" commandNotFoundOff.programs.bash.interactiveShellInit;
     };
 
     commandNotFoundZshHook = {
@@ -869,11 +856,7 @@ let
           (configBeside {
             programs.zsh.enable = true;
           }).programs.zsh.interactiveShellInit;
-      off =
-        pkgs.lib.hasInfix "command_not_found_handler()"
-          (configWith {
-            commandNotFound = false;
-          }).programs.zsh.interactiveShellInit;
+      off = pkgs.lib.hasInfix "command_not_found_handler()" commandNotFoundOff.programs.zsh.interactiveShellInit;
     };
 
     commandNotFoundFishHook = {
@@ -882,11 +865,7 @@ let
           (configBeside {
             programs.fish.enable = true;
           }).programs.fish.interactiveShellInit;
-      off =
-        pkgs.lib.hasInfix "function fish_command_not_found"
-          (configWith {
-            commandNotFound = false;
-          }).programs.fish.interactiveShellInit;
+      off = pkgs.lib.hasInfix "function fish_command_not_found" commandNotFoundOff.programs.fish.interactiveShellInit;
     };
 
     # Mode A -- `loaderOff`, the machine that imported nixosModules.nixarchy and enabled nothing,
@@ -941,14 +920,11 @@ let
     # /etc/nixos (modules/nixos.nix exports it), and the auto-update service,
     # which is not in a session, rebuilds the same directory.
     flakeReachesCommands = {
-      on =
-        (configWith { flake = "/home/alice/cfg"; }).environment.sessionVariables.NIXARCHY_FLAKE or null
-        == "/home/alice/cfg";
+      on = aliceFlakeMachine.environment.sessionVariables.NIXARCHY_FLAKE or null == "/home/alice/cfg";
       off = loaderOff.environment.sessionVariables ? NIXARCHY_FLAKE;
     };
     autoUpdateFollowsFlake = {
-      on =
-        (configWith { flake = "/home/alice/cfg"; }).programs.nixarchy.autoUpdate.flake == "/home/alice/cfg";
+      on = aliceFlakeMachine.programs.nixarchy.autoUpdate.flake == "/home/alice/cfg";
       off = defaultMachine.programs.nixarchy.autoUpdate.flake == "/home/alice/cfg";
     };
 
@@ -969,7 +945,7 @@ let
         builtins.any (home: builtins.any (vmWrites home) vmClients) [
           defaultHome
           fixtureNixarchyOff
-          (homeOn { mcp = false; } { })
+          mcpOffHome
         ]
         || vmWrites piMcpReferenceHome "Pi"
         || vmWrites defaultHomeOn "Pi";
@@ -980,7 +956,7 @@ let
     # per-agent case would let one survivor hide behind two passes.
     mcpServers = {
       on = hasAll defaultHomeOn mcpActivationNames;
-      off = hasAny (homeOn { mcp = false; } { }) mcpActivationNames;
+      off = hasAny mcpOffHome mcpActivationNames;
     };
 
     # And that a generated config is what gets merged in, rather than a
@@ -990,7 +966,7 @@ let
     # greps the file itself.
     mcpWiresGeneratedConfig = {
       on = pkgs.lib.hasInfix "nixarchy-mcp-claude.json" (activationText defaultHomeOn);
-      off = pkgs.lib.hasInfix "nixarchy-mcp-claude.json" (activationText (homeOn { mcp = false; } { }));
+      off = pkgs.lib.hasInfix "nixarchy-mcp-claude.json" (activationText mcpOffHome);
     };
 
     # A standalone home-manager user is the other off state, and it is not the
@@ -1212,11 +1188,11 @@ let
     # ---- #630: nixd, in the editors the Install menu offers --------------
     nixdPackage = {
       on = hasPackageNamed defaultMachine "nixd";
-      off = hasPackageNamed (configWith { languageServer = false; }) "nixd";
+      off = hasPackageNamed languageServerOff "nixd";
     };
 
     nixdEditors = {
-      on = hasAll (homeOn everyEditor { }) nixdActivationNames;
+      on = hasAll everyEditorHome nixdActivationNames;
       off = hasAny (homeOn (everyEditor // { languageServer = false; }) { }) nixdActivationNames;
     };
 
@@ -1224,7 +1200,7 @@ let
     # settings.json in ~/.config/Cursor is indistinguishable, to whoever finds
     # it, from one they wrote themselves.
     nixdOnlyForSelectedEditors = {
-      on = hasAny (homeOn everyEditor { }) nixdActivationNames;
+      on = hasAny everyEditorHome nixdActivationNames;
       off = hasAny defaultHomeOn nixdActivationNames;
     };
 
@@ -1245,7 +1221,7 @@ let
     # be untested.
     nixdKnowsTheMachine = {
       on = pkgs.lib.hasInfix "nixosConfigurations.testbox.options" (
-        builtins.toJSON (configNamed "testbox" { }).programs.nixarchy.nixdSettings
+        builtins.toJSON defaultNamedMachine.programs.nixarchy.nixdSettings
       );
       off = pkgs.lib.hasInfix "nixosConfigurations..options" (
         builtins.toJSON defaultMachine.programs.nixarchy.nixdSettings
@@ -1264,7 +1240,7 @@ let
     # running both.
     nixFormatterPackage = {
       on = hasPackageNamed defaultMachine "nixfmt";
-      off = hasPackageNamed (configWith { languageServer = false; }) "nixfmt";
+      off = hasPackageNamed languageServerOff "nixfmt";
     };
 
     # What nvim-treesitter compiles the nix grammar with. Neither was on any
@@ -1273,8 +1249,7 @@ let
     nixTreesitterToolchain = {
       on = hasPackageNamed defaultMachine "tree-sitter" && hasPackageNamed defaultMachine "gcc-wrapper";
       off =
-        hasPackageNamed (configWith { languageServer = false; }) "tree-sitter"
-        || hasPackageNamed (configWith { languageServer = false; }) "gcc-wrapper";
+        hasPackageNamed languageServerOff "tree-sitter" || hasPackageNamed languageServerOff "gcc-wrapper";
     };
 
     nixNeovimSpec = {
@@ -2046,11 +2021,7 @@ let
         # never go red. A case that cannot fail is section 1's whole subject.
         # Carried on the enabled home beside the unit, it varies with the
         # feature and breaks the moment `settings` is set.
-        on =
-          let
-            h = homeOn { dictation.enable = true; } { };
-          in
-          unit h && !((h.xdg.configFile or { }) ? "voxtype/config.toml");
+        on = unit dictationOnHome && !((dictationOnHome.xdg.configFile or { }) ? "voxtype/config.toml");
         off = unit defaultHomeOn;
       };
 
@@ -2070,7 +2041,7 @@ let
       {
         on =
           let
-            e = exec (homeOn { dictation.enable = true; } { });
+            e = exec dictationOnHome;
           in
           pkgs.lib.hasInfix "/bin/voxtype daemon" e && !(pkgs.lib.hasInfix ".voxtype-wrapped" e);
         off = exec defaultHomeOn != "";
@@ -2141,15 +2112,9 @@ let
         || noDefaultsHome.programs.nixarchy.plugins ? "nixarchy.devenv"
         || fixtureNixarchyOff.programs.nixarchy.plugins ? "nixarchy.devenv";
     };
-    # nixarchy ships the plugin to other people's machines, so the package it
-    # ships has to carry the licence that allows it.
-    devenvLicence = {
-      on = builtins.pathExists "${inputs.nixarchy-devenv.packages.${system}.plugin}/LICENSE";
-      # The negative half is the plugin folder itself: a file that is not the
-      # licence must not satisfy it.
-      off = builtins.pathExists "${inputs.nixarchy-devenv.packages.${system}.plugin}/COPYING";
-    };
     # The Trigger row exists exactly where the panel does.
+    # (devenv's LICENSE check runs at build time in options-files below to avoid
+    # Import From Derivation during evaluation.)
     devenvRow = {
       on = menuSpec devenvPanelOn ? "trigger.devenv";
       off = menuSpec devenvPanelOff ? "trigger.devenv";
@@ -2687,7 +2652,7 @@ let
     # The keyring patch is nixarchy's one global overlay; disabled, none (#2319).
     gnomeKeyringOverlayOnlyWhenEnabled = {
       on = defaultMachine.nixpkgs.overlays != [ ];
-      off = (configWith { enable = false; }).nixpkgs.overlays != [ ];
+      off = nixarchyOffMachine.nixpkgs.overlays != [ ];
     };
     omarchyAppOptOut = {
       on = hasPname defaultMachine "hype";
@@ -2993,16 +2958,22 @@ let
     # Mode A: the addon list is ours only while nixarchy is on.
     inputMethodAddons = {
       on =
-        pkgs.lib.all
-          (n: builtins.elem n (map (p: p.pname or "") defaultMachine.i18n.inputMethod.fcitx5.addons))
-          [
-            "fcitx5-mozc"
-            "fcitx5-hangul"
-            "fcitx5-chewing"
-            "fcitx5-table-extra"
-            "fcitx5-chinese-addons"
-          ];
-      off = (configWith { enable = false; }).i18n.inputMethod.fcitx5.addons != [ ];
+        let
+          addonNames = builtins.listToAttrs (
+            map (p: {
+              name = p.pname or "";
+              value = true;
+            }) defaultMachine.i18n.inputMethod.fcitx5.addons
+          );
+        in
+        pkgs.lib.all (n: addonNames ? ${n}) [
+          "fcitx5-mozc"
+          "fcitx5-hangul"
+          "fcitx5-chewing"
+          "fcitx5-table-extra"
+          "fcitx5-chinese-addons"
+        ];
+      off = nixarchyOffMachine.i18n.inputMethod.fcitx5.addons != [ ];
     };
 
     # nixarchy allows unfree because most of the Install menu is unfree. The
@@ -4220,7 +4191,7 @@ let
       host = "::1";
     };
   };
-  webuiBeside = rec {
+  webuiBeside = {
     on =
       (configBeside {
         programs.nixarchy = {
@@ -4234,7 +4205,7 @@ let
       }).services.open-webui.environment.OLLAMA_API_BASE_URL or "";
     off = webuiOn.services.open-webui.environment.OLLAMA_API_BASE_URL or "";
   };
-  tailscaleTrustIface = rec {
+  tailscaleTrustIface = {
     on =
       (configBeside {
         programs.nixarchy.services.tailscale.enable = true;
@@ -4575,19 +4546,43 @@ let
       names = rs: builtins.sort builtins.lessThan (builtins.concatMap builtins.attrNames rs);
       defined = names caseRegions;
       assigned = names (lib.concatLists (builtins.attrValues shardRegions));
-      twice = ns: lib.unique (builtins.filter (n: lib.count (m: m == n) ns > 1) ns);
+      toSet =
+        ns:
+        builtins.listToAttrs (
+          map (n: {
+            name = n;
+            value = true;
+          }) ns
+        );
+      definedSet = toSet defined;
+      assignedSet = toSet assigned;
+      # `ns` is already sorted, so duplicates are adjacent.
+      twice =
+        ns:
+        let
+          n = builtins.length ns;
+        in
+        lib.unique (
+          builtins.concatLists (
+            builtins.genList (
+              i:
+              let
+                cur = builtins.elemAt ns i;
+              in
+              lib.optional (cur == builtins.elemAt ns (i + 1)) cur
+            ) (if n > 1 then n - 1 else 0)
+          )
+        );
+      missingFromShards = builtins.filter (n: !(assignedSet ? ${n})) defined;
+      missingFromRegions = builtins.filter (n: !(definedSet ? ${n})) assigned;
+      dups = lib.unique (twice defined ++ twice assigned);
       list = ns: lib.concatStringsSep " " ns;
       problems =
-        lib.optional (builtins.filter (n: !builtins.elem n assigned) defined != [ ])
-          "cases in no shard: ${list (builtins.filter (n: !builtins.elem n assigned) defined)}"
-        ++
-          lib.optional (builtins.filter (n: !builtins.elem n defined) assigned != [ ])
-            "cases in a shard but in no region: ${
-              list (builtins.filter (n: !builtins.elem n defined) assigned)
-            }"
-        ++
-          lib.optional (twice defined ++ twice assigned != [ ])
-            "cases in two shards: ${list (lib.unique (twice defined ++ twice assigned))}";
+        lib.optional (missingFromShards != [ ]) "cases in no shard: ${list missingFromShards}"
+        ++ lib.optional (
+          missingFromRegions != [ ]
+        ) "cases in a shard but in no region: ${list missingFromRegions}"
+        ++ lib.optional (dups != [ ]) "cases in two shards: ${list dups}";
     in
     pkgs.runCommand "nixarchy-options-shards" { problems = lib.concatStringsSep "\n" problems; } (
       if problems == [ ] then
@@ -4620,6 +4615,9 @@ pkgs.runCommand "nixarchy-options-files"
     # #772: the same, for the GitHub Actions panel.
     githubSrc =
       (defaultHomeOn.programs.nixarchy.defaultPluginSet.github or { src = "/nonexistent"; }).src;
+    # #802: the devenv plugin package carries LICENSE (checked at build time
+    # rather than via builtins.pathExists to avoid IFD during evaluation).
+    devenvPluginSrc = inputs.nixarchy-devenv.packages.${system}.plugin;
     # #766 PR D: the Distrobox panel nixarchy installs, and the templates file
     # boxes.nix writes for it, both from the Boxes-on machine.
     distroboxSrc = (homeOfBoxes boxesOn).programs.nixarchy.defaultPluginSet.distrobox.src;
@@ -4710,7 +4708,7 @@ pkgs.runCommand "nixarchy-options-files"
       map (n: defaultHomeOn.home.activation.${n}.data) mcpActivationNames
     );
     vmMcpOn = vmScripts piMcpNewPiHome;
-    vmMcpOff = vmScripts (homeOn { mcp = false; } { });
+    vmMcpOff = vmScripts mcpOffHome;
     vmMcpProfile = piMcpNewPiHome.home.profileDirectory;
     vmMcpLaunchers = pkgs.lib.concatStringsSep " " (
       map
@@ -4726,7 +4724,7 @@ pkgs.runCommand "nixarchy-options-files"
     vmMcpSkills = "${nixarchyPkgs.omarchy}/share/omarchy/default/agents/skills";
     vmMcpRelink = "${pkgs.callPackage ../pkgs/skills-relink.nix { }}/bin/nixarchy-skills-relink";
     nixdActivationScripts = pkgs.lib.concatStringsSep "\n" (
-      map (n: (homeOn everyEditor { }).home.activation.${n}.data) nixdActivationNames
+      map (n: everyEditorHome.home.activation.${n}.data) nixdActivationNames
     );
     # #656-#659, the same way: the generated Lua files are named in these
     # scripts, so the check can grep the files rather than the expression.
@@ -7633,6 +7631,17 @@ pkgs.runCommand "nixarchy-options-files"
           }
         done
         echo "the GitHub panel carries menu.managed and its licence"
+
+        # ---- #802: devenvLicence (checked at build time to avoid IFD) ----
+        [ -f "$devenvPluginSrc/LICENSE" ] || {
+          echo "devenvLicence: devenv plugin package has no LICENSE ($devenvPluginSrc)" >&2
+          exit 1
+        }
+        [ ! -e "$devenvPluginSrc/COPYING" ] || {
+          echo "devenvLicence: unexpected COPYING in devenv plugin package ($devenvPluginSrc)" >&2
+          exit 1
+        }
+        echo "the devenv plugin carries LICENSE and not COPYING"
 
         # ---- #766 PR D: distroboxTemplatesFile, boxTemplatesIni ----
         # The panel's default templates file is the one boxes.nix writes, and a

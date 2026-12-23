@@ -103,11 +103,18 @@ Revert the commit. A leftover `built` file is ignored and goes away with its VM.
 
 - Step 2: the manual text about `vm.prebuild` is in `docs/manual/sandboxes.md`, not
   `docs/manual/try-it-in-a-vm.md`, so that is the page changed.
+- Step 1: the record holds the value of `NIXPKGS_ALLOW_UNFREE`, not only whether it is set.
+  nixpkgs allows unfree for `1` only, so `0` and `1` give different runners (diff review F1).
 
 ## Evidence
 
-- 1: `nix build .#checks.x86_64-linux.microvm-template` → OK
+- 1: `nix build .#checks.x86_64-linux.microvm-template` → exit 0
 - 1 red: `the same check, before the pkgs/microvm.nix change` → "a second start of an unchanged VM ran nix"
+- 1 red: `the same check, with every condition of the reuse removed` → each "never reuse" case fails: other-commit, other-system, tcg, dirty-tree, unfree, other-template, after-main-fallback, checkout
+- 1 red: `the same check, new cases on the code before the diff review` → unfree-off and odd-record fail
+- 2: `nix build .#checks.x86_64-linux.{doc-options,docs-lists,nixarchy-options,option-descriptions}` → exit 0
+- O1: `nixarchy vm run --detach` twice on p620, `shell`, `NIXPKGS_ALLOW_UNFREE=1`, second run behind a dead proxy → build step 13 ms, source `reused` (first start about 5 s)
+- O2: `nix build .#checks.x86_64-linux.microvm-template` → exit 0
 
 ## Review triage
 
@@ -116,3 +123,7 @@ Revert the commit. A leftover `built` file is ignored and goes away with its VM.
 - codex-plan r1 F2 [blocker] shared saving and pruning can race => fixed (plan/2026-12-23-2404-reuse-vm-runner.md)
 - codex-plan r1 F3 the checks could pass on a stale link => fixed (plan/2026-12-23-2404-reuse-vm-runner.md)
 - codex-plan r1 F4 the `vm.prebuild` text claims too much => fixed (plan/2026-12-23-2404-reuse-vm-runner.md)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 `NIXPKGS_ALLOW_UNFREE=0` and `=1` share a record => fixed (pkgs/microvm.nix)
+- codex-diff r1 F2 Nix's `system` setting can differ from the recorded system => rejected: the command ships inside the host it runs on, and a runner for another system would not start there
+- codex-diff r1 F3 writing the record follows a FIFO or symlink => fixed (pkgs/microvm.nix)

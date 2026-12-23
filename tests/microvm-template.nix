@@ -1609,6 +1609,9 @@ pkgs.runCommand "nixarchy-microvm-template"
       fail=1
     fi
     check_timing reuse-unfree reused null
+    # nixpkgs allows unfree for 1 only, so 0 is another runner.
+    NIXPKGS_ALLOW_UNFREE=0 start_pinned reuse-unfree
+    check_calls unfree-off "build --impure $pinned --out-link $vmdir/reuse-unfree/current"
     unset NIXPKGS_ALLOW_UNFREE
 
     start_pinned reuse
@@ -1644,6 +1647,15 @@ pkgs.runCommand "nixarchy-microvm-template"
     rm "$vmdir/reuse-main/current"
     start_pinned reuse-main
     check_calls missing-runner "build $pinned --out-link $vmdir/reuse-main/current"
+
+    # Whatever sits at the record's path is replaced, never opened.
+    rm "$vmdir/reuse-main/built"
+    mkfifo "$vmdir/reuse-main/built"
+    if ! STUB_FLAKE_RUNNER=$store_runner timeout 20 "$reuse_vm" run reuse-main ||
+      [ ! -f "$vmdir/reuse-main/built" ]; then
+      echo "odd-record: a record that is not a file blocked the start" >&2
+      fail=1
+    fi
     unset STUB_RUN_SECONDS
 
     echo "== nixarchy vm: host profiles (#2028) =="

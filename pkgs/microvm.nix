@@ -780,7 +780,7 @@ writeShellApplication {
           # shortcut: an --impure run may read more than NIXPKGS_ALLOW_UNFREE,
           # so record that too if a template ever depends on it.
           if [ "$prebuiltUsable" = true ]; then
-            built="$flakeUrl#$attr ${stdenv.hostPlatform.system} ''${NIXPKGS_ALLOW_UNFREE:+unfree}"
+            built="$flakeUrl#$attr ${stdenv.hostPlatform.system} unfree=''${NIXPKGS_ALLOW_UNFREE:-}"
             if [ -f "$dir/built" ] && [ -x "$dir/current/bin/microvm-run" ] &&
               [ "$(cat "$dir/built")" = "$built $(readlink -- "$dir/current")" ]; then
               buildSource=reused
@@ -814,7 +814,7 @@ writeShellApplication {
             nix build ''${NIXPKGS_ALLOW_UNFREE:+--impure} "$fallbackUrl#$attr" --out-link "$dir/current"
           elif [ -n "$built" ]; then
             # Only saves time, so a failed write must not stop the start.
-            echo "$built $(readlink -- "$dir/current")" > "$dir/built" || true
+            { rm -f -- "$dir/built" && echo "$built $(readlink -- "$dir/current")" > "$dir/built"; } || true
           fi
         }
 

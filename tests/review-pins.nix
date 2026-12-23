@@ -46,6 +46,7 @@ pkgs.runCommand "nixarchy-review-pins"
     nativeBuildInputs = with pkgs; [
       bash
       gnused
+      gawk
       coreutils
       # flake-pins.py reads flake.lock; review.sh --list-pins does not need it,
       # but they are checked together.
@@ -612,6 +613,132 @@ pkgs.runCommand "nixarchy-review-pins"
     carryrows "$unread" garbage
     carryrows $'| cargo carry: codex | dead | - | **nixpkgs carries the fix -- drop codex from pkgs/cargo-system-libs.nix** |\n| cargo carry: omp | needed | still needed | ok |' \
       '{"codex":"dead","omp":"needed"}'
+
+    # The edge-only markers (#2402): main's Omarchy against edge's, each at the
+    # revision its own lock names. gh and nix are stubs, the script is real.
+    mkdir markers
+    (
+      cd markers
+      set -o errexit -o nounset -o pipefail
+      for fn in row ok finding edge_markers edge_marker_row; do
+        source <(awk -v f="$fn() {" 'index($0, f) == 1 { on = 1; one = /}$/ } on { print } on && (one || /^}$/) { exit }' ${../pkgs/review.sh})
+        declare -F "$fn" >/dev/null || { echo "review: could not load $fn" >&2; exit 1; }
+      done
+      mkdir -p .github/scripts data
+      cp ${../.github/scripts/edge-markers.py} .github/scripts/edge-markers.py
+      for side in main edge; do
+        mkdir -p src/$side/{bin,migrations,install,etc,default/omarchy,default/agents/skills/omarchy}
+        echo 'touch ~/.config/x' | tee src/$side/bin/omarchy-both > src/$side/bin/only-$side
+        echo true | tee src/$side/bin/both > src/$side/migrations/1.sh
+        echo 'both # why' > src/$side/install/base.packages
+        printf '{\n  // a comment\n  "both.row": { "label": "Only a label" },\n}\n' > src/$side/default/omarchy/omarchy-menu.jsonc
+        echo '| `omarchy bothways` | x |' > src/$side/default/agents/skills/omarchy/SKILL.md
+      done
+      # Both sides ship the command and both scripts; only edge's 2.sh runs it.
+      echo true > src/main/migrations/2.sh
+      echo omarchy-both > src/edge/migrations/2.sh
+      for l in apps bin-ledger etc-overlay menu-actions menu-exceptions mise-allow \
+        omarchy-packages skill-parity user-migration-commands user-migrations; do
+        printf '{\n}\n' > data/$l.nix
+      done
+      echo 'omarchyVersion = "4.6.2";' > flake.nix
+      lock() { printf '{"nodes":{"omarchy":{"locked":{"owner":"o","repo":"r","rev":"%s"}}}}\n' "$1"; }
+      lock mainrev > flake.lock
+      gh() {
+        [ "$GH_CASE" = ok ] || return 1
+        case "$*" in *"contents/flake.lock?ref=edge"*) lock edgerev ;; *) return 1 ;; esac
+      }
+      nix() {
+        case "$*" in
+          *github:o/r/mainrev) echo '{"storePath":"src/main"}' ;;
+          *github:o/r/edgerev) echo '{"storePath":"src/edge"}' ;;
+          *) return 1 ;;
+        esac
+      }
+      marked() { printf '  "%s" = {\n    reason = "r";\n    edge = "only";\n  };\n' "$1"; }
+      ledger() { # name, keys
+        local name=$1 k
+        shift
+        { echo '{'; for k in "$@"; do marked "$k"; done; echo '}'; } > "data/$name.nix"
+      }
+      ledgers() { ledger bin-ledger "$@"; }
+      expect() { # what, exact row
+        rows=
+        findings=0
+        edge_marker_row
+        [ "$rows" = "$2"$'\n' ] || { echo "review: $1 was: $rows" >&2; echo "  expected: $2" >&2; exit 1; }
+      }
+      advice='**drop the old ones with nix run .#review -- --fix-edge-markers, then delete the rows it lists as dead**'
+      unread="| edge-only markers | - | - | **cannot read main's or edge's Omarchy** |"
+      needed='| edge-only markers | - | all still needed | ok |'
+
+      GH_CASE=ok
+      # Reading either lock twice makes one of these two dead or old.
+      ledgers only-main only-edge
+      expect "a row one side has" "$needed"
+      ledgers both only-main
+      expect "a marker both have" "| edge-only markers | 1 old, 0 dead | - | $advice |"
+      ledgers gone only-edge
+      expect "a dead row" "| edge-only markers | 0 old, 1 dead | - | $advice |"
+
+      # Each ledger is asked its own check's question, not "is the name there".
+      ledgers
+      dead1="| edge-only markers | 0 old, 1 dead | - | $advice |"
+      ledger menu-exceptions "Only a label"
+      expect "a menu label that is no row" "$dead1"
+      ledger menu-exceptions
+      ledger skill-parity "group: omarchy both"
+      expect "a skill group with a longer name" "$dead1"
+      ledger skill-parity
+      ledger etc-overlay omarchy/omarchy-menu.jsonc
+      expect "an overlay file outside etc" "$dead1"
+      ledger etc-overlay
+      printf '{\n  "omarchy-both" = {\n    follow = true;\n    reason = "r";\n    edge = "only";\n  };\n}\n' > data/user-migration-commands.nix
+      ledger user-migrations 2
+      expect "a command and a migration only edge needs" "$needed"
+      ledger user-migrations
+      ledger user-migration-commands
+
+      printf '{\n  "x" = {\n    edge = "only"; # soon\n  };\n}\n' > data/mise-allow.nix
+      expect "a marker with a comment" "$dead1"
+      printf '{\n  "x" = {\n    edge  = "only";\n  };\n}\n' > data/mise-allow.nix
+      expect "a marker it cannot parse" "$unread"
+      rm data/mise-allow.nix
+      expect "a missing ledger" "$unread"
+      ledger mise-allow
+      echo 'omarchyVersion = "edge-1";' > flake.nix
+      expect "an edge checkout" "$unread"
+      echo 'omarchyVersion = "4.6.2";' > flake.nix
+
+      GH_CASE=failed
+      expect "an unread edge lock" "$unread"
+      GH_CASE=ok
+      echo '{}' > flake.lock
+      expect "a lock with no Omarchy" "$unread"
+      lock mainrev > flake.lock
+      mv src/edge/bin src/edge/nib
+      expect "a source with no bin" "$unread"
+      mv src/edge/nib src/edge/bin
+
+      # The report calls it, at top level.
+      grep -qx edge_marker_row ${../pkgs/review.sh}
+
+      # --fix drops only the marker both have, and leaves menu-actions the bare
+      # reason its checker wants. A marker nested in a row is not the row's.
+      ledgers both only-main gone
+      { echo '{'; marked both.row; echo '}'; } > data/menu-actions.nix
+      printf '{\n  "vm" = {\n    differs."x" = {\n      edge = "only";\n    };\n  };\n}\n' > data/etc-overlay.nix
+      cp data/etc-overlay.nix nested
+      edge_markers --fix > fixed
+      cmp nested data/etc-overlay.nix
+      [ "$(cat data/menu-actions.nix)" = $'{\n  "both.row" = "r";\n}' ] || { echo "review: menu-actions became:" >&2; cat data/menu-actions.nix >&2; exit 1; }
+      [ "$(grep -c 'edge = "only"' data/bin-ledger.nix)" = 2 ]
+      grep -q $'^dead\tbin-ledger\tgone$' fixed
+      expect "what --fix leaves" "| edge-only markers | 0 old, 1 dead | - | $advice |"
+      echo "edge-only markers: all cases passed"
+    ) &
+    # Not `( ... ) || fail=1`: that turns errexit off inside.
+    wait $! || fail=1
 
     [ "$fail" -eq 0 ] || exit 1
 

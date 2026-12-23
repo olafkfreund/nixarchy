@@ -336,7 +336,6 @@
   };
 
   "group: omarchy agent" = {
-    edge = "only";
     class = "adapted";
     upstream = "0c343da3f199";
     anchor = "| `omarchy agent` | Coding agents and accounts; local models (quattro) |";
@@ -344,7 +343,6 @@
   };
 
   "group: omarchy default" = {
-    edge = "only";
     class = "preserved";
     upstream = "8008b5f3e179";
     anchor = "| `omarchy default` | Default browser, terminal, editor, dictation, agent |";
@@ -352,7 +350,6 @@
   };
 
   "group: omarchy device" = {
-    edge = "only";
     class = "adapted";
     upstream = "57c394790b73";
     anchor = "| `omarchy device` | Touchpad and touchscreen toggles (quattro) |";
@@ -360,7 +357,6 @@
   };
 
   "group: omarchy display" = {
-    edge = "only";
     class = "preserved";
     upstream = "df22eb721f18";
     anchor = "| `omarchy display` | Text scaling everywhere |";
@@ -368,7 +364,6 @@
   };
 
   "group: omarchy hyprland" = {
-    edge = "only";
     class = "preserved";
     upstream = "772ff24a69ef";
     anchor = "| `omarchy hyprland` | Windows, monitors, layouts |";
@@ -376,7 +371,6 @@
   };
 
   "group: omarchy powerprofiles" = {
-    edge = "only";
     class = "preserved";
     upstream = "a9e55875cd65";
     anchor = "| `omarchy powerprofiles` | Power profile per power source |";

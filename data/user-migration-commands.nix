@@ -4,22 +4,18 @@
 # is needed on one pin only. See docs/internals/pkgs/patching.md#user-file-migrations-1610.
 {
   "omarchy-agent-skills-link" = {
-    edge = "only";
     follow = true;
     reason = "links each skill Omarchy ships into the agent harnesses' skill directories under ~/.agents, ~/.claude, ~/.pi, ~/.gemini and ~/.hermes, and removes links to skills the tree no longer has";
   };
   "omarchy-agent-pi-defaults" = {
-    edge = "only";
     follow = true;
     reason = "links Omarchy's Pi extensions folder to ~/.pi/agent/extensions/omarchy, replacing a link into another Omarchy tree and leaving a folder or link of the user's own, and writes collapseChangelog into ~/.pi/agent/settings.json only where the user has not chosen";
   };
   "omarchy-install-chromium-system-title-bar" = {
-    edge = "only";
     follow = true;
     reason = "writes the system title bar choice into Chromium-family Preferences under ~/.config, for profiles that never chose (#1985)";
   };
   "omarchy-models-launchers" = {
-    edge = "only";
     follow = true;
     reason = "omarchy-agent-local-launchers, renamed in quattro ebd2974: writes one .desktop file and a vendor-logo SVG icon under ~/.local/share for each local model that is set up, and removes those of models taken away";
   };
@@ -41,17 +37,14 @@
     reason = "writes app-graphical.slice's memory caps under /run/systemd/user as root, and writes no user files (#2281)";
   };
   "omarchy-cmd-default-browser" = {
-    edge = "only";
     follow = false;
     reason = "reads the browser MIME defaults and writes no user files";
   };
   "omarchy-cmd-editor-mimetypes" = {
-    edge = "only";
     follow = true;
     reason = "rewrites ~/.config/mimeapps.list and copies omarchy-launch-editor.desktop into ~/.local/share/applications";
   };
   "omarchy-done" = {
-    edge = "only";
     follow = true;
     reason = "checks or touches a setup marker under ~/.local/state/omarchy/done/";
   };
@@ -60,12 +53,10 @@
     reason = "copies a hook script into ~/.config/omarchy/hooks/<type>.d/";
   };
   "omarchy-hyprland-monitor-config-upgrade" = {
-    edge = "only";
     follow = true;
     reason = "rewrites ~/.config/hypr/monitors.lua to the new template and saves a .bak.<time> backup";
   };
   "omarchy-install-browser-extensions" = {
-    edge = "only";
     follow = true;
     reason = "repairs --load-extension in ~/.config/<browser>-flags.conf and the native-messaging hosts under ~/.config/<profile>";
   };
@@ -94,7 +85,6 @@
     reason = "writes only Omarchy's own state under ~/.local/state/omarchy/powerprofiles";
   };
   "omarchy-provision-next-boot" = {
-    edge = "only";
     follow = true;
     reason = "queues and runs Omarchy commands for the next login under ~/.local/state/omarchy/next-boot (#1985)";
   };
@@ -103,12 +93,10 @@
     reason = "copies .desktop launchers into ~/.local/share/applications/";
   };
   "omarchy-install-ai-cli" = {
-    edge = "only";
     follow = false;
     reason = "migrations only call it with --check, which looks for the CLI on PATH and writes nothing; installing goes through the agent packages (#2070)";
   };
   "omarchy-install-ai-cli-agy" = {
-    edge = "only";
     follow = true;
     reason = "writes altScreenMode into ~/.gemini/antigravity-cli/settings.json where the user has not chosen, through a link if the file is one (#2070)";
   };
@@ -122,7 +110,6 @@
     reason = "writes and removes only state markers in ~/.local/state/omarchy";
   };
   "omarchy-theme-set-icons" = {
-    edge = "only";
     follow = true;
     reason = "renders the selected icon set into user state and links it into the hicolor applications directory (#1985)";
   };
@@ -143,12 +130,10 @@
     reason = "writes ~/.hermes/skins/omarchy.yaml and updates ~/.hermes/config.yaml via hermes config set";
   };
   "omarchy-theme-set-keyboard-razer" = {
-    edge = "only";
     follow = false;
     reason = "reads the theme's keyboard color and writes Razer sysfs files only, no user files (#1985)";
   };
   "omarchy-update-keyring" = {
-    edge = "only";
     follow = false;
     reason = "GNUPGHOME is a temporary mktemp directory used to refresh /etc/pacman.d/gnupg";
   };

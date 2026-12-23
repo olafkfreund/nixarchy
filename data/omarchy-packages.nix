@@ -32,7 +32,6 @@
 
   # ── Shipped as a package ──────────────────────────────────────────────────
   "adwaita-cursors" = {
-    edge = "only";
     nix = "adwaita-icon-theme";
   };
   "aether" = {
@@ -65,7 +64,6 @@
     nix = "cliamp";
   };
   "crun" = {
-    edge = "only";
     skip = "podman's OCI runtime, a base package since quattro 74de104; here virtualisation.podman brings its own runtime where services.agent-local or Boxes turn podman on.";
   };
   "cups-pk-helper" = {
@@ -96,7 +94,6 @@
     nix = "ffmpegthumbnailer";
   };
   "folio" = {
-    edge = "only";
     nix = "nixarchy-apps.folio";
   };
   "fontconfig" = {
@@ -133,15 +130,12 @@
     nix = "gum";
   };
   "hp-omnibook-3-audio" = {
-    edge = "only";
     skip = "HP OmniBook 3 (Snapdragon) speakers and microphones; aarch64 hardware, not targeted.";
   };
   "hp-omnibook-ultra-14-audio" = {
-    edge = "only";
     skip = "HP OmniBook Ultra 14 (Snapdragon) speakers; aarch64 hardware, not targeted.";
   };
   "hp-omnibook-ultra-14-support" = {
-    edge = "only";
     skip = "Arch laptop support bundle. NixOS hardware support belongs in the host hardware module.";
   };
   "hype" = {
@@ -170,7 +164,6 @@
     nix = "inotify-tools";
   };
   "intel-ipu7-drivers-dkms" = {
-    edge = "only";
     skip = "Intel IPU7 camera driver as DKMS, the alternative to linux-omarchy-ipu7; same decision as intel-ipu7-camera, not enabled.";
   };
   "inxi" = {
@@ -199,29 +192,24 @@
     nix = "libyaml";
   };
   "linux-omarchy-ipu7" = {
-    edge = "only";
     skip = "Intel IPU7 camera module built for Omarchy's own kernel; NixOS does not run linux-omarchy, and intel-ipu7-camera is not enabled.";
   };
   "linux-omarchy-v4l2loopback" = {
-    edge = "only";
     skip = "v4l2loopback built for Omarchy's own kernel, for the Cam Link 4K relay and IPU7 camera; NixOS does not run linux-omarchy, and the relay is not ported yet (#1610).";
   };
   "linux-omarchy-xpadneo" = {
-    edge = "only";
     skip = "Prebuilt driver for the Arch linux-omarchy kernel. NixOS selects a driver built for its kernel.";
   };
   "localsend" = {
     nix = "localsend";
   };
   "maplemono-nf-cn-basic" = {
-    edge = "only";
     skip = "Simplified Chinese monospace font installed by Arch's base list; NixOS retains its declarative font selection through fonts.packages.";
   };
   "man-db" = {
     nix = "man-db";
   };
   "microsoft-surface-snapdragon-addresses" = {
-    edge = "only";
     skip = "Surface Laptop 7 (Snapdragon) board addresses; aarch64 hardware, not targeted.";
   };
   "mise-bin" = {
@@ -242,7 +230,6 @@
     nix = "noto-fonts-cjk-sans";
   };
   "noto-fonts-cjk-vf" = {
-    edge = "only";
     nix = "noto-fonts-cjk-sans";
   };
   "noto-fonts-emoji" = {
@@ -261,7 +248,6 @@
     nix = "nixarchy-apps.omacut";
   };
   "omarchy-boot-secure" = {
-    edge = "only";
     skip = "Arch secure boot and key management. NixOS owns the bootloader and its keys.";
   };
   "omarchy-hyprland-titlebars" = {
@@ -271,11 +257,9 @@
     nix = "omarchy-nvim-config";
   };
   "omarchy-local-ai" = {
-    edge = "only";
     nix = "nixarchy-apps.omarchy-local-ai";
   };
   "omarchy-screensaver" = {
-    edge = "only";
     nix = "nixarchy-apps.omarchy-screensaver";
   };
   "omarchy-tiny-background" = {
@@ -294,7 +278,6 @@
     nix = "nixarchy-apps.omasnap";
   };
   "omaview" = {
-    edge = "only";
     nix = "nixarchy-apps.omaview";
   };
   "omawrite" = {
@@ -304,15 +287,12 @@
     nix = "nixarchy-apps.owe";
   };
   "papers" = {
-    edge = "only";
     nix = "papers";
   };
   "podman" = {
-    edge = "only";
     skip = "a base package since quattro 74de104, for the local model runner; here services.agent-local and Boxes turn on virtualisation.podman, and the runner's preflight names that option (#1577).";
   };
   "xorg-xrandr" = {
-    edge = "only";
     nix = "xrandr";
   };
   "pamixer" = {
@@ -327,14 +307,12 @@
     nix = "pinta";
   };
   "plain" = {
-    edge = "only";
     nix = "nixarchy-apps.plain";
   };
   "qrencode" = {
     nix = "qrencode";
   };
   "qtengine" = {
-    edge = "only";
     nix = "qtengine";
   };
   "quickshell" = {
@@ -409,11 +387,9 @@
     nix = "xdg-terminal-exec";
   };
   "xdg-user-dirs" = {
-    edge = "only";
     nix = "xdg-user-dirs";
   };
   "xpadneo" = {
-    edge = "only";
     skip = "The Arch kernel driver package is not installed imperatively. The NixOS module configures the driver for the running kernel.";
   };
   "yaru-icon-theme" = {
@@ -531,11 +507,9 @@
     module = "services.displayManager.sddm.enable";
   };
   "greetd" = {
-    edge = "only";
     module = "services.greetd.enable";
   };
   "udisks2" = {
-    edge = "only";
     module = "services.udisks2.enable";
   };
   "ufw" = {
@@ -605,46 +579,35 @@
   # ── Hardware this port does not target ────────────────────────────────────
   "acer-aspire-16-ai-audio" = {
     skip = "an Arch package fixing one Acer laptop's speaker topology; not checked against nixos-hardware";
-    edge = "only";
   };
   "asus-zenbook-a16-audio" = {
-    edge = "only";
     skip = "ASUS Zenbook A16 speaker quirk from Omarchy's Arch repo; a host with one carries it in its own config or nixos-hardware.";
   };
   "asus-zenbook-a16-firmware" = {
-    edge = "only";
     skip = "ASUS Zenbook A16 firmware from Omarchy's Arch repo; not targeted.";
   };
   "anduril-bluechip-support" = {
-    edge = "only";
     skip = "Arch hardware support for Anduril Bluechip; no targeted NixOS host has this device.";
   };
   "asus-zenbook-a16-support" = {
-    edge = "only";
     skip = "Arch hardware support for ASUS Zenbook A16; a host with one needs its own NixOS hardware configuration.";
   };
   "iptsd" = {
-    edge = "only";
     skip = "Surface touch and pen daemon; a Surface host gets it from nixos-hardware's microsoft-surface modules, not from this port.";
   };
   "microsoft-surface-laptop-8-support" = {
-    edge = "only";
     skip = "One Microsoft laptop; not targeted.";
   };
   "microsoft-surface-laptop-7-support" = {
-    edge = "only";
     skip = "Surface Laptop 7 (Snapdragon) battery and camera support; aarch64 hardware, not targeted.";
   };
   "microsoft-surface-pro-11-sensors" = {
-    edge = "only";
     skip = "Surface Pro 11 (Snapdragon) sensors; aarch64 hardware, not targeted.";
   };
   "microsoft-surface-pro-11-support" = {
-    edge = "only";
     skip = "Surface Pro 11 (Snapdragon) board support; aarch64 hardware, not targeted.";
   };
   "microsoft-surface-pro-12th-edition-support" = {
-    edge = "only";
     skip = "Surface Pro 12th Edition (Snapdragon X2) board support for Arch. A Surface host selects its hardware support in the NixOS configuration (#1985).";
   };
   "apple-bcm-firmware-fetcher" = {
@@ -658,29 +621,24 @@
     skip = "Apple Silicon hardware; this port targets x86_64.";
   };
   "aurora-bless" = {
-    edge = "only";
     skip = "Apple Silicon hardware; this port targets x86_64.";
   };
   "ath12k-board-fallback" = {
-    edge = "only";
     skip = "Arch board-data fallback for unlisted Qualcomm Wi-Fi cards; not targeted.";
   };
   "asdcontrol" = {
     skip = "Apple Studio Display brightness; not shipped.";
   };
   "asus-proart-p14-audio" = {
-    edge = "only";
     skip = "One ASUS laptop; not targeted.";
   };
   "asus-proart-p16-audio" = {
     skip = "ASUS ProArt P16 (NVIDIA N1x, aarch64) speaker firmware; not targeted (#2155).";
   };
   "asus-proart-pz13-audio" = {
-    edge = "only";
     skip = "One ASUS laptop; not targeted.";
   };
   "asus-zenbook-14-ux3480qa-audio" = {
-    edge = "only";
     skip = "One ASUS laptop; not targeted.";
   };
   "asusctl" = {
@@ -724,19 +682,15 @@
     skip = "As nvidia-open-dkms; 32-bit is hardware.graphics.enable32Bit, left to the user.";
   };
   "facetimehd-dkms" = {
-    edge = "only";
     skip = "The FaceTime HD camera driver of Intel Macs; here hardware.facetimehd.enable provides it, which needs unfree firmware, so it is the user's own hardware choice and not set.";
   };
   "facetimehd-firmware-fetcher" = {
-    edge = "only";
     skip = "As facetimehd-dkms: hardware.facetimehd.enable brings the firmware in nixpkgs, so nothing downloads it from Apple at boot.";
   };
   "kmscon" = {
-    edge = "only";
     skip = "Draws Omarchy's Arch installer and first-boot owner setup (omarchy-provision-owner), neither of which runs here; nixarchy has its own installer.";
   };
   "pi-coding-agent" = {
-    edge = "only";
     skip = "A base package upstream. Here it is not on every machine: our omarchy-default-agent installs pi from nixpkgs on request, and services.agent-local puts it in the system with its agents list (#1896).";
   };
   "libva-intel-driver" = {
@@ -768,11 +722,9 @@
     skip = "As linux-omarchy.";
   };
   "linux-omarchy-nvidia-580xx" = {
-    edge = "only";
     skip = "Prebuilt NVIDIA 580xx modules for linux-omarchy; nixarchy uses the NixOS kernel, and the driver is the user own hardware.nvidia choice.";
   };
   "linux-omarchy-nvidia-open" = {
-    edge = "only";
     skip = "Prebuilt NVIDIA modules for linux-omarchy; nixarchy uses the NixOS kernel, and the driver is the user own hardware.nvidia choice.";
   };
   "linux-t2" = {
@@ -826,21 +778,18 @@
     skip = "Keyboard firmware tool; not shipped.";
   };
   "raspberry-pi-4-bluetooth-firmware" = {
-    edge = "only";
     skip = "Raspberry Pi 4 hardware (aarch64); this port targets x86_64.";
   };
   "rdma-core" = {
     skip = "GB10 (aarch64) only.";
   };
   "samsung-galaxy-book4-edge-14-support" = {
-    edge = "only";
     skip = "Samsung Galaxy Book4 Edge 14 (Snapdragon) board package; aarch64 hardware, not targeted.";
   };
   "sof-firmware" = {
     module = "hardware.enableRedistributableFirmware"; # nixos/modules/hardware/all-firmware.nix lists it
   };
   "systemd-stub-omarchy" = {
-    edge = "only";
     skip = "Snapdragon boot-image stub holding every device tree (quattro dceae18); aarch64 hardware, not targeted.";
   };
   "systemd-ukify" = {
@@ -954,12 +903,10 @@
     skip = "quattro d10a208's TPM SSH agent (#2184): replacing the user's SSH agent is the configuration's choice, so migration 1796630073 is declined and the menu rows that need it are hidden.";
   };
   "amdsmi" = {
-    edge = "only";
     skip = "Optional AMD GPU telemetry via rocmPackages.amdsmi. Keep it opt-in (#2132).";
   };
   "cmake" = {
     skip = "the omarchy-app skill builds through its own Nix flake, which brings CMake";
-    edge = "only";
   };
   "docker-buildx" = {
     skip = "nixpkgs docker bundles it.";
@@ -972,7 +919,6 @@
   };
   "google-chrome" = {
     skip = "unfree; Chromium stays nixarchy's default browser, and Install > Browser offers Chrome";
-    edge = "only";
   };
   "herdr" = {
     nix = "herdr";
@@ -991,11 +937,9 @@
     skip = "Not installed by default.";
   };
   "rocminfo" = {
-    edge = "only";
     skip = "Optional AMD GPU diagnostics via rocmPackages.rocminfo. Keep it opt-in (#2132).";
   };
   "rocm-smi-lib" = {
-    edge = "only";
     skip = "Optional AMD GPU management via rocmPackages.rocm-smi. Keep it opt-in (#2132).";
   };
   "superwhisper-bin" = {
@@ -1062,38 +1006,30 @@
   };
   "terminus-font" = {
     skip = "console font for upstream's Arch first-boot screens (install/provisioning/console-font.sh); the console here is configured by the flake.";
-    edge = "only";
   };
   "xorg-xsetroot" = {
     skip = "X11 tool; the session is Wayland.";
     edge = "absent";
   };
   "fantasi" = {
-    edge = "only";
     skip = "Omarchy's local-model image maker (omacom/fantasi, C++), new in quattro 2eb7eb3 and not packaged yet; its install migration is not-needed until it is (#1847)";
   };
   "flowtunes" = {
-    edge = "only";
     skip = "Omarchy's endless genre-music player (omacom/flowtunes), new in quattro e4635a4's base list and not packaged yet; its install migration is not-needed until it is (#1896)";
   };
   "nodejs" = {
-    edge = "only";
     nix = "nodejs";
   };
   "playwright-cli" = {
-    edge = "only";
     skip = "Upstream CLI is installed by its package manager; omarchy-agent-look-page here uses nixpkgs playwright-driver and nodejs directly.";
   };
   "uv" = {
-    edge = "only";
     nix = "uv";
   };
   "ghostscript" = {
-    edge = "only";
     skip = "added to quattro 2eb7eb3's base list with no caller in bin/, default/ or shell/; left out until something here needs it (#1847)";
   };
   "omarchy-themes-intros" = {
-    edge = "only";
     skip = "intro videos for the stock themes; omarchy-theme-set copies them only when the packaged directory exists, so themes switch without them. Not packaged yet (#1847)";
   };
   # The stock themes' stills; omarchy-theme-set reads them from this package (#2246).
@@ -1102,11 +1038,9 @@
     nix = "omarchy-themes-backgrounds";
   };
   "omarchy-themes-loops" = {
-    edge = "only";
     skip = "background loops for OWE; omarchy-theme-set copies them only when the packaged directory exists, so themes switch without them. Not packaged yet (#1847)";
   };
   "seatd" = {
-    edge = "only";
     skip = "the seat daemon for the sway that hosts Omarchy's own greeter; nixarchy's greetd (modules/greetd.nix) runs its own greeter under logind (#1985).";
   };
   "omarchy-splashd" = {
@@ -1114,19 +1048,15 @@
     skip = "Omarchy's native boot splash daemon, started from its initcpio hook and splash session; nixarchy keeps the NixOS initrd and Plymouth (#2155).";
   };
   "sway" = {
-    edge = "only";
     skip = "hosts Omarchy's own greeter (default/splash/sway.conf); nixarchy's greetd (modules/greetd.nix) runs its own greeter (#1985).";
   };
   "wlroots0.20" = {
-    edge = "only";
     skip = "sway's library, for Omarchy's own greeter; not needed while sway is skipped (#1985).";
   };
   "linux-omarchy-openrazer" = {
-    edge = "only";
     skip = "OpenRazer built for Omarchy's own kernel; NixOS does not run linux-omarchy (#1985).";
   };
   "openrazer-driver" = {
-    edge = "only";
     skip = "Razer keyboard lighting; on NixOS that is hardware.openrazer.enable plus the openrazer group, left to the user's own config (#1985).";
   };
   "lenovo-yoga-slim-7-14q8y11-audio" = {

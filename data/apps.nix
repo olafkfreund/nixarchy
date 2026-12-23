@@ -64,7 +64,6 @@
   };
   ladybird = {
     menuId = "install.browser.ladybird";
-    edge = "only";
     label = "Ladybird";
     category = "Browser";
     attr = "ladybird";
@@ -249,7 +248,6 @@
     arch = "lutris";
   };
   moonlight = {
-    edge = "only";
     menuId = "install.gaming.moonlight";
     label = "Moonlight";
     category = "Gaming";
@@ -264,7 +262,6 @@
     arch = "heroic-games-launcher-bin";
   };
   epic = {
-    edge = "only";
     menuId = "install.gaming.epic";
     label = "Epic Games";
     category = "Gaming";
@@ -391,7 +388,6 @@
     arch = "amp-desktop-bin";
   };
   amp-cli = {
-    edge = "only";
     menuId = "install.ai.cli.amp";
     label = "Amp CLI";
     category = "AI";
@@ -410,7 +406,6 @@
   # Quattro gives these terminal agents CLI install rows. `edge` gates only
   # the menu row; the app selection remains available on the stable pin.
   claude-code = {
-    edge = "only";
     menuId = "install.ai.cli.claude";
     label = "Claude Code";
     category = "AI";
@@ -453,7 +448,6 @@
   };
 
   codex = {
-    edge = "only";
     menuId = "install.ai.cli.codex";
     label = "Codex";
     category = "AI";
@@ -464,7 +458,6 @@
   };
 
   opencode = {
-    edge = "only";
     menuId = "install.ai.cli.opencode";
     label = "OpenCode";
     category = "AI";
@@ -491,7 +484,6 @@
   };
   antigravity = {
     # The marker gates the menu row only; quattro moved it under AI > Desktop.
-    edge = "only";
     menuId = "install.ai.desktop.antigravity";
     arch = "antigravity";
     label = "Antigravity";

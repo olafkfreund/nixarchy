@@ -187,14 +187,7 @@
     reason = "Vendored unchanged. Quattro's session entry point (#2258): it imports the session environment into the user manager and starts omarchy-hyprland.service, so `systemctl --user` is the whole job. nixarchy's session launcher execs it on a native-session pin.";
     allow = "systemctl-user";
   };
-  "omarchy-agent-local" = {
-    edge = "only";
-    class = "patch";
-    reason = "Upstream's `use` installs the omarchy-local-ai package with omarchy-pkg-add, which does not exist here. Replaced by a preflight that names programs.nixarchy.services.agent-local when Podman, the unlimited memlock limit, or an NVIDIA CDI spec is missing (#1577).";
-    allow = "systemctl-user";
-  };
   "omarchy-agent-look-page" = {
-    edge = "only";
     class = "patch";
     reason = "Upstream installs Node and Playwright through mise on first use, and there is no mise here. Node and playwright-core come from nixpkgs; the browser is still Chrome or Chromium from PATH (#1886).";
   };
@@ -221,22 +214,18 @@
     reason = "Keeps adapter operations and service status. Refuses the new system service operations before mutating Bluetooth or user units.";
   };
   "omarchy-hw-aarch64-apple" = {
-    edge = "only";
     class = "patch";
     reason = "Edge only: quattro 94a8c3c detects aarch64 with /usr/bin/uname, which does not exist on NixOS, so the check could never pass; it calls the uname on PATH instead (#1896).";
   };
   "omarchy-hw-aarch64-gb10" = {
-    edge = "only";
     class = "patch";
     reason = "Edge only: quattro 94a8c3c detects aarch64 with /usr/bin/uname, which does not exist on NixOS, so the check could never pass; it calls the uname on PATH instead (#1896).";
   };
   "omarchy-hw-aarch64-n1x" = {
-    edge = "only";
     class = "patch";
     reason = "Edge only: quattro 94a8c3c detects aarch64 with /usr/bin/uname, which does not exist on NixOS, so the check could never pass; it calls the uname on PATH instead (#1896).";
   };
   "omarchy-hw-aarch64-qualcomm" = {
-    edge = "only";
     class = "patch";
     reason = "Edge only: quattro 94a8c3c detects aarch64 with /usr/bin/uname, which does not exist on NixOS, so the check could never pass; it calls the uname on PATH instead (#1896).";
   };
@@ -246,7 +235,6 @@
   };
   "omarchy-install-browser-extensions" = {
     class = "patch";
-    edge = "only";
     reason = "Repairs Chromium-family browsers' bundled extensions. Chrome's policy is declared by environment.etc, so its repair refuses instead of writing /etc (#1793).";
   };
   "omarchy-install-chromium-claude" = {
@@ -261,7 +249,6 @@
   };
   "omarchy-launch-browser-prewarm" = {
     class = "patch";
-    edge = "only";
     reason = "The hidden-browser user service is inactive on NixOS. Its launcher reports that browser prewarming is disabled without invoking Arch browser executable paths (#1985).";
   };
   "omarchy-network-wifi-powersave" = {
@@ -271,7 +258,6 @@
   };
   "omarchy-restart-browser" = {
     class = "patch";
-    edge = "only";
     reason = "Reports that browser prewarming is disabled and leaves browser processes and user services alone, even when invoked directly with --force (#1985).";
   };
   "omarchy-install-service-signal" = {
@@ -284,7 +270,6 @@
     reason = "The install command launches /usr/bin/spotify, which is absent on NixOS; launch the installed command from PATH.";
   };
   "omarchy-apply-fingerprint-pam" = {
-    edge = "only";
     class = "patch";
     reason = "Checks the active NixOS-declared sudo and polkit fingerprint rules instead of editing their PAM stacks.";
   };
@@ -341,7 +326,6 @@
   };
   "omarchy-cmd-editor-mimetypes" = {
     class = "patch";
-    edge = "only";
     reason = "Leaves Home Manager mimeapps and desktop lists alone, counts NixOS's /etc/xdg list as a choice, reads aliases from shared-mime-info, and does not copy the handler into ~/.local/share (#1760).";
   };
   "omarchy-crash-watch" = {
@@ -360,7 +344,6 @@
   };
   "omarchy-launch-versions" = {
     class = "vendor";
-    edge = "only";
     reason = "Vendored unchanged. This row exists only to record why an Arch-only package path is carried and unreachable -- see `pacman` below.";
     pacman = "Asks pacman -Qo which package owns each launcher entry, for display only; the shim fails, its stderr goes to /dev/null, and the app grid shows no version (#1776).";
   };
@@ -371,7 +354,6 @@
   };
   "omarchy-agent-instructions" = {
     class = "patch";
-    edge = "only";
     reason = "Never writes through or moves onto linked shared AGENTS.md, skips harness links and store-linked directories, and names Home Manager for a store-owned shared file on --edit (#1760).";
   };
   "omarchy-default-agent" = {
@@ -407,7 +389,6 @@
     allow = "etc-write";
   };
   "omarchy-setup-hostname" = {
-    edge = "only";
     class = "patch";
     reason = "Setup > Network > Hostname, new in quattro efcf615. Upstream renames the machine with hostnamectl; here the hostname is networking.hostName, so it exits 1 with that route before asking for a name or calling hostnamectl (#1896).";
   };
@@ -476,12 +457,10 @@
     reason = "Nine /usr/share/libretro paths it writes into retroarch.cfg: core info, shaders and joypad autoconfig now point at the system profile, and the rest, which have none, at ~/.local/share/retroarch.";
   };
   "omarchy-install-gaming-epic" = {
-    edge = "only";
     class = "patch";
     reason = "Refuses installation before adding Arch packages or changing launcher settings.";
   };
   "omarchy-install-gaming-tools" = {
-    edge = "only";
     class = "vendor";
     allow = "account-tools";
     reason = "The Arch installer adds the caller to gamemode with sudo usermod after the package step succeeds. The Nixarchy menu disables this action and points to programs.gamemode so group and package policy stays declarative.";
@@ -542,7 +521,6 @@
     allow = "systemctl-user";
   };
   "omarchy-launch-screensaver" = {
-    edge = "only";
     class = "patch";
     reason = "quattro's launcher is one line, `exec /usr/lib/omarchy-screensaver/omarchy-screensaver`, from Arch's omarchy-screensaver package. It execs the store path of pkgs/apps/omarchy-screensaver.nix instead (#1485).";
   };
@@ -600,13 +578,11 @@
     reason = "Not in upstream. Run on every activation: removes upstream's exact generated mise launchers from ~/.local/bin, because mise is gone and they can only fail and shadow their replacement, and records what mise left (#707, #1625).";
   };
   "omarchy-models" = {
-    edge = "only";
     class = "patch";
     reason = "omarchy-agent-local, renamed in quattro ebd2974. Upstream's `use` installs Podman with pacman or omarchy-pkg-add, which do not exist here. Replaced by the same preflight, naming programs.nixarchy.services.agent-local when Podman, the unlimited memlock limit, or an NVIDIA CDI spec is missing (#1577, #1896).";
     allow = "systemctl-user";
   };
   "omarchy-models-launchers" = {
-    edge = "only";
     class = "patch";
     reason = "Preserve user and theme icons when generating or pruning local model launchers (#2085).";
   };
@@ -681,7 +657,6 @@
     reason = "Two edits: `xdg-settings set default-web-browser chromium.desktop` exits 2 under `set -euo pipefail` and aborted provisioning, and the shipped HEY.desktop is installed prefixed as omarchy-HEY.desktop.";
   };
   "omarchy-realtime-repair" = {
-    edge = "only";
     class = "vendor";
     reason = "Vendored unchanged (#1498, quattro 8478247). Installs rtkit and raises the hard RLIMIT_RTTIME of 0 that processes took from a portal started without it. Its callers are a migration and omarchy-upgrade-to-quattro, and nixarchy runs neither; modules/nixos.nix turns security.rtkit.enable on from boot, so the zero never arises on a fresh boot.";
     pacman = "Installs rtkit with pacman. Unreachable here: no migration runs, and security.rtkit.enable stands in for the install.";
@@ -749,7 +724,6 @@
     reason = "Refuses with NixOS guidance to preserve running Wine processes and the Battle.net prefix.";
   };
   "omarchy-remove-gaming-epic" = {
-    edge = "only";
     class = "patch";
     reason = "Refuses removal before stopping the launcher, dropping its package or deleting Wine prefixes and saves (#2083).";
   };
@@ -888,19 +862,16 @@
     reason = "Same as fido2: setup_pam_config and setup_lock_fingerprint_pam edit NixOS-managed PAM stacks. fprintd-enroll stays; the PAM step names services.fprintd and the fprintAuth options instead. The pacman install becomes the services.fprintd.enable line (#1304).";
   };
   "omarchy-setup-security-fingerprint-enroll" = {
-    edge = "only";
     class = "patch";
     reason = "The panel's root helper uses the trusted NixOS PATH and packaged Omarchy tree after pkexec, and checks for fprintd-enroll instead of installing Arch packages.";
   };
   "omarchy-setup-security-passwordless-login" = {
-    edge = "only";
     # 39d35ba leaves a hidden wrapper under this name that execs the refused omarchy-security-passwordless-login.
     upstreamContains = "MKINITCPIO_DROPIN";
     class = "patch";
     reason = "Refuses Arch's edits to LUKS, mkinitcpio and systemd because NixOS owns disk unlock and the login configuration. The sleep hooks' --active check reports inactive silently.";
   };
   "omarchy-agent-resume" = {
-    edge = "only";
     class = "patch";
     allow = "systemctl-user";
     reason = "Manages its opt-in user service only. The generated unit starts Bash from the current system profile, including on a host without envfs.";
@@ -926,7 +897,6 @@
     reason = "Refuses unmount and lock before resolving a device or mountpoint, including declarative mounts under /mnt.";
   };
   "omarchy-drive-unlock" = {
-    edge = "only";
     class = "patch";
     adopted = "745271c";
     reason = "On newer quattro, keep using udiskie with the user's existing device rules. Return nonzero from its password callback because the shell unlocks the drive independently.";
@@ -1007,13 +977,11 @@
     reason = "Upstream writes /etc/sudoers.d/99-omarchy-nopasswd-$USER, a directory /etc/sudoers does not include here, then reports success regardless. Names security.sudo.extraRules and exits non-zero.";
   };
   "omarchy-region-set" = {
-    edge = "only";
     class = "patch";
     reason = "Refuses the Arch edition switch before it writes mirror and provisioning state, edits user seeds, or invokes the upstream update (#1985).";
   };
   "omarchy-cmd-browser-prewarm-stop" = {
     class = "patch";
-    edge = "only";
     reason = "Reports that browser prewarming is disabled without stopping any browser processes (#2132).";
   };
   "omarchy-system" = {
@@ -1065,7 +1033,6 @@
   };
   "omarchy-theme-set-gnome" = {
     class = "patch";
-    edge = "only";
     reason = "Keeps a user-chosen GTK icon theme while moving Yaru to Adwaita (#1760).";
   };
   "omarchy-theme-set-herdr-machines" = {
@@ -1083,7 +1050,6 @@
   };
   "omarchy-theme-set-qt" = {
     class = "patch";
-    edge = "only";
     reason = "Keeps a user-chosen Qt icon theme and leaves store-owned qtengine config alone (#1760).";
   };
   "omarchy-theme-set-vscode" = {
@@ -1202,60 +1168,37 @@
     reason = "Synchronize the desktop environment after each supervised shell launch, including automatic relaunches.";
   };
   "omarchy-system-sleep-facetimehd" = {
-    edge = "only";
     class = "vendor";
     reason = "Vendored unchanged, and unreachable here: it is run by a sleep-unit drop-in that upstream's fix-facetimehd.sh installs from install/hardware, which this port never runs. Where hardware.facetimehd.enable is set, nixpkgs unloads and reloads the driver around sleep itself (powerManagement.powerDownCommands and resumeCommands), so the modprobe in this script is not carried by anything here (#1896).";
     allow = "modprobe";
   };
   "omarchy-system-login" = {
-    edge = "only";
     class = "patch";
     reason = "NixOS owns the login user and autologin settings. Refuse the imperative writer for the Arch greetd configuration.";
   };
   "omarchy-system-login-recover" = {
-    edge = "only";
     class = "patch";
     reason = "NixOS owns the display-manager unit and its recovery. Do not run Arch's seatless restart handler.";
   };
-  "omarchy-theme-set-login" = {
-    edge = "only";
-    class = "patch";
-    reason = "Use the bounded greeter publisher when enabled. The upstream privileged writer changes the machine-wide palette and the ESP.";
-  };
-  "omarchy-theme-set-login-colors" = {
-    edge = "only";
-    class = "patch";
-    reason = "Nixarchy publishes validated greeter colors through the theme inbox. Refuse the privileged writer for upstream's ESP credentials.";
-  };
   "omarchy-theme-set-splash" = {
-    edge = "only";
     class = "patch";
     reason = "Publish the current login palette through the Nixarchy greeter theme inbox. The upstream command writes login and boot splash colors through a privileged helper.";
   };
   "omarchy-theme-set-splash-colors" = {
-    edge = "only";
     class = "patch";
     reason = "Refuse the Arch writer for the ESP and root-owned splash files. The Nixarchy publisher handles the login palette, and NixOS owns the boot splash.";
   };
   "omarchy-update-apple-graphics" = {
-    edge = "only";
     class = "patch";
     reason = "NixOS manages the graphics stack. Refuse the Arch Mesa and Vulkan package swap before probing the hardware.";
   };
   "omarchy-update-legacy-mac-check" = {
-    edge = "only";
     class = "patch";
     reason = "NixOS manages package sources in the flake. Refuse the legacy Mac repository advisory before querying pacman-conf.";
   };
   "omarchy-update-boot-splash" = {
-    edge = "only";
     class = "patch";
     reason = "NixOS owns the initrd and its Plymouth theme. Refuse the Arch mkinitcpio and boot rebuild entry point.";
-  };
-  "omarchy-system-sddm-recover" = {
-    edge = "only";
-    class = "patch";
-    reason = "Upstream asks for and restarts sddm.service, which NixOS does not have: SDDM runs as display-manager.service, so unpatched it exits 0 on every resume. Both calls name display-manager.service; modules/nixos.nix runs it after sleep (#1905).";
   };
   "omarchy-system-sleep-monitor" = {
     class = "patch";
@@ -1272,7 +1215,6 @@
     allow = "systemctl-user";
   };
   "omarchy-install-dictation-hex" = {
-    edge = "only";
     class = "vendor";
     reason = "Vendored unchanged. Enables hex.service, a user unit the install writes under the user's own tree.";
     allow = "systemctl-user";
@@ -1283,7 +1225,6 @@
     allow = "systemctl-user";
   };
   "omarchy-remove-dictation-hex" = {
-    edge = "only";
     class = "vendor";
     reason = "Vendored unchanged. Disables hex.service, a user unit installed under the user's own tree, and reloads the user manager.";
     allow = "systemctl-user";
@@ -1342,13 +1283,11 @@
     allow = "initrd-boot";
   };
   "omarchy-device-gpu-hybrid" = {
-    edge = "only";
     class = "vendor";
     reason = "Vendored unchanged (quattro; the old omarchy-toggle-hybrid-gpu moved here). Writes /etc/supergfxd.conf, edits it with `sed -i`, drops a unit override under /etc/systemd/system and enables supergfxd. Since quattro c6945de it also stages through /usr/bin/mktemp, install and mv and writes a sleep hook to /usr/lib/systemd/system-sleep. Nothing here packages supergfxd and /etc/systemd/system is generated, so the whole path is Arch-only; both menu rows that run it are dimmed (modules/apps.nix).";
     allow = "etc-write systemctl-system";
   };
   "omarchy-device-keyboard-toprow" = {
-    edge = "only";
     class = "vendor";
     reason = "Vendored unchanged (#1552; renamed from omarchy-keyboard-toprow in quattro c6945de, which also handles a read-only sysfs). Writes /etc/modprobe.d/omarchy-toprow.conf for hid_apple, hid_asus and asus_wmi, sets hid_apple's live fnmode, and reruns limine-mkinitcpio, which NixOS does not have, so a run on a machine with one of those drivers stops at the boot-image rebuild. The declarative equivalent is boot.extraModprobeConfig.";
     allow = "modprobe";
@@ -1375,23 +1314,19 @@
     reason = "Upstream uncomments /etc/locale.gen and runs locale-gen as root. NixOS builds locales with the system (i18n.extraLocales), so this refuses and names nixarchy-language-select (#1289).";
   };
   "omarchy-region" = {
-    edge = "only";
     class = "patch";
     adopted = "efcf615";
     reason = "Setup > Region > Formats, new in quattro. Sources omarchy-locale-session by its $OMARCHY_PATH path rather than from PATH, as omarchy-language does here (#1847). Quattro efcf615 moved the formats to omarchy-region-formats, and this now only reports the install region.";
   };
   "omarchy-region-formats" = {
-    edge = "only";
     class = "patch";
     reason = "omarchy-region's formats half, moved here in quattro efcf615. Sources omarchy-locale-session by its $OMARCHY_PATH path rather than from PATH, as omarchy-language does here (#1847, #1896).";
   };
   "omarchy-locale-session" = {
-    edge = "only";
     class = "patch";
     reason = "Quattro 2eb7eb3 moved omarchy-language's locale generation here, for it and omarchy-region to source. The same #1289 patch follows it: a locale the system has not built is recorded with nixarchy-language-select for the next rebuild, never generated as root at runtime.";
   };
   "omarchy-agent-skills-link" = {
-    edge = "only";
     class = "patch";
     reason = "Links Omarchy's skills into each harness's directory. ~/.codex/skills is left out, as omarchy-provision-user's list was (#1847): Codex also reads ~/.agents/skills and does not merge same-named skills, so it showed every skill twice.";
   };
@@ -1412,47 +1347,34 @@
     reason = "Patched (#1278 edge): the packaged fcitx5 theme default points at /run/current-system/sw/share.";
   };
   "omarchy-agent-account-dispatch" = {
-    edge = "only";
     class = "patch";
     reason = "Quattro's account dispatcher is patched by the no-mise carry to route typed agents through the generated Nix dispatch directory instead of mise.";
   };
   "omarchy-pkg-add-curated" = {
-    edge = "only";
     class = "patch";
     reason = "Quattro's passwordless polkit helper invokes Arch pacman and bypasses the Nix package guard. It now delegates to omarchy-pkg-add, which points at declarative packages and stops a caller when one is absent.";
   };
   "omarchy-boot-rebuild" = {
-    edge = "only";
     class = "patch";
     reason = "Refuses Arch mkinitcpio and Limine/systemd-boot image writes; NixOS builds its boot images from the flake.";
   };
   "omarchy-boot-switch" = {
-    edge = "only";
     class = "patch";
     reason = "Refuses Arch's Limine-to-systemd-boot conversion; NixOS owns its bootloader through the flake.";
   };
   "omarchy-boot-sync" = {
-    edge = "only";
     class = "patch";
     reason = "Refuses Arch boot-store and ESP writes; NixOS builds boot entries declaratively.";
   };
   "omarchy-boot-sync-initcpio" = {
-    edge = "only";
     class = "patch";
     reason = "Refuses Arch initcpio hook updates; NixOS builds its initrd from the flake.";
   };
   "omarchy-boot-partitions" = {
-    edge = "only";
     class = "patch";
     reason = "Refuses to select an ESP or XBOOTLDR partition for Arch boot operations.";
   };
-  "omarchy-update-secure-bootloader" = {
-    edge = "only";
-    class = "patch";
-    reason = "Refuses the Arch bootloader migration before prompting; NixOS owns the bootloader declaratively.";
-  };
   "omarchy-boot-backend" = {
-    edge = "only";
     class = "patch";
     reason = "Refuses Arch bootloader detection, which reads an Arch snapper marker; NixOS's bootloader is configured in the flake.";
   };
@@ -1463,36 +1385,30 @@
     reason = "Refuses the Arch Secure Boot wizard before privileged EFI or key changes. NixOS boot configuration is declarative (#2132).";
   };
   "omarchy-setup-security-secure-boot-resume" = {
-    edge = "only";
     class = "patch";
     reason = "Refuses the Arch Secure Boot continuation before queuing actions or opening the wizard (#2132).";
   };
   "omarchy-camera-guard" = {
-    edge = "only";
     class = "vendor";
     allow = "systemctl-user";
     pacman = "The --needed version probe reads Arch's libcamera version with pacman; the user guard unit is not installed by Nixarchy.";
     reason = "Restarts Omarchy's user camera relay on libcamera failures. Nixarchy does not install the relay or guard user units, so there is no service to restart.";
   };
   "omarchy-camera-tuning" = {
-    edge = "only";
     class = "vendor";
     allow = "systemctl-user";
     reason = "Writes per-user camera relay tuning and creates, enables and restarts its user units when run. Nixarchy installs neither the units nor the hardware tuning files by default, and declines migration 1796092766, which would turn it on (#2155).";
   };
   "omarchy-rollcall" = {
-    edge = "only";
     class = "patch";
     allow = "rfkill";
     reason = "Reports failed NixOS systemd units from store fragments, instead of looking only under Arch's /usr/lib/systemd/system; rfkill only reads radio state.";
   };
   "omarchy-theme-bg-boot-intro" = {
-    edge = "only";
     class = "patch";
     reason = "Reads the stock themes' stills from the omarchy-themes-backgrounds package instead of Arch's /usr/share/omarchy/themes fallback.";
   };
   "omarchy-update-qualcomm-device-trees" = {
-    edge = "only";
     class = "vendor";
     allow = "initrd-boot";
     reason = "Refreshes Snapdragon device trees in Arch's /etc/kernel/uki.conf before rebuilding a UKI. Nixarchy targets no such host and NixOS owns its kernel and boot image declaratively.";

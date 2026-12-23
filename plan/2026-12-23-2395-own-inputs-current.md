@@ -124,6 +124,7 @@ None yet.
 - 2 red: `review-pins with our limit back at a week` → "4 behind main" is ok where a finding is expected
 - 2 red: `review-pins without the ref dispatch` → the row says "10d old", ok
 - 2 red: `review-pins without the identical change` → the row says "at v1.0.0", ok
+- 2 red: `review-pins with an unpaged compare` → our rows read "not comparable", ok
 - O1: `git ls-remote nix-skills HEAD` → f5c8e8b3b325, the locked commit, on 2026-12-23
 - O2: `bash pkgs/review.sh` → ai-mirror "1 behind master", nixi "at master", nixi-companion "8 behind main"
 - O3: `review-pins` → ok at 48 hours, a finding one second later
@@ -137,3 +138,5 @@ None yet.
 - codex-plan r1 F4 whole-day rounding turns 48 hours into 72 => fixed (plan/2026-12-23-2395-own-inputs-current.md)
 - codex-plan r1 F5 the red check does not cover the input loop => fixed (plan/2026-12-23-2395-own-inputs-current.md)
 - codex-plan r1 F6 the licence claim is too strong => fixed (plan/2026-12-23-2395-own-inputs-current.md)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 past 250 missing commits the compare omits the oldest => fixed (pkgs/review.sh)

@@ -298,7 +298,8 @@ rev_verdict() { # name repo at age pin_epoch [note]
   pin_iso=$(date -u -d "@$pin_epoch" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null) || pin_iso=""
   branch=$(gh api "repos/$repo" --jq .default_branch 2>/dev/null) || branch=""
   [ -z "$branch" ] || sha=$(gh api "repos/$repo/commits/$branch" --jq .sha 2>/dev/null) || sha=""
-  [ -z "$sha" ] || cmp=$(gh api "repos/$repo/compare/$at...$sha" 2>/dev/null | compare_tsv "$pin_iso") || cmp=""
+  # Paged, page 1 holds the oldest commits; unpaged, GitHub sends only the newest 250.
+  [ -z "$sha" ] || cmp=$(gh api "repos/$repo/compare/$at...$sha?per_page=100" 2>/dev/null | compare_tsv "$pin_iso") || cmp=""
   # By expansion, not `read`: the last field may be empty (#1010).
   st=${cmp%%$'\t'*}
   rest=${cmp#*$'\t'}

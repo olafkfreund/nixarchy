@@ -467,7 +467,7 @@ pkgs.runCommand "nixarchy-review-pins"
         case "$2" in
           repos/*/tagged/releases/latest) body='{"tag_name":"v1.0.0"}' ;;
           repos/*/tagged/compare/v1.0.0...*) body='{"status":"identical","ahead_by":0,"behind_by":0}' ;;
-          repos/*/compare/*...headsha)
+          repos/*/compare/*...headsha\?per_page=100)
             body="{\"status\":\"ahead\",\"ahead_by\":4,\"commits\":[{\"commit\":{\"committer\":{\"date\":\"$old\"}}}]}" ;;
           repos/*/commits/main) body='{"sha":"headsha"}' ;;
           repos/*/floating | repos/*/tagged) body='{"default_branch":"main"}' ;;
@@ -492,7 +492,7 @@ pkgs.runCommand "nixarchy-review-pins"
         printf 'review: the input loop gave:\n%s\nexpected:\n%s\n' "$rows" "$want" >&2
         exit 1
       }
-      grep -qxF 'repos/olafkfreund/floating/compare/lockedmine...headsha' requests || {
+      grep -qxF 'repos/olafkfreund/floating/compare/lockedmine...headsha?per_page=100' requests || {
         echo "review: a branch-following input was not compared at its locked commit" >&2
         exit 1
       }

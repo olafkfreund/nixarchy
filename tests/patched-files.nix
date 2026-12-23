@@ -97,6 +97,14 @@ pkgs.runCommand "nixarchy-patched-files"
       fail=1
     }
 
+    # The web app installer left its patch for a substitution (#2281); a bump must still name it.
+    echo bin/omarchy-webapp-install > installer-changed.txt
+    installer_report=$(bash "$script" installer-changed.txt root ${attrib} v4.0.1 v4.0.2)
+    <<<"$installer_report" grep -q 'omarchy-webapp-install.*—' || {
+      echo "patched files: the web app installer is patched and not reported" >&2
+      fail=1
+    }
+
     # A patch-only path must join the derived set, with its own changed list
     # so the main fixture's exact count remains a useful assertion.
     cp -r root patch-root

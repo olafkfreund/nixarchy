@@ -2472,6 +2472,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       webappPatch=${./2113-webapp-remove-help.patch}
     fi
     patch -d "$launcherTree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < "$webappPatch"
+    # By substitution, not in the patch: quattro e82480c rewrote the lines around these (#2281).
+    places=$(grep -cF '$HOME/.local/share/' "$launcherTree/bin/omarchy-webapp-install" || true)
+    [ "$places" = 6 ] || { echo "omarchy-webapp-install names ~/.local/share in $places places, not 6: read the new ones" >&2; exit 1; }
+    substituteInPlace $out/share/omarchy/bin/omarchy-webapp-install \
+      --replace-fail 'ICON_DIR="$HOME/.local/share/' $'# shellcheck source=/dev/null\nsource \'@launcher-aliases@\'\ndata_home=$(desktop_data_home)\nICON_DIR="$data_home/' \
+      --replace-fail '$HOME/.local/share/' '$data_home/'
     removalCommands=("$launcherTree/bin/omarchy-webapp-remove"{,-all})
     substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "''${removalCommands[@]}" \
       --replace-fail '@stock-applications@' "$launcherTree/applications"

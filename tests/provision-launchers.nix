@@ -623,6 +623,20 @@ pkgs.runCommand "nixarchy-provision-launchers"
     cmp -s profiles-before profiles-after || fail "removal changed profile desktop files, links or icons"
     [[ $(cat "$user_icons/profile-web.png") == 'user icon' ]] || fail "profile removal changed the user icon"
 
+    # A web app goes to XDG_DATA_HOME, and nowhere in a home that keeps its data elsewhere (#2281).
+    webapp() { HOME=$TMPDIR/web-home XDG_DATA_HOME=$TMPDIR/web-data bash "$tree/bin/omarchy-webapp-install" "$1" https://example.invalid firefox; }
+    web=$TMPDIR/web-data/applications
+    mkdir -p "$TMPDIR/web-home" "$web"
+    webapp 'Test App' > webapp.log 2>&1 || fail "the web app installer failed: $(cat webapp.log)"
+    grep -qx 'Name=Test App' "$web/Test App.desktop" || fail "the web app launcher is not in XDG_DATA_HOME"
+    [ -z "$(find "$TMPDIR/web-home" -mindepth 1)" ] || fail "the web app installer wrote to the home: $(find "$TMPDIR/web-home" -mindepth 1)"
+    if grep -q refuse_symlinked_launcher "$tree/bin/omarchy-webapp-install"; then
+      echo mine > "$TMPDIR/web-target"
+      ln -s "$TMPDIR/web-target" "$web/Linked.desktop"
+      if webapp Linked > webapp.log 2>&1; then fail "the web app installer replaced a linked launcher"; fi
+      [ -L "$web/Linked.desktop" ] && [ "$(cat "$TMPDIR/web-target")" = mine ] || fail "a refused web app still changed the linked launcher"
+    fi
+
     [ ! -e "$real_home" ] || fail "wrote outside the fixture: $real_home"
     for l in first-refresh.log second-refresh.log clean-{absent,relative}-refresh.log installed{,-again}-refresh.log after-removal-refresh.log; do
       if [ "''${#fails[@]}" -gt 0 ]; then echo "--- $l" >&2; cat "$l" >&2; fi

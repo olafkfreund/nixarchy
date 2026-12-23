@@ -221,7 +221,6 @@
     reason = "removes 4.0 notification files and carries Do Not Disturb into quiet state (#1680)";
   };
   "1792902457" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "points Qt at qtengine; nixpkgs provides the qtengine package (#1736)";
@@ -231,13 +230,11 @@
     reason = "installs ASUS ProArt P16 speaker firmware with pacman, then auto-enables the speaker tuning; Nixarchy keeps speaker tuning opt-in, as for 1795613633 (#2155)";
   };
   "1793179949" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "keeps a user's own touchpad gestures by turning Omarchy's new defaults off in hyprland.lua; grep and sed only, runs as shipped (quattro, #1696)";
   };
   "1793301931" = {
-    edge = "only";
     decision = "not-needed";
     reason = "gated on omarchy-hw-aarch64-qualcomm (Snapdragon aarch64) and omarchy-pkg-add, which this port does not target";
   };
@@ -251,13 +248,11 @@
     reason = "retain existing dictation keys and move Superwhisper off Alt+Space (#1677)";
   };
   "1793461630" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "moves the monitor workspace blocks and scaling log under ~/.local/state/omarchy/monitors; mv and cat only, runs as shipped (quattro, #1696)";
   };
   "1793467369" = {
-    edge = "only";
     decision = "declined";
     reason = "default/hypr/monitors.lua and default/hypr/toggles.lua already apply the monitor defaults and panel settings, while omarchy-hyprland-monitor-config-upgrade writes through readlink -f and leaves a .bak file beside monitors.lua (#1304)";
   };
@@ -273,40 +268,33 @@
 
   # In v4.0.6 already; every nixarchy seed carries its effect.
   "1787481314" = {
-    edge = "only";
     decision = "not-needed";
     reason = "the package bundles Osaka Jade, so $OMARCHY_PATH/themes/osaka-jade/colors.toml exists and the migration exits 0 before it clones or switches (#1698)";
   };
   "1793650506" = {
-    edge = "only";
     decision = "not-needed";
     reason = "Snapdragon OEM firmware through pacman, sudo and mkinitcpio; aarch64 Qualcomm only, which this port does not target";
   };
   "1794068501" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "reseeds the Herdr desktop app's keybindings through omarchy-refresh-herdr-app, only when ~/.config/herdr-app exists (quattro, #1696)";
   };
   "1794165002" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "switches the PDF default from Evince to Papers; nixpkgs provides papers, and the rewrite leaves a symlinked mimeapps.list alone (#1736)";
   };
   "1794210626" = {
-    edge = "only";
     decision = "not-needed";
     reason = "modules/home.nix (nixarchyChromiumHosts) runs omarchy-install-chromium-copy-url and omarchy-install-chromium-ytdlp on every activation (#1491), and Chrome policy is managed in modules/nixos.nix";
   };
   "1794330979" = {
-    edge = "only";
     decision = "partial";
     run = "edited";
     reason = "points a Nautilus handler at Files and leaves a symlinked mimeapps.list alone; the dock pin is not moved, because shell.json is written only through the shell (#847, #1750)";
   };
   "1794341736" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "keeps Neovim for an existing home without a saved editor; a symlinked mimeapps.list is left alone (#1750)";
@@ -314,88 +302,73 @@
   "1794344676" = {
     decision = "ported";
     run = "upstream";
-    edge = "only";
     reason = "links the shared AGENTS.md into added Grok accounts; omarchy-agent-account-state link creates a link only where nothing exists (#1760)";
   };
   "1794387387" = {
     decision = "ported";
     run = "edited";
-    edge = "only";
     reason = "rebinds the exact legacy Super + Ctrl + X dictation line 1793477875 wrote so the agents panel keeps the key; a store-owned bindings.lua is left alone (#1760)";
   };
   "1794390043" = {
     decision = "ported";
     run = "upstream";
-    edge = "only";
     reason = "points text types at the editor handler unless the user chose an app; a Home Manager mimeapps.list is left alone, and NixOS's /etc/xdg list counts as a choice (#1760)";
   };
   "1794397144" = {
     decision = "partial";
     run = "port";
-    edge = "only";
     reason = "the GTK and Qt settings that named Yaru move to Adwaita; there is no pacman and the store is read-only, so the package removal and the /usr/share/icons/Yaru cleanup do not apply (#1760)";
   };
   "1794484010" = {
     decision = "ported";
     run = "upstream";
-    edge = "only";
     reason = "redraws Omarchy's app icons in the current theme through omarchy-theme-refresh; activation themes only a first run, so an existing home would wait for its next theme switch (#1776)";
   };
   "1794495065" = {
-    edge = "only";
     decision = "not-needed";
     reason = "the package installs omarchy-terminal.desktop and omarchy-browser.desktop into share/applications (pkgs/omarchy/default.nix), and a copy in ~/.local/share/applications would shadow every later package version (#1776)";
   };
   "1794642577" = {
     decision = "ported";
     run = "upstream";
-    edge = "only";
     reason = "edge shipped Slack theme sync, whose slack.desktop override in ~/.local/share/applications runs omarchy-launch-slack, which quattro 74de104 removes; this puts Slack's own launcher back (#1782)";
   };
   "1794644424" = {
     decision = "ported";
     run = "upstream";
-    edge = "only";
     reason = "moves the user's themed/icons/*.svg.tpl to icons/papercraft/ with mv -n and redraws; reads the read-only tree only (#1793)";
   };
   "1794741886" = {
     decision = "ported";
     run = "upstream";
-    edge = "only";
     reason = "runs omarchy-install-browser-extensions chrome; the policy itself is environment.etc's and already names the new ids, so here it refreshes the native-messaging hosts under ~/.config (#1793)";
   };
   "1794763180" = {
     decision = "ported";
     run = "upstream";
-    edge = "only";
     reason = "installs omarchy-agent-<provider>.desktop from $OMARCHY_PATH/default/applications for signed-in agents (#1793)";
   };
   "1794774234" = {
     decision = "partial";
     run = "edited";
-    edge = "only";
     reason = "deletes stock imv/mpv launchers by checksum as upstream does; omarchy-pkg-add omaview and omarchy-pkg-drop imv mpv-mpris are the runtime list's job (#1793)";
   };
   "1794775358" = {
     decision = "ported";
     run = "upstream";
-    edge = "only";
     reason = "adds FileChooser=folio;gtk to the user's hyprland-portals.conf only where no chooser is chosen (#1793)";
   };
   "1794839007" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "runs omarchy-agent-local-launchers once, so local models set up before launchers existed get theirs in ~/.local/share/applications; edited to skip a machine without omarchy-local-ai, which is opt-in here (services.agent-local) where Arch ships it everywhere: the launchers script exits 1 without it, and a failed migration stops every later one (#1847)";
   };
   "1794931275" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "gives each agent harness already installed its own launcher in ~/.local/share/applications through omarchy-agent-launcher, then redraws the icon set; it asks omarchy-default-agent --installed, which nixarchy's replacement answers by its exit status as upstream's does (#1847)";
   };
   "1794938310" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "appends `[update] version_check = false` to ~/.config/herdr/config.toml when the file exists, is not a symlink at any level and has no [update] table. It holds here: nixpkgs' herdr 0.9.5 leaves the check on, recognises a /nix/store binary and tells the user to \"update through Nix\", a notice they cannot act on outside a rebuild. Its python3 (tomllib) is in Omarchy's runtimeDeps, on the session PATH the migration hook keeps";
@@ -468,285 +441,217 @@
     "1792334754"
   ];
   "1794988405" = {
-    edge = "only";
     decision = "not-needed";
     reason = "runs omarchy-agent-skills-link once; modules/home.nix runs nixarchy-skills-relink (pkgs/skills-relink.nix) on every activation (#888), which links every shipped skill into .agents, .claude, .pi and, where they exist, Gemini and Hermes (#1847)";
   };
   "1795023056" = {
-    edge = "only";
     decision = "not-needed";
     reason = "installs Fantasi with omarchy-pkg-add, which is the package list's job here, and Fantasi is not packaged (#1847)";
   };
   "1795080474" = {
-    edge = "only";
     decision = "not-needed";
     reason = "copies Game Vibes.desktop into ~/.local/share/applications for existing installs; this port installs it system-wide as omarchy-Game Vibes.desktop, so a copy would list Game Vibes twice (#1847)";
   };
   "1795093910" = {
-    edge = "only";
     decision = "not-needed";
     reason = "runs omarchy-agent-skills-link for the renamed omarchy-make-* skills; nixarchy-skills-relink on every activation links the new names and removes links into a store skills tree that is gone (#888, #1847)";
   };
   "1795099916" = {
-    edge = "only";
     decision = "not-needed";
     reason = "gated on omarchy-hw-aarch64-qualcomm (Snapdragon aarch64), which this port does not target";
   };
   "1795113315" = {
-    edge = "only";
     decision = "not-needed";
     reason = "restages the current theme when its packaged background loops exist; omarchy-themes-loops is not packaged here (data/omarchy-packages.nix), so the loops directory it tests for never exists (#1896)";
   };
   "1795181196" = {
-    edge = "only";
     decision = "not-needed";
     reason = "runs omarchy-agent-skills-link for the omarchy-diagnose-crash rename; nixarchy-skills-relink on every activation links the new name and removes links into a store skills tree that is gone (#888, #1896)";
   };
   "1795191169" = {
-    edge = "only";
     decision = "not-needed";
     reason = "installs Flowtunes with omarchy-pkg-add, which is the package list's job here, and Flowtunes is not packaged (#1896)";
   };
   "1795200237" = {
-    edge = "only";
     decision = "ported";
     run = "bar";
     reason = "inserts omarchy.local-models before each omarchy.agents entry through shell IPC, only when agents are present and local models are absent (#1975)";
   };
   "1795263097" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "marks the first-update setup task done under ~/.local/state/omarchy/done/, so the bar's update icon watches Omarchy only; a marker is harmless on a machine whose updates are rebuilds (#1896)";
   };
   "1795277141" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "runs omarchy-models-launchers to take away the launchers of image, video and music models, which Fantasi now lists itself, leaving the coding models' alone. Upstream already skips a machine without omarchy-local-ai, which is opt-in here (services.agent-local), so it holds unedited (#1896)";
   };
   "1795318856" = {
-    edge = "only";
     decision = "not-needed";
     reason = "moves Pi from a mise tool to the pi-coding-agent package; there is no mise here, and Pi comes from nixpkgs through omarchy-default-agent or services.agent-local (#1896)";
   };
   "1795372675" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "reruns omarchy-agent-pi-defaults, as 1795294173 does, to leave the loaded-resource listing out of Pi's startup; it does nothing until the user installs Pi (#1896)";
   };
   "1795380483" = {
-    edge = "only";
     decision = "ported";
     run = "bar";
     reason = "removes every omarchy.local-models bar entry through shell IPC after local models moved into the agents panel, leaving the local models service enabled (#1975)";
   };
   "1795376239" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "turns Pi's quietStartup \"header\" into true with jq, only when the earlier Pi migration set it; a value the user chose stays, and with no Pi settings file it does nothing (#1896)";
   };
   "1795294173" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "runs omarchy-agent-pi-defaults to link Omarchy's Pi extensions and condense Pi's changelog. It holds unedited: the link points into the Omarchy tree and is moved to the current one at the next run, and it does nothing until the user installs Pi (#1896)";
   };
   "1795441383" = {
-    edge = "only";
     decision = "not-needed";
     reason = "moves Arch's bundled mise tools to packages and removes retired agent defaults and launchers; Nixarchy has its own package and agent routes, so existing user selections stay";
   };
   "1795602376" = {
-    edge = "only";
     decision = "declined";
     reason = "queues an offer to switch from Chromium to Google Chrome at next login; keep the user's default browser and NixOS Chromium policy (#1985)";
   };
   "1795613633" = {
-    edge = "only";
     decision = "declined";
     reason = "auto-enables Dell XPS 16 speaker tuning after an Arch package install; Nixarchy supports user-installed LSP limiter tuning and keeps activation opt-in";
   };
   "1795692660" = {
-    edge = "only";
     decision = "declined";
     reason = "clock catch-up expects /usr/lib/systemd/user units and may link them into user config; Nixarchy would need declarative user units";
   };
   "1795697268" = {
-    edge = "only";
     decision = "declined";
     reason = "auto-enables Flower Sakura speaker tuning after an Arch package install; Nixarchy supports user-installed LSP limiter tuning and keeps activation opt-in";
   };
   "1795704234" = {
-    edge = "only";
     decision = "not-needed";
     reason = "ASUS speaker tuning refresh targets Qualcomm ARM hardware, while this port targets x86_64-linux";
   };
   "1795705800" = {
-    edge = "only";
     decision = "not-needed";
     reason = "Anduril camera migration depends on the Arch anduril-bluechip-support package and its legacy units";
   };
   "1795709363" = {
-    edge = "only";
     decision = "declined";
     reason = "installs Shure's hidraw udev rule with sudo into /etc/udev/rules.d, which NixOS generates, then puts omarchy.mv7plus on the bar. The NixOS module ships the rule through services.udev.packages when the pin has it; the existing bar is left as it is, and an owner of the mic can run `omarchy bar put omarchy.mv7plus`";
   };
   "1795743653" = {
-    edge = "only";
     decision = "not-needed";
     reason = "repairs Git credential helpers after Omarchy retired its mise-provided gh. Nixarchy never provided that shim; it leaves any user-managed Git credential configuration alone (#1985)";
   };
   "1795777042" = {
-    edge = "only";
     decision = "declined";
     reason = "unconditionally removes imv.desktop, including a customized file or a Home Manager link. The checksum-based 1794774234 already removes stock copies while preserving user-owned launchers (#1985)";
   };
   "1795778751" = {
-    edge = "only";
     decision = "declined";
     reason = "rewrites Chromium-family flags files through symlinks and overrides browser settings the user may manage declaratively (#1985)";
   };
   "1795791370" = {
-    edge = "only";
     decision = "not-needed";
     reason = "reorders Arch's mise shims by editing its PAM environment file. Nixarchy has no managed mise shims, and NixOS owns the SSH PAM configuration (#1985)";
   };
   "1795799308" = {
-    edge = "only";
     decision = "declined";
     reason = "translates udiskie keyfile rules into persistent automatic-unlock links. It assumes Arch's /usr/bin/python3 and package installation, and the new automounter cannot preserve all udiskie device rules. Leave existing configuration and keyfiles in place (#1985)";
   };
   "1795860829" = {
-    edge = "only";
     decision = "not-needed";
     reason = "gated on ASUS Zenbook 14 UX3480QA Qualcomm ARM hardware, pacman and omarchy-pkg-add; this port targets x86_64-linux (#1985)";
   };
   "1795870000" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "refreshes the current theme when it is Tokyo Night, so its splash and login colors reach the staged copy; the splash and greeter retint on NixOS is not verified by this row (#1985)";
   };
   "1795870526" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "switches Chromium profiles that never chose a frame to the system title bar, queueing the switch for the next login while a browser runs (#1985)";
   };
   "1795961905" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "adds StartupWMClass to the HEY and Zoom web app launchers in ~/.local/share/applications, as #1675's rows did for the others; edited to leave a launcher that is a link alone (#1985)";
   };
   "1795963011" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "adds the titlebar icon line to installed copies of launchers Omarchy ships, then redraws the icon set; edited to leave a launcher that is a link alone (#1985)";
   };
   "1795964473" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "gives Chromium browsers with no profile yet a first profile on the system title bar, queued for the next login while a browser runs (#1985)";
   };
-  "1795986613" = {
-    edge = "only";
-    decision = "declined";
-    reason = "rewrites MacBookPro16,1 GPU and boot configuration and rebuilds the boot image, which NixOS owns (#1985)";
-  };
   "1796064502" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "removes byte-identical user-owned copies of the packaged launchers for absent agents, preserving links, customized copies and installed-agent launchers (#1985)";
   };
   "1796068910" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "moves an implicit bottom dock to the right of a bottom bar through the shell config writer, preserving explicit positions and managed files (#1985)";
   };
   "1796068911" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "sets unset dock visibility from the upstream workspace layout, preserving explicit visibility and either value of legacy autohide (#1985)";
   };
-  "1796165559" = {
-    edge = "only";
-    decision = "declined";
-    reason = "replaces NVIDIA 580xx DKMS modules and rebuilds the Arch boot image. NixOS owns the driver, kernel modules and boot image (#1985)";
-  };
   "1796121281" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "adds the shipped Foot titlebar icon to eligible user-owned launchers, preserving explicit choices and managed files (#1985)";
   };
   "1796123140" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "adds the shipped Activity Monitor titlebar icon to eligible user-owned launchers, preserving explicit choices and managed files (#1985)";
   };
   "1796124612" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "replaces known local-model fallback tiles when the selected set has drawn a replacement and adds titlebar icons to unchanged generated launchers (#2085)";
   };
   "1796127612" = {
-    edge = "only";
     decision = "not-needed";
     reason = "edits /etc/security/pam_env.conf and runs omarchy-agent-account-dispatch; pam_env is generated here and the dispatchers live in the package (#1625)";
   };
   "1796128215" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "when agy is already installed, fills in altScreenMode in ~/.gemini/antigravity-cli/settings.json without overwriting a choice; edited to skip a settings file Home Manager links through the store (store_owned), where the installer's temp file cannot be made (#2070)";
   };
   "1796159873" = {
-    edge = "only";
     decision = "not-needed";
     reason = "adds the apple GPU to btop's shown_gpus for Apple Silicon; aarch64 hardware, not targeted";
   };
   "1796163594" = {
-    edge = "only";
     decision = "not-needed";
     reason = "seeds ~/.config/cliamp/config.toml with welcome_track, which nixpkgs' cliamp 2.4.0 does not read; port it when cliamp reads the key (#2070)";
   };
   "1796126326" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "refreshes the selected icon set only when its output paths are unmanaged (#1985)";
   };
   "1796213685" = {
-    edge = "only";
     decision = "ported";
     run = "edited";
     reason = "redraws Cursor's icon as Grok Build's mark when the icon outputs are unmanaged (#1985)";
   };
   "1796229600" = {
-    edge = "only";
     decision = "declined";
     reason = "runs the Snapdragon video-decode installer, which writes Arch-specific decoder flags to the user's Chromium and Chrome configuration (#1985)";
-  };
-  "1796291500" = {
-    edge = "only";
-    decision = "not-needed";
-    reason = "swaps Mesa and Vulkan packages for the Arch linux-aurora kernel on Apple Silicon. NixOS selects graphics drivers in the system configuration (#1985)";
-  };
-  "1796291601" = {
-    edge = "only";
-    decision = "not-needed";
-    reason = "replaces legacy Apple Silicon builds of voxtype and the screen-share picker through pacman. NixOS supplies these packages (#1985)";
   };
   "1796371830" = {
     edge = "only";

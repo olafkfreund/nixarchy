@@ -665,6 +665,8 @@ pkgs.runCommand "nixarchy-review-pins"
       ledger user-migration-commands
 
       printf '{\n  "x" = {\n    edge = "only"; # soon\n  };\n}\n' > data/mise-allow.nix
+      expect "a marker with a comment" "$dead1"
+      printf '{\n  "x" = {\n    edge  = "only";\n  };\n}\n' > data/mise-allow.nix
       expect "a marker it cannot parse" "$unread"
       rm data/mise-allow.nix
       expect "a missing ledger" "$unread"

@@ -29,7 +29,7 @@ LEDGERS = (
 ).split()
 ROW = re.compile(r'^  (?:"(?P<q>[^"\n]+)"|(?P<b>[\w-]+)) = \{\n(?P<body>.*?)^  \};\n', re.S | re.M)
 # Four spaces: the row's own marker, not one nested in it (vm.swappiness).
-MARK = re.compile(r'^    edge = "only";\n', re.M)
+MARK = re.compile(r'^    edge = "only";(?: *#[^\n]*)?\n', re.M)
 # The same marker in any other shape, so that one is refused and not skipped.
 ANY = re.compile(r'^ {0,4}(?! )[^#\n]*\bedge\s*=\s*"only"', re.M)
 USER_FILES = re.compile(r"HOME|XDG_CONFIG|\.config|shell\.json|~/")

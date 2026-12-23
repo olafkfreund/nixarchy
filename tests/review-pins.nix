@@ -593,11 +593,20 @@ pkgs.runCommand "nixarchy-review-pins"
       cp ${../.github/scripts/edge-markers.py} .github/scripts/edge-markers.py
       for side in main edge; do
         mkdir -p src/$side/{bin,migrations,install,etc,default/omarchy,default/agents/skills/omarchy}
-        touch src/$side/bin/{both,only-$side} src/$side/migrations/1.sh
+        echo 'touch ~/.config/x' | tee src/$side/bin/omarchy-both > src/$side/bin/only-$side
+        echo true | tee src/$side/bin/both > src/$side/migrations/1.sh
         echo 'both # why' > src/$side/install/base.packages
-        echo '{ "both.row": {} }' > src/$side/default/omarchy/omarchy-menu.jsonc
-        echo '| `omarchy both` | x |' > src/$side/default/agents/skills/omarchy/SKILL.md
+        printf '{\n  // a comment\n  "both.row": { "label": "Only a label" },\n}\n' > src/$side/default/omarchy/omarchy-menu.jsonc
+        echo '| `omarchy bothways` | x |' > src/$side/default/agents/skills/omarchy/SKILL.md
       done
+      # Both sides ship the command and both scripts; only edge's 2.sh runs it.
+      echo true > src/main/migrations/2.sh
+      echo omarchy-both > src/edge/migrations/2.sh
+      for l in apps bin-ledger etc-overlay menu-actions menu-exceptions mise-allow \
+        omarchy-packages skill-parity user-migration-commands user-migrations; do
+        printf '{\n}\n' > data/$l.nix
+      done
+      echo 'omarchyVersion = "4.6.2";' > flake.nix
       lock() { printf '{"nodes":{"omarchy":{"locked":{"owner":"o","repo":"r","rev":"%s"}}}}\n' "$1"; }
       lock mainrev > flake.lock
       gh() {
@@ -612,9 +621,12 @@ pkgs.runCommand "nixarchy-review-pins"
         esac
       }
       marked() { printf '  "%s" = {\n    reason = "r";\n    edge = "only";\n  };\n' "$1"; }
-      ledgers() { # keys of the bin ledger
-        { echo '{'; for k in "$@"; do marked "$k"; done; echo '}'; } > data/bin-ledger.nix
+      ledger() { # name, keys
+        local name=$1 k
+        shift
+        { echo '{'; for k in "$@"; do marked "$k"; done; echo '}'; } > "data/$name.nix"
       }
+      ledgers() { ledger bin-ledger "$@"; }
       expect() { # what, exact row
         rows=
         findings=0
@@ -634,6 +646,33 @@ pkgs.runCommand "nixarchy-review-pins"
       ledgers gone only-edge
       expect "a dead row" "| edge-only markers | 0 old, 1 dead | - | $advice |"
 
+      # Each ledger is asked its own check's question, not "is the name there".
+      ledgers
+      dead1="| edge-only markers | 0 old, 1 dead | - | $advice |"
+      ledger menu-exceptions "Only a label"
+      expect "a menu label that is no row" "$dead1"
+      ledger menu-exceptions
+      ledger skill-parity "group: omarchy both"
+      expect "a skill group with a longer name" "$dead1"
+      ledger skill-parity
+      ledger etc-overlay omarchy/omarchy-menu.jsonc
+      expect "an overlay file outside etc" "$dead1"
+      ledger etc-overlay
+      printf '{\n  "omarchy-both" = {\n    follow = true;\n    reason = "r";\n    edge = "only";\n  };\n}\n' > data/user-migration-commands.nix
+      ledger user-migrations 2
+      expect "a command and a migration only edge needs" "$needed"
+      ledger user-migrations
+      ledger user-migration-commands
+
+      printf '{\n  "x" = {\n    edge = "only"; # soon\n  };\n}\n' > data/mise-allow.nix
+      expect "a marker it cannot parse" "$unread"
+      rm data/mise-allow.nix
+      expect "a missing ledger" "$unread"
+      ledger mise-allow
+      echo 'omarchyVersion = "edge-1";' > flake.nix
+      expect "an edge checkout" "$unread"
+      echo 'omarchyVersion = "4.6.2";' > flake.nix
+
       GH_CASE=failed
       expect "an unread edge lock" "$unread"
       GH_CASE=ok
@@ -643,6 +682,9 @@ pkgs.runCommand "nixarchy-review-pins"
       mv src/edge/bin src/edge/nib
       expect "a source with no bin" "$unread"
       mv src/edge/nib src/edge/bin
+
+      # The report calls it, at top level.
+      grep -qx edge_marker_row ${../pkgs/review.sh}
 
       # --fix drops only the marker both have, and leaves menu-actions the bare
       # reason its checker wants. A marker nested in a row is not the row's.

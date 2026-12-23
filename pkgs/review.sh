@@ -363,6 +363,8 @@ carry_rows() {
 #   edge_markers [--fix]
 edge_markers() {
   local locks lock ref srcs=()
+  # On an edge checkout the lock is edge's: both sides would be edge.
+  ! grep 'omarchyVersion = "edge-' flake.nix >/dev/null || return 1
   locks=("$(cat flake.lock)") || return 1
   locks+=("$(gh api -H 'Accept: application/vnd.github.raw' 'repos/olafkfreund/nixarchy/contents/flake.lock?ref=edge' 2>/dev/null)") || return 1
   for lock in "${locks[@]}"; do

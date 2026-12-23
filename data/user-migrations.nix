@@ -592,10 +592,6 @@
     run = "upstream";
     reason = "gives Chromium browsers with no profile yet a first profile on the system title bar, queued for the next login while a browser runs (#1985)";
   };
-  "1795986613" = {
-    decision = "declined";
-    reason = "rewrites MacBookPro16,1 GPU and boot configuration and rebuilds the boot image, which NixOS owns (#1985)";
-  };
   "1796064502" = {
     decision = "ported";
     run = "edited";
@@ -610,10 +606,6 @@
     decision = "ported";
     run = "edited";
     reason = "sets unset dock visibility from the upstream workspace layout, preserving explicit visibility and either value of legacy autohide (#1985)";
-  };
-  "1796165559" = {
-    decision = "declined";
-    reason = "replaces NVIDIA 580xx DKMS modules and rebuilds the Arch boot image. NixOS owns the driver, kernel modules and boot image (#1985)";
   };
   "1796121281" = {
     decision = "ported";
@@ -660,14 +652,6 @@
   "1796229600" = {
     decision = "declined";
     reason = "runs the Snapdragon video-decode installer, which writes Arch-specific decoder flags to the user's Chromium and Chrome configuration (#1985)";
-  };
-  "1796291500" = {
-    decision = "not-needed";
-    reason = "swaps Mesa and Vulkan packages for the Arch linux-aurora kernel on Apple Silicon. NixOS selects graphics drivers in the system configuration (#1985)";
-  };
-  "1796291601" = {
-    decision = "not-needed";
-    reason = "replaces legacy Apple Silicon builds of voxtype and the screen-share picker through pacman. NixOS supplies these packages (#1985)";
   };
   "1796371830" = {
     edge = "only";

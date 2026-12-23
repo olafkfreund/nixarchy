@@ -37,39 +37,46 @@ only an age.
 
 ## Proposed outcome
 
-- **O1.** `nix-skills` is at its newest commit, and the daily job moves it from now on.
+- **O1.** `nix-skills` is at its newest commit, and the daily job may move it from now on.
 - **O2.** The review shows "at main" or "N behind main" for every own input that follows a branch.
-- **O3.** An own input that has lacked an upstream commit for more than two days is a finding.
+- **O3.** An own input that has lacked an upstream commit for more than 48 hours is a finding.
+  The exception is `mcp-nixarchy`, held on a release tag, where a newer tag is the finding.
 
 ## Design
 
 - `nix-skills` is pinned to the full commit f5c8e8b3b3255e323e5b84192d0b6ed2e79ef4f4 and
   leaves `held`. The hold existed so the pin stays at or after the MIT licence (nix-skills#33);
-  moving forward keeps that, and `modules/home.nix` copies `LICENSE`, so a tree without
-  it fails the build.
+  moving forward keeps that. The chosen commit's `LICENSE` is read before it is pinned.
+  Later bumps are not checked for a licence change; the repository is ours.
 - `mcp-nixarchy` stays held on its release tag: v3.2.1 is both its newest release and its
   newest commit. A newer tag is already a finding.
 - `pkgs/flake-pins.py` keeps its output, which `flake-update.yml` also reads. In
   `pkgs/review.sh`, an input of ours with no ref reads its locked commit from `flake.lock`
   and goes through `rev_verdict`, like a commit pin.
-- `rev_row` counts how long the oldest missing commit has existed. The limit is 7 days for other
-  people's repositories and becomes 2 for ours: the job runs daily, so two days means it is
-  not landing. The comment above `rev_row` changes with it.
+- `rev_row` measures how long the oldest missing commit has existed. The limit stays more than
+  7 whole days for other people's repositories. Ours get more than 48 hours, counted in
+  seconds because whole days would round it up to 72: the job runs daily, so this means it
+  is not landing. The comment above `rev_row` changes with it.
+- A commit pin that sits exactly on the newest release tag skips `rev_verdict` today and says
+  only "at vX". For our own inputs it goes through `rev_verdict` too, with that text as the note.
 
 Rejected: following branches instead of commits in `flake.nix` (the lock pins them either
 way), and updating more than once a day (every bump costs a full CI run).
 
 Risks: skill text from `nix-skills` reaches every machine's agents without a review of its
-own, as our other inputs do. A new skill there changes the documented count, so
-that day's own-inputs PR fails until the docs are updated; after two days O3 reports it.
+own, as our other inputs do. A new or removed skill there needs a docs row, which
+`readme-counts.sh` checks, so that day's own-inputs PR fails. The job opens nothing new while that PR
+is open, so all our inputs wait until someone adds the row to the PR branch and merges it. O3
+reports the wait after 48 hours. Accepted because `nix-skills` last changed on 2026-09-24;
+splitting the PR per input would cost a full CI run each.
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 nix-skills is current | `checks.pin-fix`: `--own` lists `nix-skills commit`; the lock holds f5c8e8b | pre-merge |
+| O1 nix-skills is current | `checks.pin-fix`: `--own` lists `nix-skills commit`; the locked commit equals `git ls-remote` HEAD on the day it merges | pre-merge |
 | O2 branch-following inputs show their state | `pkgs/review.sh` run against GitHub shows it for ai-mirror, nixi and nixi-companion | pre-merge |
-| O3 more than two days behind is a finding | `checks.review-pins` fixtures either side of the limit | pre-merge |
+| O3 more than two days behind is a finding | `checks.review-pins` fixtures at exactly 48 hours and one second more, and a pin on its newest tag with an older missing commit | pre-merge |
 
 ## Steps
 
@@ -80,8 +87,11 @@ that day's own-inputs PR fails until the docs are updated; after two days O3 rep
    Deps: none
    Traps: `nix flake update nix-skills` only; the count script reads the pinned tree
    Skills: none
-2. `pkgs/review.sh` (`rev_row`, the `ref)` branch) and `tests/review-pins.nix` → verify by
-   `checks.review-pins`, red with the limit back at 7 days and red with the owner test removed
+2. `pkgs/review.sh` (`rev_row`, the `ref)` branch, the `identical)` arm) and
+   `tests/review-pins.nix` → verify by `checks.review-pins`. New fixtures run the input loop with a stub `gh`:
+   one of our inputs with no ref, somebody else's with no ref, and one of ours on its newest tag; they
+   assert which commit is compared. Red with the limit back at 7 days, with the `ref)`
+   dispatch removed, and with the `identical)` change removed
    Deps: none
    Traps: build `checks.grep-q-pipefail` after a shell edit; owner names compare without case
    Skills: none
@@ -107,3 +117,11 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 6 findings
+- codex-plan r1 F1 [blocker] O3 misses a pin exactly on the newest release => fixed (plan/2026-12-23-2395-own-inputs-current.md)
+- codex-plan r1 F2 [blocker] a new skill can stall every own input => fixed (plan/2026-12-23-2395-own-inputs-current.md)
+- codex-plan r1 F3 a fixed commit does not prove freshness => fixed (plan/2026-12-23-2395-own-inputs-current.md)
+- codex-plan r1 F4 whole-day rounding turns 48 hours into 72 => fixed (plan/2026-12-23-2395-own-inputs-current.md)
+- codex-plan r1 F5 the red check does not cover the input loop => fixed (plan/2026-12-23-2395-own-inputs-current.md)
+- codex-plan r1 F6 the licence claim is too strong => fixed (plan/2026-12-23-2395-own-inputs-current.md)

@@ -184,7 +184,9 @@ pkgs.runCommand "nixarchy-session-units"
           stub omarchy-notification-send <<'EOF'
           echo "$*" >> "$NOTES"
           EOF
-          for c in omarchy-i18n omarchy-runs-browser omarchy-restart-browser omarchy-shell omarchy-refresh-shell; do stub "$c" < /dev/null; done
+          for c in omarchy-i18n omarchy-runs-browser omarchy-restart-browser omarchy-shell omarchy-refresh-shell tailscaled; do stub "$c" < /dev/null; done
+          # quattro e51e1f0: add refuses first when Tailscale is not installed.
+          ln -s ${omarchy}/bin/omarchy-cmd-present fake/
           sock=$PWD/run/omarchy-tailscale-bridge-example.com.sock
           python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$sock"
           # bridge <home> <script> <args>: its status, with output in <home>.out

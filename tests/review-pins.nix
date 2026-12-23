@@ -272,10 +272,11 @@ pkgs.runCommand "nixarchy-review-pins"
       /^finding() {/,/^}/p
       /^app_row() {/,/^}/p
       /^compare_tsv() {/,/^}/p
+      /^ours() {/,/^}/p
       /^rev_row() {/,/^}/p
       /^rev_verdict() {/,/^}/p
     ' ${../pkgs/review.sh})
-    for fn in pinned_version latest_tag row ok finding app_row compare_tsv rev_row rev_verdict; do
+    for fn in pinned_version latest_tag row ok finding app_row compare_tsv ours rev_row rev_verdict; do
       declare -F "$fn" >/dev/null || {
         echo "review: could not load $fn for the app row fixture" >&2
         exit 1

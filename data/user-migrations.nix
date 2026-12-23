@@ -804,4 +804,9 @@
     decision = "not-needed";
     reason = "runs omarchy-agent-skills-link for the new omarchy-browser skill, which ships with the agent desktop tool (#2295); nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
   };
+  "1797955500" = {
+    edge = "only";
+    decision = "declined";
+    reason = "requires the Arch lenovo-yoga-slim-7-14q8y11-support package (checked with pacman and vercmp), then auto-enables the Yoga Slim 7 14Q8Y11 front camera tuning; ARM Qualcomm hardware enablement, and the tuning stays opt-in (#2281)";
+  };
 }

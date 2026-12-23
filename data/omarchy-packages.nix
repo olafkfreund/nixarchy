@@ -1129,4 +1129,16 @@
     edge = "only";
     skip = "Razer keyboard lighting; on NixOS that is hardware.openrazer.enable plus the openrazer group, left to the user's own config (#1985).";
   };
+  "lenovo-yoga-slim-7-14q8y11-audio" = {
+    edge = "only";
+    skip = "Lenovo Yoga Slim 7 14Q8Y11 (Snapdragon, aarch64) speakers; not targeted (#2281).";
+  };
+  "lenovo-yoga-slim-7-14q8y11-support" = {
+    edge = "only";
+    skip = "Lenovo Yoga Slim 7 14Q8Y11 (Snapdragon, aarch64) camera support; not targeted (#2281).";
+  };
+  "qualcomm-glymur-power" = {
+    edge = "only";
+    skip = "Snapdragon X2 (aarch64) power and sleep support; this port targets x86_64 (#2281).";
+  };
 }

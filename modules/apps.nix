@@ -1735,8 +1735,8 @@ in
         1.6 GiB for `shell`, 17.7 GiB for `nixarchy-desktop`).
 
         Without this, only the first start of each VM after a nixarchy update
-        evaluates the flake; later starts reuse the runner that VM has. An
-        unfree run, or a nixarchy from a dirty tree, evaluates every time.
+        evaluates the flake; later starts reuse the runner that VM has. A
+        nixarchy from a dirty tree evaluates every time.
 
         The runner is built from this system's own inputs, so a host that
         makes nixarchy's nixpkgs follow its own gets a runner built with that

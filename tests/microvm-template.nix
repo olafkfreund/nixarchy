@@ -1597,6 +1597,20 @@ pkgs.runCommand "nixarchy-microvm-template"
     not_reused dirty-tree "$pinned" ${reuseVm { self.dirtyRev = "${dirtyRev}-dirty"; }}/bin/nixarchy-vm
     not_reused unfree "--impure $pinned" env NIXPKGS_ALLOW_UNFREE=1 "$reuse_vm"
 
+    # An unfree run does reuse an unfree runner: some hosts always set it.
+    export NIXPKGS_ALLOW_UNFREE=1
+    "$reuse_vm" create reuse-unfree > /dev/null
+    start_pinned reuse-unfree
+    check_calls reuse-unfree "build --impure $pinned --out-link $vmdir/reuse-unfree/current"
+    : > "$calls"
+    if ! STUB_BUILD_FAILURE=all "$reuse_vm" run reuse-unfree || [ -s "$calls" ]; then
+      echo "reuse-unfree: a second unfree start of an unchanged VM ran nix:" >&2
+      cat "$calls" >&2
+      fail=1
+    fi
+    check_timing reuse-unfree reused null
+    unset NIXPKGS_ALLOW_UNFREE
+
     start_pinned reuse
     "$reuse_vm" set-template reuse python > /dev/null
     start_pinned reuse

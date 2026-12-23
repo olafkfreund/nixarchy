@@ -776,9 +776,11 @@ writeShellApplication {
 
           # The runner of a commit never changes, so a VM whose `current` still
           # is that runner starts without evaluating anything (#2404). A dirty
-          # tree and an unfree run are not decided by the commit alone.
-          if [ "$prebuiltUsable" = true ] && [ -z "''${NIXPKGS_ALLOW_UNFREE:-}" ]; then
-            built="$flakeUrl#$attr ${stdenv.hostPlatform.system}"
+          # tree has no commit to go by.
+          # shortcut: an --impure run may read more than NIXPKGS_ALLOW_UNFREE,
+          # so record that too if a template ever depends on it.
+          if [ "$prebuiltUsable" = true ]; then
+            built="$flakeUrl#$attr ${stdenv.hostPlatform.system} ''${NIXPKGS_ALLOW_UNFREE:+unfree}"
             if [ -f "$dir/built" ] && [ -x "$dir/current/bin/microvm-run" ] &&
               [ "$(cat "$dir/built")" = "$built $(readlink -- "$dir/current")" ]; then
               buildSource=reused

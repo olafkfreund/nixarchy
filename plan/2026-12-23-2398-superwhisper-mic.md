@@ -91,9 +91,16 @@ changed by the migration.
 
 ## Deviations
 
-None yet.
+- `tests/user-migrations.nix` also changes: a folder linked through the store and a folder inside it
+  can only come from a derivation, so the check builds both.
 
 ## Evidence
+
+- 1: tests/user-migrations/run
+- 1 red: `nix build .#checks.x86_64-linux.user-migrations` with `run = "upstream"` and a `fail` that keeps going → red for managed-file, managed-folder, managed-wireplumber and not-an-object, and for no other case
+- 2: pkgs/omarchy/user-migrations.nix
+- 2 red: `the same run` → `managed-file: failed, so every later migration waits`; `managed-folder: changed the user's files`
+- O6: `nix build .#checks.x86_64-linux.{user-migrations,user-migrations-ledger}` on quattro 30b046f → `user migrations: all cases passed`
 
 ## Review triage
 

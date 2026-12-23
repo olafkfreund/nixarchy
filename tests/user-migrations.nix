@@ -12,8 +12,16 @@ let
     pkgs.findutils
     pkgs.util-linux
   ];
+  # What only Home Manager makes: a folder linked through the store to the user's
+  # own files, and a folder in the store that holds a link (#2398).
+  hmLinks = pkgs.runCommand "nixarchy-superwhisper-hm-links" { } ''
+    mkdir -p $out/wireplumber.conf.d
+    ln -s /build/superwhisper-dotfiles $out/superwhisper
+    ln -s /opt/superwhisper/x.conf $out/wireplumber.conf.d/superwhisper-keep-inputs-ready.conf
+  '';
   common = {
     nativeBuildInputs = inputs;
+    HM_LINKS = hmLinks;
     FIXTURE_A = ./fixtures/shell-json/v4.0.6.json;
     FIXTURE_C = "${omarchySrc}/config/omarchy/shell.json";
     PRE45_HERDR_CONFIG = ./fixtures/pre45/herdr-config.toml;

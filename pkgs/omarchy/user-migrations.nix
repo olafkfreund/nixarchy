@@ -16,6 +16,17 @@ let
     )
   );
   tree = "${omarchy}/share/omarchy";
+  superwhisperGuard = ''
+    . ${tree}/lib/nixarchy-store-owned.sh
+    if ! jq -es 'length == 1 and (.[0] | type == "object")' "$superwhisper_prefs" >/dev/null 2>&1; then
+      echo "$superwhisper_prefs is not a JSON object, so it is left alone." >&2
+      exit 0
+    fi
+    if store_owned "$superwhisper_prefs" || store_owned "$(dirname -- "$superwhisper_prefs")"; then
+      echo "Home Manager owns $superwhisper_prefs. Set keepMicrophoneReady to false in your configuration to let the sound chip sleep." >&2
+      exit 0
+    fi
+  '';
   iconGuard = ''
     . ${tree}/lib/nixarchy-store-owned.sh
     data="''${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -327,6 +338,21 @@ runCommand "nixarchy-user-migrations"
               substituteInPlace "$script" --replace-fail 'omarchy-theme-set-icons || true' ${
                 lib.escapeShellArg (iconGuard + "omarchy-theme-set-icons || true")
               }
+              ;;
+            1797249403)
+              # Files Home Manager owns, and preferences jq cannot read, fail upstream's
+              # script at every login, and a failed migration stops every later one (#2398).
+              substituteInPlace "$script" \
+                --replace-fail '[[ -f $superwhisper_prefs ]] || exit 0' ${
+                  lib.escapeShellArg (
+                    ''
+                      [[ -f $superwhisper_prefs ]] || exit 0
+                    ''
+                    + superwhisperGuard
+                  )
+                } \
+                --replace-fail 'if [[ -L $wp_link ]]; then' \
+                  'if [[ -L $wp_link ]] && ! store_owned "$(dirname -- "$wp_link")"; then'
               ;;
             *) echo "no edit defined for $id" >&2; exit 1 ;;
           esac

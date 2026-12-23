@@ -39,7 +39,7 @@ mechanism — every directory under `$OMARCHY_PATH/default/agents/skills/` is
 symlinked into `~/.claude/skills`, `~/.agents/skills` and
 `~/.pi/agent/skills`, leaving out upstream's `~/.codex/skills` because Codex
 reads `~/.agents/skills` too and would list every skill twice — but ships
-twenty-three skills instead of upstream's few, and eight Nix skills beside them:
+twenty-three skills instead of upstream's few, and ten Nix skills beside them:
 
 | skill | owns |
 |---|---|
@@ -94,6 +94,8 @@ around them -- written against the upstream manuals rather than from memory:
 | `nix-darwin` | macOS system configuration and `darwin-rebuild` generations |
 | `nix-language` | the language: scope, laziness, functions, strings, paths -- against versioned upstream references |
 | `nix-workflow` | which command to reach for, finding store paths and libraries, development shells, debugging a build |
+| `nixos-coding-agents` | choosing, installing and sandboxing coding agents: llm-agents.nix packages, agent-images containers, agent-box workspaces |
+| `nixos-operations` | running a NixOS system: rebuild modes, generations and rollback, upgrades, cleaning the store, boot and service problems |
 | `nixos-wiki` | the retained NixOS Wiki, and checking a page still applies before believing it |
 | `nixpkgs-development` | package expressions, build helpers, overrides, overlays, and the `lib` API against the pinned package set |
 

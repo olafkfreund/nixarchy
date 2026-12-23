@@ -538,7 +538,7 @@ this repo replaced with one that deliberately refuses. Shipping them unchanged m
 an agent confidently doing imperative things the next rebuild wipes, which is the
 one failure mode that looks like success.
 
-So twenty-three skills ship here instead, with eight Nix skills beside them:
+So twenty-three skills ship here instead, with ten Nix skills beside them:
 
 | skill | owns |
 |---|---|

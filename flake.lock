@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797977164,
-        "narHash": "sha256-tMPm+7v028thu51VDPzZi7/dgpJEbOhlTOiJnAnTGow=",
+        "lastModified": 1798041395,
+        "narHash": "sha256-IK6W0/xi1C/p+UsbXUoAcoCW+3SnFm0yVutR0iWUWts=",
         "owner": "olafkfreund",
         "repo": "ai-mirror",
-        "rev": "a6f41f8dbff9568367c96c18411d3ef14603c789",
+        "rev": "c25879def37c9427a3a3dffc9f1b2b02076dad32",
         "type": "github"
       },
       "original": {
@@ -924,17 +924,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1797332937,
-        "narHash": "sha256-pD10CqWMveG6oPix2/pjkciMBqgqPFxiW8vFIFiCWu0=",
+        "lastModified": 1798046441,
+        "narHash": "sha256-c2BgSmyI1L7p0RPQPgFoLi5PPy+VuoiQpegNyK4RUNQ=",
         "owner": "olafkfreund",
         "repo": "nixarchy-menu",
-        "rev": "fd963683892f0b1c685fda055347c6f8687b598e",
+        "rev": "ed3e22cb809f2e2d4715df0e190ec5296a141dae",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-menu",
-        "rev": "fd963683892f0b1c685fda055347c6f8687b598e",
+        "rev": "ed3e22cb809f2e2d4715df0e190ec5296a141dae",
         "type": "github"
       }
     },
@@ -1083,11 +1083,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797594878,
-        "narHash": "sha256-yNkxXd5y0rerotn7vaox2PVHVKDtdZdYy2uzlXsv5Dg=",
+        "lastModified": 1798045479,
+        "narHash": "sha256-l/2YQMrULMnRn3+w0u1gxV3CwbzYm914T5jO7j9q/AM=",
         "owner": "olafkfreund",
         "repo": "nixi-nixarchy",
-        "rev": "4a7bb1f709932522fdb9eb9a4f20612fc2cd2b4a",
+        "rev": "3bf7298191f96674ae9df56c97223b3788edfa4c",
         "type": "github"
       },
       "original": {
@@ -1103,11 +1103,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797938552,
-        "narHash": "sha256-m0vQwx+eX3F0F3rnz9LsrrMNT9E11677SvDQqn4SNug=",
+        "lastModified": 1798044954,
+        "narHash": "sha256-W0r2JZbK5Qc9wJ3o+Fg+Vamm2m2o4imm0oth5Qma5j8=",
         "owner": "olafkfreund",
         "repo": "nixoarchy-snowflake",
-        "rev": "160831a724a641cb07342cd1b5f614e3c319ea04",
+        "rev": "fe8c36e3c785a8c41848e11fae935fc49c59395c",
         "type": "github"
       },
       "original": {

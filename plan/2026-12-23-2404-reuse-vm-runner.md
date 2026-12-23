@@ -94,9 +94,13 @@ Revert the commit. A leftover `built` file is ignored and goes away with its VM.
 
 ## Deviations
 
-None yet.
+- Step 2: the manual text about `vm.prebuild` is in `docs/manual/sandboxes.md`, not
+  `docs/manual/try-it-in-a-vm.md`, so that is the page changed.
 
 ## Evidence
+
+- 1: `nix build .#checks.x86_64-linux.microvm-template` → OK
+- 1 red: `the same check, before the pkgs/microvm.nix change` → "a second start of an unchanged VM ran nix"
 
 ## Review triage
 

@@ -731,7 +731,7 @@ writeShellApplication {
         }
 
         build_vm() {
-          local vmVariant runner runnerFile
+          local vmVariant runner runnerFile built=
           template=$(cat "$dir/template")
           vmVariant=$(variant)
           if ! builtin_template "$template"; then
@@ -774,6 +774,18 @@ writeShellApplication {
             return 0
           fi
 
+          # The runner of a commit never changes, so a VM whose `current` still
+          # is that runner starts without evaluating anything (#2404). A dirty
+          # tree and an unfree run are not decided by the commit alone.
+          if [ "$prebuiltUsable" = true ] && [ -z "''${NIXPKGS_ALLOW_UNFREE:-}" ]; then
+            built="$flakeUrl#$attr ${stdenv.hostPlatform.system}"
+            if [ -f "$dir/built" ] && [ -x "$dir/current/bin/microvm-run" ] &&
+              [ "$(cat "$dir/built")" = "$built $(readlink -- "$dir/current")" ]; then
+              buildSource=reused
+              return 0
+            fi
+          fi
+
           # Never `nix run`: see the header comment on why that would leave this
           # guest's store share unprotected from garbage collection.
           #
@@ -798,6 +810,9 @@ writeShellApplication {
             echo "$fallbackUrl -- the template may differ from the commit" >&2
             echo "this system was built from." >&2
             nix build ''${NIXPKGS_ALLOW_UNFREE:+--impure} "$fallbackUrl#$attr" --out-link "$dir/current"
+          elif [ -n "$built" ]; then
+            # Only saves time, so a failed write must not stop the start.
+            echo "$built $(readlink -- "$dir/current")" > "$dir/built" || true
           fi
         }
 
@@ -1538,7 +1553,7 @@ writeShellApplication {
             clone_check_recorded_shares "$dir"
           fi
           echo "$template" > "$dir/template"
-          echo "'$name' now uses the '$template' template; the next 'nixarchy vm run $name' rebuilds it."
+          echo "'$name' now uses the '$template' template, from the next 'nixarchy vm run $name'."
           if [ "$template" = nixarchy-clone ]; then clone_notice "$name"; fi
         }
 

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2404
 tiers:
   1: "standard — new local logic in one shell function, with a regression test that fails first"

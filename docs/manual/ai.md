@@ -39,7 +39,7 @@ mechanism — every directory under `$OMARCHY_PATH/default/agents/skills/` is
 symlinked into `~/.claude/skills`, `~/.agents/skills` and
 `~/.pi/agent/skills`, leaving out upstream's `~/.codex/skills` because Codex
 reads `~/.agents/skills` too and would list every skill twice — but ships
-twenty-six skills instead of upstream's few, and eight Nix skills beside them:
+twenty-six skills instead of upstream's few, and ten Nix skills beside them:
 
 | skill | owns |
 |---|---|

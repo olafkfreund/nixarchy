@@ -9,6 +9,7 @@
   #   nix run .#deps-report
   bash,
   coreutils,
+  iw,
   diffutils,
   util-linux,
   findutils,
@@ -1738,7 +1739,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         "$(cat ${./1304-guidance-remove-fido2.sh})"
 
                     # fingerprint setup, first-run wifi and the local model runner (#1577, #1623, #1896)
-                    source ${./quattro-script-ports.sh} ${./1304-guidance-setup-fingerprint.sh} ${./agent-local-use.upstream.sh} ${./agent-local-preflight.sh} ${./1896-guidance-hostname.sh} ${./1985-bluetooth-service-guidance.patch} ${coreutils}/bin/true
+                    source ${./quattro-script-ports.sh} ${./1304-guidance-setup-fingerprint.sh} ${./agent-local-use.upstream.sh} ${./agent-local-preflight.sh} ${./1896-guidance-hostname.sh} ${./1985-bluetooth-service-guidance.patch} ${coreutils}/bin/true ${iw}/bin/iw
 
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-timezone \
                       --replace-fail 'sudo timedatectl set-timezone "$timezone"' \
@@ -2391,7 +2392,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
     launcherTree=$out/share/omarchy
     patch -d "$launcherTree" -p1 --forward --fuzz=0 < ${./2096-app-library-aliases.patch}
-    patch -d "$launcherTree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./2113-webapp-remove.patch}
+    # quattro 1bc13ea puts a --help line above the block this patch replaces.
+    webappPatch=${./2113-webapp-remove.patch}
+    if grep -qF 'exec omarchy webapp install --help' "$launcherTree/bin/omarchy-webapp-install"; then
+      webappPatch=${./2113-webapp-remove-help.patch}
+    fi
+    patch -d "$launcherTree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < "$webappPatch"
     removalCommands=("$launcherTree/bin/omarchy-webapp-remove"{,-all})
     substituteInPlace "$launcherTree/shell/services/desktop-entries.sh" "''${removalCommands[@]}" \
       --replace-fail '@stock-applications@' "$launcherTree/applications"

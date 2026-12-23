@@ -758,4 +758,24 @@
     decision = "not-needed";
     reason = "copies GTK bookmarks into ~/.config/folio/bookmarks.json; the packaged Folio 0.8.6 reads ~/.config/gtk-3.0/bookmarks itself while bookmarks.json is absent (omacom/folio#371)";
   };
+  "1796092766" = {
+    decision = "declined";
+    reason = "installs the ASUS Zenbook A14 camera support package and reloads udev with pacman and sudo, then auto-enables the camera tuning; Arch hardware enablement, and the tuning stays opt-in (#2155)";
+  };
+  "1796658668" = {
+    decision = "declined";
+    reason = "installs lsp-plugins-lv2 with omarchy-pkg-add, then auto-enables the Lenovo Yoga Slim 7x 14Q8X9 speaker tuning; Nixarchy supports user-installed LSP limiter tuning and keeps activation opt-in";
+  };
+  "1796858936" = {
+    decision = "declined";
+    reason = "requires the Arch microsoft-surface-laptop-8-support package (checked with pacman and vercmp), reloads udev with sudo, then auto-enables the Surface Laptop 8 front camera tuning; Arch hardware enablement, and the tuning stays opt-in";
+  };
+  "1797182527" = {
+    decision = "not-needed";
+    reason = "rewrites the PATH DEFAULT line Omarchy's Arch installer wrote into /etc/security/pam_env.conf; NixOS generates that file and nixarchy never writes the line, so there is nothing to move";
+  };
+  "1797249403" = {
+    decision = "declined";
+    reason = "sets keepMicrophoneReady to false in ~/.config/superwhisper/preferences.json on a laptop, removes WirePlumber links into a superwhisper tree and may restart the user's service. Nothing tests those effects yet, so main does not run it until a fixture does (#2398)";
+  };
 }

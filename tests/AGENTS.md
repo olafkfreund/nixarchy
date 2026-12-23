@@ -90,6 +90,7 @@ Read the page for a check before editing it. A new note goes on a page, plus a r
 | parent guards | exit reparents children (#2182) | `shell-traps.md` |
 | `theme-backgrounds` | flat directory hides the mode bug | `shell-traps.md` |
 | lock-order checks | read the kernel's table (#2261) | `shell-traps.md` |
+| `hardware-gates` | what no machine here runs (#2281) | `vm-boot.md` |
 | `sops-evaluates`, evaluation checks | a store path is a build input | `evaluation.md` |
 | `options-*`, `sops-evaluates` | closures are not forced | `evaluation.md` |
 | `bin-ledger`, `etc-overlay` | keys checked, reasons not | `evaluation.md` |

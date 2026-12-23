@@ -24,6 +24,10 @@ let
     && lib.hasInfix "local/state/omarchy/agent-accounts" (
       builtins.readFile "${src}/bin/omarchy-agent-account-dispatch"
     );
+  # Quattro puts ~/.local/bin ahead of the system directories for SSH commands.
+  hasLocalBinFirst = lib.hasInfix "mise/shims:@{HOME}/.local/bin:/usr" (
+    builtins.readFile "${src}/install/config/ssh-command-path.sh"
+  );
   badMarker = lib.attrNames (
     lib.filterAttrs (
       _: r:
@@ -51,12 +55,16 @@ let
             // lib.optionalAttrs (hasStateDispatch && r ? stateDispatchLines) {
               lines = r.stateDispatchLines;
             }
+            // lib.optionalAttrs (hasLocalBinFirst && r ? localBinFirstLines) {
+              lines = r.localBinFirstLines;
+            }
           )
           [
             "edgeLines"
             "accountDispatchLines"
             "shimOrderLines"
             "stateDispatchLines"
+            "localBinFirstLines"
             "accountDispatch"
           ]
       )

@@ -696,6 +696,22 @@
     class = "divergent";
     reason = "Kyber on every whole disk. Not ported: a udev rule cannot be mkDefault, so it would silently override a host's own scheduler (p620 runs bfq). The owner declined it on 2026-10-20, recorded in #1386.";
   };
+  "wireplumber/wireplumber.conf.d/50-cix-sky1-audio.conf" = {
+    class = "divergent";
+    reason = "Node names and speaker priority for CIX Sky1 / Radxa Orion boards (aarch64). Not installed: this port targets x86_64. Inert under share/omarchy/etc so checks.etc-overlay still sees upstream (#2155).";
+  };
+  "udev/rules.d/60-omarchy-motorcomm-pm.rules" = {
+    class = "native";
+    reason = "Installed byte-identical through services.udev.packages by modules/nixos.nix, gated on the source file, like the Shure rule (#2281). It turns runtime power management on for the Motorcomm YT6801 Ethernet controller, so an unplugged port can suspend; its own DRIVER, vendor and device match on one line is the hardware gate, which checks.hardware-gates asserts.";
+  };
+  "sudoers.d/omarchy-network-speedtest" = {
+    class = "divergent";
+    reason = "NOPASSWD for `/usr/bin/iw dev <iface> scan abort`, so the speed test can stop an in-flight Wi-Fi scan. Not adopted: /usr/bin here is envfs, which resolves the name through the calling process's PATH, so a passwordless rule on that path would run whatever the user's PATH puts first as root (as sudoers.d/omarchy-dns). The speed test calls it with `sudo -n ... || true`, so it measures without the abort.";
+  };
+  "NetworkManager/dispatcher.d/95-omarchy-captive-dns" = {
+    class = "divergent";
+    reason = "Not installed (#2281). It hands omarchy-network-captive-dns a fallback to DHCP DNS when omarchy-dns has pinned global DNS in /etc/NetworkManager/conf.d/20-omarchy-dns.conf and a captive portal blocks it. omarchy-dns refuses here and names networking.nameservers (#1304), so that file never exists and the helper would have nothing to undo. A user who pins DNS through networking.nameservers behind a captive portal is not covered; that is recorded on #2281.";
+  };
 
   "udev/rules.d/60-omarchy-nvme-tuning.rules" = {
     edge = "only";

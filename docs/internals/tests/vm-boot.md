@@ -271,3 +271,25 @@ capture the command's status before any pipeline, or a failed query prints
 "none" with status 0. And a cap on a section's output applies to everything in
 it: two journal reads under one 40-line cap kept only the second, so give each
 read its own.
+
+## hardware-gates: what no machine here can run
+
+Quattro ships hooks for hardware no VM and no machine of ours has: a brcmfmac
+unload around hibernation (MacBookPro12,1), a MediaTek MT7925 Bluetooth
+shutdown, and runtime power management for the Motorcomm YT6801 NIC (#2281).
+`checks.hardware-gates` proves only what holds without the hardware: (a) no
+unit or drop-in in the reference system's `/etc/systemd/{system,user}` names
+the two unported hooks, read with `grep -R`, which follows the links that tree
+is made of; (b) the Motorcomm rule nixarchy installs is upstream's, byte for
+byte, in the rules directory udev reads, and every active line matches the
+driver, vendor and device together, so a rule widened to every NIC fails even
+when upstream is what widened it. Whether the rule powers the NIC down, and whether the
+hooks would work on NixOS at all, is untested anywhere: a machine with the
+hardware is the only check.
+
+Two traps found writing it. `services.udev.packages` is filtered by name,
+because testing each package's contents with `pathExists` builds every one at
+evaluation. And a patch hunk that applies at `--fuzz=0` can still be wrong:
+quattro bcbb90cb8 moved notification delivery into `deliver(key, row)`, 903's
+added line kept testing `notification.urgency`, the build applied it, and only
+`checks.session` saw the `ReferenceError`.

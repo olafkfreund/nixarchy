@@ -112,7 +112,7 @@
 +      return a.id.length >= 1 && a.id.length <= 64 && !/[\x00-\x1f\x7f]/.test(a.id)
 +    })
 +    if (delegated() && !Delivery.bypassesQuiet(row) && !String(row.code || "")
-+        && notification.urgency !== NotificationUrgency.Critical && row.app !== "Nixi"
++        && row.urgency !== NotificationUrgency.Critical && row.app !== "Nixi"
 +        && rowIndexFor(key) < 0 && !liveKeys[key].scheduled && !liveKeys[key].held
 +        // A plain lease keeps buttons in the shell; a rich lease carries only safe named actions.
 +        && (richLease ? carryActions : namedActions.length === 0) && !row.execActions) {
@@ -150,9 +150,9 @@
      var argv = Security.parseExecArgv(row ? row.execArgv : "")
      if (argv) {
        // Detached through bash positional parameters, never a shell string, and
-@@ -1403,6 +1517,66 @@
- 
-     function ping(): string { return "ok" }
+@@ -1401,6 +1515,66 @@
+     id: ipcHandler
+     target: "notifications"
  
 +    // #133: the companion's lease. ms > 0 renews it and takes the queued rows;
 +    // ms <= 0 gives it up, and the queued rows pop up.
@@ -214,6 +214,6 @@
 +      return "ok"
 +    }
 +
-     function isDnd(): string { return service.doNotDisturb ? "on" : "off" }
+     function ping(): string { return "ok" }
  
-     function toggleDnd(): string {
+     function isDnd(): string { return service.doNotDisturb ? "on" : "off" }

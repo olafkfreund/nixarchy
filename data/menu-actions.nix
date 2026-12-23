@@ -148,6 +148,8 @@
     edge = "absent";
   };
   "remove.development.elixir.phoenix" = "hidden: there is nothing to remove (#1625)";
+  "remove.theme" =
+    "session: after deleting the theme's folder, removing the current theme runs omarchy-theme-set (the bundled theme of that name, else tokyo-night), which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and an enabled Herdr machine.";
   "remove.security.fido2" = "guidance: exits 1 before its writers (decision 7, checks.menu-guidance)";
   "remove.security.sudoless-docker" =
     "guidance: exits 1 before its writers (decision 6, checks.menu-guidance)";
@@ -316,8 +318,6 @@
   "trigger.toggle.crash-capture-on" = "session: toggles the user's crash-capture unit";
   "trigger.toggle.crash-capture-off" = "session: toggles the user's crash-capture unit";
   "update.config.shell" = "session: restarts the user's shell unit";
-  "update.firmware" =
-    "unreached: the /boot install runs only if /usr/lib/fwupd/efi/fwupdx64.efi exists, which it never does here (decision 11)";
   "update.hardware.audio" = "session: restarts the user's audio units";
   "update.hardware.bluetooth" = "runtime: resets bluetooth for this boot; nothing a rebuild owns";
   "update.hardware.trackpad" =

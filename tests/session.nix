@@ -2810,6 +2810,10 @@ pkgs.testers.runNixOSTest {
                  "omarchy-launch-terminal",
                  # Quattro's crash watcher uses the same XDG_DATA_DIRS fallback.
                  "omarchy-crash-watch",
+                 # quattro 71f8737 (#2281): defaults OMARCHY_PATH to /usr/share/omarchy for
+                 # the MacBookPro12,1 hibernate drop-in, its only caller, which nixarchy does
+                 # not install; checks.hardware-gates fails if any unit runs it.
+                 "omarchy-system-sleep-brcmfmac",
                  # Quattro compares this fallback with -ef after a failed IPC call.
                  # The fallback path does not exist here, so the redirect is skipped.
                  "omarchy-shell"]

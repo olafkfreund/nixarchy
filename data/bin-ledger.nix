@@ -139,7 +139,11 @@
   };
   "omarchy-agent" = {
     class = "patch";
-    reason = "Three edits: the launch carries the agent dispatch directory, because the menu's `bash -c` sources no rc; a missing agent also sends a notification, because a keypress has no terminal; and an `antigravity` case is added, which upstream's launcher has no arm for.";
+    reason = "Three edits: the launch carries the agent dispatch directory, because the menu's `bash -c` sources no rc; a missing agent also sends a notification, because a keypress has no terminal; and an `antigravity` case is added, which upstream's launcher has no arm for. Where quattro runs the SSE4.2 check for the distro's agent at /usr/bin, it runs for the system profile's, which is the same Bun build, and the lookup skips agent-dispatch (#2226).";
+  };
+  "omarchy-agent-cpu-supported" = {
+    class = "patch";
+    reason = "Leaves out pi, and local, which starts pi: nixpkgs builds Pi for Node, so it does not need the SSE4.2 and POPCNT that upstream's Bun executable does (#2393).";
   };
   "omarchy-agent-real-path" = {
     class = "new";
@@ -408,14 +412,30 @@
     reason = "It decided hibernation was set up by testing for /etc/mkinitcpio.conf.d/omarchy_resume.conf, which only Omarchy's Arch installer writes, so a NixOS machine with swap and boot.resumeDevice never saw the Hibernate row. That term asks logind's CanHibernate instead -- the same authority `systemctl hibernate` uses. Upstream's image_size, swap-size and zram terms stay (#1303).";
   };
   "omarchy-hibernation-remove" = {
-    class = "vendor";
-    reason = "Vendored unchanged. Removes the swap file, edits /etc/fstab in place and reruns limine-mkinitcpio. /etc/fstab is generated from fileSystems here and there is no mkinitcpio, so it has nothing correct to undo.";
-    allow = "etc-write initrd-boot";
+    class = "replace";
+    stub = "true";
+    reason = "Refuses, with the configuration to write instead (#2258). Upstream turns the swap file off, disables omarchy-hibernate-swap.service, takes the entry out of /etc/fstab and reruns limine-mkinitcpio. The configuration generates fstab and the initrd here, so there is nothing for it to undo.";
   };
   "omarchy-hibernation-setup" = {
+    class = "replace";
+    stub = "true";
+    reason = "Refuses, with the configuration to write instead (#2258). Upstream's swap file, /etc/fstab edit, mkinitcpio and boot-loader drop-ins and omarchy-hibernate-swap.service are all built from the configuration here, and its boot-backend guard compares stdout with `none`, which a refused omarchy-boot-backend never prints, so on edge it ran on into the system writes.";
+  };
+  "omarchy-install-ai-cli" = {
+    class = "patch";
+    reason = "Quattro runs the SSE4.2 check for the distro's agent at /usr/bin. Here that is the system profile's, the same Bun build, which dies with SIGILL on an older CPU; the lookup skips agent-dispatch (#2226).";
+  };
+  "omarchy-system-sleep-brcmfmac" = {
     class = "vendor";
-    reason = "Vendored unchanged. Creates a swap file and writes /etc/mkinitcpio.conf.d and /etc/limine-entry-tool.d drop-ins before regenerating the initramfs. The initrd is built from the configuration here, so hibernation is a swapDevices plus boot.resumeDevice change rather than this.";
-    allow = "etc-write initrd-boot";
+    upstreamFile = "bin/omarchy-system-sleep-brcmfmac";
+    reason = "Vendored and run by nothing here. Upstream runs it from a hibernate drop-in that install/hardware/apple/fix-brcmfmac-hibernate.sh writes on a MacBookPro12,1 with a 14e4:43ba card; nixarchy installs neither (#2281). On NixOS, nixos-hardware.nixosModules.apple-macbook-pro-12-1 already unloads brcmfmac around hibernation. What that module lacks: upstream cancels the hibernation and notifies when the driver will not unload. checks.hardware-gates fails if any installed unit runs it.";
+    allow = "modprobe";
+  };
+  "omarchy-hw-mt7925-bluetooth-shutdown" = {
+    class = "vendor";
+    upstreamFile = "bin/omarchy-hw-mt7925-bluetooth-shutdown";
+    reason = "Vendored and run by nothing here: only default/systemd/system/omarchy-mt7925-bluetooth-shutdown.service runs it, and nixarchy ships no unit from default/systemd/system (#2281). checks.hardware-gates fails if any installed unit runs it.";
+    allow = "modprobe";
   };
   "omarchy-hw-vulkan" = {
     class = "patch";
@@ -583,7 +603,7 @@
   };
   "omarchy-network-speedtest" = {
     class = "patch";
-    reason = "Its default client path, /usr/lib/omarchy/speedtest from Arch's omarchy-speedtest package, is the store path of pkgs/apps/omarchy-speedtest.nix. OMARCHY_SPEEDTEST_BINARY still overrides it (#1485).";
+    reason = "Its default client path, /usr/lib/omarchy/speedtest from Arch's omarchy-speedtest package, is the store path of pkgs/apps/omarchy-speedtest.nix. OMARCHY_SPEEDTEST_BINARY still overrides it (#1485). Where quattro aborts a Wi-Fi scan with /usr/bin/iw, that is the packaged iw (#2226).";
   };
   "omarchy-openclaw-onboard" = {
     class = "vendor";
@@ -1004,11 +1024,6 @@
   "omarchy-update-available" = {
     class = "replace";
     reason = "Upstream asks pacman and counts commits behind a git checkout of $OMARCHY_PATH, which here is a store path with no history. The replacement checks the installed flake lock against Nixarchy's release refs in one bounded Git call; the bar lights only for a proven newer release.";
-  };
-  "omarchy-update-firmware" = {
-    class = "vendor";
-    reason = "Vendored unchanged. `install -D /usr/lib/fwupd/efi/fwupdx64.efi /boot/EFI/arch/fwupdx64.efi` stages the fwupd EFI binary from a path that does not exist on NixOS, where services.fwupd owns this.";
-    allow = "boot-write";
   };
   "omarchy-update-keyring" = {
     class = "vendor";

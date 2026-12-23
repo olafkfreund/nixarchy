@@ -186,6 +186,10 @@
     stateDispatchLines = [
       "PATH DEFAULT=@{HOME}/.local/state/omarchy/agent-accounts/bin:@{HOME}/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/bin:@{HOME}/.local/bin"
     ];
+    # Quattro 02e7623 moved ~/.local/bin ahead of the system directories (#2258).
+    localBinFirstLines = [
+      "PATH DEFAULT=@{HOME}/.local/state/omarchy/agent-accounts/bin:@{HOME}/.local/share/mise/shims:@{HOME}/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/bin"
+    ];
   };
   "tree/install/omarchy-base.packages" = {
     reason = "a package name in a list nothing installs";

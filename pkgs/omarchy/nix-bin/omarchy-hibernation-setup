@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+
+# omarchy:summary=Set up hibernation with swap and boot resume configuration
+# omarchy:args=[--force] [--no-rebuild]
+# nixarchy:stub
+
+# Upstream writes a swap file, /etc/fstab, mkinitcpio and boot-loader drop-ins and a systemd unit (#2258).
+# NixOS builds all of those from the configuration, so this changes nothing.
+echo 'Hibernation on NixOS is set in your configuration: swapDevices and boot.resumeDevice (plus a resume_offset kernel parameter for a swap file), then nixarchy-apply. Nothing was changed.' >&2
+exit 1

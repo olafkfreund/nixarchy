@@ -69,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/v4.6.1";
+      url = "github:basecamp/omarchy/v4.6.2";
       flake = false;
     };
 
@@ -429,7 +429,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "4.6.1";
+      omarchyVersion = "4.6.2";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).
@@ -3101,6 +3101,14 @@
           # Upstream's sysctl values against the rendered file, and a user's
           # own mkDefault against every key. See tests/etc-sysctl.nix and #1615.
           etc-sysctl = import ./tests/etc-sysctl.nix {
+            pkgs = pkgsFor.${system};
+            reference = self.nixosConfigurations.reference;
+            upstream = omarchy;
+          };
+
+          # Quattro's hardware hooks, and the Motorcomm rule,
+          # without the hardware. See tests/hardware-gates.nix and #2281.
+          hardware-gates = import ./tests/hardware-gates.nix {
             pkgs = pkgsFor.${system};
             reference = self.nixosConfigurations.reference;
             upstream = omarchy;

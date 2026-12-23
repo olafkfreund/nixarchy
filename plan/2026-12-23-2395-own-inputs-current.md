@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2395
 tiers:
   1: "standard — one pin, its hold entry, its test line and three docs; more than two files"

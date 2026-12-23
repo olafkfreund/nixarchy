@@ -1,4 +1,5 @@
 # nixpkgs wraps kitty (and may wrap ghostty); match their wrapped process names.
+# Quattro adds --require-handler before -x ghostty (#2281); match only the name.
 if grep -q 'if pgrep -x kitty' $out/share/omarchy/bin/omarchy-restart-terminal; then
   substituteInPlace $out/share/omarchy/bin/omarchy-restart-terminal \
     --replace-fail 'if pgrep -x kitty >/dev/null; then' "if pgrep -x '[.]?kitty(-wrapped)?' >/dev/null; then" \
@@ -8,5 +9,5 @@ if grep -q 'if pgrep -x kitty' $out/share/omarchy/bin/omarchy-restart-terminal; 
 else
   substituteInPlace $out/share/omarchy/bin/omarchy-restart-terminal \
     --replace-fail 'pkill -SIGUSR1 -x kitty' "pkill -SIGUSR1 -x '[.]?kitty(-wrapped)?'" \
-    --replace-fail 'pkill -SIGUSR2 -x ghostty' "pkill -SIGUSR2 -x '[.]?ghostty(-wrapped?)?'"
+    --replace-fail '-x ghostty' "-x '[.]?ghostty(-wrapped?)?'"
 fi

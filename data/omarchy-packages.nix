@@ -862,6 +862,15 @@
   "vulkan-freedreno" = {
     skip = "Qualcomm GPU; Mesa on NixOS covers freedreno.";
   };
+  "vulkan-panfrost" = {
+    skip = "Arm Mali GPU on aarch64 boards; this port targets x86_64, and NixOS's Mesa carries panfrost where it applies (#2155).";
+  };
+  "hp-omnibook-3-16-ct0-audio" = {
+    skip = "HP OmniBook 3 (aarch64) audio firmware; not targeted (#2155).";
+  };
+  "asus-zenbook-a14-ux3407na-support" = {
+    skip = "ASUS Zenbook A14 (Snapdragon, aarch64) camera support; not targeted (#2155).";
+  };
   "vulkan-intel" = {
     skip = "Mesa on NixOS covers Intel Vulkan.";
   };

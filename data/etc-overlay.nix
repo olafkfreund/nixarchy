@@ -710,7 +710,7 @@
 
   "udev/rules.d/60-omarchy-io-scheduler.rules" = {
     class = "divergent";
-    reason = "Kyber on whole SATA, MMC and virtual disks (quattro since 71f8737 leaves NVMe on the kernel default; main's tag also sets it on NVMe). Not ported: a udev rule cannot be mkDefault, so it would silently override a host's own scheduler (p620 runs bfq). The owner declined it on 2026-10-20, recorded in #1386.";
+    reason = "Kyber on whole SATA, MMC and virtual disks; NVMe keeps the kernel default. Quattro 30b046f also leaves spinning SATA disks alone, which v4.6.2 does not. Not ported: a udev rule cannot be mkDefault, so it would silently override a host's own scheduler (p620 runs bfq). The owner declined it on 2026-10-20, recorded in #1386.";
   };
   "wireplumber/wireplumber.conf.d/50-cix-sky1-audio.conf" = {
     class = "divergent";

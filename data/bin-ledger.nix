@@ -848,14 +848,12 @@
   };
   "omarchy-system-sleep-brcmfmac" = {
     class = "vendor";
-    edge = "only";
     upstreamFile = "bin/omarchy-system-sleep-brcmfmac";
     reason = "Vendored and run by nothing here. Upstream runs it from a hibernate drop-in that install/hardware/apple/fix-brcmfmac-hibernate.sh writes on a MacBookPro12,1 with a 14e4:43ba card; nixarchy installs neither (#2281). On NixOS, nixos-hardware.nixosModules.apple-macbook-pro-12-1 already unloads brcmfmac around hibernation. What that module lacks: upstream cancels the hibernation and notifies when the driver will not unload. checks.hardware-gates fails if any installed unit runs it.";
     allow = "modprobe";
   };
   "omarchy-hw-mt7925-bluetooth-shutdown" = {
     class = "vendor";
-    edge = "only";
     upstreamFile = "bin/omarchy-hw-mt7925-bluetooth-shutdown";
     reason = "Vendored and run by nothing here: only default/systemd/system/omarchy-mt7925-bluetooth-shutdown.service runs it, and nixarchy ships no unit from default/systemd/system (#2281). checks.hardware-gates fails if any installed unit runs it.";
     allow = "modprobe";

@@ -734,7 +734,6 @@
     reason = "redraws Cursor's icon as Grok Build's mark when the icon outputs are unmanaged (#1985)";
   };
   "1796092766" = {
-    edge = "only";
     decision = "declined";
     reason = "installs the ASUS Zenbook A14 camera support package and reloads udev with pacman and sudo, then auto-enables the camera tuning; Arch hardware enablement, and the tuning stays opt-in (#2155)";
   };
@@ -769,17 +768,14 @@
     reason = "copies GTK bookmarks into ~/.config/folio/bookmarks.json; the packaged Folio 0.8.6 reads ~/.config/gtk-3.0/bookmarks itself while bookmarks.json is absent (omacom/folio#371)";
   };
   "1796658668" = {
-    edge = "only";
     decision = "declined";
     reason = "installs lsp-plugins-lv2 with omarchy-pkg-add, then auto-enables the Lenovo Yoga Slim 7x 14Q8X9 speaker tuning; Nixarchy supports user-installed LSP limiter tuning and keeps activation opt-in";
   };
   "1796858936" = {
-    edge = "only";
     decision = "declined";
     reason = "requires the Arch microsoft-surface-laptop-8-support package (checked with pacman and vercmp), reloads udev with sudo, then auto-enables the Surface Laptop 8 front camera tuning; Arch hardware enablement, and the tuning stays opt-in";
   };
   "1797182527" = {
-    edge = "only";
     decision = "not-needed";
     reason = "rewrites the PATH DEFAULT line Omarchy's Arch installer wrote into /etc/security/pam_env.conf; NixOS generates that file and nixarchy never writes the line, so there is nothing to move";
   };
@@ -794,7 +790,6 @@
     reason = "runs omarchy-agent-skills-link for the new omarchy-phone skill; nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
   };
   "1797249403" = {
-    edge = "only";
     decision = "ported";
     run = "upstream";
     reason = "on a laptop with Superwhisper, sets keepMicrophoneReady to false in ~/.config/superwhisper/preferences.json when the user never chose, and removes WirePlumber links into a superwhisper tree, so audio DSP can suspend; omarchy-pkg-present answers for superwhisper-bin by the superwhisper command, so it runs only where the user installed it (#2281)";
@@ -807,6 +802,6 @@
   "1797955500" = {
     edge = "only";
     decision = "declined";
-    reason = "requires the Arch lenovo-yoga-slim-7-14q8y11-support package (checked with pacman and vercmp), then auto-enables the Yoga Slim 7 14Q8Y11 front camera tuning; ARM Qualcomm hardware enablement, and the tuning stays opt-in (#2281)";
+    reason = "waits for a linux-omarchy-dtbs version (pacman, vercmp), installs lenovo-yoga-slim-7-14q8y11-support, loads v4l2loopback and reloads udev with sudo, then auto-enables the Yoga Slim 7 14Q8Y11 front camera tuning; ARM Qualcomm hardware enablement, and the tuning stays opt-in (#2281)";
   };
 }

@@ -28,6 +28,7 @@ pkgs.runCommand "nixarchy-provision-launchers"
     packagedShare = "${shipped}/share";
     cli = "${shipped}/bin/omarchy";
     refresh = "${shipped}/share/omarchy/bin/omarchy-refresh-applications";
+    upstreamInstall = "${shipped.src}/bin/omarchy-webapp-install";
     shell = pkgs.runtimeShell;
   }
   ''
@@ -630,11 +631,13 @@ pkgs.runCommand "nixarchy-provision-launchers"
     webapp 'Test App' > webapp.log 2>&1 || fail "the web app installer failed: $(cat webapp.log)"
     grep -qx 'Name=Test App' "$web/Test App.desktop" || fail "the web app launcher is not in XDG_DATA_HOME"
     [ -z "$(find "$TMPDIR/web-home" -mindepth 1)" ] || fail "the web app installer wrote to the home: $(find "$TMPDIR/web-home" -mindepth 1)"
-    if grep -q refuse_symlinked_launcher "$tree/bin/omarchy-webapp-install"; then
+    # Upstream's own script says whether this pin refuses, so losing it in ours is red.
+    if grep -q refuse_symlinked_launcher "$upstreamInstall"; then
       echo mine > "$TMPDIR/web-target"
       ln -s "$TMPDIR/web-target" "$web/Linked.desktop"
       if webapp Linked > webapp.log 2>&1; then fail "the web app installer replaced a linked launcher"; fi
-      [ -L "$web/Linked.desktop" ] && [ "$(cat "$TMPDIR/web-target")" = mine ] || fail "a refused web app still changed the linked launcher"
+      grep -qF "Refusing to overwrite a symlink: $web/Linked.desktop" webapp.log || fail "a linked launcher failed for another reason: $(cat webapp.log)"
+      [ "$(readlink "$web/Linked.desktop")" = "$TMPDIR/web-target" ] && [ "$(cat "$TMPDIR/web-target")" = mine ] || fail "a refused web app still changed the linked launcher"
     fi
 
     [ ! -e "$real_home" ] || fail "wrote outside the fixture: $real_home"

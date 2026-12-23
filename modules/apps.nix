@@ -1734,6 +1734,10 @@ in
         the network. Each one adds its runner's closure to the system (about
         1.6 GiB for `shell`, 17.7 GiB for `nixarchy-desktop`).
 
+        Without this, only the first start of each VM after a nixarchy update
+        evaluates the flake; later starts reuse the runner that VM has. A
+        nixarchy from a dirty tree evaluates every time.
+
         The runner is built from this system's own inputs, so a host that
         makes nixarchy's nixpkgs follow its own gets a runner built with that
         nixpkgs. With NIXPKGS_ALLOW_UNFREE set, `run` starts `agent-claude`

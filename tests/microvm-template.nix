@@ -108,6 +108,23 @@ let
     self.dirtyRev = "${dirtyRev}-dirty";
     prebuilt.shell = stubRunner;
   };
+  # No prebuilt runner, so every start takes the flake or the saved runner (#2404).
+  otherRev = lib.concatStrings (lib.genList (_: "b") 40);
+  reuseVm =
+    args:
+    pkgs.callPackage ../pkgs/microvm.nix (
+      {
+        cloneSeed = "unused-in-this-check";
+        variantForTest = "kvm";
+        self.rev = dirtyRev;
+      }
+      // args
+    );
+  otherSystemStdenv = pkgs.stdenv // {
+    hostPlatform = pkgs.stdenv.hostPlatform // {
+      system = "other-linux";
+    };
+  };
 
   permanentHost =
     user: machines:
@@ -718,7 +735,13 @@ pkgs.runCommand "nixarchy-microvm-template"
         [ "''${STUB_BUILD_FAILURE:-}" != store ] || exit 1
         ln -sfnT -- "$1" "$3"
         ;;
+      */checkout#microvm-nixarchy-clone) ln -sfnT -- ${stubRunner} "$3" ;;
       github:*)
+        if [ "''${STUB_BUILD_FAILURE:-}" = pin ] && [[ $1 != */main#* ]]; then exit 1; fi
+        if [ -n "''${STUB_FLAKE_RUNNER:-}" ]; then
+          ln -sfnT -- "$STUB_FLAKE_RUNNER" "$3"
+          exit 0
+        fi
         mkdir -p "$3.fixture/bin"
         install -m755 -- ${stubRunner}/bin/* "$3.fixture/bin/"
         ln -sfnT -- "$3.fixture" "$3"
@@ -1524,6 +1547,116 @@ pkgs.runCommand "nixarchy-microvm-template"
       echo "failed-build: changed earlier timing after all builds failed" >&2
       fail=1
     fi
+
+    echo "== nixarchy vm: a later start reuses the built runner (#2404) =="
+    reuse_vm=${reuseVm { }}/bin/nixarchy-vm
+    reuse_dir=$vmdir/reuse
+    export STUB_RUN_SECONDS=0
+    expect_runner() {
+      if [ "$(readlink "$vmdir/$2/current")" != "$3" ]; then
+        echo "$1: current is not the runner this start should use" >&2
+        fail=1
+      fi
+    }
+    start_pinned() {
+      : > "$calls"
+      STUB_FLAKE_RUNNER=$store_runner "$reuse_vm" run "$1" || fail=1
+    }
+
+    "$reuse_vm" create reuse > /dev/null
+    start_pinned reuse
+    check_calls reuse-first "build $pinned --out-link $reuse_dir/current"
+    check_timing reuse flake null
+    : > "$calls"
+    if ! STUB_BUILD_FAILURE=all "$reuse_vm" run reuse || [ -s "$calls" ]; then
+      echo "reuse: a second start of an unchanged VM ran nix:" >&2
+      cat "$calls" >&2
+      fail=1
+    fi
+    check_timing reuse reused null
+    expect_runner reuse reuse "$store_runner"
+
+    # Each of these starts from a saved runner and must build its own, and the
+    # next ordinary start must not take what it left behind.
+    not_reused() {
+      local label=$1 expected=$2
+      shift 2
+      start_pinned reuse
+      : > "$calls"
+      STUB_FLAKE_RUNNER=$unfree_runner "$@" run reuse || fail=1
+      check_calls "$label" "build $expected --out-link $reuse_dir/current"
+      expect_runner "$label" reuse "$unfree_runner"
+      start_pinned reuse
+      check_calls "after $label" "build $pinned --out-link $reuse_dir/current"
+      expect_runner "after $label" reuse "$store_runner"
+    }
+    not_reused other-commit "github:olafkfreund/nixarchy/${otherRev}#microvm-shell" \
+      ${reuseVm { self.rev = otherRev; }}/bin/nixarchy-vm
+    not_reused other-system "$pinned" ${reuseVm { stdenv = otherSystemStdenv; }}/bin/nixarchy-vm
+    not_reused tcg "$pinned-tcg" ${reuseVm { variantForTest = "tcg"; }}/bin/nixarchy-vm
+    not_reused dirty-tree "$pinned" ${reuseVm { self.dirtyRev = "${dirtyRev}-dirty"; }}/bin/nixarchy-vm
+    not_reused unfree "--impure $pinned" env NIXPKGS_ALLOW_UNFREE=1 "$reuse_vm"
+
+    # An unfree run does reuse an unfree runner: some hosts always set it.
+    export NIXPKGS_ALLOW_UNFREE=1
+    "$reuse_vm" create reuse-unfree > /dev/null
+    start_pinned reuse-unfree
+    check_calls reuse-unfree "build --impure $pinned --out-link $vmdir/reuse-unfree/current"
+    : > "$calls"
+    if ! STUB_BUILD_FAILURE=all "$reuse_vm" run reuse-unfree || [ -s "$calls" ]; then
+      echo "reuse-unfree: a second unfree start of an unchanged VM ran nix:" >&2
+      cat "$calls" >&2
+      fail=1
+    fi
+    check_timing reuse-unfree reused null
+    # nixpkgs allows unfree for 1 only, so 0 is another runner.
+    NIXPKGS_ALLOW_UNFREE=0 start_pinned reuse-unfree
+    check_calls unfree-off "build --impure $pinned --out-link $vmdir/reuse-unfree/current"
+    unset NIXPKGS_ALLOW_UNFREE
+
+    start_pinned reuse
+    "$reuse_vm" set-template reuse python > /dev/null
+    start_pinned reuse
+    check_calls other-template "build ''${pinned%shell}python --out-link $reuse_dir/current"
+
+    # main stood in for the pin: the next start must try the pin again.
+    "$reuse_vm" create reuse-main > /dev/null
+    : > "$calls"
+    STUB_BUILD_FAILURE=pin STUB_FLAKE_RUNNER=$unfree_runner "$reuse_vm" run reuse-main || fail=1
+    check_calls main-fallback "build $pinned --out-link $vmdir/reuse-main/current" \
+      "build github:olafkfreund/nixarchy/main#microvm-shell --out-link $vmdir/reuse-main/current"
+    start_pinned reuse-main
+    check_calls after-main-fallback "build $pinned --out-link $vmdir/reuse-main/current"
+    expect_runner after-main-fallback reuse-main "$store_runner"
+
+    # A checkout changes without its path changing. Only the build matters
+    # here: the clone's own launch steps are tests/microvm-mutations.sh's.
+    mkdir -p checkout "$HOME/.config/ai-mirror"
+    touch checkout/flake.nix
+    echo '{"chromeProfile":"Default","extraLogins":[]}' > "$HOME/.config/ai-mirror/test-desktop.json"
+    "$reuse_vm" create reuse-checkout --template nixarchy-clone --checkout "$PWD/checkout" > /dev/null
+    for _ in first second; do
+      : > "$calls"
+      "$reuse_vm" run reuse-checkout > checkout.log 2>&1 || true
+      check_calls checkout \
+        "build $PWD/checkout#microvm-nixarchy-clone --out-link $vmdir/reuse-checkout/current"
+    done
+    rm "$HOME/.config/ai-mirror/test-desktop.json"
+
+    # A saved runner that cannot be run is built again.
+    rm "$vmdir/reuse-main/current"
+    start_pinned reuse-main
+    check_calls missing-runner "build $pinned --out-link $vmdir/reuse-main/current"
+
+    # Whatever sits at the record's path is replaced, never opened.
+    rm "$vmdir/reuse-main/built"
+    mkfifo "$vmdir/reuse-main/built"
+    if ! STUB_FLAKE_RUNNER=$store_runner timeout 20 "$reuse_vm" run reuse-main ||
+      [ ! -f "$vmdir/reuse-main/built" ]; then
+      echo "odd-record: a record that is not a file blocked the start" >&2
+      fail=1
+    fi
+    unset STUB_RUN_SECONDS
 
     echo "== nixarchy vm: host profiles (#2028) =="
     (

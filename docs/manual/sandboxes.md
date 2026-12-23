@@ -522,7 +522,8 @@ when you only need the guide.
 `mode`. A VM with no extra folders reports `shares: []`. `timing` is the last
 run's `{build_ms, start_ms, source, at}`, or `null` before the first run:
 `build_ms` is the build step, `start_ms` the time until the runner was up
-(`null` for an attached run), `source` is `prebuilt` or `flake`, and `at` is
+(`null` for an attached run), `source` is `prebuilt`, `flake`
+or `reused` (the VM's own runner from an earlier start), and `at` is
 the Unix time.
 
 `nixarchy vm templates --json` prints `[{"name", "label", "note"}]`. Host
@@ -533,10 +534,16 @@ on the field names.
 ## Faster starts
 
 By default, `nixarchy vm run` builds a built-in template's runner with
-`nix build github:olafkfreund/nixarchy/<rev>#microvm-<template>`. When the
-runner is already built, that step is still a flake evaluation: about 8 s on
-a workstation, and it needs the network. To skip it for the templates you use
-most, build their runners with the system:
+`nix build github:olafkfreund/nixarchy/<rev>#microvm-<template>`. That step
+evaluates a flake and needs the network, even when the runner is already
+built. Each VM keeps its runner, so its later starts skip the step until
+nixarchy is updated, you change the VM's template, or you set or unset
+`NIXPKGS_ALLOW_UNFREE`. Other nixpkgs settings, such as `NIXPKGS_CONFIG`, are
+not noticed until then. A nixarchy from a dirty tree takes the step every
+time.
+
+To make the first start of a new VM fast too, build the runners of the
+templates you use most with the system:
 
 ```nix
 programs.nixarchy.vm.prebuild = [ "agent-claude" "python" ];

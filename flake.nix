@@ -191,7 +191,7 @@
     # repository with no licence grants no right to ship it on every machine,
     # which is what ai-mirror needed too (#773).
     nix-skills = {
-      url = "github:olafkfreund/nix-skills/0ef9aeb";
+      url = "github:olafkfreund/nix-skills/f5c8e8b3b3255e323e5b84192d0b6ed2e79ef4f4";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

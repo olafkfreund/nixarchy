@@ -428,8 +428,6 @@ pkgs.runCommand "nixarchy-review-pins"
     }
     revrow "| microvm | 012345678 (30d) | main | **42 commits behind main since 2026-09-01** |" \
       microvm microvm-nix $SHA 30 main ahead 42 2026-09-01T08:00:00Z
-    revrow "| microvm | 012345678 (30d) | 42 behind main | ok |" \
-      microvm olafkfreund $SHA 30 main ahead 42 2026-09-01T08:00:00Z
     revrow "| microvm | 012345678 (30d) | 3 behind main | ok |" \
       microvm microvm-nix $SHA 30 main ahead 3 2026-09-12T08:00:00Z
     revrow "| microvm | 012345678 (30d) | at main | ok |" \
@@ -443,9 +441,62 @@ pkgs.runCommand "nixarchy-review-pins"
       microvm microvm-nix $SHA 30 main ahead 5 2026-09-06T13:00:00Z
     revrow "| microvm | 012345678 (30d) | main | **5 commits behind main since 2026-09-06** |" \
       microvm microvm-nix $SHA 30 main ahead 5 2026-09-06T12:00:00Z
+    # Ours moves daily, so its boundary is 48 hours, to the second (#2395).
     # GitHub owner names are case-insensitive.
-    revrow "| microvm | 012345678 (30d) | 42 behind main | ok |" \
-      microvm OlafKFreund $SHA 30 main ahead 42 2026-09-01T08:00:00Z
+    revrow "| microvm | 012345678 (30d) | 2 behind main | ok |" \
+      microvm olafkfreund $SHA 30 main ahead 2 2026-09-12T12:00:00Z
+    revrow "| microvm | 012345678 (30d) | main | **2 commits behind main since 2026-09-12** |" \
+      microvm OlafKFreund $SHA 30 main ahead 2 2026-09-12T11:59:59Z
+
+    # The input loop itself, against a stub gh (#2395): which inputs are
+    # compared with their default branch, and which commit is sent.
+    mkdir loop
+    (
+      cd loop
+      for fn in ours row ok finding rev_row compare_tsv rev_verdict latest_tag; do
+        source <(awk -v f="$fn() {" 'index($0, f) == 1 { on = 1; one = /}$/ } on { print } on && (one || /^}$/) { exit }' ${../pkgs/review.sh})
+        declare -F "$fn" >/dev/null || { echo "review: could not load $fn" >&2; exit 1; }
+      done
+      sed -n '/^while IFS=.* read -r name kind repo at modified; do$/,/^done <<<"$inputs"$/p' \
+        ${../pkgs/review.sh} > loop.sh
+      [ "$(wc -l < loop.sh)" -gt 40 ] || { echo "review: could not load the input loop" >&2; exit 1; }
+      old=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+      gh() {
+        local body
+        echo "$2" >> requests
+        case "$2" in
+          repos/*/tagged/releases/latest) body='{"tag_name":"v1.0.0"}' ;;
+          repos/*/tagged/compare/v1.0.0...*) body='{"status":"identical","ahead_by":0,"behind_by":0}' ;;
+          repos/*/compare/*...headsha\?per_page=100)
+            body="{\"status\":\"ahead\",\"ahead_by\":4,\"commits\":[{\"commit\":{\"committer\":{\"date\":\"$old\"}}}]}" ;;
+          repos/*/commits/main) body='{"sha":"headsha"}' ;;
+          repos/*/floating | repos/*/tagged) body='{"default_branch":"main"}' ;;
+          *) return 1 ;;
+        esac
+        if [ "''${3-}" = --jq ]; then jq -r "$4" <<<"$body"; else printf '%s' "$body"; fi
+      }
+      echo '{"nodes":{"root":{"inputs":{"mine":"mine_2"}},"mine_2":{"locked":{"rev":"lockedmine"}}}}' > flake.lock
+      m=$(date -d '10 days ago' +%s)
+      inputs=$(printf '%s\t%s\t%s\t%s\t%s\n' \
+        mine ref olafkfreund/floating '(default)' "$m" \
+        theirs ref someone/floating '(default)' "$m" \
+        minetag rev olafkfreund/tagged taggedmine "$m" \
+        theirtag rev someone/tagged taggedtheirs "$m")
+      rows="" findings=0
+      source loop.sh
+      want="| mine | lockedmin (10d) | main | **4 commits behind main since ''${old%%T*}** |
+    | theirs | (default) | 10d old | ok |
+    | minetag | taggedmin (10d) | main | **4 commits behind main since ''${old%%T*}** |
+    | theirtag | taggedthe (10d) | at v1.0.0 | ok |"
+      [ "''${rows%$'\n'}" = "$want" ] || {
+        printf 'review: the input loop gave:\n%s\nexpected:\n%s\n' "$rows" "$want" >&2
+        exit 1
+      }
+      grep -qxF 'repos/olafkfreund/floating/compare/lockedmine...headsha?per_page=100' requests || {
+        echo "review: a branch-following input was not compared at its locked commit" >&2
+        exit 1
+      }
+    ) || fail=1
 
     # The live compare, reduced (#1459): the oldest commit we lack is the
     # earliest dated at or after the pin, not the topologically first, which

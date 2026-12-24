@@ -16,7 +16,9 @@ So the bar for adding one is: **run it against the unfixed code first and watch
 it fail.** A check that has never failed is a check nobody knows works.
 
 Checks receive a placeholder `self` through `checkInputs`, so proof for a check
-survives a commit that changes nothing it builds. A check that must carry the
+survives a commit that changes nothing it builds. In `flake.nix` that is
+`inputs.self`; bare `self` is the real commit, and a check that builds from it
+moves with every commit (#2410). A check that must carry the
 real commit belongs in `data/commit-bound-checks.nix` with its provenance
 reason. `.github/scripts/commit-independent.sh` compares check outputs across
 a probe commit nightly. The measured `self.outPath` carriers are

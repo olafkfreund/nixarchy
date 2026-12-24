@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2410
 tiers:
   1: "light: one word in flake.nix and one line in a register, with an existing check"

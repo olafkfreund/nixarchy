@@ -9,13 +9,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "omarchy-local-ai";
-  version = "0.26.0";
+  version = "0.27.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omarchy-local-ai";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-UvGfvRhDL6638rEyV9LY6cWPitLKansDYG2nHiPvOcA=";
+    hash = "sha256-PcH6GIWM6tAHSPsDnoHXRgFCardzfCXU6KCoFgPi048=";
   };
 
   nativeBuildInputs = [ python3 ];

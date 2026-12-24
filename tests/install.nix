@@ -639,7 +639,7 @@ pkgs.testers.runNixOSTest {
     # fast the machine is, and the same guess was wrong twice already in this
     # repo's other tests.
     drawn = ""
-    for attempt in range(10):
+    for attempt in range(45):
         target.sleep(4)
         target.screenshot("greeter")
         drawn = target.get_screen_text().strip()
@@ -647,7 +647,7 @@ pkgs.testers.runNixOSTest {
         if greeter_drawn(drawn):
             break
     assert greeter_drawn(drawn), (
-        f"the greeter never drew in 40s; the screen read {drawn[:120]!r} "
+        f"the greeter never drew in 3 minutes; the screen read {drawn[:120]!r} "
         "(boot console text means keys would go to the console, #2337)")
 
     ${

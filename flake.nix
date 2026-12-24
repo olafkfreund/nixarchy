@@ -243,7 +243,7 @@
     # A commit on main (no tags); bump it the way that page says. Its only
     # inputs are these two, so it adds nothing to the lock but itself.
     nixarchy-menu = {
-      url = "github:olafkfreund/nixarchy-menu/fd963683892f0b1c685fda055347c6f8687b598e";
+      url = "github:olafkfreund/nixarchy-menu/ed3e22cb809f2e2d4715df0e190ec5296a141dae";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.omarchy.follows = "omarchy";
     };
@@ -331,7 +331,7 @@
     # Pinned to a release tag (release-please); the nightly review flags a newer
     # one. Bump it deliberately.
     mcp-nixarchy = {
-      url = "github:olafkfreund/mcp-nixarchy/v3.2.1";
+      url = "github:olafkfreund/mcp-nixarchy/v3.3.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -3138,7 +3138,7 @@
           # without the hardware. See tests/hardware-gates.nix and #2281.
           hardware-gates = import ./tests/hardware-gates.nix {
             pkgs = pkgsFor.${system};
-            reference = self.nixosConfigurations.reference;
+            reference = inputs.self.nixosConfigurations.reference;
             upstream = omarchy;
           };
 

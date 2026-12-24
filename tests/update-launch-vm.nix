@@ -97,7 +97,7 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("display-manager.service")
     machine.wait_until_succeeds("loginctl list-sessions | grep greeter")
     drawn = ""
-    for attempt in range(10):
+    for attempt in range(45):
         machine.sleep(4)
         machine.screenshot("greeter")
         drawn = machine.get_screen_text().strip()
@@ -105,7 +105,7 @@ pkgs.testers.runNixOSTest {
         if greeter_drawn(drawn):
             break
     assert greeter_drawn(drawn), (
-        "the greeter never drew in 40s: "
+        "the greeter never drew in 3 minutes: "
         + ("the screen was blank" if not drawn else "the screen showed boot console text, so keys would go to the console (#2337)"))
     # A key sent before the greeter reads input is lost (tests/keyboard-boot.nix), and one
     # lost password waited out the whole 900 s on a slow hosted runner: retype until it lands.

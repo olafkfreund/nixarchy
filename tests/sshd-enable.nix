@@ -14,11 +14,10 @@ let
   removeRow = if moved then "setup.security.ssh.stop-logins" else "remove.security.sshd";
   syncScript = "${inputs.omarchy}/bin/omarchy-security-ssh-sync";
   # Row 23 only: the vm turns sshd on itself, so it cannot show an ordinary machine's facts.
-  referenceEnable = builtins.head (
-    builtins.filter (
-      p: (p.pname or p.name or "") == "nixarchy-service-enable"
-    ) inputs.self.nixosConfigurations.reference.config.environment.systemPackages
-  );
+  referenceEnable =
+    pkgs.lib.findFirst (p: (p.pname or p.name or "") == "nixarchy-service-enable")
+      (throw "referenceEnable: nixarchy-service-enable not found in reference systemPackages")
+      inputs.self.nixosConfigurations.reference.config.environment.systemPackages;
 in
 pkgs.runCommand "nixarchy-sshd-enable"
   {

@@ -8,7 +8,7 @@ let
     path: v:
     if isOpt v then
       if (v.visible or true) == false then
-        { }
+        [ ]
       else
         # defaultText first, and not only for display: tryEval catches throw
         # and assert but NOT a missing attribute, so a default that reads
@@ -17,23 +17,26 @@ let
           let
             d = builtins.tryEval (if v ? default then builtins.toJSON v.default else "");
           in
-          {
-            "${path}" =
-              if v ? defaultText then
-                (v.defaultText.text or (builtins.toString v.defaultText))
-              else if !(v ? default) then
-                "(no default)"
-              else if d.success then
-                d.value
-              else
-                "(not representable)";
-          }
+          [
+            {
+              name = path;
+              value =
+                if v ? defaultText then
+                  (v.defaultText.text or (builtins.toString v.defaultText))
+                else if !(v ? default) then
+                  "(no default)"
+                else if d.success then
+                  d.value
+                else
+                  "(not representable)";
+            }
+          ]
         )
     else if builtins.isAttrs v then
-      builtins.foldl' (a: n: a // go (path + "." + n) v.${n}) { } (
+      builtins.concatMap (n: go (path + "." + n) v.${n}) (
         builtins.filter (n: builtins.substring 0 1 n != "_") (builtins.attrNames v)
       )
     else
-      { };
+      [ ];
 in
-go "programs.nixarchy" o
+builtins.listToAttrs (go "programs.nixarchy" o)

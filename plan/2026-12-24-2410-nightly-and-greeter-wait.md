@@ -127,9 +127,22 @@ Revert the squash commit. Nothing a user installs changes.
 
 ## Deviations
 
-None yet.
+- Step 2: the scratch wrapper stands around nixpkgs' default compositor, Weston. The `compositorCommand` in
+  `update-launch-vm.nix` is off for the pinned Omarchy, so a break there built the same VM as no break.
+- #2411 is the scheduled nightly of 2026-12-24 with the same `hardware-gates` failure; step 1 covers it.
 
 ## Evidence
+
+- 1 red: `bash .github/scripts/commit-independent.sh hardware-gates` at b55a8f19 → exit 1, `hardware-gates` moved from `gzmpnba5…` to `mi6hsa8z…`
+- 1: `bash .github/scripts/commit-independent.sh hardware-gates` → 1 checks, none moved
+- 1: `nix build .#checks.x86_64-linux.{hardware-gates,register-size}`, one at a time → both pass
+- 2 red: `update-launch-vm`, six slow starts, 10 tries → `the greeter never drew ...: the screen was blank`, after 3 starts
+- 2: `update-launch-vm`, six slow starts, 45 tries → pass, drawn on the 7th start at try 21
+- 2: `update-launch-vm`, compositor never starts, 45 tries → fails, `the greeter never drew in 3 minutes: the screen was blank`
+- 2: `update-launch-vm` on this branch → pass, drawn at try 0, 79 s
+- O1: `bash .github/scripts/commit-independent.sh hardware-gates` → 1 checks, none moved
+- O2: `update-launch-vm`, the four runs above → red, green, red, green
+- O3: scheduled nightly 51497265267, before this change → `microvm-dev-twin-boot` passed, in 760.5 s and 740.4 s
 
 ## Review triage
 

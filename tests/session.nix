@@ -660,7 +660,7 @@ pkgs.testers.runNixOSTest {
       # the machine is; the same guess was wrong in tests/coexist.nix for the
       # same reason. Retrying still fails if it never draws.
       drawn = ""
-      for attempt in range(math.ceil(scaled(10))):
+      for attempt in range(math.ceil(scaled(45))):
           machine.sleep(4)  # why: screenshots are observed on the host
           machine.screenshot("greeter")
           drawn = machine.get_screen_text().strip()
@@ -669,7 +669,7 @@ pkgs.testers.runNixOSTest {
               break
 
       assert greeter_drawn(drawn), (
-          "the greeter never drew in 40s; a user would see a blank screen or, "
+          "the greeter never drew in 3 minutes; a user would see a blank screen or, "
           f"if this reads as boot text, the console (#2337): {drawn[:120]!r}")
 
       # The only user is preselected and the password field has focus.

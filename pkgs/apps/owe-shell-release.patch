@@ -1,21 +1,22 @@
 diff --git a/src/daemon/shell.c b/src/daemon/shell.c
 --- a/src/daemon/shell.c
 +++ b/src/daemon/shell.c
-@@ -55,8 +55,13 @@ int owed_shell_plugin_set(bool enabled) {
-     /* Prevent any fallback to qs ipc from blocking on qtengine/xdg-desktop-portal. */
-     setenv("QT_QPA_PLATFORMTHEME", "", 1);
-     setenv("QT_NO_XDG_DESKTOP_PORTAL", "1", 1);
+@@ -83,6 +83,15 @@ int owed_shell_plugin_set(bool enabled) {
+         OWE_INFO("shell background %s", enabled ? "enabled" : "disabled");
+         return 0;
+     }
 +    /* setPluginEnabled is saved to shell.json, so a release that times out and
 +     * runs late outlives the shell it reached: the next shell starts with no
 +     * background. Release that way only when the shell said the plugin is not
 +     * loaded; a late enable saves the state we want, so it keeps the fallback. */
-     if (owe_spawn_capture(command, suspend, log, sizeof(log), 5000) != 0 &&
--        owe_spawn_capture(command, argv, log, sizeof(log), 5000) != 0) {
-+        ((!enabled && !strstr(log, "not found")) ||
-+         owe_spawn_capture(command, argv, log, sizeof(log), 5000) != 0)) {
-         OWE_WARN("shell background %s failed: %s", enabled ? "enable" : "disable",
-                  log[0] ? log : "command failed");
-         return -1;
++    if (!enabled && !strstr(log, "not found")) {
++        owe_trim(log);
++        OWE_WARN("shell background disable failed: %s", log[0] ? log : "command failed");
++        return -1;
++    }
+     /* setPluginEnabled prints "unknown" and exits 0 if the shell's plugin scan
+      * has not registered omarchy.background yet, so check stdout too. */
+     if (owe_spawn_capture(command, argv, log, sizeof(log), 5000) != 0 ||
 diff --git a/test/meson.build b/test/meson.build
 --- a/test/meson.build
 +++ b/test/meson.build

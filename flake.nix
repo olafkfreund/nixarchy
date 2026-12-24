@@ -3110,7 +3110,7 @@
           # without the hardware. See tests/hardware-gates.nix and #2281.
           hardware-gates = import ./tests/hardware-gates.nix {
             pkgs = pkgsFor.${system};
-            reference = self.nixosConfigurations.reference;
+            reference = inputs.self.nixosConfigurations.reference;
             upstream = omarchy;
           };
 

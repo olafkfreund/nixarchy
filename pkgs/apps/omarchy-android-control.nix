@@ -12,7 +12,11 @@ let
   # restricts redistribution. Maven Central and Google's Maven have both under
   # open licences. Build inputs only: neither may reach the output's closure.
   androidJar = fetchurl {
-    url = "https://repo1.maven.org/maven2/org/robolectric/android-all/15-robolectric-12650502/android-all-15-robolectric-12650502.jar";
+    # Google's mirror of Maven Central: repo1 answers CI with 429 at times (#2281).
+    urls = [
+      "https://repo1.maven.org/maven2/org/robolectric/android-all/15-robolectric-12650502/android-all-15-robolectric-12650502.jar"
+      "https://maven-central.storage-download.googleapis.com/maven2/org/robolectric/android-all/15-robolectric-12650502/android-all-15-robolectric-12650502.jar"
+    ];
     hash = "sha256-bAZwRU9vzunxsXqjk+gdcb8m5+aufFd37TkksGIZHVs=";
   };
   d8Jar = fetchurl {

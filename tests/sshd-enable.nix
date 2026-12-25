@@ -7,9 +7,10 @@ let
   vm = inputs.self.nixosConfigurations.vm.config;
   template = vm.environment.etc."nixarchy/services-template.nix".source;
   menu = vm.environment.etc."nixarchy/omarchy-menu.jsonc".source;
-  moved = inputs.nixpkgs.lib.hasInfix ''"setup.security.ssh.sshd"'' (
-    builtins.readFile "${inputs.omarchy}/default/omarchy/omarchy-menu.jsonc"
-  );
+  upstreamMenu = builtins.readFile "${inputs.omarchy}/default/omarchy/omarchy-menu.jsonc";
+  # Why: modules/AGENTS.md, "Search a large file without lib.hasInfix"
+  moved =
+    builtins.replaceStrings [ ''"setup.security.ssh.sshd"'' ] [ "" ] upstreamMenu != upstreamMenu;
   setupRow = if moved then "setup.security.ssh.sshd" else "setup.security.sshd";
   removeRow = if moved then "setup.security.ssh.stop-logins" else "remove.security.sshd";
   syncScript = "${inputs.omarchy}/bin/omarchy-security-ssh-sync";

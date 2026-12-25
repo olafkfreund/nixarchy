@@ -1386,7 +1386,7 @@
   };
   "omarchy-security-tpm" = {
     class = "patch";
-    upstreamContains = "omarchy.disklock open";
+    upstreamFile = "shell/plugins/panels/disklock/Panel.qml";
     reason = "Disk Lock always opens the terminal, where omarchy-luks-tpm2 points to the NixOS initrd configuration. Upstream's panel asks for the password, then fails as root on an Arch PATH (#2281).";
   };
   "omarchy-install-browser" = {

@@ -101,6 +101,7 @@
     label = "OBS Studio";
     category = "Media";
     attr = "obs-studio";
+    binary = "obs";
     arch = "obs-studio";
   };
   pinta = {

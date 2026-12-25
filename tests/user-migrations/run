@@ -387,8 +387,8 @@ case_retro82() {
   local variant ids themes grounds state tree
   tree=$work/retro82-tree
   mkdir -p "$tree/themes/afterglow" "$tree/lib"
-  cp "$OMARCHY_PATH/lib/nixarchy-store-owned.sh" "$tree/lib/"
-  for variant in bundled overrides own-complete afterglow-exists managed other-theme; do
+  cp "$OMARCHY_PATH/lib/nixarchy-store-owned.sh" "$OMARCHY_PATH/lib/nixarchy-retro-82.sh" "$tree/lib/"
+  for variant in bundled overrides linked-config unwritable own-complete afterglow-exists managed other-theme; do
     case=retro82.$variant
     ids=$(applicable 1787481313)
     if skip_empty $ids; then continue; fi
@@ -397,8 +397,13 @@ case_retro82() {
     state=$XDG_STATE_HOME/omarchy/current
     mkdir -p "$themes" "$grounds" "$state/theme/backgrounds"
     printf '%s\n' retro-82 > "$state/theme.name"
+    # A dotfiles repository: ~/.config is a link, which the wallpaper resolves through.
+    if [[ $variant == linked-config ]]; then
+      mv "$HOME/.config" "$HOME/dotfiles"; ln -s dotfiles "$HOME/.config"
+    fi
     case $variant in
-      overrides)
+      unwritable) mkdir -p "$themes/retro-82"; echo mine > "$themes/retro-82/f"; chmod a-w "$themes" ;;
+      overrides|linked-config)
         mkdir -p "$themes/retro-82" "$grounds/retro-82"
         echo mine > "$themes/retro-82/waybar.css"; echo pic > "$grounds/retro-82/own.png"
         ln -s "$grounds/retro-82/own.png" "$state/background" ;;
@@ -410,6 +415,13 @@ case_retro82() {
       other-theme) printf '%s\n' tokyo-night > "$state/theme.name" ;;
     esac
     : > "$HOME/calls.log"
+    if [[ $variant == unwritable ]]; then
+      # Called as activation calls it: no errexit, and the status is what warns.
+      if out=$(OMARCHY_PATH=$tree bash "$tree/lib/nixarchy-retro-82.sh" 2>&1); then fail "$case: a failed move exited 0: $out"; fi
+      [[ $out != *Moved* && ! -s $HOME/calls.log && $(cat "$themes/retro-82/f") == mine ]] || fail "$case: $out"
+      chmod u+w "$themes"
+      continue
+    fi
     OMARCHY_PATH=$tree run_ids $ids
     case $variant in
       own-complete|other-theme)
@@ -417,7 +429,7 @@ case_retro82() {
       *) grep -Fxq 'omarchy-theme-set afterglow' "$HOME/calls.log" || fail "$case: Afterglow was not set: $(cat "$HOME/calls.log")" ;;
     esac
     case $variant in
-      overrides)
+      overrides|linked-config)
         [[ $(cat "$themes/afterglow/waybar.css") == mine && $(cat "$grounds/afterglow/own.png") == pic ]] || fail "$case: the person's files did not move"
         [[ ! -e $themes/retro-82 && ! -e $grounds/retro-82 ]] || fail "$case: the old folders are still there"
         [[ $(cat "$XDG_STATE_HOME/omarchy/theme-backgrounds/afterglow") == "$grounds/afterglow/own.png" ]] || fail "$case: their wallpaper was not kept" ;;

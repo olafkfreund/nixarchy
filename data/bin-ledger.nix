@@ -490,13 +490,13 @@
   };
   "omarchy-install-service-nordvpn" = {
     class = "vendor";
-    reason = "Vendored unchanged. `systemctl enable --now nordvpnd` plus `usermod -aG nordvpn`. data/apps.nix carries nordvpn as a package; the daemon and the group belong in the configuration, not in an enable call.";
+    reason = "Vendored unchanged. Older sources run `systemctl enable --now nordvpnd` and `usermod -aG nordvpn` here; 237a63e asks omarchy-apply-app-setup, which names the options. data/apps.nix carries nordvpn as a package; the daemon and the group belong in the configuration, not in an enable call.";
     # 237a63e moved both into omarchy-apply-app-setup, replaced here.
     pending_allow = "account-tools systemctl-system";
   };
   "omarchy-install-service-once" = {
     class = "vendor";
-    reason = "Vendored unchanged. `systemctl enable --now once-background.service`, for a unit no module here defines, so the enable fails rather than half-succeeding.";
+    reason = "Vendored unchanged. Older sources run `systemctl enable --now once-background.service`, for a unit no module here defines; 237a63e asks omarchy-apply-app-setup. Either way the installer stops there.";
     # 237a63e moved it into omarchy-apply-app-setup, replaced here.
     pending_allow = "systemctl-system";
   };
@@ -507,7 +507,7 @@
   };
   "omarchy-install-service-tailscale" = {
     class = "vendor";
-    reason = "Vendored unchanged. Enables tailscaled.service and a user receive unit. modules/services/tailscale.nix already declares the daemon, so the system half duplicates a service the configuration owns.";
+    reason = "Vendored unchanged. Enables a user receive unit and, in older sources, tailscaled.service. modules/services/tailscale.nix already declares the daemon, so the system half duplicates a service the configuration owns.";
     allow = "systemctl-user";
     pending_allow = "systemctl-system"; # as above
   };

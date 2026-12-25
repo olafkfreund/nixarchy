@@ -18,14 +18,23 @@ database() { exec sudo docker run -d --restart unless-stopped "$@"; }
 
 case $1 in
 --check) ;;
-chromium | chrome | edge | brave | brave-origin) declared "  programs.chromium.enable = true;" "  programs.chromium.extraOpts = { };" ;;
-firefox | zen) declared "  programs.firefox.enable = true;" "  programs.firefox.policies = { };" ;;
+chromium | chrome | brave | brave-origin) declared "  programs.chromium.enable = true;" "  programs.chromium.extraOpts = { };" ;;
+firefox) declared "  programs.firefox.enable = true;" "  programs.firefox.policies = { };" ;;
+edge) ;; # modules/nixos.nix makes Edge's policy folders
+zen) echo "NixOS has no option for Zen's policies, so none were set." >&2 ;;
 1password)
   declared "  programs.chromium.enable = true;" \
     "  programs.chromium.extensions = [ \"aeblfdkhhhdcdjpifhhbdiojplfjncoa\" ];"
   ;;
-nordvpn) echo "NordVPN's daemon and group come from the NixOS module you enabled for it." >&2 ;;
-once) echo "ONCE's background service comes from your NixOS configuration." >&2 ;;
+nordvpn)
+  declared "  services.nordvpn.enable = true;" \
+    "  users.users.$(id -un).extraGroups = [ \"nordvpn\" ];"
+  ;;
+once)
+  # As before: the installer stops here instead of opening a half-installed ONCE.
+  echo "NixOS has no option for ONCE's background service, so ONCE was not set up." >&2
+  exit 1
+  ;;
 tailscale) declared "  services.tailscale.enable = true;" ;;
 lutris) ;; # nixpkgs' Lutris carries its own Python
 xbox-controllers) declared "  hardware.xpadneo.enable = true;" ;;

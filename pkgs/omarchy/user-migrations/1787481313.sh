@@ -44,9 +44,11 @@ for dir in "$themes" "$backgrounds"; do
       echo "$dir/retro-82 is Home Manager's, so it stays. Rename it to afterglow in your configuration." >&2
       continue
     fi
-    mv "$dir/retro-82" "$dir/afterglow"
+    # The link resolves every folder above it, so a linked ~/.config must too.
+    from=$(readlink -f -- "$dir/retro-82")
+    mv "$dir/retro-82" "$dir/afterglow" || exit 1
     echo "Moved $dir/retro-82 to afterglow, the theme that replaces it"
-    wallpaper=${wallpaper/#"$dir/retro-82/"/"$dir/afterglow/"}
+    wallpaper=${wallpaper/#"$from/"/"$dir/afterglow/"}
     moved=1
   fi
 done

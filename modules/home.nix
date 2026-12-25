@@ -1582,7 +1582,7 @@ in
                 run env OMARCHY_PATH="${omarchyPath}" OMARCHY_THEME_HEADLESS=1 \
                   PATH="${cfg.package}/bin:${lib.makeBinPath cfg.package.passthru.runtimeDeps}:$PATH" \
                   ${pkgs.runtimeShell} "${omarchyPath}/lib/nixarchy-retro-82.sh" ||
-                  echo "nixarchy: could not move the Retro 82 theme to Afterglow; trying again at login"
+                  echo "nixarchy: could not move the Retro 82 theme to Afterglow; choose it from Appearance > Theme"
                 default_theme="${cfg.defaultTheme}"
                 if [ "$default_theme" = retro-82 ] && [ -d "${omarchyPath}/themes/afterglow" ] &&
                   [ ! -d "${omarchyPath}/themes/retro-82" ] &&

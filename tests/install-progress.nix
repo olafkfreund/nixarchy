@@ -67,15 +67,24 @@ pkgs.runCommand "nixarchy-install-progress"
     [ "$(wc -w <<< "$apps")" -ge 12 ] || bad "read only these apps from upstream: $apps"
     for app in $apps; do
       case $app in --*) continue ;; esac
-      run 0 "$setup" "$app"
+      want=0; [ "$app" != once ] || want=1
+      run "$want" "$setup" "$app"
       case $app in
         mysql | postgresql | mariadb | redis | mongodb | mssql)
           grep -q '^sudo docker run -d --restart unless-stopped .*127\.0\.0\.1:' "$LOG" || bad "$app: $(cat "$LOG" 2>&1)" ;;
         *) [ ! -e "$LOG" ] || bad "$app ran $(cat "$LOG")" ;;
       esac
     done
-    run 0 "$setup" 1password
-    grep -q 'programs.chromium.extensions' stderr || bad "1password does not name its option"
+    # What each message must name, and what would be false in it.
+    says() { "$setup" "$1" > /dev/null 2> stderr || true; grep -qF "$2" stderr || bad "$1 does not say '$2': $(cat stderr)"; }
+    says 1password programs.chromium.extensions
+    says nordvpn services.nordvpn.enable
+    says firefox programs.firefox.policies
+    says once "was not set up"
+    for app in edge zen; do
+      "$setup" $app 2> stderr
+      ! grep -q 'programs\.' stderr || bad "$app names an option that does not reach it: $(cat stderr)"
+    done
     run 1 "$setup" no-such-app
     [ ! -e "$FORBIDDEN" ] || bad "ran: $(cat "$FORBIDDEN")"
     [ ! -e ${omarchy}/share/omarchy/default/polkit/org.omarchy.apply-app-setup.policy ] || bad "the root setup's polkit policy ships"

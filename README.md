@@ -562,6 +562,7 @@ So twenty-six skills ship here instead, with ten Nix skills beside them:
 | **`omarchy-make-app`** | Upstream's `omarchy-app` under its quattro name, with the same rewrite: the app is a flake that builds and runs with `nix run` |
 | **`omarchy-make-game`** | Upstream's, new in quattro (was `web-game`): a browser game or 3D toy as one HTML file with three.js, saved under `~/Games/vibes` and played from Game Vibes, checked in a headless browser |
 | **`omarchy-make-plugin`** | Upstream's, new in quattro: a shell plugin (bar widget, popup card or panel) in QML under `~/.config/omarchy/plugins`, checked with `omarchy agent look plugin` |
+| **`omarchy-make-screensaver`** | Upstream's, new in quattro: a QML screensaver the GPU draws in the theme's colors, under `~/.config/omarchy/screensavers`, checked with `omarchy agent look screensaver` and picked under Appearance > Screensaver |
 | **`omarchy-make-theme`** | Upstream's, new in quattro: a theme's `colors.toml` and wallpapers under `~/.config/omarchy/themes`, copied from a stock theme in `$OMARCHY_PATH/themes` |
 | **`omarchy-contribute`** | Upstream's, new in quattro: reporting a bug or sending a fix, rewritten here to route NixOS problems to Nixarchy and the rest to Omarchy |
 | **`omarchy-computer`** | Upstream's, new in quattro: sees and operates desktop apps with `omarchy agent computer` (windows, screenshots, a window's text and controls, clicks and keys), through the AT-SPI tools nixarchy packages for NixOS (#2295) |

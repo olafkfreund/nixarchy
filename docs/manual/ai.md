@@ -63,6 +63,7 @@ twenty-six skills instead of upstream's few, and ten Nix skills beside them:
 | `omarchy-make-app` | `omarchy-app` under its quattro name, with the same Nix rewrite of its packaging half |
 | `omarchy-make-game` | a browser game or 3D toy as one HTML file with three.js, played from Game Vibes (upstream's, new in quattro; was `web-game`) |
 | `omarchy-make-plugin` | a shell plugin in QML under `~/.config/omarchy/plugins` (upstream's, new in quattro) |
+| `omarchy-make-screensaver` | a QML screensaver under `~/.config/omarchy/screensavers`, drawn on the GPU in the theme's colors (upstream's, new in quattro) |
 | `omarchy-make-theme` | a theme's palette and wallpapers under `~/.config/omarchy/themes` (upstream's, new in quattro) |
 | `omarchy-computer` | see and operate desktop apps on your behalf
 | `omarchy-browser` | do a task on the web in the agent's own browser

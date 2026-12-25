@@ -1367,7 +1367,7 @@
   "omarchy-sudo-prompt" = {
     class = "patch";
     upstreamFile = "bin/omarchy-sudo-prompt";
-    reason = "Uses sudo in a terminal even under Wayland: pkexec resets PATH to directories NixOS does not have (#2281).";
+    reason = "Uses sudo in a terminal even under Wayland: pkexec resets PATH to directories NixOS does not have. A /usr/bin command that is not there comes from the system profile (#2281).";
   };
   "omarchy-branding-screensaver" = {
     class = "patch";
@@ -1383,6 +1383,11 @@
     class = "patch";
     upstreamFile = "bin/omarchy-cursors";
     reason = "Runs on a Python with cairo and librsvg, and looks for cursor themes in the system and user profiles instead of /usr/share/icons (#2281).";
+  };
+  "omarchy-security-tpm" = {
+    class = "patch";
+    upstreamContains = "omarchy.disklock open";
+    reason = "Disk Lock always opens the terminal, where omarchy-luks-tpm2 points to the NixOS initrd configuration. Upstream's panel asks for the password, then fails as root on an Arch PATH (#2281).";
   };
   "omarchy-install-browser" = {
     class = "patch";

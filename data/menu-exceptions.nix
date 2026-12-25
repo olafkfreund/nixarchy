@@ -219,6 +219,7 @@
   };
   # New in quattro 9f68da8 (#1793), with icon sets.
   "install.style.icons" = {
+    edge = "only"; # main's tag; 237a63e moved it to appearance.*
     reason = "an action, not a package: omarchy-icons-install clones an icon set's git repository into ~/.config/omarchy/icons.";
   };
   # New in quattro 2eb7eb3 (#1847), with Game Vibes.

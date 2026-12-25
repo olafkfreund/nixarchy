@@ -2862,6 +2862,16 @@ pkgs.testers.runNixOSTest {
                  # omarchy-apply-timezone above, omarchy-provision-owner (unreachable,
                  # data/bin-ledger.nix) and a migration omarchy-migrate never runs here.
                  "omarchy-apply-wifi-country",
+                 # Quattro 237a63e (#2281), none of them a path to run: a fallback
+                 # for an unset XDG_DATA_DIRS, a Flatpak's own icon folder, and
+                 # /usr/bin/env, which NixOS has.
+                 "omarchy-agent", "omarchy-cursors", "omarchy-install-service-once",
+                 # quattro 237a63e (#2281): omarchy-sudo-prompt, which it goes
+                 # through, takes tailscale from the system profile.
+                 "omarchy-install-service-tailscale",
+                 # quattro 237a63e (#2281): only the disk lock panel's root half, which
+                 # nothing opens here; checks.quattro-boot-refusals.
+                 "omarchy-security-tpm",
                  # Quattro compares this fallback with -ef after a failed IPC call.
                  # The fallback path does not exist here, so the redirect is skipped.
                  "omarchy-shell"]

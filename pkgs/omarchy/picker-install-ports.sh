@@ -43,11 +43,20 @@ if [ -e "$bin/omarchy-apply-app-setup" ]; then
   install -m755 "${appSetup:?}" "$bin/omarchy-apply-app-setup"
   # Its policy names /usr/bin, and nothing here runs as root through it.
   rm "$out/share/omarchy/default/polkit/org.omarchy.apply-app-setup.policy"
-  # pkexec resets PATH, so in a terminal these go through sudo.
+  # pkexec resets PATH, so in a terminal these go through sudo. Callers name
+  # /usr/bin, where NixOS has only env; the system profile has the rest.
   substituteInPlace "$bin/omarchy-sudo-prompt" \
-    --replace-fail 'if [[ -n ${WAYLAND_DISPLAY:-}' 'if [[ ! -t 0 && -n ${WAYLAND_DISPLAY:-}'
+    --replace-fail 'if [[ -n ${WAYLAND_DISPLAY:-}' '[[ ${1:-} != /usr/bin/* || -x $1 ]] || set -- "/run/current-system/sw/bin/${1##*/}" "${@:2}"
+if [[ ! -t 0 && -n ${WAYLAND_DISPLAY:-}'
   # The extension is declared, so a browser restart loads nothing.
   sed -i '/^# The browser only picks up the extension when it starts/,$d' "$bin/omarchy-install-service-1password"
+fi
+
+# The disk lock panel asks for the password, then runs as root on an Arch PATH
+# and fails without a word. The terminal shows omarchy-luks-tpm2's guidance.
+if grep -qs 'omarchy.disklock open' "$bin/omarchy-security-tpm"; then
+  substituteInPlace "$bin/omarchy-security-tpm" \
+    --replace-fail 'if [[ $(omarchy-shell omarchy.disklock open 2>/dev/null) != "ok" ]]; then' 'if true; then'
 fi
 
 # pacman's answer picks between Omarchy's repository and the AUR; here it is

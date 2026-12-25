@@ -86,6 +86,15 @@ pkgs.runCommand "nixarchy-install-progress"
       ! grep -q 'programs\.' stderr || bad "$app names an option that does not reach it: $(cat stderr)"
     done
     run 1 "$setup" no-such-app
+
+    # What runs as root: a /usr/bin command NixOS lacks, and one found by name.
+    prompt=''${setup%/*}/omarchy-sudo-prompt
+    for case in "/usr/bin/tailscale up|/run/current-system/sw/bin/tailscale up" "docker ps|docker ps"; do
+      : > "$LOG"
+      read -ra words <<< "''${case%|*}"
+      env -u WAYLAND_DISPLAY "$prompt" "''${words[@]}" < /dev/null
+      grep -qx "sudo ''${case#*|}" "$LOG" || bad "sudo-prompt ''${case%|*}: $(cat "$LOG")"
+    done
     [ ! -e "$FORBIDDEN" ] || bad "ran: $(cat "$FORBIDDEN")"
     [ ! -e ${omarchy}/share/omarchy/default/polkit/org.omarchy.apply-app-setup.policy ] || bad "the root setup's polkit policy ships"
 

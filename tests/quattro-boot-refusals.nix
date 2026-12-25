@@ -132,6 +132,15 @@ pkgs.runCommand "quattro-boot-refusals"
             die "omarchy-luks-tpm2 $arg lost its refusal guidance"
         fi
       done
+      if grep -q disklock "$shipped/omarchy-security-tpm"; then
+        # Its panel would fail without a word; the terminal shows the guidance (#2281).
+        mkdir -p disklock
+        printf '#!%s\necho ok\n' "$BASH" > disklock/omarchy-shell
+        printf '#!%s\necho "$*" > disklock/opened\n' "$BASH" > disklock/omarchy-launch-floating-terminal-with-presentation
+        chmod +x disklock/omarchy-*
+        PATH=$PWD/disklock:$PATH "$shipped/omarchy-security-tpm" --interactive || die 'Disk Lock did not open'
+        [[ $(cat disklock/opened 2> /dev/null) == omarchy-security-tpm ]] || die 'Disk Lock opened the panel, not the terminal'
+      fi
       present omarchy-drive-password || die 'missing upstream omarchy-drive-password'
       if grep -Fq 'sync_tpm2_passphrase "$new" || return 1' "$shipped/omarchy-drive-password"; then
         die 'omarchy-drive-password still rotates TPM2 after a password change'

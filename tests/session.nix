@@ -2997,6 +2997,53 @@ pkgs.testers.runNixOSTest {
           print("skipped: screensaver maps its overlay (#1485): this pin ships no native "
                 "omarchy-screensaver (it runs the screensaver in a terminal)")
 
+      # ---- a screensaver picked from the menu, and Theme Studio (#2281) ------
+      # The VM renders in software, where omarchy-launch-screensaver keeps to the
+      # native one, so the runner is called as the launcher would call it.
+      if ${
+        if builtins.pathExists "${omarchyPkg.src}/bin/omarchy-screensaver-run" then "True" else "False"
+      }:
+          with subtest("a shader screensaver compiles and maps (#2281)"):
+              machine.succeed(as_user("omarchy-screensaver-set medusa"))
+              machine.succeed(as_user("test $(omarchy-screensaver-current) = medusa"))
+              machine.succeed(
+                  "cat > /tmp/shader-saver.sh <<'PROBE_EOF'\n"
+                  "export XDG_RUNTIME_DIR=/run/user/1000\n"
+                  "export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)\n"
+                  "hyprctl dispatch 'hl.dsp.exec_cmd(\"omarchy-screensaver-run medusa 2>/tmp/shader-saver.err\")'\n"
+                  "PROBE_EOF")
+              machine.succeed("su omarchy -c 'bash /tmp/shader-saver.sh'")
+              try:
+                  machine.wait_until_succeeds(
+                      layers_cmd + f" && grep -q '{ns_re}' /tmp/screensaver-layers.json", timeout=scaled(60))
+              except Exception:
+                  print("shader screensaver: " + machine.execute(
+                      "cat /tmp/shader-saver.err /run/user/1000/omarchy-screensaver-run.*/log")[1])
+                  raise
+              machine.succeed("ls /run/user/1000/omarchy-screensaver-run.*/scene/water.frag.qsb")
+              machine.succeed("pkill -f '[b]in/omarchy-screensaver-run'")
+              machine.wait_until_succeeds(
+                  layers_cmd + f" && ! grep -q '{ns_re}' /tmp/screensaver-layers.json", timeout=scaled(30))
+              machine.succeed(as_user("omarchy-screensaver-set terminal-effects"))
+              print("a shader screensaver compiles, maps and stops")
+
+          with subtest("Theme Studio's server answers (#2281)"):
+              # A stub takes the window's place and keeps the address it was given.
+              machine.succeed(
+                  "mkdir -p /tmp/studio && printf '%s\\n' '#!/bin/sh' 'echo \"$1\" > /tmp/studio/url' "
+                  "> /tmp/studio/omarchy-launch-webapp && chmod +x /tmp/studio/omarchy-launch-webapp "
+                  "&& chown -R omarchy /tmp/studio")
+              rc, got = machine.execute(as_user("PATH=/tmp/studio:$PATH omarchy-studio theme 2>&1"))
+              assert rc == 0, f"omarchy-studio theme exited {rc}: {got}"
+              machine.wait_until_succeeds("test -s /tmp/studio/url", timeout=scaled(15))
+              machine.succeed(
+                  "curl -fsSL -c /tmp/studio/jar -o /tmp/studio/page \"$(cat /tmp/studio/url)\" "
+                  "&& grep -qi 'theme studio' /tmp/studio/page")
+              machine.succeed("pkill -f '[s]tudio/theme-server.mjs'")
+              print("Theme Studio's server answers")
+      else:
+          print("skipped: shader screensavers and Theme Studio (#2281): this pin ships neither")
+
       # ---- launchers must look on PATH, not in /usr/bin ---------------------
       # Clicking Spotify offered to install Spotify. Both launchers decide
       # whether the app is present by testing `-x /usr/bin/<app>`, which is never

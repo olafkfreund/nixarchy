@@ -55,7 +55,12 @@ pkgs.runCommand "nixarchy-webapp-browser"
     done
 
     installer=$package/bin/omarchy-install-service-1password
-    sed -n '/^${extensionFunction}() {/,/^}/p' "$installer" > "$root/extension-function"
+    if grep -qx 'omarchy-apply-app-setup 1password' "$installer"; then
+      # 237a63e moved the function into app setup (#2281).
+      printf '%s\n' '${extensionFunction}() {' "bash $package/bin/omarchy-apply-app-setup 1password" '}' > "$root/extension-function"
+    else
+      sed -n '/^${extensionFunction}() {/,/^}/p' "$installer" > "$root/extension-function"
+    fi
     grep -q '^${extensionFunction}() {' "$root/extension-function" || { echo 'FAILED P4: function missing' >&2; exit 1; }
     export SUDO_LOG=$root/sudo.log
     EXTENSION_ID=aeblfdkhhhdcdjpifhhbdiojplfjncoa

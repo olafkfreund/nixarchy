@@ -261,7 +261,7 @@ pkgs.runCommand "nixarchy-writer-lock"
     row pkg-remove apps.nix g_pkg ${bin "pkg-remove"} ripgrep
     row pkg-undraft apps.nix g_draft ${bin "pkg-undraft"} tool
     row opt-remove apps.nix g_opt ${bin "opt-remove"} a.b
-    row pkg-add apps.nix g_bare ${bin "pkg-add"} kdePackages.kdenlive
+    row pkg-add apps.nix g_bare ${bin "pkg-add"} kdePackages.kcalc
     row 'pkg-add --home' home.nix g_home_bare ${bin "pkg-add"} --home hello
     row 'pkg-remove --home' home.nix g_home_pkg ${bin "pkg-remove"} --home ripgrep
     row 'opt-remove --home' home.nix g_opt ${bin "opt-remove"} --home a.b

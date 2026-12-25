@@ -137,6 +137,9 @@ pkgs.runCommand "nixarchy-omarchy-system"
         printf '#!%s\necho "%s $*" >> "%s"\n' "${pkgs.bash}/bin/bash" "$n" "$TMPDIR/launches" > "$stubs/$n"
         chmod +x "$stubs/$n"
       done
+      # 237a63e's installer calls these two (#2281); the first is our alias for omarchy-pkg-add.
+      ln -s omarchy-pkg-add "$stubs/omarchy-pkg-add-curated"
+      ln -s ${tree}/bin/omarchy-apply-app-setup "$stubs/"
       : > "$calls"
       output=$(${tree}/bin/omarchy-install-service-1password 2>&1); rc=$?
       if [ "$rc" -eq 0 ] && [[ $output == *programs.chromium.extensions*aeblfdkhhhdcdjpifhhbdiojplfjncoa* ]] \

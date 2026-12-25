@@ -194,11 +194,11 @@ pkgs.runCommand "nixarchy-app-selection"
     mkdir -p nix-state
     start "" ""
     sed -i -e '1s/{ \.\.\. }/{ pkgs, ... }/' -e '/^}$/i\  # keep me' "$file"
-    "$pkgadd" kdePackages.kdenlive >/dev/null || bad 'pkg-add kdenlive failed'
-    grep -qF 'kdePackages.kdenlive  #@pkg kdePackages.kdenlive' "$file" || bad 'pkg-add did not write kdenlive'
+    "$pkgadd" kdePackages.kcalc >/dev/null || bad 'pkg-add kcalc failed'
+    grep -qF 'kdePackages.kcalc  #@pkg kdePackages.kcalc' "$file" || bad 'pkg-add did not write kcalc'
     nix-instantiate --parse "$file" >/dev/null || bad 'pkg-add wrote invalid Nix'
-    "$pkgremove" kdePackages.kdenlive >/dev/null || bad 'pkg-remove kdenlive failed'
-    if grep -qF '#@pkg kdePackages.kdenlive' "$file"; then bad 'pkg-remove left kdenlive'; fi
+    "$pkgremove" kdePackages.kcalc >/dev/null || bad 'pkg-remove kcalc failed'
+    if grep -qF '#@pkg kdePackages.kcalc' "$file"; then bad 'pkg-remove left kcalc'; fi
     grep -qF '# keep me' "$file" || bad 'pkg-remove changed an unrelated line'
 
     # pkg-add writes the real file once, under the lock, and only if it is
@@ -209,22 +209,22 @@ pkgs.runCommand "nixarchy-app-selection"
     ( exec 8>>"$lock"; flock 8; exec sleep 30 ) &
     holder=$!
     sleep 1
-    "$pkgadd" kdePackages.kdenlive > commit.out 2>&1 &
+    "$pkgadd" kdePackages.kcalc > commit.out 2>&1 &
     addpid=$!
     sleep 1
     printf '%s\n' '  # edited meanwhile' >> "$file"
     kill "$holder"; wait "$holder" 2>/dev/null || true
     rc=0; wait "$addpid" || rc=$?
     test "$rc" -eq 75 && grep -qF 'changed while pkg-add was running' commit.out &&
-      grep -qF '# edited meanwhile' "$file" && ! grep -qF '#@pkg kdePackages.kdenlive' "$file" ||
+      grep -qF '# edited meanwhile' "$file" && ! grep -qF '#@pkg kdePackages.kcalc' "$file" ||
       bad "pkg-add overwrote an edit made while it ran: rc=$rc $(cat commit.out)"
 
     # Answering n at "Write this?" under a PTY: the file has not been touched
     # before the answer, and is not after it either.
-    sed -i '/#@pkg kdePackages.kdenlive/d' "$file"
+    sed -i '/#@pkg kdePackages.kcalc/d' "$file"
     cp "$file" pty.before
     mkfifo pty.in
-    script -qec "$pkgadd kdePackages.kdenlive" /dev/null < pty.in > pty.out 2>&1 &
+    script -qec "$pkgadd kdePackages.kcalc" /dev/null < pty.in > pty.out 2>&1 &
     ptypid=$!
     exec 7>pty.in
     for _ in $(seq 120); do grep -qF '[Y/n]' pty.out && break; sleep 0.5; done

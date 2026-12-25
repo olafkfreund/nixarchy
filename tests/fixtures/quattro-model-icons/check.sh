@@ -240,7 +240,7 @@ one_model() {
 
 check_generated_digests() {
   local logo vendor tile digest count=0
-  local -a vendors=()
+  local -a vendors=() unrecorded=()
   new_case
   for logo in "$OMARCHY_PATH"/shell/plugins/agents/assets/*.svg; do
     vendor=${logo##*/}
@@ -260,9 +260,10 @@ check_generated_digests() {
     fi
     [[ -f $tile && ! -L $tile ]] || die "invalid generated tile $vendor"
     digest=$(sha256sum < "$tile")
-    grep -Fxq "${digest%% *}  $vendor.svg" "$OMARCHY_PATH/lib/legacy-model-icons.sha256" || die "unrecorded generated tile $vendor"
+    grep -Fxq "${digest%% *}  $vendor.svg" "$OMARCHY_PATH/lib/legacy-model-icons.sha256" || { unrecorded+=("${digest%% *}  $vendor.svg"); continue; }
     count=$((count + 1))
   done
+  (( ${#unrecorded[@]} == 0 )) || die "unrecorded generated tiles: ${unrecorded[*]}"
   (( count > 0 )) || die 'no generated vendor tiles checked'
 }
 empty_models() { echo '{"models":{}}' > "$TMPDIR/status"; }

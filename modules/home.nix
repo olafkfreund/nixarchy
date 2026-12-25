@@ -1029,9 +1029,18 @@ in
         # Nixi's menu search merges rows with the stock menu's patched file (#1314).
         package = lib.mkDefault (
           let
-            base = inputs.nixi.packages.${pkgs.stdenv.hostPlatform.system}.nixi.override {
+            stock = inputs.nixi.packages.${pkgs.stdenv.hostPlatform.system}.nixi.override {
               omarchySrc = menuModelSrc;
             };
+            # Quattro 237a63e gave matchesQuery two more arguments; with the old
+            # three, nixi finds no menu row (#2281). Drop when nixi calls both.
+            base = stock.overrideAttrs (old: {
+              postPatch = (old.postPatch or "") + ''
+                substituteInPlace MenuSearch.qml --replace-fail \
+                  'MenuModel.matchesQuery(entry, text, visible)' \
+                  '(MenuModel.matchesQuery.length > 3 ? MenuModel.matchesQuery(root.items, entry, text, visible, "root") : MenuModel.matchesQuery(entry, text, visible))'
+              '';
+            });
             # nixi pins pkgs.codex-acp over any codexAcp we pass, so re-point its override (#1722).
             carry = import ../pkgs/cargo-system-libs.nix {
               inherit lib;

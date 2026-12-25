@@ -1391,7 +1391,7 @@
   };
   "omarchy-studio-launch" = {
     class = "patch";
-    upstreamContains = "setsid node ";
+    upstreamFile = "bin/omarchy-studio-launch";
     reason = "Starts its local server with the packaged Node.js; upstream expects one on PATH, which no NixOS machine is sure to have (#2281).";
   };
   "omarchy-games-vibes-launch" = {

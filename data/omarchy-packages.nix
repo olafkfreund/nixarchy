@@ -310,6 +310,7 @@
     nix = "nixarchy-apps.plain";
   };
   "python-cairo" = {
+    edge = "only";
     # omarchy-cursors runs on cursorPython (pkgs/omarchy/default.nix).
     nix = "python3Packages.pycairo";
   };
@@ -317,6 +318,7 @@
     nix = "qrencode";
   };
   "qt6-shadertools" = {
+    edge = "only";
     # omarchy-screensaver-run names its qsb by store path.
     nix = "qt6.qtshadertools";
   };
@@ -795,6 +797,7 @@
     skip = "Samsung Galaxy Book4 Edge 14 (Snapdragon) board package; aarch64 hardware, not targeted.";
   };
   "samsung-galaxy-book4-edge-16-support" = {
+    edge = "only";
     skip = "Samsung Galaxy Book4 Edge 16 (Snapdragon) board package; aarch64 hardware, not targeted.";
   };
   "sof-firmware" = {

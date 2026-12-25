@@ -1114,9 +1114,9 @@ let
       # Quattro d10a208 moved both rows under setup.security.ssh (#2184).
       // (
         let
-          moved = lib.hasInfix ''"setup.security.ssh.sshd"'' (
-            builtins.readFile "${inputs.omarchy}/default/omarchy/omarchy-menu.jsonc"
-          );
+          # Not lib.hasInfix: its regex overflows CI's nix on a 100 KB file (#2281).
+          menu = builtins.readFile "${inputs.omarchy}/default/omarchy/omarchy-menu.jsonc";
+          moved = lib.replaceStrings [ ''"setup.security.ssh.sshd"'' ] [ "" ] menu != menu;
           enabled = "grep -qE '^[[:space:]]*[^#[:space:]].*#@ openssh([[:space:]]|$)' $HOME/.config/nixarchy/services.nix";
         in
         {

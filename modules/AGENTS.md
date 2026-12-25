@@ -135,3 +135,9 @@ Read TLP's value only when its definition priority is below 1000, or the two
 `mkDefault`s recurse. A user turns TLP on with a plain
 `services.tlp.enable = true` (`checks.coexistence`, `checks.stable-eval`).
 [Story](../docs/internals/modules/lessons.md#a-laptop-profiles-tlp-default-does-not-turn-off-po).
+
+## Search a large file without `lib.hasInfix` (#2281)
+
+It is a regex, and CI's Determinate Nix overflows its stack on a file of about
+100 KB where upstream Nix does not, so local checks stay green. Use
+`lib.replaceStrings [ x ] [ "" ] text != text`.

@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "অবস্থান"
   },
+  "setup.plugin.add": {
+    "label": "প্লাগইন যোগ করুন"
+  },
   "setup.plugin.add-url": {
     "label": "URL থেকে প্লাগইন যোগ করুন"
   },

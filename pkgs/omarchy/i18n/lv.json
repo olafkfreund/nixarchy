@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Atrašanās vieta"
   },
+  "setup.plugin.add": {
+    "label": "Pievienot spraudni"
+  },
   "setup.plugin.add-url": {
     "label": "Pievienot spraudni no URL"
   },

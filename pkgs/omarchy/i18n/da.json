@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Placering"
   },
+  "setup.plugin.add": {
+    "label": "Tilføj plugin"
+  },
   "setup.plugin.add-url": {
     "label": "Tilføj plugin fra URL"
   },

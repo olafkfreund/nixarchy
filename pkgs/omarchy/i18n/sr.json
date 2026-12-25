@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Локација"
   },
+  "setup.plugin.add": {
+    "label": "Додај додатак"
+  },
   "setup.plugin.add-url": {
     "label": "Додај додатак са URL-а"
   },

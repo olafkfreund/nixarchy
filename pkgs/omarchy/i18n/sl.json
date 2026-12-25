@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Lokacija"
   },
+  "setup.plugin.add": {
+    "label": "Dodaj vtičnik"
+  },
   "setup.plugin.add-url": {
     "label": "Dodaj vtičnik z URL-ja"
   },

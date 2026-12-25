@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "स्थान"
   },
+  "setup.plugin.add": {
+    "label": "प्लगइन जोड़ें"
+  },
   "setup.plugin.add-url": {
     "label": "URL से प्लगइन जोड़ें"
   },

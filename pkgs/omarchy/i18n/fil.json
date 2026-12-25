@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Lokasyon"
   },
+  "setup.plugin.add": {
+    "label": "Magdagdag ng Plugin"
+  },
   "setup.plugin.add-url": {
     "label": "Magdagdag ng Plugin mula sa URL"
   },

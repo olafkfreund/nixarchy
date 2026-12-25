@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Mahali"
   },
+  "setup.plugin.add": {
+    "label": "Ongeza programu-jalizi"
+  },
   "setup.plugin.add-url": {
     "label": "Ongeza programu-jalizi kutoka URL"
   },

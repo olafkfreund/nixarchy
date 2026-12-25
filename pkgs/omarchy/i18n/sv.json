@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Plats"
   },
+  "setup.plugin.add": {
+    "label": "Lägg till plugin"
+  },
   "setup.plugin.add-url": {
     "label": "Lägg till insticksmodul från URL"
   },

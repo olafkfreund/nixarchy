@@ -289,7 +289,9 @@ pkgs.runCommand "nixarchy-menu-guidance"
         pin not in no_epic and (raw / (prefix + "epic")).exists()
     ):
         refusal["epic"] = "Manage game software declaratively in your NixOS configuration."
-    expected = set(mapped) | refusal.keys() | {"geforce-now", "tools", "xbox-cloud", "xbox-controllers"}
+    expected = set(mapped) | refusal.keys() | {"geforce-now", "xbox-cloud", "xbox-controllers"}
+    if (raw / "omarchy-install-gaming-tools").exists():  # 237a63e dropped both halves
+        expected.add("tools")
     for tree in raw, package:
         names = {p.name[len(prefix):] for p in tree.glob(prefix + "*") if p.is_file() and os.access(p, os.X_OK)}
         entries = {p.name[len(prefix):] for p in tree.glob(prefix + "*")}

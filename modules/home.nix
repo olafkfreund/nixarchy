@@ -1577,6 +1577,18 @@ in
                 # First-run theme. omarchy-theme-set is the only thing that may write
                 # this tree; running it headless avoids poking a shell that is not up.
                 theme_name="${config.home.homeDirectory}/.local/state/omarchy/current/theme.name"
+                # Before the vanished-theme check: Retro 82 became Afterglow, and the person's
+                # folders move with it (#2281). Upstream's login migration would be too late.
+                run env OMARCHY_PATH="${omarchyPath}" OMARCHY_THEME_HEADLESS=1 \
+                  PATH="${cfg.package}/bin:${lib.makeBinPath cfg.package.passthru.runtimeDeps}:$PATH" \
+                  ${pkgs.runtimeShell} "${omarchyPath}/lib/nixarchy-retro-82.sh" ||
+                  echo "nixarchy: could not move the Retro 82 theme to Afterglow; trying again at login"
+                default_theme="${cfg.defaultTheme}"
+                if [ "$default_theme" = retro-82 ] && [ -d "${omarchyPath}/themes/afterglow" ] &&
+                  [ ! -d "${omarchyPath}/themes/retro-82" ] &&
+                  [ ! -d "${config.xdg.configHome}/omarchy/themes/retro-82" ]; then
+                  default_theme=afterglow
+                fi
                 name=
                 if [ -f "$theme_name" ]; then
                   name=$(<"$theme_name")
@@ -1584,10 +1596,10 @@ in
                 fi
                 target=
                 if [ -z "$name" ]; then
-                  target="${cfg.defaultTheme}"
+                  target="$default_theme"
                 elif [ ! -d "${omarchyPath}/themes/$name" ] &&
                   [ ! -d "${config.xdg.configHome}/omarchy/themes/$name" ]; then
-                  target="${cfg.defaultTheme}"
+                  target="$default_theme"
                   if [ ! -d "${omarchyPath}/themes/$target" ] &&
                     [ ! -d "${config.xdg.configHome}/omarchy/themes/$target" ]; then
                     target=tokyo-night

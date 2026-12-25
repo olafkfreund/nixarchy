@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "位置"
   },
+  "setup.plugin.add": {
+    "label": "新增外掛"
+  },
   "setup.plugin.add-url": {
     "label": "從 URL 新增外掛"
   },

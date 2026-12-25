@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Joylashuv"
   },
+  "setup.plugin.add": {
+    "label": "Plagin qoʻshish"
+  },
   "setup.plugin.add-url": {
     "label": "URL orqali plagin qoʻshish"
   },

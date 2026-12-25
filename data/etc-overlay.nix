@@ -646,6 +646,11 @@
     reason = "Not installed (#2281). It hands omarchy-network-captive-dns a fallback to DHCP DNS when omarchy-dns has pinned global DNS in /etc/NetworkManager/conf.d/20-omarchy-dns.conf and a captive portal blocks it. omarchy-dns refuses here and names networking.nameservers (#1304), so that file never exists and the helper would have nothing to undo. A user who pins DNS through networking.nameservers behind a captive portal is not covered; that is recorded on #2281.";
   };
 
+  "udev/rules.d/61-omarchy-galaxy-book4-edge-keyboard.rules" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Clears the tablet tags udev wrongly gives the Samsung Galaxy Book4 Edge's keyboard. That laptop is Snapdragon aarch64 hardware, which this port does not target.";
+  };
   "udev/rules.d/60-omarchy-nvme-tuning.rules" = {
     class = "divergent";
     reason = "Lowers default NVMe APST exit latency from 100 ms to 15 ms, trading idle power for response time. Nixarchy leaves the kernel default and host NVMe power policy in control.";

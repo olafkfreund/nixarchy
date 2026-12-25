@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Asukoht"
   },
+  "setup.plugin.add": {
+    "label": "Lisa plugin"
+  },
   "setup.plugin.add-url": {
     "label": "Lisa plugin URL-ilt"
   },

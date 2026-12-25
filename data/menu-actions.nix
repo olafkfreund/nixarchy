@@ -7,6 +7,39 @@
 {
   "setup.git" =
     "session: restarts the user's XCompose unit after writing the git identity into ~/.XCompose (quattro 2eb7eb3 moved the row from setup.config.git)";
+  # 237a63e moved Install > Style and Remove > Theme here (#2281).
+  "appearance.font.install.bitstream" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamFile = "bin/omarchy-install-progress";
+  };
+  "appearance.font.install.cascadia" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamFile = "bin/omarchy-install-progress";
+  };
+  "appearance.font.install.fira" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamFile = "bin/omarchy-install-progress";
+  };
+  "appearance.font.install.iosevka" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamFile = "bin/omarchy-install-progress";
+  };
+  "appearance.font.install.meslo" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamFile = "bin/omarchy-install-progress";
+  };
+  "appearance.font.install.victor" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamFile = "bin/omarchy-install-progress";
+  };
+  "appearance.theme.install" = {
+    reason = "unreached: theme-set-hermes runs omarchy-install-hermes-cli --check only; its user-unit stop is the --now branch";
+    upstreamFile = "bin/omarchy-install-progress";
+  };
+  "appearance.theme.remove" = {
+    reason = "session: after deleting the theme's folder, removing the current theme runs omarchy-theme-set (the bundled theme of that name, else tokyo-night), which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and an enabled Herdr machine.";
+    upstreamFile = "bin/omarchy-install-progress";
+  };
   "appearance.voice-effect.halo" = {
     reason = "unreached: omarchy-voice effect writes ~/.config/omarchy/voice.json and messages the shell; omarchy-voice calls omarchy-models only from its setup subcommand, and the voice package never calls share (the branch that sets up sshd)";
     edge = "only";
@@ -37,21 +70,43 @@
     "session: the desktop install path can stop the user's Hermes unit before replacing it; its theme refresh can run a remote command only for a linked Herdr machine.";
   "install.preinstalls" =
     "owned: adds missing launchers only, never overwrites; its one rm is its own marker (decision 2, checks.remove-preinstalls)";
-  "install.style.font.bitstream" = "session: restarts the user's shell unit";
-  "install.style.font.cascadia" = "session: restarts the user's shell unit";
-  "install.style.font.fira" = "session: restarts the user's shell unit";
-  "install.style.font.iosevka" = "session: restarts the user's shell unit";
-  "install.style.font.meslo" = "session: restarts the user's shell unit";
-  "install.style.font.victor" = "session: restarts the user's shell unit";
-  "install.style.theme" =
-    "unreached: theme-set-hermes runs omarchy-install-hermes-cli --check only; its user-unit stop is the --now branch";
+  "install.style.font.bitstream" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamMissing = "bin/omarchy-install-progress";
+  };
+  "install.style.font.cascadia" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamMissing = "bin/omarchy-install-progress";
+  };
+  "install.style.font.fira" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamMissing = "bin/omarchy-install-progress";
+  };
+  "install.style.font.iosevka" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamMissing = "bin/omarchy-install-progress";
+  };
+  "install.style.font.meslo" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamMissing = "bin/omarchy-install-progress";
+  };
+  "install.style.font.victor" = {
+    reason = "session: restarts the user's shell unit";
+    upstreamMissing = "bin/omarchy-install-progress";
+  };
+  "install.style.theme" = {
+    reason = "unreached: theme-set-hermes runs omarchy-install-hermes-cli --check only; its user-unit stop is the --now branch";
+    upstreamMissing = "bin/omarchy-install-progress";
+  };
   "learn.keybindings" = {
     reason = "unreached: omarchy-menu-keybindings runs omarchy-language with no argument, which only prints the language; its shell restart is the set branch";
     edge = "absent";
   };
   "remove.development.elixir.phoenix" = "hidden: there is nothing to remove (#1625)";
-  "remove.theme" =
-    "session: after deleting the theme's folder, removing the current theme runs omarchy-theme-set (the bundled theme of that name, else tokyo-night), which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and an enabled Herdr machine.";
+  "remove.theme" = {
+    reason = "session: after deleting the theme's folder, removing the current theme runs omarchy-theme-set (the bundled theme of that name, else tokyo-night), which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and an enabled Herdr machine.";
+    upstreamMissing = "bin/omarchy-install-progress";
+  };
   "remove.security.fido2" = "guidance: exits 1 before its writers (decision 7, checks.menu-guidance)";
   "remove.security.sudoless-docker" =
     "guidance: exits 1 before its writers (decision 6, checks.menu-guidance)";

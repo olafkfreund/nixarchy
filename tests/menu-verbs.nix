@@ -213,7 +213,7 @@ pkgs.runCommand "nixarchy-menu-verbs"
     # The file opens with // comment lines, which is not JSON.
     row() { sed '/^\/\//d' ${menu} | jq -r --arg id "$1" --arg k "$2" '.[$id][$k] // ""'; }
     upstream_menu=${omarchyPkg}/share/omarchy/default/omarchy/omarchy-menu.jsonc
-    for id in setup.region.edition.global setup.region.edition.cn install.style.font.maple update.process.browser; do
+    for id in setup.region.edition.global setup.region.edition.cn install.style.font.maple appearance.font.install.maple update.process.browser; do
       if grep -Fq "\"$id\":" "$upstream_menu"; then
         if [ "$(row "$id" disabled)" != true ] || [ "$(row "$id" action)" != true ]; then
           echo "ERROR: $id must be disabled and inert when summoned directly" >&2

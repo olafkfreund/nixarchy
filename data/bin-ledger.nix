@@ -461,6 +461,7 @@
     reason = "Refuses installation before adding Arch packages or changing launcher settings.";
   };
   "omarchy-install-gaming-tools" = {
+    upstreamFile = "bin/omarchy-install-gaming-tools"; # 237a63e dropped it
     class = "vendor";
     allow = "account-tools";
     reason = "The Arch installer adds the caller to gamemode with sudo usermod after the package step succeeds. The Nixarchy menu disables this action and points to programs.gamemode so group and package policy stays declarative.";
@@ -490,12 +491,14 @@
   "omarchy-install-service-nordvpn" = {
     class = "vendor";
     reason = "Vendored unchanged. `systemctl enable --now nordvpnd` plus `usermod -aG nordvpn`. data/apps.nix carries nordvpn as a package; the daemon and the group belong in the configuration, not in an enable call.";
-    allow = "account-tools systemctl-system";
+    # 237a63e moved both into omarchy-apply-app-setup, replaced here.
+    pending_allow = "account-tools systemctl-system";
   };
   "omarchy-install-service-once" = {
     class = "vendor";
     reason = "Vendored unchanged. `systemctl enable --now once-background.service`, for a unit no module here defines, so the enable fails rather than half-succeeding.";
-    allow = "systemctl-system";
+    # 237a63e moved it into omarchy-apply-app-setup, replaced here.
+    pending_allow = "systemctl-system";
   };
   "omarchy-install-service-sunshine" = {
     class = "vendor";
@@ -505,7 +508,8 @@
   "omarchy-install-service-tailscale" = {
     class = "vendor";
     reason = "Vendored unchanged. Enables tailscaled.service and a user receive unit. modules/services/tailscale.nix already declares the daemon, so the system half duplicates a service the configuration owns.";
-    allow = "systemctl-system systemctl-user";
+    allow = "systemctl-user";
+    pending_allow = "systemctl-system"; # as above
   };
   "omarchy-launch-browser" = {
     class = "patch";
@@ -1349,6 +1353,51 @@
   "omarchy-agent-account-dispatch" = {
     class = "patch";
     reason = "Quattro's account dispatcher is patched by the no-mise carry to route typed agents through the generated Nix dispatch directory instead of mise.";
+  };
+  "omarchy-install-progress" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-install-progress";
+    reason = "Upstream runs the install unseen and reads pacman's output into a notification. Here an install names the option to enable, so the command runs in a terminal the person can read (checks.install-progress, #2281).";
+  };
+  "omarchy-apply-app-setup" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-apply-app-setup";
+    reason = "Upstream does an app's root setup through a passwordless polkit helper that writes /etc and /usr. It now names the NixOS option, and still starts the Docker databases (checks.install-progress, #2281).";
+  };
+  "omarchy-sudo-prompt" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-sudo-prompt";
+    reason = "Uses sudo in a terminal even under Wayland: pkexec resets PATH to directories NixOS does not have (#2281).";
+  };
+  "omarchy-branding-screensaver" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-screensaver-run";
+    reason = "Names the packaged omarchy-screensaver instead of /usr/lib (#2281).";
+  };
+  "omarchy-screensaver-run" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-screensaver-run";
+    reason = "Compiles shader screensavers with qsb from qt6.qtshadertools instead of /usr/lib/qt6/bin (#2281).";
+  };
+  "omarchy-cursors" = {
+    class = "patch";
+    upstreamFile = "bin/omarchy-cursors";
+    reason = "Runs on a Python with cairo and librsvg, and looks for cursor themes in the system and user profiles instead of /usr/share/icons (#2281).";
+  };
+  "omarchy-install-browser" = {
+    class = "patch";
+    upstreamContains = "pacman -Si";
+    reason = "Upstream asks pacman whether its repository has the browser, else takes the AUR route. Here every browser goes to omarchy-pkg-add-curated, which names what to enable (#2281).";
+  };
+  "omarchy-studio-launch" = {
+    class = "patch";
+    upstreamContains = "setsid node ";
+    reason = "Starts its local server with the packaged Node.js; upstream expects one on PATH, which no NixOS machine is sure to have (#2281).";
+  };
+  "omarchy-games-vibes-launch" = {
+    class = "patch";
+    upstreamContains = "setsid node ";
+    reason = "Starts its local server with the packaged Node.js; upstream expects one on PATH, which no NixOS machine is sure to have (#2281).";
   };
   "omarchy-pkg-add-curated" = {
     class = "patch";

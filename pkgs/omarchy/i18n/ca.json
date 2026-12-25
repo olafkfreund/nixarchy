@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Ubicació"
   },
+  "setup.plugin.add": {
+    "label": "Afegeix un complement"
+  },
   "setup.plugin.add-url": {
     "label": "Afegeix un complement des d'un URL"
   },

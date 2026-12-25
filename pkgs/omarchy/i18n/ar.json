@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "الموقع"
   },
+  "setup.plugin.add": {
+    "label": "إضافة جديدة"
+  },
   "setup.plugin.add-url": {
     "label": "إضافة من رابط URL"
   },

@@ -97,24 +97,6 @@
 +# The agent's subprocesses route through this generation's dispatch.
 +export PATH="@omarchyDispatch@:$real_path"
  exec "$agent_binary" "$@"
---- a/bin/omarchy-agent-account-add
-+++ b/bin/omarchy-agent-account-add
-@@ -223,12 +223,9 @@
-   wait $!
- }
- 
--if ! omarchy-install-ai-cli --check "$harness"; then
--  say "$(omarchy-i18n agents.installingCli "$name")"
--  install_cli omarchy-install-ai-cli "$harness" || fail "$(omarchy-i18n agents.installCliFailed "$name")"
--fi
--# A CLI installed outside Omarchy has no account dispatcher yet.
--omarchy-agent-account-dispatch "$harness"
-+if PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$harness"; then
-+  fail "$name is not installed. Install it with: omarchy default agent $harness"
-+fi
- 
- # Your main browser is almost certainly signed in to the account you already
- # have, and a login would quietly reuse it. The CLIs open their login page
 --- a/bin/omarchy-agent
 +++ b/bin/omarchy-agent
 @@ -116,15 +116,4 @@

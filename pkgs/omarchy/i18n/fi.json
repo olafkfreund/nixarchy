@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Sijainti"
   },
+  "setup.plugin.add": {
+    "label": "Lisää lisäosa"
+  },
   "setup.plugin.add-url": {
     "label": "Lisää lisäosa URL-osoitteesta"
   },

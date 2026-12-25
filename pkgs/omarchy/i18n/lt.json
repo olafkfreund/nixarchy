@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Vieta"
   },
+  "setup.plugin.add": {
+    "label": "Pridėti įskiepį"
+  },
   "setup.plugin.add-url": {
     "label": "Pridėti įskiepį iš URL"
   },

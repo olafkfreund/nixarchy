@@ -267,6 +267,12 @@
   };
 
   # In v4.0.6 already; every nixarchy seed carries its effect.
+  "1787481313" = {
+    edge = "only";
+    decision = "ported";
+    run = "port";
+    reason = "renames the person's own Retro 82 theme and background folders to Afterglow and switches to it. Home Manager activation runs the port before it replaces a vanished theme (modules/home.nix), so at login it finds nothing to do; a folder Home Manager owns stays (#2281)";
+  };
   "1787481314" = {
     decision = "not-needed";
     reason = "the package bundles Osaka Jade, so $OMARCHY_PATH/themes/osaka-jade/colors.toml exists and the migration exits 0 before it clones or switches (#1698)";
@@ -592,6 +598,11 @@
     run = "upstream";
     reason = "gives Chromium browsers with no profile yet a first profile on the system title bar, queued for the next login while a browser runs (#1985)";
   };
+  "1795985640" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "installs qt6-shadertools, which omarchy-screensaver-run names by store path, and links the screensaver skill; nixarchy-skills-relink on every activation links every shipped skill (#888, #2281)";
+  };
   "1796064502" = {
     decision = "ported";
     run = "edited";
@@ -708,5 +719,30 @@
     edge = "only";
     decision = "declined";
     reason = "waits for a linux-omarchy-dtbs version (pacman, vercmp), installs lenovo-yoga-slim-7-14q8y11-support, loads v4l2loopback and reloads udev with sudo, then auto-enables the Yoga Slim 7 14Q8Y11 front camera tuning; ARM Qualcomm hardware enablement, and the tuning stays opt-in (#2281)";
+  };
+  "1798067057" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "waits for a linux-omarchy-dtbs version (pacman, vercmp), then enables the Samsung Galaxy Book4 Edge 16 front camera tuning; Snapdragon aarch64 hardware, which this port does not target";
+  };
+  "1798081780" = {
+    edge = "only";
+    decision = "declined";
+    reason = "switches everyone who has not picked a cursor to Kite; here nobody's cursor changes until they choose one from Appearance > Cursors (#2281)";
+  };
+  "1798085000" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "runs omarchy-install-video-decode only on Snapdragon aarch64, which this port does not target";
+  };
+  "1798135346" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "copies the Theme Studio launcher into ~/.local/share/applications; the package ships it in share/applications, and icons are drawn at the next theme change";
+  };
+  "1798140438" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "removes the launchers omarchy setup phone wrote into the home folder; ours came from the omarchy-phone package and leave with it, and nixarchy-skills-relink prunes the skill link (#2281)";
   };
 }

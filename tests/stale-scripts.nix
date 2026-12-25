@@ -73,6 +73,13 @@ pkgs.runCommand "nixarchy-stale-scripts"
       *) echo "FAIL: cursor did not update XCURSOR_THEME through Lua IPC" >&2; exit 1 ;;
     esac
     echo "stale-script cursor uses Lua IPC"
+    mkdir -p "$HOME/.local/state/omarchy/current"
+    echo kite > "$HOME/.local/state/omarchy/current/cursors.name"
+    : > hypr.log
+    bash ${omarchy}/share/omarchy/bin/omarchy-cursor-set >/dev/null
+    [ ! -s hypr.log ] || { echo "FAIL: a theme change replaced the cursor the person chose" >&2; exit 1; }
+    rm "$HOME/.local/state/omarchy/current/cursors.name"
+    echo "stale-script cursor leaves a chosen cursor alone"
 
     printf '%s\n' '#!${pkgs.bash}/bin/bash' \
       "printf '%s\\n' '# | Date | Description' '---+------+---' '0 | today | current' '12 | 2026-09-30 | saved'" \

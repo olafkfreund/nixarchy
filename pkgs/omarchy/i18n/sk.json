@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Poloha"
   },
+  "setup.plugin.add": {
+    "label": "Pridať plugin"
+  },
   "setup.plugin.add-url": {
     "label": "Pridať plugin z URL"
   },

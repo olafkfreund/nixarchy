@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "مقام"
   },
+  "setup.plugin.add": {
+    "label": "پلگ ان شامل کریں"
+  },
   "setup.plugin.add-url": {
     "label": "URL سے پلگ ان شامل کریں"
   },

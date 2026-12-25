@@ -94,6 +94,7 @@ runCommand "nixarchy-user-migrations"
               script=${omarchy}/bin/omarchy-migrate-dictation-default
               test -f "$script"
               ;;
+            1787481313) script=${tree}/lib/nixarchy-retro-82.sh ;; # activation runs it first (#2281)
             1787481315)
               script=$out/scripts/$id.sh
               cp ${./user-migrations/1787481315.sh} "$script"

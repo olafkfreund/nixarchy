@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "מיקום"
   },
+  "setup.plugin.add": {
+    "label": "הוספת תוסף"
+  },
   "setup.plugin.add-url": {
     "label": "הוספת תוסף מכתובת URL"
   },

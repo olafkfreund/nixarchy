@@ -70,6 +70,48 @@
     arch = "ladybird-bin";
   };
 
+  # ── Media (Omarchy 237a63e, #2281) ─────────────────────────────────────
+  audacity = {
+    menuId = "install.media.audacity";
+    edge = "only";
+    label = "Audacity";
+    category = "Media";
+    attr = "audacity";
+    arch = "audacity";
+  };
+  blender = {
+    menuId = "install.media.blender";
+    edge = "only";
+    label = "Blender";
+    category = "Media";
+    attr = "blender";
+    arch = "blender";
+  };
+  kdenlive = {
+    menuId = "install.media.kdenlive";
+    edge = "only";
+    label = "Kdenlive";
+    category = "Media";
+    attr = "kdePackages.kdenlive";
+    arch = "kdenlive";
+  };
+  obs = {
+    menuId = "install.media.obs";
+    edge = "only";
+    label = "OBS Studio";
+    category = "Media";
+    attr = "obs-studio";
+    arch = "obs-studio";
+  };
+  pinta = {
+    menuId = "install.media.pinta";
+    edge = "only";
+    label = "Pinta";
+    category = "Media";
+    attr = "pinta";
+    arch = "pinta";
+  };
+
   # ── Editors ─────────────────────────────────────────────────────────────
   vscode = {
     menuId = "install.editor.vscode";

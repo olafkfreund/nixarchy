@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Staðsetning"
   },
+  "setup.plugin.add": {
+    "label": "Bæta viðbót við"
+  },
   "setup.plugin.add-url": {
     "label": "Bæta við viðbót frá URL"
   },

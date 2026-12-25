@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "位置"
   },
+  "setup.plugin.add": {
+    "label": "添加插件"
+  },
   "setup.plugin.add-url": {
     "label": "从 URL 添加插件"
   },

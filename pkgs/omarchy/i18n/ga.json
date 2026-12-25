@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Suíomh"
   },
+  "setup.plugin.add": {
+    "label": "Cuir forlíontán leis"
+  },
   "setup.plugin.add-url": {
     "label": "Cuir forlíontán leis ó URL"
   },

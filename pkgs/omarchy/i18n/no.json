@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Sted"
   },
+  "setup.plugin.add": {
+    "label": "Legg til plugin"
+  },
   "setup.plugin.add-url": {
     "label": "Legg til plugin fra URL"
   },

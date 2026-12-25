@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Vị trí"
   },
+  "setup.plugin.add": {
+    "label": "Thêm plugin"
+  },
   "setup.plugin.add-url": {
     "label": "Thêm plugin từ URL"
   },

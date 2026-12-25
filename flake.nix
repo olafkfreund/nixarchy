@@ -69,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/30b046fdd3a764408b52a33658c985136d413f1e";
+      url = "github:basecamp/omarchy/237a63e28ade66c18bbd4c624eb3b7a1d72c27fb";
       flake = false;
     };
 
@@ -429,7 +429,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "edge-20261225-30b046f";
+      omarchyVersion = "edge-20261225-237a63e";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).
@@ -2485,6 +2485,13 @@
             omarchy = self.packages.${system}.omarchy;
           };
 
+          # A menu install names what to enable in a terminal, and app setup
+          # names its option (#2281).
+          install-progress = import ./tests/install-progress.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
+            omarchySrc = inputs.omarchy;
+          };
           # Typed agents and their children route through Nix dispatch;
           # absent CLIs refuse without invoking mise.
           agent-account-routing = import ./tests/agent-account-routing.nix {

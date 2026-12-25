@@ -45,7 +45,7 @@
 
   "## Topic Guides" = {
     class = "adapted";
-    upstream = "2a25cb15a898";
+    upstream = "f52fbec953d0";
     tag_upstream = "85358cfcd451";
     anchor = "reporting Nixarchy and Omarchy bugs";
     reason = "The existing guides remain, with contributing.md routing bugs between this port and upstream. Quattro 2eb7eb3 adds apps.md and system.md; both are ported here for NixOS. Our plugins.md link resolves to upstream's renamed shell.md in the built tree. The four omarchy-make-* skills and omarchy-contribute remain separate skills (#1847, #1882).";
@@ -80,7 +80,7 @@
 
   "## Privilege Escalation" = {
     class = "adapted";
-    upstream = "092eba3f21f2";
+    upstream = "ec21029564c5";
     tag_upstream = "d4ded906a1a4";
     anchor = "Use `pkexec` only when the caller cannot interact with a terminal";
     reason = "The sudo/pkexec split is upstream's and kept. Omarchy's new exception for installing curated Arch packages does not apply: Nixarchy installs packages declaratively, omarchy-pkg-add-curated only delegates to omarchy-pkg-add here, and the earlier passwordless-sudo arrangement is not made. Quattro's advice to give pkexec's dialog a reason through `omarchy-shell -q omarchy.polkit expect` is ported, worded as conditional on `omarchy-shell` having the `omarchy.polkit` target, which main's v4.5.0 tag lacks (#1980).";

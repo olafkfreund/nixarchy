@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "ตำแหน่งที่ตั้ง"
   },
+  "setup.plugin.add": {
+    "label": "เพิ่มปลั๊กอิน"
+  },
   "setup.plugin.add-url": {
     "label": "เพิ่มปลั๊กอินจาก URL"
   },

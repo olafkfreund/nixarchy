@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Localização"
   },
+  "setup.plugin.add": {
+    "label": "Adicionar plugin"
+  },
   "setup.plugin.add-url": {
     "label": "Adicionar plugin a partir de URL"
   },

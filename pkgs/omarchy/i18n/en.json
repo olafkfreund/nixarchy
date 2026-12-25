@@ -11,6 +11,9 @@
   "remove.package": {
     "label": "App / package"
   },
+  "setup.plugin.add": {
+    "label": "Add Plugin"
+  },
   "setup.security.ssh.sshd": {
     "description": "Add your key and turn on SSH with passwords off, then Apply changes"
   },

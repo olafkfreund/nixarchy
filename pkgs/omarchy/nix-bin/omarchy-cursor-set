@@ -13,6 +13,10 @@
 # can follow the theme the same way the GTK colour scheme does.
 set -euo pipefail
 
+# A cursor picked from Appearance > Cursors is the person's, and
+# omarchy-theme-set-cursors draws it (#2281).
+[[ ! -e $HOME/.local/state/omarchy/current/cursors.name ]] || exit 0
+
 colors="$HOME/.local/state/omarchy/current/theme/colors.toml"
 mode=$(omarchy-theme-color --file "$colors" mode 2>/dev/null || echo dark)
 

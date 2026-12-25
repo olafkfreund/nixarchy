@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "ස්ථානය"
   },
+  "setup.plugin.add": {
+    "label": "ප්ලගීනය එක් කරන්න"
+  },
   "setup.plugin.add-url": {
     "label": "URL වෙතින් ප්ලගීනයක් එක් කරන්න"
   },

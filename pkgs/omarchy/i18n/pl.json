@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Lokalizacja"
   },
+  "setup.plugin.add": {
+    "label": "Dodaj wtyczkę"
+  },
   "setup.plugin.add-url": {
     "label": "Dodaj wtyczkę z adresu URL"
   },

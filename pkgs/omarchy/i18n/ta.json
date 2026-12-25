@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "இருப்பிடம்"
   },
+  "setup.plugin.add": {
+    "label": "செருகுநிரலைச் சேர்"
+  },
   "setup.plugin.add-url": {
     "label": "URL-லிருந்து செருகுநிரலைச் சேர்"
   },

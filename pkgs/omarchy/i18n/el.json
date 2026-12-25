@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Τοποθεσία"
   },
+  "setup.plugin.add": {
+    "label": "Προσθήκη προσθέτου"
+  },
   "setup.plugin.add-url": {
     "label": "Προσθήκη προσθέτου από URL"
   },

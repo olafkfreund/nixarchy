@@ -19,6 +19,10 @@
   gawk,
   jq,
   gum,
+  adwaita-icon-theme,
+  cairo,
+  gdk-pixbuf,
+  qt6,
   curl,
   socat,
   systemd,
@@ -240,9 +244,31 @@ let
   hasSplashGreeter = builtins.pathExists "${src}/default/splash/ui/greeter.qml";
   hasBrowserPrewarm = builtins.pathExists "${src}/default/systemd/user/omarchy-browser-prewarm.service";
   hasClaudeExtensionGrant = builtins.pathExists "${src}/etc/sudoers.d/omarchy-chromium-claude";
-  hasOnePasswordBrowserRestart = lib.hasInfix "omarchy-restart-browser" (
+  hasOnePasswordBrowserRestart = lib.hasInfix "elif gum confirm \"Restart your browser now" (
     builtins.readFile "${src}/bin/omarchy-install-service-1password"
   );
+  # omarchy-cursors draws SVG cursors with cairo and librsvg (#2281).
+  cursorPython = writeShellScript "omarchy-cursors-python" ''
+    export GI_TYPELIB_PATH=${
+      lib.makeSearchPathOutput "lib" "lib/girepository-1.0" [
+        librsvg
+        gdk-pixbuf
+        cairo
+        glib
+        gobject-introspection
+      ]
+    }
+    exec ${
+      python3.withPackages (p: [
+        p.pygobject3
+        p.pycairo
+      ])
+    }/bin/python3 "$@"
+  '';
+  # 237a63e installs through omarchy-install-progress and a root omarchy-apply-app-setup (#2281).
+  hasInstallProgress = builtins.pathExists "${src}/bin/omarchy-install-progress";
+  hasAppSetup = builtins.pathExists "${src}/bin/omarchy-apply-app-setup";
+  hasScreensaverPicker = builtins.pathExists "${src}/bin/omarchy-screensaver-run";
   hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
   hasVoice = builtins.pathExists "${src}/default/voice/omarchy_voice/audio.py";
   hasSddm = builtins.pathExists "${src}/default/sddm/omarchy";
@@ -597,6 +623,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   }( |$)";
   timezoneGuidance = ./1304-guidance-timezone.sh;
   idleHelperPython = "${python3.withPackages (p: [ p.pygobject3 ])}/bin/python3";
+  # picker-install-ports.sh reads these, for the same reason (#2281).
+  inherit cursorPython;
+  studioNode = "${nodejs}/bin/node";
+  nativeScreensaver = "${omarchy-screensaver}/lib/omarchy-screensaver/omarchy-screensaver";
+  shaderCompiler = "${qt6.qtshadertools}/bin/qsb";
+  adwaitaCursors = "${adwaita-icon-theme}/share/icons/Adwaita/cursors";
+  installProgress = ./install-progress.sh;
+  appSetup = ./apply-app-setup.sh;
   # Why: docs/internals/pkgs/patching.md#the-stock-themes-stills-are-their-own-package
   packagedThemes = "${omarchy-themes-backgrounds}/share/omarchy/themes";
 
@@ -641,6 +675,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     ${lib.optionalString isEdge ". ${./quattro-boot-refuse.sh}"}
                     # Shared ownership guard for scripts that edit user files (#1304).
                     install -Dm644 ${./nixarchy-store-owned.sh} $out/share/omarchy/lib/nixarchy-store-owned.sh
+                    install -Dm644 ${./user-migrations/1787481313.sh} $out/share/omarchy/lib/nixarchy-retro-82.sh
                     . ${modelIconInstall}
 
                     # Why: docs/internals/pkgs/patching.md#osaka-jade-is-bundled-again-1698
@@ -865,9 +900,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       "# quattro's launcher execs the native screensaver from /usr/lib; it is packaged here (#1485).\n"
                       # The outer string strips 4 columns from source lines, not from this text.
                       + "                substituteInPlace $out/share/omarchy/bin/omarchy-launch-screensaver \\\n"
-                      + "                  --replace-fail 'exec /usr/lib/omarchy-screensaver/omarchy-screensaver \"$@\"' 'exec ${omarchy-screensaver}/lib/omarchy-screensaver/omarchy-screensaver \"$@\"'"
+                      + (
+                        if hasScreensaverPicker then
+                          "                  --replace-fail 'native=/usr/lib/omarchy-screensaver/omarchy-screensaver' 'native=${omarchy-screensaver}/lib/omarchy-screensaver/omarchy-screensaver'"
+                        else
+                          "                  --replace-fail 'exec /usr/lib/omarchy-screensaver/omarchy-screensaver \"$@\"' 'exec ${omarchy-screensaver}/lib/omarchy-screensaver/omarchy-screensaver \"$@\"'"
+                      )
                     )}
-
                     # The channel splice goes in front of the FIRST pacman grep, not before the final comparison.
                     # Why: docs/internals/pkgs/patching.md#version-channel-reads-nixos-version
                     substituteInPlace $out/share/omarchy/bin/omarchy-version-channel \
@@ -1089,7 +1128,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
                 # Why: docs/internals/pkgs/patching.md#onepassword-extension-dir
                 ${
-                  if isEdge then
+                  if hasAppSetup then
+                    ""
+                  else if isEdge then
                     ''
                       substituteInPlace $out/share/omarchy/bin/omarchy-install-service-1password \
                         --replace-fail '  local dir
@@ -1280,6 +1321,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     if [ -e $out/share/omarchy/bin/omarchy-pkg-add-curated ]; then
                       install -m755 ${./curated-pkg-add.sh} $out/share/omarchy/bin/omarchy-pkg-add-curated
                     fi
+                    source ${./picker-install-ports.sh}
 
                     # Why: docs/internals/flake.md#which-nixarchy-built-this-machine-208-for-nixarchy
                     substituteInPlace $out/share/omarchy/bin/nixarchy-version \
@@ -1351,6 +1393,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       else
                         ./1625-no-mise.patch
                     }
+                    ${lib.optionalString (isEdge && hasAccountDispatch && hasStateDispatch) ''
+                      patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
+                        if hasInstallProgress then
+                          ./1625-agent-account-add-progress.patch
+                        else
+                          ./1625-agent-account-add.patch
+                      }
+                    ''}
                     ${lib.optionalString (isEdge && hasAccountDispatch) ''
                       # A word, not a patch hunk: quattro keeps adding names to this line (#1985).
                       substituteInPlace "$out/share/omarchy/default/bash/init" --replace-fail ' _omarchy_transform_mise_init ' ' '
@@ -1609,6 +1659,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     substituteInPlace $out/share/omarchy/bin/omarchy-default-editor \
                       --replace-fail "$(cat ${
                         if
+                          lib.hasInfix ''plain) echo "Installing $name..."; omarchy-pkg-add-curated'' (
+                            builtins.readFile "${src}/bin/omarchy-default-editor"
+                          )
+                        then
+                          ./default-editor-install-curated.upstream.sh
+                        else if
                           lib.hasInfix ''plain) echo "Installing $name...";'' (
                             builtins.readFile "${src}/bin/omarchy-default-editor"
                           )

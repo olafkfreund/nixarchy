@@ -1,0 +1,60 @@
+--- a/bin/omarchy-agent-account-add
++++ b/bin/omarchy-agent-account-add
+@@ -230,54 +230,9 @@
+   wait $!
+ }
+ 
+-# Each agent's CLI (and desktop app on a first sign-in for Claude, Codex, or
+-# Gemini) is installed the first time it's needed, before the browser opens.
+-# From the panel that's followed in the same notification as an install from the
+-# menu, which also says why one failed. It sits behind a `wait`, like a login,
+-# so Cancel ends the add at once; a pacman already running as root finishes.
+-install_agent() {
+-  if [[ $events == "true" ]]; then
+-    printf '@@omarchy install %s\n' "$1"
+-    omarchy-install-progress --foreground --quiet -- "$app" "${@:2}" &
+-    wait $!
+-  else
+-    echo "$1"
+-    "${@:2}"
+-  fi
+-}
+-
+-need_cli=false
+-omarchy-install-ai-cli --check "$harness" || need_cli=true
+-
+-desktop_package=""
+-case "$provider" in
+-claude) desktop_package=claude-desktop ;;
+-codex) desktop_package=openai-codex-desktop ;;
+-agy) desktop_package=antigravity ;;
+-esac
+-need_desktop=false
+-# The desktop apps aren't built for every platform, and the CLI does without.
+-if [[ -n $desktop_package && -z $reauth ]] && ! primary_signed_in "$provider" && omarchy-region-global &&
+-  ! omarchy-pkg-present "$desktop_package" && pacman -Si -- "$desktop_package" &>/dev/null; then
+-  need_desktop=true
+-fi
+-
+-if [[ $need_cli == "true" ]]; then
+-  # Both in one transaction, so there's one download to follow.
+-  with=()
+-  [[ $need_desktop == "true" ]] && with=(env "OMARCHY_INSTALL_AI_CLI_WITH=$desktop_package")
+-  if ! install_agent "$(omarchy-i18n agents.installingCli "$name")" "${with[@]}" omarchy-install-ai-cli "$harness"; then
+-    failed=$(omarchy-i18n agents.installCliFailed "$name")
+-    # The install's own notification stays up with the reason.
+-    [[ $events == "true" ]] && printf '@@omarchy error %s\n' "$failed" && exit 1
+-    fail "$failed"
+-  fi
+-elif [[ $need_desktop == "true" ]]; then
+-  # The CLI is there to sign in with, whether or not the app makes it.
+-  install_agent "$(omarchy-i18n agents.installingDesktop)" omarchy-pkg-add-curated "$desktop_package" || true
+-fi
+-# A CLI installed outside Omarchy has no account dispatcher yet.
+-omarchy-agent-account-dispatch "$harness"
++if PATH=$(omarchy-agent-real-path) omarchy-cmd-missing "$harness"; then
++  fail "$name is not installed. Install it with: omarchy default agent $harness"
++fi
+ 
+ # Your main browser is almost certainly signed in to the account you already
+ # have, and a login would quietly reuse it. The CLIs open their login page

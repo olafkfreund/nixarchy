@@ -383,6 +383,65 @@ case_1705() {
     [[ $(grep -c '^omarchy-theme-refresh' "$HOME/calls.log" || true) -eq $want ]] || fail "$case: expected $want omarchy-theme-refresh call(s), got: $(cat "$HOME/calls.log")"
   done
 }
+case_retro82() {
+  local variant ids themes grounds state tree
+  tree=$work/retro82-tree
+  mkdir -p "$tree/themes/afterglow" "$tree/lib"
+  cp "$OMARCHY_PATH/lib/nixarchy-store-owned.sh" "$tree/lib/"
+  for variant in bundled overrides own-complete afterglow-exists managed other-theme; do
+    case=retro82.$variant
+    ids=$(applicable 1787481313)
+    if skip_empty $ids; then continue; fi
+    setup "$case" "$FIXTURE_C"
+    themes=$XDG_CONFIG_HOME/omarchy/themes grounds=$XDG_CONFIG_HOME/omarchy/backgrounds
+    state=$XDG_STATE_HOME/omarchy/current
+    mkdir -p "$themes" "$grounds" "$state/theme/backgrounds"
+    printf '%s\n' retro-82 > "$state/theme.name"
+    case $variant in
+      overrides)
+        mkdir -p "$themes/retro-82" "$grounds/retro-82"
+        echo mine > "$themes/retro-82/waybar.css"; echo pic > "$grounds/retro-82/own.png"
+        ln -s "$grounds/retro-82/own.png" "$state/background" ;;
+      own-complete) mkdir -p "$themes/retro-82/backgrounds"; echo mine > "$themes/retro-82/colors.toml" ;;
+      afterglow-exists)
+        mkdir -p "$themes/retro-82" "$themes/afterglow"
+        echo old > "$themes/retro-82/f"; echo new > "$themes/afterglow/f" ;;
+      managed) mkdir -p "$themes/retro-82"; ln -s "$FIXTURE_C" "$themes/retro-82/shell.json" ;;
+      other-theme) printf '%s\n' tokyo-night > "$state/theme.name" ;;
+    esac
+    : > "$HOME/calls.log"
+    OMARCHY_PATH=$tree run_ids $ids
+    case $variant in
+      own-complete|other-theme)
+        [[ ! -s $HOME/calls.log ]] || fail "$case: the theme was switched: $(cat "$HOME/calls.log")" ;;
+      *) grep -Fxq 'omarchy-theme-set afterglow' "$HOME/calls.log" || fail "$case: Afterglow was not set: $(cat "$HOME/calls.log")" ;;
+    esac
+    case $variant in
+      overrides)
+        [[ $(cat "$themes/afterglow/waybar.css") == mine && $(cat "$grounds/afterglow/own.png") == pic ]] || fail "$case: the person's files did not move"
+        [[ ! -e $themes/retro-82 && ! -e $grounds/retro-82 ]] || fail "$case: the old folders are still there"
+        [[ $(cat "$XDG_STATE_HOME/omarchy/theme-backgrounds/afterglow") == "$grounds/afterglow/own.png" ]] || fail "$case: their wallpaper was not kept" ;;
+      own-complete) [[ $(cat "$themes/retro-82/colors.toml") == mine && ! -e $themes/afterglow ]] || fail "$case: their own theme moved" ;;
+      afterglow-exists) [[ $(cat "$themes/retro-82/f") == old && $(cat "$themes/afterglow/f") == new && ! -e $themes/afterglow/retro-82 ]] || fail "$case: an existing folder was touched" ;;
+      managed) [[ -L $themes/retro-82/shell.json && ! -e $themes/afterglow ]] || fail "$case: Home Manager's folder moved" ;;
+    esac
+    # The stub leaves retro-82 active, which is a switch that failed: the retry
+    # must not lose the wallpaper the first run recorded.
+    if [[ $variant == overrides ]]; then
+      rm -rf "$OMARCHY_MIGRATION_STATE"
+      OMARCHY_PATH=$tree run_ids $ids
+      [[ $(cat "$XDG_STATE_HOME/omarchy/theme-backgrounds/afterglow") == "$grounds/afterglow/own.png" ]] || fail "$case: the retry lost their wallpaper"
+    fi
+    # A second run, as at login after activation: the stub does not record the
+    # theme, so say what omarchy-theme-set would have.
+    [[ ! -s $HOME/calls.log ]] || printf '%s\n' afterglow > "$state/theme.name"
+    snapshot "$HOME/.config" > "$work/$case.before"
+    : > "$HOME/calls.log"; rm -rf "$OMARCHY_MIGRATION_STATE"
+    OMARCHY_PATH=$tree run_ids $ids
+    [[ ! -s $HOME/calls.log ]] || fail "$case: the second run set a theme: $(cat "$HOME/calls.log")"
+    snapshot "$HOME/.config" | cmp - "$work/$case.before" || fail "$case: the second run changed the home"
+  done
+}
 case_1677() {
   local variant config bindings fcitx before expected calls path_with_voxtype id ids
   for variant in migrate backend marker no-voxtype preferences existing-f9; do
@@ -1534,6 +1593,7 @@ case_1675
 case_1676
 case_1677
 case_1705
+case_retro82
 case_1678
 case_1679
 case_1680

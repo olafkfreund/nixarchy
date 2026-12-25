@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Местоположение"
   },
+  "setup.plugin.add": {
+    "label": "Добави добавка"
+  },
   "setup.plugin.add-url": {
     "label": "Добави добавка от URL"
   },

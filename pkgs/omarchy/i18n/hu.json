@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Hely"
   },
+  "setup.plugin.add": {
+    "label": "Bővítmény hozzáadása"
+  },
   "setup.plugin.add-url": {
     "label": "Bővítmény hozzáadása URL-ről"
   },

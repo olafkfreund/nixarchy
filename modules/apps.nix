@@ -945,6 +945,9 @@ let
             "setup.region.edition.cn" = "The Arch mirror and provisioning switch is unavailable on NixOS";
             "install.style.font.maple" =
               "Declare your chosen Maple Mono CN font in fonts.packages in your NixOS configuration";
+            # The same row where 237a63e moved it.
+            "appearance.font.install.maple" =
+              "Declare your chosen Maple Mono CN font in fonts.packages in your NixOS configuration";
             "update.process.browser" = "Browser prewarming is disabled on NixOS";
           }
       // lib.optionalAttrs devenvEnabled {

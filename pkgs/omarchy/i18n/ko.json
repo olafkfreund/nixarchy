@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "위치"
   },
+  "setup.plugin.add": {
+    "label": "플러그인 추가"
+  },
   "setup.plugin.add-url": {
     "label": "URL에서 플러그인 추가"
   },

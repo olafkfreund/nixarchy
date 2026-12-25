@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Местоположение"
   },
+  "setup.plugin.add": {
+    "label": "Добавить плагин"
+  },
   "setup.plugin.add-url": {
     "label": "Добавить плагин по URL"
   },

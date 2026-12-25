@@ -42,8 +42,14 @@
   "install.package" = "installs an arbitrary named package; the row IS the mechanism.";
   "install.preinstalls" =
     "re-runs Omarchy's own preinstall set, which this port expresses as modules.";
-  "install.style.background" = "sets a wallpaper. Not a package.";
-  "install.style.theme" = "installs a theme. Handled by programs.nixarchy.theme.";
+  "install.style.background" = {
+    reason = "sets a wallpaper. Not a package.";
+    edge = "only"; # main's tag; 237a63e moved it to appearance.*
+  };
+  "install.style.theme" = {
+    reason = "installs a theme. Handled by programs.nixarchy.theme.";
+    edge = "only"; # main's tag; 237a63e moved it to appearance.*
+  };
   "install.tui" = "installs a TUI app by name, like install.package.";
   "install.webapp" = "installs a web app as a chromium PWA. Nothing to package.";
   "install.windows" = "a Windows VM helper needing rooted Docker; dimmed with a reason (#1320).";
@@ -54,15 +60,34 @@
   };
 
   # Fonts go through omarchy-install-font and the Arch-name map.
-  "install.style.font.bitstream" = "font, installed by omarchy-install-font.";
-  "install.style.font.cascadia" = "font, installed by omarchy-install-font.";
-  "install.style.font.fira" = "font, installed by omarchy-install-font.";
-  "install.style.font.iosevka" = "font, installed by omarchy-install-font.";
+  "install.style.font.bitstream" = {
+    reason = "font, installed by omarchy-install-font.";
+    edge = "only"; # main's tag; 237a63e moved it to appearance.*
+  };
+  "install.style.font.cascadia" = {
+    reason = "font, installed by omarchy-install-font.";
+    edge = "only"; # main's tag; 237a63e moved it to appearance.*
+  };
+  "install.style.font.fira" = {
+    reason = "font, installed by omarchy-install-font.";
+    edge = "only"; # main's tag; 237a63e moved it to appearance.*
+  };
+  "install.style.font.iosevka" = {
+    reason = "font, installed by omarchy-install-font.";
+    edge = "only"; # main's tag; 237a63e moved it to appearance.*
+  };
   "install.style.font.maple" = {
     reason = "omarchy-install-font selects Maple Mono NF CN once pkgs.maple-mono.NF-CN is registered in fonts.packages.";
+    edge = "only"; # main's tag; 237a63e moved it to appearance.*
   };
-  "install.style.font.meslo" = "font, installed by omarchy-install-font.";
-  "install.style.font.victor" = "font, installed by omarchy-install-font.";
+  "install.style.font.meslo" = {
+    reason = "font, installed by omarchy-install-font.";
+    edge = "only"; # main's tag; 237a63e moved it to appearance.*
+  };
+  "install.style.font.victor" = {
+    reason = "font, installed by omarchy-install-font.";
+    edge = "only"; # main's tag; 237a63e moved it to appearance.*
+  };
 
   # Documented gaps -- the README names these as needing a hand.
   "install.ai.ollama" =
@@ -74,6 +99,15 @@
   "install.gaming.retro-launcher" = "needs a hand; documented in the README.";
   "install.gaming.tools" = {
     reason = "Dimmed because the Arch bundle mixes 32-bit packages and an imperative group edit. On NixOS declare MangoHud and Gamescope as packages and enable programs.gamemode.";
+    edge = "only"; # main's tag; 237a63e dropped it
+  };
+  "install.media.rawmakase" = {
+    reason = "RAWmakase has no nixpkgs package; the row ends at omarchy-pkg-add's message.";
+    edge = "only";
+  };
+  "install.ai.desktop.muse" = {
+    reason = "Muse is a web app here: the row runs upstream's own web app installer, nothing to package.";
+    edge = "only";
   };
   "install.gaming.xbox-cloud" = "a web app: omarchy-webapp-install, nothing to package.";
   "install.development.docker-dbs" = "a compose stack, not a package.";

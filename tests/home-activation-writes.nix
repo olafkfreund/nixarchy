@@ -179,7 +179,8 @@ pkgs.runCommand "nixarchy-home-activation-writes"
         on { print }
         on && /^[[:space:]]*if \[ -n "\$target" \]; then$/ { match($0, /^[[:space:]]*/); ind = substr($0, 1, RLENGTH); seen = 1 }
         on && seen && $0 == ind "fi" { exit }
-      ' "$1" | sed -e "s|/nix/store/[^ \"]*/bin/omarchy-theme-set|$root/theme-set-stub|" -e "s|/nix/store/[^\"]*/themes/|$root/home/omar/themes/|g"
+      ' "$1" | sed -e "s|/nix/store/[^ \"]*/bin/omarchy-theme-set|$root/theme-set-stub|" -e "s|/nix/store/[^\"]*/themes/|$root/home/omar/themes/|g" \
+        -e "s|OMARCHY_PATH=\"/nix/store/[^\"]*\"|OMARCHY_PATH=\"$root/home/omar\"|" -e "s|PATH=\"/nix/store/[^\":]*/bin:|PATH=\"$root/stubbin:|"
     }
     extract_theme seed.sh > theme.sh
     rehome ${seedTheme} > seed2.sh
@@ -197,6 +198,7 @@ pkgs.runCommand "nixarchy-home-activation-writes"
       '[ "$STUB_NO_COLORS" = 1 ] || : > "$HOME/.local/state/omarchy/current/theme/colors.toml"' \
       'exit 0' > theme-set-stub
     chmod +x theme-set-stub
+    mkdir stubbin; ln -s "$root/theme-set-stub" stubbin/omarchy-theme-set
     # tcase NAME: a fresh home; blk SCRIPT [VAR=value...] runs the block in it.
     tcase() {
       h=$root/cases/$1
@@ -255,6 +257,34 @@ pkgs.runCommand "nixarchy-home-activation-writes"
       [ "$(cat "$(marker)" 2>/dev/null)" = "$(printf 'gone\ntokyo-night')" ] &&
       ok "a vanished default falls back to tokyo-night" ||
       bad "a vanished default: rc=$rc calls=$(cat "$h/calls" 2>&1) marker=$(cat "$(marker)" 2>&1)"
+
+    # ---- #2281: Retro 82 became Afterglow, before the vanished-theme check ----
+    retro() {
+      tcase "$1"
+      mkdir -p "$h/omar/themes/afterglow" "$h/omar/themes/gruvbox" "$h/omar/themes/tokyo-night" "$h/omar/lib"
+      cp ${../pkgs/omarchy/nixarchy-store-owned.sh} "$h/omar/lib/nixarchy-store-owned.sh"
+    }
+    retro retro82
+    setname retro-82
+    mkdir -p "$h/.config/omarchy/backgrounds/retro-82"; echo pic > "$h/.config/omarchy/backgrounds/retro-82/own.png"
+    blk theme2.sh
+    [ "$rc" = 0 ] && [ "$(cat "$h/calls" 2>/dev/null)" = afterglow ] && [ ! -e "$(marker)" ] &&
+      [ "$(cat "$h/.config/omarchy/backgrounds/afterglow/own.png" 2>/dev/null)" = pic ] &&
+      ok "Retro 82 becomes Afterglow, not the default theme, and its backgrounds move" ||
+      bad "Retro 82: rc=$rc calls=$(cat "$h/calls" 2>&1) marker=$(cat "$(marker)" 2>&1) err=$(cat "$h/err")"
+    retro retro82-fault
+    setname retro-82
+    blk theme2.sh STUB_FAIL=1
+    [ "$rc" = 0 ] && has "could not move the Retro 82 theme" "$h/out" &&
+      ok "a failed move to Afterglow warns and the switch goes on" ||
+      bad "a failed move: rc=$rc out=$(cat "$h/out") err=$(cat "$h/err")"
+    retro retro82-default
+    sed 's|default_theme="[^"]*"|default_theme="retro-82"|' theme.sh > theme3.sh
+    blk theme3.sh
+    [ "$rc" = 0 ] && [ "$(cat "$h/calls" 2>/dev/null)" = afterglow ] &&
+      ok "defaultTheme = retro-82 resolves to Afterglow" ||
+      bad "defaultTheme = retro-82: rc=$rc calls=$(cat "$h/calls" 2>&1)"
+    find cases -name cursors.name | grep . && bad "activation chose a cursor" || ok "activation chooses no cursor"
 
     for fault in STUB_FAIL STUB_NO_COLORS; do
       tcase fault-$fault

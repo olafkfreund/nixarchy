@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "位置情報"
   },
+  "setup.plugin.add": {
+    "label": "プラグインを追加"
+  },
   "setup.plugin.add-url": {
     "label": "URL からプラグインを追加"
   },

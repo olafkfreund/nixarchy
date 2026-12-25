@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "Konum"
   },
+  "setup.plugin.add": {
+    "label": "Eklenti Ekle"
+  },
   "setup.plugin.add-url": {
     "label": "URL'den eklenti ekle"
   },

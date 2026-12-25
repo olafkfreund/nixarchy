@@ -99,6 +99,9 @@
   "setup.location": {
     "label": "موقعیت مکانی"
   },
+  "setup.plugin.add": {
+    "label": "افزودن افزونه"
+  },
   "setup.plugin.add-url": {
     "label": "افزودن افزونه از نشانی URL"
   },

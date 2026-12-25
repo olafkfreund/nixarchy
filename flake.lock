@@ -608,16 +608,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798208012,
-        "narHash": "sha256-bkee9FihAMYJ2u7zY4h1qghxcnNLHKYmqpBIU0pFyFk=",
+        "lastModified": 1798228351,
+        "narHash": "sha256-KuPftpefS4MDlV/5qdmQC6/Lndw1/9BlQtxqKjF9nsU=",
         "owner": "olafkfreund",
         "repo": "mcp-nixarchy",
-        "rev": "2caeccf107bb7dc5585e78c9d28021a5c57175bf",
+        "rev": "1ec5ad7f8395ebe26c7e03524d1b2a122586139c",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
-        "ref": "v4.0.2",
+        "ref": "v5.0.0",
         "repo": "mcp-nixarchy",
         "type": "github"
       }

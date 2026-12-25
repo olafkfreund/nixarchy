@@ -2868,7 +2868,7 @@ pkgs.testers.runNixOSTest {
                  "omarchy-agent", "omarchy-cursors", "omarchy-install-service-once",
                  # quattro 237a63e (#2281): omarchy-sudo-prompt, which it goes
                  # through, takes tailscale from the system profile.
-                 "omarchy-install-service-tailscale",
+                 "omarchy-install-service-tailscale", "omarchy-sudo-prompt",
                  # quattro 237a63e (#2281): only the disk lock panel's root half, which
                  # nothing opens here; checks.quattro-boot-refusals.
                  "omarchy-security-tpm",

@@ -69,7 +69,7 @@
     hyprland.url = "github:hyprwm/Hyprland";
 
     omarchy = {
-      url = "github:basecamp/omarchy/v4.6.2";
+      url = "github:basecamp/omarchy/v4.6.3";
       flake = false;
     };
 
@@ -331,7 +331,7 @@
     # Pinned to a release tag (release-please); the nightly review flags a newer
     # one. Bump it deliberately.
     mcp-nixarchy = {
-      url = "github:olafkfreund/mcp-nixarchy/v4.0.1";
+      url = "github:olafkfreund/mcp-nixarchy/v5.0.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -429,7 +429,7 @@
         ) boxImagePins
       );
 
-      omarchyVersion = "4.6.2";
+      omarchyVersion = "4.6.3";
 
       # home-manager, matched to whichever nixpkgs this is being evaluated
       # against (#525).

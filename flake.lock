@@ -1083,11 +1083,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798118521,
-        "narHash": "sha256-aHhkE76xwdLlH0zX7VNsMmBmW6TXyI1eHq9J7+/ah+4=",
+        "lastModified": 1798204849,
+        "narHash": "sha256-qxz6Shq+2bjo1aJiaqf13ekIsbjcPitL5IFmvyJNUgY=",
         "owner": "olafkfreund",
         "repo": "nixi-nixarchy",
-        "rev": "041ab7dee7ad45354684c6c6395c73ee316b2977",
+        "rev": "6c9f713b0e5c450a7e8030764e58476604f6615f",
         "type": "github"
       },
       "original": {
@@ -1103,11 +1103,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798118514,
-        "narHash": "sha256-KxRDnOlPPg3KluYn095m78X/rWBUv/xt7A8v2xD15cw=",
+        "lastModified": 1798204806,
+        "narHash": "sha256-A5Dul3MXOACzbxjM1FhFpiNrH1k45lSEtZpmBBF0Ayk=",
         "owner": "olafkfreund",
         "repo": "nixoarchy-snowflake",
-        "rev": "cce4c63651e7dc024024a7fe8b4dc6e04819732b",
+        "rev": "265ba572c1f1af81bba7ff1d4cd3a315af4a61f7",
         "type": "github"
       },
       "original": {

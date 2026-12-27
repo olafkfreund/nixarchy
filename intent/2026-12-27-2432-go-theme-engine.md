@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2432
 author: olafkfreund
 ---
@@ -44,7 +44,7 @@ The Go program needs no libraries beyond Go's own, and our nixpkgs already has t
 
 ## Open questions
 
-1. **How far should edge move in this step?** 225 commits separate `237a63e` from quattro `f327c2db5`, and
-   they change 36 files we also edit. Recommended: go to the newest quattro commit that passes CI, with the
-   Go port as the main part. Stopping right after the Go change is smaller but means a second round soon.
-2. **Should we wait for Omarchy's answer to the two requests?** Recommended: no. Carry the patches and drop each one when upstream has it.
+None. Decided by the owner on 27 December 2026:
+
+1. Edge goes to the newest quattro commit that passes CI, with the Go port as the main part.
+2. We do not wait for Omarchy's answer. Each patch is carried, and dropped when upstream has it.

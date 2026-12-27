@@ -1,5 +1,5 @@
 {
-  "aether": {"kind": "manual", "reason": "Wails startup has no verified window signature"},
+  "aether": {"kind": "gui", "class": "li.oever.aether"},
   "cards": {"kind": "manual", "reason": "game startup has no verified window signature"},
   "checkmate": {"kind": "manual", "reason": "3D startup has no verified window signature"},
   "folio": {"kind": "gui", "class": "folio"},

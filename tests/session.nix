@@ -2556,20 +2556,27 @@ pkgs.testers.runNixOSTest {
       # passed its install checks and aborted on a real desktop (#2394). Upstream
       # shows the window only once the page has loaded.
       machine.succeed(
+          "cat > /tmp/run-aether.sh <<'PROBE_EOF'\n"
+          "echo $$ > /tmp/launch-aether.pid\n"
+          "exec aether > /tmp/launch-aether.err 2>&1\n"
+          "PROBE_EOF")
+      machine.succeed(
           "cat > /tmp/launch-aether.sh <<'PROBE_EOF'\n"
           "export XDG_RUNTIME_DIR=/run/user/1000\n"
           "export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)\n"
-          "hyprctl dispatch 'hl.dsp.exec_cmd(\"aether > /tmp/launch-aether.err 2>&1\")' </dev/null\n"
+          "hyprctl dispatch 'hl.dsp.exec_cmd(\"sh /tmp/run-aether.sh\")' </dev/null\n"
           "PROBE_EOF")
       machine.succeed("su omarchy -c 'bash /tmp/launch-aether.sh'")
+      machine.wait_until_succeeds("test -s /tmp/launch-aether.pid", timeout=scaled(30))
+      aether_pid = machine.succeed("cat /tmp/launch-aether.pid").strip()
+      # The started process owns the window; a second aether would hand over and exit.
       aether_window = (
           on_desktop("hyprctl clients -j")
-          + " | ${pkgs.jq}/bin/jq -er 'first(.[] | select(.class == \"li.oever.aether\" and .mapped)) | .pid'")
+          + f" | ${pkgs.jq}/bin/jq -e 'any(.[]; .class == \"li.oever.aether\" and .mapped and .pid == {aether_pid})'")
       try:
-          aether_pid = machine.wait_until_succeeds(aether_window, timeout=scaled(60)).strip()
-          assert "aether" in machine.succeed(f"readlink /proc/{aether_pid}/exe")
-          time.sleep(10)
-          assert machine.succeed(aether_window).strip() == aether_pid
+          machine.wait_until_succeeds(aether_window, timeout=scaled(60))
+          time.sleep(10)  # why: tells a window that stays from one that maps and then crashes
+          machine.succeed(aether_window)
       except Exception:
           print("aether: " + machine.execute("grep -v '^r[0-9a-z]* ' /tmp/launch-aether.err | head -40")[1])
           raise

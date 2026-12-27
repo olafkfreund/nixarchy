@@ -3693,15 +3693,20 @@ pkgs.testers.runNixOSTest {
           with subtest(f"a lost temporary wallpaper still changes the background, {order} (#2303)"):
               gone = f"/home/omarchy/.cache/omarchy/background-transitions/gone-{order}.webp"
               machine.succeed(f"test ! -e {gone}")
-              if order == "prepared":
-                  aim(f"omarchy-shell background prepare {gone}")
-                  machine.sleep(3)  # why: a failed load reports nowhere a test can read
               machine.screenshot(f"lost-{order}-before")
               s_r, s_g, s_b = avg(os.path.join(os.environ["out"], f"lost-{order}-before.png"))
               assert abs(s_r - want[0]) + abs(s_g - want[1]) + abs(s_b - want[2]) > 240, (
                   "the screen is already yellow, so this cannot show a change")
-              aim(f"omarchy-shell background themeTransition \"\" {gone} ${webpBackground}/yellow.webp"
+              change = aim_cmd(f"omarchy-shell background themeTransition \"\" {gone} ${webpBackground}/yellow.webp"
                   " \"$(base64 -w0 $HOME/.local/state/omarchy/current/theme/colors.toml)\" \"\"")
+              if order == "prepared":
+                  # The shell drops a prepared picture after 5 s, so the guest itself waits for
+                  # the failed load and hands over the theme in the same command.
+                  change = (aim_cmd(f"omarchy-shell background prepare {gone}")
+                      + "; for i in $(seq 40); do journalctl -b -t omarchy-shell -o cat --no-pager -n 300"
+                      f" | grep 'Cannot open.*gone-{order}' >/dev/null && break; sleep 0.1; done;"
+                      ' [ "$i" -lt 40 ] || { echo "the prepared picture never failed" >&2; exit 1; }; ' + change)
+              machine.succeed(change)
               delta = None
               for attempt in range(math.ceil(scaled(6))):
                   machine.sleep(5)  # why: screenshots are observed on the host

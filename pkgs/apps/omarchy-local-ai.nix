@@ -3,6 +3,7 @@
   stdenv,
   fetchFromGitHub,
   python3,
+  systemd,
   iproute2,
   nix-update,
   writeShellApplication,
@@ -29,6 +30,7 @@ stdenv.mkDerivation (finalAttrs: {
   postPatch = ''
     patchShebangs omarchy-local-ai tests
     substituteInPlace tests/engine-test.sh --replace-fail '"#!/bin/bash\n' '"#!${stdenv.shell}\n'
+    substituteInPlace tests/engine-test.sh --replace-fail '"""#!/bin/bash' '"""#!${stdenv.shell}'
     substituteInPlace tests/engine-test.sh --replace-fail '{os.defpath}' '{os.environ["PATH"]}'
   '';
 
@@ -49,7 +51,10 @@ stdenv.mkDerivation (finalAttrs: {
 
   doInstallCheck = true;
   # 0.6.0's pair tests read the fabric interface with ip; at runtime the system's own is used.
-  nativeInstallCheckInputs = [ iproute2 ];
+  nativeInstallCheckInputs = [
+    iproute2
+    systemd
+  ];
   # The Quadlet-generator part of engine-test.sh skips itself where podman's
   # generator is absent, as in the sandbox. tests/ and tools/bench are needed
   # by the test, so it runs against the source tree; validate runs on the install.

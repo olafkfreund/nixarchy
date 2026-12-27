@@ -1,12 +1,12 @@
-# CI, 2026-11-26 to 2026-12-25
+# CI, 2026-11-27 to 2026-12-26
 
 | | |
 |---|---|
-| jobs | 15575 |
-| hours | 1583.0 |
-| hosted hours | 1299.2 |
-| self-hosted hours | 283.8 |
-| re-run hours | 81.8 |
-| failed jobs | 235 |
+| jobs | 15249 |
+| hours | 1568.4 |
+| hosted hours | 1289.8 |
+| self-hosted hours | 278.6 |
+| re-run hours | 81.4 |
+| failed jobs | 250 |
 
 Runs deleted by hand before the nightly read them are not counted.

@@ -767,21 +767,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # A new wallpaper's temporary copy that cannot be read, say because theme-set
                     # already deleted it, left the old one up for good; show the real file (#2303).
                     substituteInPlace $out/share/omarchy/shell/plugins/background/Background.qml \
-                      --replace-fail 'function maybeStartReveal() {' '// A picture with a real file behind it to fall back to.
-                        function incomingFailed() {
-                          return root.incomingBackground !== "" && root.incomingBackground !== root.currentBackground
-                            && incomingFrame.status === Image.Error
-                        }
-
-                        function maybeStartReveal() {
-                          if (incomingFailed()) {
-                            Qt.callLater(function() {
-                              // A screen that can still show the copy reveals it for all of them.
-                              for (var other of backgrounds.instances) if (!other.incomingFailed()) return
-                              root.setBackground(root.currentBackground, true)
-                            })
-                            return
-                          }'
+                      --replace-fail 'function maybeStartReveal() {' "$(cat ${./2303-lost-wallpaper-copy.qml})"
 
                     # Same store-mode problem as omarchy-theme-set, in a different script.
                     # omarchy-plugin-clone copies a first-party plugin out of $OMARCHY_PATH

@@ -17,13 +17,13 @@
 }:
 let
   pname = "aether";
-  version = "5.1.0";
+  version = "5.2.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "aether";
     tag = "v${version}";
-    hash = "sha256-qUvH3NOFWjc0VUjU2q6ZBVtGxGKkJ+MSBmbrVU6UfJs=";
+    hash = "sha256-xVt3Fdm6HD12eG7yv+Svibon1a6u4gCo814A2Ra0y1g=";
   };
 
   # The Svelte frontend, built on its own and handed to the Go build finished.
@@ -46,7 +46,7 @@ let
     inherit version;
     src = "${src}/frontend";
 
-    npmDepsHash = "sha256-pKMbskfU6w1PO9eQvffoBk8HMmvrpkLZ3l6p6Y/czgU=";
+    npmDepsHash = "sha256-1jf70fKDsMAwDS9FnYJiqV+utiXGXI3hZ9I80j+kmfg=";
 
     # `npm run build` writes dist/, which is what wails embeds.
     installPhase = ''
@@ -67,7 +67,7 @@ buildGoModule {
   # a Go backend and a Svelte frontend compiled into one binary and rendered
   # through webkitgtk, so there are two dependency graphs to pin.
 
-  vendorHash = "sha256-i8Tr4zKm+LaaZ/zKA8yoZC5mv2s4DUqaeT7Iq0uB+ME=";
+  vendorHash = "sha256-sGjsCOZRr3YZpCrzQW2o1yz+RdobllRvUwhOSwaPpXU=";
 
   nativeBuildInputs = [
     nodejs

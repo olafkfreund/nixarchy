@@ -2552,6 +2552,30 @@ pkgs.testers.runNixOSTest {
           pid = machine.succeed(
               f"${pkgs.jq}/bin/jq -r 'first(.[] | select(.class == \"{cls}\") | .pid)' /tmp/clients-{cls}.json").strip()
           machine.succeed(f"kill {pid}")
+      # aether's page runs in WebKit's sandbox, which a build cannot start: 5.2.0
+      # passed its install checks and aborted on a real desktop (#2394). Upstream
+      # shows the window only once the page has loaded.
+      machine.succeed(
+          "cat > /tmp/launch-aether.sh <<'PROBE_EOF'\n"
+          "export XDG_RUNTIME_DIR=/run/user/1000\n"
+          "export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)\n"
+          "hyprctl dispatch 'hl.dsp.exec_cmd(\"aether > /tmp/launch-aether.err 2>&1\")' </dev/null\n"
+          "PROBE_EOF")
+      machine.succeed("su omarchy -c 'bash /tmp/launch-aether.sh'")
+      aether_window = (
+          on_desktop("hyprctl clients -j")
+          + " | ${pkgs.jq}/bin/jq -er 'first(.[] | select(.class == \"li.oever.aether\" and .mapped)) | .pid'")
+      try:
+          aether_pid = machine.wait_until_succeeds(aether_window, timeout=scaled(60)).strip()
+          assert "aether" in machine.succeed(f"readlink /proc/{aether_pid}/exe")
+          time.sleep(10)
+          assert machine.succeed(aether_window).strip() == aether_pid
+      except Exception:
+          print("aether: " + machine.execute("grep -v '^r[0-9a-z]* ' /tmp/launch-aether.err | head -40")[1])
+          raise
+      machine.succeed(f"kill {aether_pid}")
+      print("aether opens its window and stays up")
+
       # Qt themes through qtengine on Omarchy builds that ship it (#1736). qtdiag
       # runs inside Hyprland's environment: a plain su shell lacks envs.lua's
       # QT_QPA_PLATFORMTHEME and WAYLAND_DISPLAY and would fail a working session.

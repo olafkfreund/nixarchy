@@ -3685,6 +3685,37 @@ pkgs.testers.runNixOSTest {
       machine.sleep(3)  # why: the theme set settles, with nothing to observe
       print("a WebP background draws (#1284)")
 
+      # ---- a theme change whose temporary picture cannot be read (#2303) -----
+      # omarchy-theme-set hands the shell a copy of the new wallpaper and deletes
+      # it seconds later. The shell may load that copy cold, or after `prepare`
+      # already failed on it; either way the real picture has to show.
+      for order in ("cold", "prepared"):
+          with subtest(f"a lost temporary wallpaper still changes the background, {order} (#2303)"):
+              gone = f"/home/omarchy/.cache/omarchy/background-transitions/gone-{order}.webp"
+              machine.succeed(f"test ! -e {gone}")
+              if order == "prepared":
+                  aim(f"omarchy-shell background prepare {gone}")
+                  machine.sleep(3)  # why: a failed load reports nowhere a test can read
+              machine.screenshot(f"lost-{order}-before")
+              s_r, s_g, s_b = avg(os.path.join(os.environ["out"], f"lost-{order}-before.png"))
+              assert abs(s_r - want[0]) + abs(s_g - want[1]) + abs(s_b - want[2]) > 240, (
+                  "the screen is already yellow, so this cannot show a change")
+              aim(f"omarchy-shell background themeTransition \"\" {gone} ${webpBackground}/yellow.webp"
+                  " \"$(base64 -w0 $HOME/.local/state/omarchy/current/theme/colors.toml)\" \"\"")
+              delta = None
+              for attempt in range(math.ceil(scaled(6))):
+                  machine.sleep(5)  # why: screenshots are observed on the host
+                  machine.screenshot(f"lost-{order}")
+                  s_r, s_g, s_b = avg(os.path.join(os.environ["out"], f"lost-{order}.png"))
+                  delta = abs(s_r - want[0]) + abs(s_g - want[1]) + abs(s_b - want[2])
+                  print(f"lost {order} attempt {attempt}: screen #{s_r:02X}{s_g:02X}{s_b:02X} delta {delta}")
+                  if delta < 120:
+                      break
+              assert delta is not None and delta < 120, (
+                  f"#2303: the old wallpaper stayed up when the new one's temporary copy was gone (delta {delta})")
+              aim(f"omarchy-shell background setInstant {original_background}")
+              machine.sleep(5)  # why: the old picture returns, with nothing to observe
+
       # ---- writing shell.json under a running shell, and getting back (#847) --
       #
       # READ THIS BEFORE "FIXING" A FAILURE HERE. This does NOT assert that

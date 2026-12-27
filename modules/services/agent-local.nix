@@ -22,8 +22,8 @@ in
     Omarchy's local model runner: rootless Podman with the GPU reachable, the
     render and video groups for the desktop user, memlock raised for them, the
     NVIDIA container toolkit when an NVIDIA driver is declared, and the
-    `omarchy-local-ai` engine. The catalog's models need a large GPU (the
-    smallest wants 38 GiB of GPU memory); for small cards use
+    `omarchy-local-ai` engine. The catalog's coding models start at a
+    12 GB NVIDIA laptop card and most need more; for smaller cards use
     `programs.nixarchy.localAi` (Ollama)
   '';
 

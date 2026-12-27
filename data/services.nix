@@ -111,7 +111,7 @@
     label = "Local AI agent models (Omarchy)";
     category = "Development";
     kind = "bundled";
-    note = "Omarchy's local model runner in rootless Podman. Bundled because it needs the render and video groups, raised memlock, and the NVIDIA container toolkit on NVIDIA. The models need a large GPU (the smallest needs 38 GiB of GPU memory); for small cards use programs.nixarchy.localAi (Ollama) instead.";
+    note = "Omarchy's local model runner in rootless Podman. Bundled because it needs the render and video groups, raised memlock, and the NVIDIA container toolkit on NVIDIA. The coding models start at a 12 GB NVIDIA laptop card and most need more; for smaller cards use programs.nixarchy.localAi (Ollama) instead.";
   };
 
   waydroid = {

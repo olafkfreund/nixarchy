@@ -89,6 +89,7 @@ stdenv.mkDerivation (finalAttrs: {
   # NOT run until it is named here. Diff test/meson.build on every bump.
   mesonCheckFlags = [
     "ipc-clients"
+    "hypr"
     "egl-context"
     "wayland-lifecycle"
     "render-feed"

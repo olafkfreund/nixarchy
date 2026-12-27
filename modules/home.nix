@@ -503,7 +503,9 @@ let
   # in from the source tree -- the package does not install it, and a tree
   # shipped on every machine has to say what licence it is under. Exactly what
   # gitlabPipelines below does, and for the same reason.
-  nixSkillsTree = pkgs.runCommandLocal "nixarchy-nix-skills" { } ''
+  # Not runCommandLocal, here and in the three plugins below: the package each one
+  # copies is not in the cache, so every machine would have to build it.
+  nixSkillsTree = pkgs.runCommand "nixarchy-nix-skills" { } ''
     cp -r ${inputs.nix-skills.packages.${pkgs.stdenv.hostPlatform.system}.default} $out
     chmod -R u+w $out
     [ -f $out/LICENSE ] || cp ${inputs.nix-skills}/LICENSE $out/LICENSE
@@ -514,7 +516,7 @@ let
   # Manager has no osConfig (Mode A).
   nixSkills = osConfig.programs.nixarchy.nixSkills or false;
 
-  gitlabPipelines = pkgs.runCommandLocal "nixarchy-gltui" { } ''
+  gitlabPipelines = pkgs.runCommand "nixarchy-gltui" { } ''
     cp -r ${inputs.nixarchy-gltui.packages.${pkgs.stdenv.hostPlatform.system}.default} $out
     chmod -R u+w $out
     touch $out/menu.managed
@@ -538,7 +540,7 @@ let
   # command that is not there reads as a wrong answer, not a missing one.
   githubActionsDeps = ghtui.runtimeDeps;
 
-  githubActions = pkgs.runCommandLocal "nixarchy-ghtui" { } ''
+  githubActions = pkgs.runCommand "nixarchy-ghtui" { } ''
     cp -r ${ghtui} $out
     chmod -R u+w $out
     touch $out/menu.managed
@@ -549,7 +551,7 @@ let
   # its manifest's default templatesFile pointed at the file boxes.nix writes
   # from data/box-templates.nix. A default, not a setting: a path the user sets
   # in Setup > Plugins still wins, and nothing here writes shell.json.
-  distroboxPanel = pkgs.runCommandLocal "nixarchy-distrobox" { nativeBuildInputs = [ pkgs.jq ]; } ''
+  distroboxPanel = pkgs.runCommand "nixarchy-distrobox" { nativeBuildInputs = [ pkgs.jq ]; } ''
     cp -r ${inputs.nixarchy-distrobox.packages.${pkgs.stdenv.hostPlatform.system}.default} $out
     chmod -R u+w $out
     jq '.barWidget.defaults.templatesFile = "/etc/nixarchy/box-templates.ini"' \

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2435
 tiers:
   1: "light: one line of guest configuration and one longer wait in one test file, with an existing check"

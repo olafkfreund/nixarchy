@@ -125,6 +125,13 @@ pkgs.runCommand "nixarchy-install-progress"
       grep -q 'pacman is not how NixOS' stderr stdout || bad "removing $remover never asked pacman: $(cat stderr)"
       ! grep '^rm ' "$LOG" || bad "removing $remover deleted files after pacman failed"
     done
+    # Omarchy's script of the same name is not the Omarchy Dictation package.
+    if [ -e "$bin/omarchy-install-dictation-dictate" ]; then
+      : > "$LOG"; rc=0
+      HOME=$PWD/home PATH=${omarchy}/bin:$PATH "$bin/omarchy-install-dictation-dictate" > stdout 2>&1 < /dev/null || rc=$?
+      [ "$rc" != 0 ] && grep -q 'Cannot install \[omarchy-dictation\]' stdout || bad "installing Omarchy Dictation: exit $rc, $(cat stdout)"
+      ! PATH=${omarchy}/bin:$PATH "$bin/omarchy-pkg-present" omarchy-dictation || bad "Omarchy Dictation counts as installed"
+    fi
     [ ! -e "$FORBIDDEN" ] || bad "ran: $(cat "$FORBIDDEN")"
     [ ! -e ${omarchy}/share/omarchy/default/polkit/org.omarchy.apply-app-setup.policy ] || bad "the root setup's polkit policy ships"
 

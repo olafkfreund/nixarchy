@@ -260,10 +260,38 @@ cannot read.
   now skips `.frag` files, which name `qsb` in a comment only.
 - `flake.nix` and `flake.lock` also take mcp-nixarchy back to v5.0.0, which `main` has (#2421). The
   merge 341ac7e6 had kept edge's older v4.0.1; no other locked input differs from `main` but Omarchy.
+- Step 7's dictation check found a bug: Omarchy ships a script called `omarchy-dictation`, so
+  `omarchy-pkg-add` and `omarchy-pkg-present` took the package of that name as installed. Both now
+  ignore a command that is Omarchy's own script (`pkgs/omarchy/nix-bin/`).
+- Step 6 adds a case to `checks.provision-launchers`: nothing tested `--keep-listed`.
 
 ## Evidence
 
-None yet.
+- 1: `nix eval --raw .#omarchy.drvPath` → evaluates on aae6cbc
+- 2: `nix build` of `themeCore` with upstream's tests and ours → exit 0
+- 2 red: `go test` without the limit edit → `a shell that answers after 3 s was given up on, with 10 s allowed`
+- 2 red: `go test` without the icon rule → `icon theme "Papirus-Dark": set to Adwaita = true, want false`
+- 3: `nix build .#checks.x86_64-linux.{theme-switch,theme-backgrounds,theme-set-zed,icon-theme}` → exit 0
+- 3 red: `theme-switch` with a 2 s limit → `'Catppuccin' gave up on the wallpaper before the shell answered`
+- 3 red: `theme-switch` without the Zed edit → `'Tokyo Night' did not reach the Zed setter exactly once`
+- 3 red: `theme-backgrounds` with an empty packaged path → `'Tokyo Night' left no background, not even a generated one`
+- 4: `nix build .#checks.x86_64-linux.theme-gnome-gtk` → exit 0
+- 4 red: `theme-gnome-gtk` with upstream's wrapper → `the policy writer runs with nothing to write`
+- 5: `nix build .#checks.x86_64-linux.install-progress` → exit 0
+- 5 red: `install-progress` with upstream's lookup → `sudo-prompt docker: Not a system command: docker`
+- 5 red: `install-progress` with the caller's PATH → `a program only in the caller's PATH: exit 0, sudo /build/stub/only-mine`
+- 5 red: `install-progress` with a pacman that succeeds → `removing ai-ollama deleted files after pacman failed`
+- 6: `nix build .#checks.x86_64-linux.{notification-store,agent-account-routing,provision-launchers,agent-computer,quattro-boot-refusals}` → exit 0
+- 6 red: `notification-store` without 904 → `actual: 'sum h6', expected: ''`
+- 6 red: `agent-account-routing` without 1625 → `case 9: missing fix in events output`
+- 6 red: `provision-launchers` without the keep rule → `omarchy-X was unexpectedly hidden (keep-after)`
+- 6 red: `agent-computer` with Arch's zone table → `an Arch path is left`
+- 6 red: `quattro-boot-refusals` without the picture command → `omarchy-theme-set-splash-picture lost its refusal`
+- 7: `nix build .#checks.x86_64-linux.{bin-ledger,menu-actions,etc-overlay,home-links-quattro}` → exit 0
+- 7 red: `bin-ledger` with a second command classed built → `omarchy-other-core: the row says built and the build produces unknown`
+- 7 red: `menu-actions` without a new row → `remove.service.google reaches omarchy-remove-app: pacman; omarchy-remove-service-google: home-rm`
+- 7 red: `home-links-quattro` without the new tile → `unrecorded generated tiles: mistral.svg`
+- 7 red: `install-progress` without the dictation fix → `[omarchy-dictation] already installed. Nothing to add`
 
 ## Review triage
 

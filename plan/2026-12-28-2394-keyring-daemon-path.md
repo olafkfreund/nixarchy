@@ -97,3 +97,5 @@ None yet.
 - O2: `cmp of the program inside main's wrapper and the new one` → byte-identical; the source embeds its font with include_bytes and has no font lookup
 
 ## Review triage
+
+- codex-diff r1: 0 findings

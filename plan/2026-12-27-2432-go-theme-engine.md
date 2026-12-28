@@ -25,6 +25,7 @@ files:
   - modules/**           # only where a new menu row or ledger row needs an answer
   - data/**
   - tests/**
+  - .github/scripts/check-bin-ledger.py   # a class for the one command we compile
   - README.md            # the counts readme-counts.sh rewrites
   - docs/**              # the same counts, and patching.md's notes
 dependencies:
@@ -100,9 +101,17 @@ Decisions carried over from the spec:
    `default.nix` 717-718 (time limit), 746-751 (copy mode and themes path), 796-802 (Zed) and
    `quattro-user-files.sh` 77-92 (icon theme). New `tests/theme-switch.sh` and `checks.theme-switch`
    run the real `omarchy-theme-set` against a stub shell that answers after 4 s, and require the
-   wallpaper hand-over, not only the colours. `tests/icon-theme.nix` gets the program on its PATH.
+   wallpaper hand-over, not only the colours. The same run puts a recording `omarchy-theme-set-zed`
+   on PATH and requires one call per change. `tests/icon-theme.nix` gets the program on its PATH.
+   Two checks assume the shell version and change with the source:
+   - `tests/theme-backgrounds.nix` refuses any read-only file in the staged theme. On Go, files stay
+     `444` and are replaced by rename, so there it requires writable folders and three changes in a
+     row, the last to a theme of the user's own.
+   - `tests/theme-set-zed.nix` looks for the setter's name in the shell script. On Go it relies on
+     the recorded call.
+
    → verify by `checks.{theme-switch,theme-backgrounds,theme-set-zed,icon-theme,retroarch-paths,user-migrations}`;
-   red for `theme-switch` without the limit edit.
+   red for `theme-switch` once without the limit edit and once without the Zed edit.
    Deps: 2
    Traps: a wrapper left at one line is skipped by the program, silently; `writeShellApplication` is
    not used here, because `bin/omarchy` reads the metadata.
@@ -115,10 +124,11 @@ Decisions carried over from the spec:
    build-time test compares the four folders with the program's own list. `default.nix` 1213-1217 moves into the shell branch;
    the edits to `omarchy-theme-set-browser-policy` (1218-1251) stay, because upstream has not
    changed that script. In `tests/theme-application.sh` the "writes its color once" line holds on the
-   shell version only; on Go the content must be the same after the second run. A new case puts a
-   root-style read-only `color.json` in a read-only folder and requires it untouched.
-   → verify by `checks.theme-gnome-gtk`; red by leaving the wrapper as upstream ships it, which must
-   fail on the read-only folders.
+   shell version only; on Go the content must be the same after the second run. The test also records
+   each call of `omarchy-theme-set-browser-policy`: none when every folder is read-only, one when one
+   is writable. A new case puts a `color.json` in a read-only folder and requires it untouched.
+   → verify by `checks.theme-gnome-gtk`; red by leaving the wrapper as upstream ships it. The writer
+   skips read-only folders by itself, so only the recorded call shows that failure.
    Deps: 3
    Traps: never loosen `root:root 644`; an empty variable means "use the defaults" to the program,
    so an empty list must exit instead.
@@ -130,10 +140,15 @@ Decisions carried over from the spec:
    text keeps its edit when the lookup is absent. `tests/install-progress.nix` retargets the one
    system folder to a fixture and requires: a bare name found there runs from there;
    `/usr/bin/tailscale` still maps; a program only in the caller's PATH is refused with 127; one
-   with the same name earlier in the caller's PATH does not win. A session subtest repeats the
-   refusal and the lookup on a real system.
-   → verify by `checks.install-progress`; red by using the caller's PATH, which must fail the last
-   two cases.
+   with the same name earlier in the caller's PATH does not win. The stub records the full path it
+   was given. A session subtest repeats the refusal and the lookup on a real system.
+   The same lookup finds `bash`, and upstream's removers now run one root shell that drops the
+   package and then deletes, among others, `/var/lib/ollama` and `/etc/brave`. Here
+   `omarchy-pkg-drop` fails first, because our `pacman` always does, so nothing is deleted. That
+   becomes a tested rule: with recording stubs, the Ollama, 1Password, Dropbox, Tailscale and
+   browser removers must exit non-zero and never reach `rm`.
+   → verify by `checks.install-progress`; red three times: upstream's lookup fails the first case,
+   the caller's PATH fails the last two, and a `pacman` that succeeds reaches `rm`.
    Deps: 1
    Traps: the caller's PATH must never be read; `/run/wrappers/bin` is not added.
    Skills: none
@@ -152,16 +167,20 @@ Decisions carried over from the spec:
    - `default.nix` 2027: the splash script's new hash. Upstream only added a first try for a
      theme's shutdown picture, which nothing writes here, so `nixarchy-plymouth.script` stays.
    - `greetd-script-ports.sh`: `omarchy-theme-set-splash-picture`, new upstream, also points to the
-     NixOS configuration, when it exists. It would otherwise write the splash as root.
+     NixOS configuration, when it exists. It would otherwise ask for root and write the splash.
+     `tests/quattro-boot-refusals.nix` calls it with valid arguments.
 
    → verify by `checks.{notification-store,agent-account-routing,provision-launchers,agent-computer,quattro-boot-refusals,omarchy-system}`;
-   red is the scratch tree's output for the first four, and `omarchy-theme-set-splash-picture`
-   without its line for the refusals.
+   red by leaving each edit out alone. The scratch tree's failures are a baseline, not that proof:
+   several stopped earlier, at the missing program.
    Deps: 1
    Traps: `patch --fuzz=0`; choose by the source, never by the branch (`carries.md` 3).
    Skills: nixarchy-contribute
 
 7. **Ledgers.** Read each command before writing its reason.
+   - `omarchy-theme-core` is compiled, so it is in neither upstream's `bin/` nor `nix-bin/`, and
+     `check-bin-ledger.py` calls it `unknown`. It gets a class `built`, which needs a row and is
+     accepted for no other command.
    - `data/bin-ledger.nix`: the three theme rows by source; `omarchy-remove-app`,
      `omarchy-remove-browser` and `omarchy-agent-account-add` for `pacman`; `omarchy-voxtype-local`
      for `systemctl --user`.
@@ -171,6 +190,8 @@ Decisions carried over from the spec:
      `remove.gaming.xbox-cloud`, `remove.service.google` and `remove.service.microsoft` are new.
    - `data/etc-overlay.nix`: `user@.service.d/29-omarchy-npu.conf` and `60-omarchy-yoga-be200.rules`.
    - `data/user-migrations.nix`: `1796972059`, `1798327487` and `1798390043`, `edge = "only"`.
+     The rows for `1796126326` and `1796213685` are stale on the Go version only. Both pins still ship
+     the same two migrations, so their ported behaviour stays and `checks.user-migrations` keeps it.
      `data/user-migration-commands.nix` drops `omarchy-theme-set-browser` and `omarchy-theme-set-icons`
      where the source no longer needs them.
    - `tests/home-links-quattro.nix`: the generated tile `mistral.svg`.
@@ -178,7 +199,7 @@ Decisions carried over from the spec:
    The new dictation rows install through `omarchy-pkg-add-curated`; the menu must answer with the
    option or package to declare, and must not report success.
    → verify by `checks.{bin-ledger,menu-actions,etc-overlay,user-migrations-ledger,home-links-quattro}`;
-   red is the scratch tree's output.
+   red is the scratch tree's output, and for `built` a second unknown command, which must still fail.
    Deps: 6
    Traps: `upstreamFile` and `upstreamMissing` tell the pins apart; `edge = "only"` in the menu
    ledger does not (#2226).
@@ -186,7 +207,8 @@ Decisions carried over from the spec:
 
 8. **The desktop.** `tests/session.nix`: change to a packaged theme and then to a theme in
    `~/.config/omarchy/themes`, each with a wallpaper of one plain colour, and require the new
-   colours in `current/theme/colors.toml` and the wallpaper's colour on the screen. The #2303 subtest
+   colours in `current/theme/colors.toml` and the wallpaper's colour on the screen. The packaged
+   theme's wallpaper exists only in the packaged themes path, not in Omarchy's own copy of the theme. The #2303 subtest
    talks to the shell directly and stays as it is.
    → verify by `checks.session` in CI on the branch; red by a commit on a separate branch that
    points the packaged themes path at an empty folder.
@@ -208,9 +230,11 @@ Decisions carried over from the spec:
 ## Post-merge
 
 1. When no `omarchy-edge` run is in flight, push the branch to `edge-candidate` and dispatch with
-   `from_candidate=true`. If `origin/edge` has moved, merge it first.
-2. Read the run. On `success`, tick O1 on #2432 with the run's link, and check whether #2281 closed.
-3. Remove the scratch trees and their logs.
+   `from_candidate=true` and `dry_run=true`. If `origin/edge` has moved, merge it first.
+2. When the dry run ends `success`, dispatch again without `dry_run`.
+3. A run can end `success` without publishing, so also read `flake.nix` on `origin/edge` and find
+   `aae6cbc`. Then tick O1 on #2432 with the run's link, and check whether #2281 closed.
+4. Remove the scratch trees and their logs.
 
 ## Tests
 
@@ -234,4 +258,11 @@ None yet.
 
 ## Review triage
 
-None yet.
+- codex-plan r1: 7 findings
+- codex-plan r1 F1 [blocker] The browser wrapper filters what is checked, not where the writer writes; a second writable folder, or a root-owned file in a writable folder, can change => rejected: caller and writer apply the same writable-folder rule today and after, so the sets are equal unless the person sets the variable; the writer runs as the person, who already owns those folders (`modules/nixos.nix` 2456)
+- codex-plan r1 F2 [blocker] `omarchy-theme-core set-splash-picture`, called directly, skips our replaced script => rejected: it is an internal command nothing here calls; as the user it stops at a missing `/usr/bin` path, and root can already write there. The missing test of the public command is added in step 6
+- codex-plan r1 F3 The browser red passes with the wrapper removed, because the writer skips read-only folders => fixed (plan/2026-12-27-2432-go-theme-engine.md)
+- codex-plan r1 F4 `theme-backgrounds` and `theme-set-zed` cannot pass on Go as written, and the Zed edit has no red => fixed (plan/2026-12-27-2432-go-theme-engine.md)
+- codex-plan r1 F5 Step 7 misses two migration rows and the class of the compiled program => fixed (plan/2026-12-27-2432-go-theme-engine.md)
+- codex-plan r1 F6 The removers' new root shells have no behaviour test => fixed (plan/2026-12-27-2432-go-theme-engine.md)
+- codex-plan r1 F7 No edge dry run, and no check that edge was published => fixed (plan/2026-12-27-2432-go-theme-engine.md)

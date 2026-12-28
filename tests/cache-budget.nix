@@ -1,4 +1,10 @@
-{ pkgs, reference, ... }:
+{
+  pkgs,
+  reference,
+  hyprland-dev,
+  titlebars,
+  ...
+}:
 # What reaches nixarchy.cachix.org, and what it costs (#697).
 #
 # The cache is the free tier: 5 GB, evicted by last download. Every job used to
@@ -36,6 +42,13 @@ let
       "missing-superwhisper"
     else
       builtins.unsafeDiscardStringContext (toString superwhisper);
+  # #2440: another output of the same Hyprland would cache fine and save nothing.
+  pathOf = p: builtins.unsafeDiscardStringContext (toString p);
+  servesPlugin =
+    pathOf hyprland-dev == pathOf pkgs.nixarchy-hyprland.dev
+    && builtins.elem (pathOf hyprland-dev) (
+      map pathOf (titlebars.buildInputs ++ titlebars.nativeBuildInputs)
+    );
 in
 pkgs.runCommand "nixarchy-cache-budget"
   {
@@ -53,8 +66,15 @@ pkgs.runCommand "nixarchy-cache-budget"
     # #788: cold box checks must be able to fetch the pinned image from our
     # cache, not only Docker Hub. Exercise the real publication allowlist.
     allowed=$(bash "$scripts/cache-allowlist.sh" system)
-    if [ "$(grep -cxF '.#box-test-image' <<<"$allowed" || true)" -ne 1 ]; then
-      echo 'box-test-image is missing or duplicated in the system cache allowlist' >&2
+    # #2440: and a titlebars change must fetch Hyprland's dev output.
+    for entry in box-test-image hyprland-dev; do
+      if [ "$(grep -cxF ".#$entry" <<<"$allowed" || true)" -ne 1 ]; then
+        echo "$entry is missing or duplicated in the system cache allowlist" >&2
+        exit 1
+      fi
+    done
+    if [ -z "${toString servesPlugin}" ]; then
+      echo 'hyprland-dev is not the Hyprland dev output omarchy-hyprland-titlebars builds against' >&2
       exit 1
     fi
 

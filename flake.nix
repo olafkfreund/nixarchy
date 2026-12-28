@@ -1584,6 +1584,10 @@
             images = boxImages.${system};
           };
 
+          # What omarchy-hyprland-titlebars builds against. No closure refers to a
+          # dev output, so the cache serves it only as an entry of its own (#2440).
+          hyprland-dev = pkgsFor.${system}.nixarchy-hyprland.dev;
+
           # Same reason again: tests/menu-verbs.nix reads the verbs out of the
           # command the Secrets menu rows exec, and it can only do that if the
           # command is a package it can build.
@@ -2851,6 +2855,8 @@
           # a stubbed nix, curl and cachix. See tests/cache-budget.nix.
           cache-budget = import ./tests/cache-budget.nix {
             pkgs = pkgsFor.${system};
+            inherit (self.packages.${system}) hyprland-dev;
+            titlebars = self.packages.${system}.omarchy-hyprland-titlebars;
             reference = self.nixosConfigurations.reference;
           };
 

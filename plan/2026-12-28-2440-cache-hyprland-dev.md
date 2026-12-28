@@ -98,7 +98,8 @@ Revert the commit. The cached path is evicted when nobody downloads it.
 
 ## Deviations
 
-None yet.
+- Step 1: `checks.cache-budget` also compares the path with `nixarchy-hyprland.dev`. Being one of the
+  plugin's build inputs is not enough: CMake is one too.
 
 ## Evidence
 
@@ -107,3 +108,5 @@ None yet.
 - codex-plan r1: 2 findings
 - codex-plan r1 F1 [blocker] O1 and O2 pass if the entry selects the wrong output or `dev` is already local => fixed (plan/2026-12-28-2440-cache-hyprland-dev.md)
 - codex-plan r1 F2 The budget step also builds the entry, and no timing shows a cold job fits its 75 minutes => fixed (plan/2026-12-28-2440-cache-hyprland-dev.md)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 The check accepts any build input of the plugin, CMake for one => fixed (tests/cache-budget.nix)

@@ -465,6 +465,18 @@ pkgs.runCommand "nixarchy-provision-launchers"
     scan_entries explicit-after-scan
     expect_unhidden explicit-after-scan omarchy-X
 
+    # A list of names to keep: bundled apps go by upstream's name, X for omarchy-X (#2432).
+    if grep -qF -- '--keep-listed' "$tree/bin/omarchy-webapp-remove-all"; then
+      find "$A" "$default_apps" "$tree/applications" "$packagedShare/applications" -maxdepth 1 -name '*.desktop' -printf '%f\n' |
+        sed 's/\.desktop$//; s/^omarchy-//' | grep -vxF 'New Web' | sort -u > keep-list
+      grep -qxF X keep-list || fail "the keep list does not name X"
+      run_command keep-listed "$cli" webapp remove all --keep-listed "$PWD/keep-list"
+      expect_absent "$A/New Web.desktop"
+      scan_entries keep-after
+      expect_unhidden keep-after omarchy-X
+      [[ -e $A/omarchy-Basecamp.desktop ]] || fail "a listed app was removed"
+    fi
+
     run_command default-bulk "$cli" webapp remove all
     scan_entries bulk-after
     expect_hidden bulk-after omarchy-X

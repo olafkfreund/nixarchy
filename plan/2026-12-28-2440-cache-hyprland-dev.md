@@ -108,6 +108,7 @@ Revert the commit. The cached path is evicted when nobody downloads it.
 - 1: `nix build .#checks.x86_64-linux.cache-budget` → exit 0
 - 1: `nix fmt`, `statix check .`, `deadnix --fail .` → clean
 - 1: every generated check, `cache-entries` among them → exit 0
+- O3: `cache-budget.sh` in job 161772074698 → 1933 MiB of a 3072 MiB budget; the job compiled Hyprland and took 25m38s of its 75 minutes
 
 ## Review triage
 

@@ -452,8 +452,8 @@ the user's own configuration is not this menu's to take away.
 
 `programs.nixarchy.services.agent-local` (#1577) is the container route for
 Omarchy's `omarchy-local-ai`; `localAi` is Ollama and the agents' provider
-files. They share nothing -- different runtime, different catalog (38 GiB GPU
-memory at the smallest, against Ollama's 8 GB cards), and an option under
+files. They share nothing -- different runtime, different catalog (coding
+models from a 12 GB card up, against Ollama's 8 GB cards), and an option under
 `localAi` would read as a flavour of Ollama and switch on the wrong half.
 
 <a id="the-services-catalogue-as-menu-rows"></a>

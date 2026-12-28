@@ -115,7 +115,7 @@
 
     # Why: docs/internals/flake.md#gliff-from-a-non-flake-input-pinned-to-a-tag
     gliff = {
-      url = "github:omacom/gliff/v0.5.1";
+      url = "github:omacom/gliff/v0.5.2";
       flake = false;
     };
 

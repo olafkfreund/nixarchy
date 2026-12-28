@@ -126,7 +126,7 @@ and `checks.greetd` hit the same assertion in CI (#2171, #2319).
 `pkgs/gnome-keyring-property-race.patch` registers the caller on the spot.
 
 nixpkgs' `services.gnome.gnome-keyring` has no `package` option: it names
-`pkgs.gnome-keyring` in four places, the setuid wrapper among them. So the
+`pkgs.gnome-keyring` directly, the D-Bus packages among them. So the
 patch reaches it only through `nixpkgs.overlays`, which the owner chose over
 re-wiring the module, where two units could claim `org.freedesktop.secrets`
 (§14). The flake exports the patch as `overlays.gnome-keyring`; the module

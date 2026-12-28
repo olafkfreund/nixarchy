@@ -25,6 +25,19 @@ let
   cfg = config.programs.nixarchy;
   svc = cfg.services.devenv;
 
+  # nixpkgs' devenv 2.4.0 does not compile with the recipes of Nix's development
+  # version (#2446). Same change as NixOS/nixpkgs#607650, and the identical
+  # derivation once nixpkgs has that. Drop it then.
+  devenv =
+    if pkgs.devenv.version == "2.4.0" then
+      pkgs.devenv.override {
+        nixVersions = pkgs.nixVersions // {
+          nixComponents_git = pkgs.nixVersions.nixComponents_2_35;
+        };
+      }
+    else
+      pkgs.devenv;
+
   # `devenv`, not the store path, on purpose. The store path would keep working
   # in a shell that outlived a deselect, which sounds like a kindness and is
   # not: it would pin a generation the machine no longer has. The bare name
@@ -71,7 +84,7 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.devenv;
+      default = devenv;
       defaultText = lib.literalExpression "pkgs.devenv";
       description = ''
         Which devenv. The default is nixpkgs', which is the point -- it

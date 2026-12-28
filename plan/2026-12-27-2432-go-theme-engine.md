@@ -258,6 +258,8 @@ cannot read.
 - Step 6 gives one more file the store's Python: `shell/Commons/InputMethodState.qml`, new in
   f327c2d, names `/usr/bin/python3`. The Arch path scan in `quattro-script-ports.sh` found it, and
   now skips `.frag` files, which name `qsb` in a comment only.
+- `flake.nix` and `flake.lock` also take mcp-nixarchy back to v5.0.0, which `main` has (#2421). The
+  merge 341ac7e6 had kept edge's older v4.0.1; no other locked input differs from `main` but Omarchy.
 
 ## Evidence
 

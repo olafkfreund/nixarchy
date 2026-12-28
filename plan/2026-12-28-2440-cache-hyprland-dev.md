@@ -103,6 +103,12 @@ Revert the commit. The cached path is evicted when nobody downloads it.
 
 ## Evidence
 
+- 1 red: `nix build .#checks.x86_64-linux.cache-budget`, allowlist line removed → `hyprland-dev is missing or duplicated in the system cache allowlist`
+- 1 red: the same, `hyprland-dev` set to Hyprland's `out`, and again to `cmake` → `hyprland-dev is not the Hyprland dev output omarchy-hyprland-titlebars builds against`
+- 1: `nix build .#checks.x86_64-linux.cache-budget` → exit 0
+- 1: `nix fmt`, `statix check .`, `deadnix --fail .` → clean
+- 1: every generated check, `cache-entries` among them → exit 0
+
 ## Review triage
 
 - codex-plan r1: 2 findings

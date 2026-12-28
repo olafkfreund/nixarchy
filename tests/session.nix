@@ -2552,6 +2552,37 @@ pkgs.testers.runNixOSTest {
           pid = machine.succeed(
               f"${pkgs.jq}/bin/jq -r 'first(.[] | select(.class == \"{cls}\") | .pid)' /tmp/clients-{cls}.json").strip()
           machine.succeed(f"kill {pid}")
+      # aether's page runs in WebKit's sandbox, which a build cannot start: 5.2.0
+      # can pass its install checks and still abort at start (#2394). Upstream
+      # shows the window only once the page has loaded.
+      machine.succeed(
+          "cat > /tmp/run-aether.sh <<'PROBE_EOF'\n"
+          "echo $$ > /tmp/launch-aether.pid\n"
+          "exec aether > /tmp/launch-aether.err 2>&1\n"
+          "PROBE_EOF")
+      machine.succeed(
+          "cat > /tmp/launch-aether.sh <<'PROBE_EOF'\n"
+          "export XDG_RUNTIME_DIR=/run/user/1000\n"
+          "export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)\n"
+          "hyprctl dispatch 'hl.dsp.exec_cmd(\"sh /tmp/run-aether.sh\")' </dev/null\n"
+          "PROBE_EOF")
+      machine.succeed("su omarchy -c 'bash /tmp/launch-aether.sh'")
+      machine.wait_until_succeeds("test -s /tmp/launch-aether.pid", timeout=scaled(30))
+      aether_pid = machine.succeed("cat /tmp/launch-aether.pid").strip()
+      # The started process owns the window; a second aether would hand over and exit.
+      aether_window = (
+          on_desktop("hyprctl clients -j")
+          + f" | ${pkgs.jq}/bin/jq -e 'any(.[]; .class == \"li.oever.aether\" and .mapped and .pid == {aether_pid})'")
+      try:
+          machine.wait_until_succeeds(aether_window, timeout=scaled(60))
+          time.sleep(10)  # why: tells a window that stays from one that maps and then crashes
+          machine.succeed(aether_window)
+      except Exception:
+          print("aether: " + machine.execute("grep -v '^r[0-9a-z]* ' /tmp/launch-aether.err | head -40")[1])
+          raise
+      machine.succeed(f"kill {aether_pid}")
+      print("aether opens its window and stays up")
+
       # Qt themes through qtengine on Omarchy builds that ship it (#1736). qtdiag
       # runs inside Hyprland's environment: a plain su shell lacks envs.lua's
       # QT_QPA_PLATFORMTHEME and WAYLAND_DISPLAY and would fail a working session.

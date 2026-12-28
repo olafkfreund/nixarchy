@@ -1568,9 +1568,10 @@ pkgs.testers.runNixOSTest {
       machine.fail(live_mentions("delegated-133"))
       # Drained and never shown, its live slot expires like a card's would (else
       # 100 of them would make the shell drop new notifications). One probe, after
-      # the 12 s deadline: activateKey closes a live row, so polling it would
+      # the deadline (12 s, or the card's own 16 s from quattro 5c7bdc3 on, plus a
+      # one-second sweep): activateKey closes a live row, so polling it would
       # pass with expiry broken.
-      machine.sleep(16)  # why: one probe after the 12 s expiry; polling activateKey closes the row
+      machine.sleep(20)  # why: one probe after the 17 s at most; polling activateKey closes the row
       assert machine.succeed(as_user("omarchy-shell notifications activateKey " + key)).strip() == "none", \
           "a drained row's live slot never expired"
       # (The lease ran out during that wait: take it again.)

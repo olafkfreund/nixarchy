@@ -269,6 +269,11 @@ cannot read.
   installer, remover and menu rows follow the data folder `omarchy-webapp-install` uses; the desktop
   test accepts `compress`'s new usage line and lists three more unset-`XDG_DATA_DIRS` fallbacks; and
   `data/menu-exceptions.nix` explains Install > Google.
+- `.github/workflows/build.yml` is outside `files:`. Its list of agent skills on edge still named
+  upstream's phone skill, removed in quattro d4bc8cb, and lacked `omarchy-make-screensaver`, so the
+  `omarchy` job failed on any edge build. One line now names what the built tree ships.
+- The desktop test probed a drained notification after 16 s; quattro's cards live 16 s plus a
+  one-second sweep. It now waits 20 s.
 - Step 7 adds a `pacmanFile` field to `check-bin-ledger.py`: stable's `omarchy-remove-browser` never
   calls pacman, so its `pacman` reason holds only where `bin/omarchy-remove-app` exists.
 - Step 6 adds a case to `checks.provision-launchers`: nothing tested `--keep-listed`.
@@ -307,6 +312,7 @@ cannot read.
 - 6 red: `provision-launchers` with upstream's Google commands → `Google's keyword went elsewhere`
 - 7 red: `ledger-gate-fixtures.py` with the checker before the review → `a subcommand that starts one is: exit 0, wanted non-zero`
 - 7 red: `install-progress` with the script rule instead of `dictate` → `an installed Omarchy Dictation is not seen`
+- 8 red: `session` without the 902 patch (run 52272512889) → `close-me-1032` still in live.json, `action timed out after 60.13 seconds`
 - 9: `nix build --keep-going $(generated-checks.sh)` on aae6cbc → exit 0, 259 checks
 - 9: `nix build --keep-going $(generated-checks.sh)` with `main`'s pin, v4.6.3 → exit 0, 259 checks
 - 9: `diff -r` of `share/omarchy` on v4.6.3, `main` against this branch, store hashes removed, pictures left out → differences only from #2281's edits, already on edge, and this plan's package lookup and icon list

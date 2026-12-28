@@ -1022,7 +1022,7 @@ jobs:
           # main reaches it this goes red; the three then join the first list.
           want="ai-mirror devenv microvm-sandbox nixarchy nixos nixos-ai nixos-android nixos-binaries nixos-config-repo nixos-doctor nixos-fleet nixos-gaming nixos-gpu nixos-performance nixos-secrets nixos-security nixos-services omarchy-contribute omarchy-diagnose-crash omarchy-make-app omarchy-make-game omarchy-make-plugin omarchy-make-theme"
           case "$(readlink -f result)" in
-            *-omarchy-edge-*) want="$want omarchy-browser omarchy-computer omarchy-phone" ;;
+            *-omarchy-edge-*) want="$want omarchy-browser omarchy-computer omarchy-make-screensaver" ;;
           esac
           have=$(ls "$skills" | sort | tr '\n' ' ')
           [ "$have" = "$(printf '%s\n' $want | sort | tr '\n' ' ')" ] || {

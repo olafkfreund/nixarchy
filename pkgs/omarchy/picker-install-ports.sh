@@ -45,9 +45,18 @@ if [ -e "$bin/omarchy-apply-app-setup" ]; then
   rm "$out/share/omarchy/default/polkit/org.omarchy.apply-app-setup.policy"
   # pkexec resets PATH, so in a terminal these go through sudo. Callers name
   # /usr/bin, where NixOS has only env; the system profile has the rest.
+  map='[[ ${1:-} != /usr/bin/* || -x $1 ]] || set -- "/run/current-system/sw/bin/${1##*/}" "${@:2}"'
+  if grep -q 'type -P' "$bin/omarchy-sudo-prompt"; then
+    # Bare names come from the system's own folder and nowhere else: never the caller's PATH.
+    substituteInPlace "$bin/omarchy-sudo-prompt" \
+      --replace-fail 'program=${1:-}' "$map"'
+program=${1:-}' \
+      --replace-fail 'PATH=/usr/bin:/usr/sbin type -P' 'PATH=/run/current-system/sw/bin type -P'
+    map=
+  fi
   substituteInPlace "$bin/omarchy-sudo-prompt" \
-    --replace-fail 'if [[ -n ${WAYLAND_DISPLAY:-}' '[[ ${1:-} != /usr/bin/* || -x $1 ]] || set -- "/run/current-system/sw/bin/${1##*/}" "${@:2}"
-if [[ ! -t 0 && -n ${WAYLAND_DISPLAY:-}'
+    --replace-fail 'if [[ -n ${WAYLAND_DISPLAY:-}' "${map:+$map
+}"'if [[ ! -t 0 && -n ${WAYLAND_DISPLAY:-}'
   # The extension is declared, so a browser restart loads nothing.
   sed -i '/^# The browser only picks up the extension when it starts/,$d' "$bin/omarchy-install-service-1password"
 fi

@@ -15,7 +15,8 @@ for dir in chromium opt/chrome opt/edge brave; do
 done
 # Retarget only the four fixed trust roots, not the writer's behavior. Both
 # the caller and writer below are the real packaged programs.
-sed "s|/etc/|$work/etc/|g" "$omarchy/bin/omarchy-theme-set-browser-policy" > "$work/bin/omarchy-theme-set-browser-policy"
+sed "s|/etc/|$work/etc/|g; 2i echo call >> '$work/writer-calls'" "$omarchy/bin/omarchy-theme-set-browser-policy" > "$work/bin/omarchy-theme-set-browser-policy"
+: > "$work/writer-calls"
 chmod +x "$work/bin/omarchy-theme-set-browser-policy"
 export PATH=$work/bin:$omarchy/bin:$PATH
 if ! bash "$omarchy/bin/omarchy-theme-set-browser" > "$work/browser.log" 2>&1; then
@@ -26,14 +27,26 @@ fi
 test ! -e "$OMARCHY_BROWSER_POLICY_DIRS/color.json"
 test ! -s "$work/browser.log"
 echo 'PASS: read-only policy directories stay untouched without a theme error'
-chmod 0755 "$OMARCHY_BROWSER_POLICY_DIRS"
+# The writer skips a read-only folder by itself, so only its calls show a caller that does not look.
+test ! -s "$work/writer-calls" || { echo 'FAIL: the policy writer runs with nothing to write' >&2; exit 1; }
+# Another module's own policy, in a folder this user cannot write.
+other=$work/etc/brave/policies/managed
+chmod 0755 "$other"; echo '{"mine":1}' > "$other/color.json"; chmod 0444 "$other/color.json"; chmod 0555 "$other"
+managed=$OMARCHY_BROWSER_POLICY_DIRS
+export OMARCHY_BROWSER_POLICY_DIRS=$managed$'\n'$other
+chmod 0755 "$managed"
 bash "$omarchy/bin/omarchy-theme-set-browser"
-test "$(jq -r .BrowserThemeColor "$OMARCHY_BROWSER_POLICY_DIRS/color.json")" = '#112233'
-test ! -e "$work/etc/brave/policies/managed/color.json"
-touch -d @1 "$OMARCHY_BROWSER_POLICY_DIRS/color.json"
+test "$(wc -l < "$work/writer-calls")" = 1
+test "$(jq -r .BrowserThemeColor "$managed/color.json")" = '#112233'
+test "$(cat "$other/color.json")" = '{"mine":1}'
+touch -d @1 "$managed/color.json"
 bash "$omarchy/bin/omarchy-theme-set-browser"
-test "$(stat -c %Y "$OMARCHY_BROWSER_POLICY_DIRS/color.json")" = 1
-echo 'PASS: opted-in browser writes its color once and leaves other browsers alone'
+test "$(jq -r .BrowserThemeColor "$managed/color.json")" = '#112233'
+# The Go program takes only root's own file as current, so there it writes again.
+if [ ! -e "$omarchy/bin/omarchy-theme-core" ]; then
+  test "$(stat -c %Y "$managed/color.json")" = 1
+fi
+echo 'PASS: opted-in browser gets its color and other policies stay as they were'
 
 mkdir -p "$work/profile/share/icons/Yaru-blue" "$work/profile/share/themes/adw-gtk3" "$work/theme"
 printf 'fixture\n' > "$HOME/.local/state/omarchy/current/theme.name"

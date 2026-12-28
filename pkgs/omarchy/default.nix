@@ -126,6 +126,7 @@
   file,
   libxkbcommon,
   at-spi2-core,
+  tzdata,
   gobject-introspection,
   xdg-user-dirs,
   satty,
@@ -179,8 +180,8 @@ let
   agentComputerInstall = lib.optionalString (builtins.pathExists "${src}/bin/omarchy-agent-computer") "\n. ${
     writeText "agent-computer.sh" (
       builtins.replaceStrings
-        [ "@python@" "@atspi@" "@xkbcommon@" ]
-        [ "${agentComputerPython}" "${at-spi2-core}" "${libxkbcommon}" ]
+        [ "@python@" "@atspi@" "@xkbcommon@" "@tzdata@" ]
+        [ "${agentComputerPython}" "${at-spi2-core}" "${libxkbcommon}" "${tzdata}" ]
         (builtins.readFile ./agent-computer.sh)
     )
   }";
@@ -236,6 +237,10 @@ let
   hasRaiseReset = lib.hasInfix "A newer choice outranks the answer still owed" (
     builtins.readFile "${src}/shell/plugins/notifications/Service.qml"
   );
+  # f327c2d closes a card marked `resident` with its sender (#2432).
+  closesResident = lib.hasInfix "hints.resident === true) service.closeToast" (
+    builtins.readFile "${src}/shell/plugins/notifications/Service.qml"
+  );
   hasRescanQueue = lib.hasInfix "property bool rescanQueued: false" (
     builtins.readFile "${src}/shell/services/PluginRegistry.qml"
   );
@@ -265,6 +270,8 @@ let
       ])
     }/bin/python3 "$@"
   '';
+  # f327c2d moved the theme commands into one Go program (#2432).
+  hasThemeCore = builtins.pathExists "${src}/cmd/omarchy-theme/go.mod";
   # 237a63e installs through omarchy-install-progress and a root omarchy-apply-app-setup (#2281).
   hasInstallProgress = builtins.pathExists "${src}/bin/omarchy-install-progress";
   hasAppSetup = builtins.pathExists "${src}/bin/omarchy-apply-app-setup";
@@ -633,6 +640,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   appSetup = ./apply-app-setup.sh;
   # Why: docs/internals/pkgs/patching.md#the-stock-themes-stills-are-their-own-package
   packagedThemes = "${omarchy-themes-backgrounds}/share/omarchy/themes";
+  browserWritable = ./browser-theme-writable.sh;
+  ${if hasThemeCore then "themeCore" else null} = callPackage ./theme-core.nix {
+    inherit src version;
+  };
 
   # Not for linking -- this is what patchShebangs resolves against. With
   # strictDeps set it looks interpreters up in $HOST_PATH, which contains only
@@ -711,11 +722,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # The script waits for the selection anyway, so a longer timeout costs nothing.
                     substituteInPlace $out/share/omarchy/bin/omarchy-menu-select \
                       --replace-fail 'omarchy-shell shell summon omarchy.menu' 'OMARCHY_SHELL_IPC_TIMEOUT="''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" omarchy-shell shell summon omarchy.menu'
-                    # A theme switch hands the new wallpaper over in one shell call under the
-                    # same 2 s, outside and inside omarchy-shell; past it, theme-set falls back
-                    # to colours only and the old wallpaper stays up (#2303).
-                    substituteInPlace $out/share/omarchy/bin/omarchy-theme-set \
-                      --replace-fail '  timeout 2 omarchy-shell "$@" >/dev/null 2>&1' '  OMARCHY_SHELL_IPC_TIMEOUT="''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" timeout "''${OMARCHY_SHELL_IPC_TIMEOUT:-10s}" omarchy-shell "$@" >/dev/null 2>&1'
 
                     # Quattro also discovers helpers through the system profile.
                     if grep -qF 'OMARCHY_SYSTEM_BIN_DIR=' "$out/share/omarchy/bin/omarchy"; then
@@ -723,6 +729,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         --replace-fail 'OMARCHY_SYSTEM_BIN_DIR-/usr/bin' 'OMARCHY_SYSTEM_BIN_DIR-/run/current-system/sw/bin' \
                         --replace-fail 'OMARCHY_PACKAGED_BIN_DIR:-/usr/share/omarchy/bin' "OMARCHY_PACKAGED_BIN_DIR:-$out/share/omarchy/bin"
                     fi
+
+                    . ${if hasThemeCore then ./theme-core-ports.sh else ./theme-shell-ports.sh}
+    # Keep this line's indent: Nix strips the least-indented line's from every quoted text below.
 
                     # bin/ is a symlink farm, NOT wrapProgram'd. `bin/omarchy` discovers its
                     # subcommands by grepping the first 80 lines of each sibling for
@@ -741,14 +750,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # See default/fonts/omarchy/README.md for the private-use glyph map.
                     install -Dm644 default/fonts/omarchy/omarchy.ttf \
                       $out/share/fonts/truetype/omarchy.ttf
-
-                    # Why: docs/internals/pkgs/patching.md#theme-set-copies-from-the-store-writable
-                    substituteInPlace $out/share/omarchy/bin/omarchy-theme-set \
-                      --replace-fail \
-                        'cp -r "$OMARCHY_THEMES_PATH/$THEME_NAME/"* "$NEXT_THEME_PATH/"' \
-                        'cp -r --no-preserve=mode "$OMARCHY_THEMES_PATH/$THEME_NAME/"* "$NEXT_THEME_PATH/"' \
-                      --replace-fail ':-/usr/share/omarchy/themes}' ":-$packagedThemes}" \
-                      --replace-fail 'cp -r --update=none' 'cp -r --no-preserve=mode --update=none'
 
                     # CARRIED (#1368): an AppImage here runs through appimage-run (binfmt), which
                     # passes --appimage-extract to the app instead of extracting. Quattro only.
@@ -790,16 +791,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # The three above it already resolve through PATH and are untouched.
                     substituteInPlace $out/share/omarchy/bin/omarchy-theme-set-vscode \
                       --replace-fail 'set_theme "/usr/bin/cursor"' 'set_theme "cursor"'
-
-                    # The Zed setter is appended after obsidian so --replace-fail catches an upstream -zed.
-                    # Why: docs/internals/pkgs/patching.md#zed-theme-setter-has-no-upstream-equivalent
-                    substituteInPlace $out/share/omarchy/bin/omarchy-theme-set \
-                      --replace-fail \
-                        '  omarchy-theme-set-obsidian
-    ' \
-                        '  omarchy-theme-set-obsidian
-      omarchy-theme-set-zed
-    '
 
                     # The banner every omarchy-launch-floating-terminal-with-presentation
                     # prints. It says NIXARCHY so it is obvious which of the two is running --
@@ -1215,11 +1206,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
               'HOST_PATH=/run/current-system/sw/bin/omarchy-chromium-ytdlp-host'
 
             # Why: docs/internals/pkgs/patching.md#the-browser-theme-policy-and-why-402-broke-it
-            substituteInPlace $out/share/omarchy/bin/omarchy-theme-set-browser \
-              --replace-fail 'saw_any=false' \
-              "$(cat ${./browser-theme-writable.sh})"$'\nsaw_any=false' \
-              --replace-fail "stat -c '%U:%G %a'" "stat -c '%u %a'" \
-              --replace-fail 'root:root 644' '$EUID 644'
             substituteInPlace $out/share/omarchy/bin/omarchy-theme-set-browser-policy \
               --replace-fail 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin' \
               'export PATH=${lib.makeBinPath [ coreutils ]}' \
@@ -2028,9 +2014,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       $out/share/plymouth/themes/omarchy/omarchy.script
 
                     # Review upstream's script before allowing a new hash.
-                    # 8e209b21 changes only the shutdown branch background.
+                    # 8e209b21 changes only the shutdown branch background; f327c2d first tries a
+                    # theme's shutdown picture, which nothing writes here (#2432).
                     case $(sha256sum < ${src}/default/plymouth/omarchy.script | cut -d' ' -f1) in
-                      908adf752b05afdb2f5b0fe08fa81bf76963baf88aa67860610e3b6391f5725d | e68af11fdf48a5e8ed192a87d215112862e20b136a2d8dbcf9477c0709a58100 | 988953f2cbdca6af9dd5ab80829d713484495a7f36c7e0b2bf531c0fb8f75710 | 8d3de3ba5ec90a4b9056e9dc7abb2c34138622773f7327184bc1cc56f97c046f | c70e239d691a4ecbc7f0f431ca71ec431bcc51add963f577bf2744f4ac8dcfc7) ;;
+                      908adf752b05afdb2f5b0fe08fa81bf76963baf88aa67860610e3b6391f5725d | e68af11fdf48a5e8ed192a87d215112862e20b136a2d8dbcf9477c0709a58100 | 988953f2cbdca6af9dd5ab80829d713484495a7f36c7e0b2bf531c0fb8f75710 | 8d3de3ba5ec90a4b9056e9dc7abb2c34138622773f7327184bc1cc56f97c046f | c70e239d691a4ecbc7f0f431ca71ec431bcc51add963f577bf2744f4ac8dcfc7 | c269ce1d80944ef34bdbc0ef2a189d1ae914b5e36767b53ec8b573a6c75a988e) ;;
                       *)
                       echo "plymouth: upstream's omarchy.script changed." >&2
                       echo "plymouth: read it against nixarchy-plymouth.script, take what" >&2
@@ -2123,13 +2110,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                         || { echo "BarIndicator no longer has '$prop'; SystemSwitch.qml needs updating" >&2; exit 1; }
                     done
 
-                    # --replace-fail: if upstream reorders or renames this list,
-                    # the build stops rather than quietly dropping the indicator
-                    # and leaving rebuilds invisible again.
+                    # First in upstream's list, whatever else it names. --replace-fail: if the
+                    # list is renamed, the build stops rather than quietly dropping the
+                    # indicator and leaving rebuilds invisible again.
                     substituteInPlace $out/share/omarchy/shell/plugins/bar/widgets/Indicators.qml \
                       --replace-fail \
-                      '[ "PasswordlessSudo", "ScreenRecording", "RemoteSession", "Reminder", "NightLight", "Dnd", "StayAwake" ]' \
-                      '[ "SystemSwitch", "PasswordlessSudo", "ScreenRecording", "RemoteSession", "Reminder", "NightLight", "Dnd", "StayAwake" ]'
+                      'defaultIndicatorEntries: [ ' 'defaultIndicatorEntries: [ "SystemSwitch", '
 
                     # Carried, to be dropped once upstream has the verbs; the anchor is asserted before the insert.
                     # Why: docs/internals/pkgs/patching.md#shell-panel-open-verbs-are-carried
@@ -2353,7 +2339,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # A notification its sender closes stayed on screen -- for ever, if critical
                     # (#1032). CARRIED until omacom/omarchy fixes the same handler; --fuzz=0 so
                     # the bump that rewords it fails here. checks.session closes one and watches.
-                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./902-notification-sender-close.patch}
+                    patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${
+                      if closesResident then
+                        ./902-notification-sender-close-resident.patch
+                      else
+                        ./902-notification-sender-close.patch
+                    }
 
                     # The companion shows notifications itself while it holds a lease (#133). CARRIED until
                     # omacom/omarchy takes it; --fuzz=0 so a bump that rewords the handler fails here.
@@ -2367,6 +2358,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
                     # Why: docs/internals/pkgs/patching.md#notification-history-keeps-text-for-the-newest-rows-1663
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 < ${./904-notification-history-text.patch}
+                    substituteInPlace $out/share/omarchy/shell/plugins/notifications/Service.qml \
+                      --replace-fail 'readonly property int replayCount: 6' 'readonly property int replayCount: Store.HISTORY_TEXT_ROWS'
 
                     # Why: docs/internals/pkgs/patching.md#user-file-migrations-1610
                     if [ -f "$out/share/omarchy/migrations/1795200237.sh" ] || [ -f "$out/share/omarchy/migrations/1795380483.sh" ]; then
@@ -2531,6 +2524,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     webappPatch=${./2113-webapp-remove.patch}
     if grep -qF 'exec omarchy webapp install --help' "$launcherTree/bin/omarchy-webapp-install"; then
       webappPatch=${./2113-webapp-remove-help.patch}
+    fi
+    # f327c2d's remove-all keeps the apps named in a file (#2432).
+    if grep -qF -- '--keep-listed' "$launcherTree/bin/omarchy-webapp-remove-all"; then
+      webappPatch=${./2113-webapp-remove-keep.patch}
     fi
     patch -d "$launcherTree" -p1 --forward --fuzz=0 --no-backup-if-mismatch < "$webappPatch"
     # By substitution, not in the patch: quattro e82480c rewrote the lines around these (#2281).

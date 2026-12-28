@@ -1,0 +1,24 @@
+# 902-notification-sender-close.patch for quattro f327c2d on, where upstream closes a
+# `resident` card itself (#2432). A critical card its sender withdrew still stays up there.
+--- a/shell/plugins/notifications/Service.qml
++++ b/shell/plugins/notifications/Service.qml
+@@ -764,7 +764,7 @@ Item {
+ 
+   function watchNotification(notification, key) {
+     var reservation = liveKeys[key]
+-    notification.closed.connect(function() {
++    notification.closed.connect(function(reason) {
+       if (service.parked[key] === notification) delete service.parked[key]
+       if (service.refs[key] !== notification) return
+       delete service.refs[key]
+@@ -774,6 +774,10 @@ Item {
+       // One that stays for an answer goes with it: nobody hears its buttons now.
+       if (service.rowIndexFor(key) < 0) service.finishClose(key, "closed")
+       else if (notification.hints && notification.hints.resident === true) service.closeToast(key, "closed")
++      // nixarchy #1032: a critical card never expires, so one its sender
++      // withdrew stayed on screen for good; take that one down, the rest keep upstream's rule.
++      else if (reason === NotificationCloseReason.CloseRequested && notification.urgency === NotificationUrgency.Critical)
++        service.closeToast(key, "closed")
+     })
+     // NotificationServer emits onNotification only for new objects. A
+     // replaces_id update mutates this QObject and emits its property signals,

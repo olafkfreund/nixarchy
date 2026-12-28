@@ -87,13 +87,43 @@ pkgs.runCommand "nixarchy-install-progress"
     done
     run 1 "$setup" no-such-app
 
-    # What runs as root: a /usr/bin command NixOS lacks, and one found by name.
+    # What runs as root. The system's folder is a fixture; the caller's PATH, where a
+    # person's own programs come first, must never decide it (#2432).
     prompt=''${setup%/*}/omarchy-sudo-prompt
-    for case in "/usr/bin/tailscale up|/run/current-system/sw/bin/tailscale up" "docker ps|docker ps"; do
-      : > "$LOG"
-      read -ra words <<< "''${case%|*}"
-      env -u WAYLAND_DISPLAY "$prompt" "''${words[@]}" < /dev/null
-      grep -qx "sudo ''${case#*|}" "$LOG" || bad "sudo-prompt ''${case%|*}: $(cat "$LOG")"
+    mkdir sys
+    for name in docker tailscale; do printf '#!/bin/sh\n' > sys/$name; chmod +x sys/$name; done
+    grep -q /run/current-system/sw/bin "$prompt" || bad "sudo-prompt does not name the system's folder"
+    sed "s|/run/current-system/sw/bin|$PWD/sys|g" "$prompt" > prompt; chmod +x prompt
+    stub docker 'exit 0'
+    stub only-mine 'exit 0'
+    as_root() { : > "$LOG"; rc=0; env -u WAYLAND_DISPLAY ./prompt "$@" < /dev/null 2> stderr || rc=$?; }
+    as_root /usr/bin/tailscale up
+    grep -qx "sudo $PWD/sys/tailscale up" "$LOG" || bad "sudo-prompt /usr/bin/tailscale: $(cat "$LOG" stderr)"
+    as_root docker ps
+    if grep -q 'type -P' "$prompt"; then
+      grep -qx "sudo $PWD/sys/docker ps" "$LOG" || bad "sudo-prompt docker: $(cat "$LOG" stderr)"
+      as_root only-mine
+      [ "$rc" = 127 ] && [ ! -s "$LOG" ] || bad "a program only in the caller's PATH: exit $rc, $(cat "$LOG")"
+    else
+      grep -qx "sudo docker ps" "$LOG" || bad "sudo-prompt docker: $(cat "$LOG" stderr)"
+    fi
+
+    # Upstream's removers drop the package and then delete its files, in one root shell.
+    # pacman always fails here, so nothing may be deleted.
+    mkdir gone
+    cp ${../pkgs/omarchy/pacman-shim.sh} gone/pacman; chmod +x gone/pacman; patchShebangs gone
+    for name in rm systemctl tailscale dropbox-cli xdg-settings; do
+      printf '#!%s\n%s\n' ${pkgs.bash}/bin/bash 'echo "''${0##*/} $*" >> "$LOG"' > gone/$name; chmod +x gone/$name
+    done
+    printf '#!%s\nexec "$@"\n' ${pkgs.bash}/bin/bash > gone/root; chmod +x gone/root
+    for remover in ai-ollama service-1password service-dropbox service-tailscale "browser chrome" "browser brave"; do
+      read -ra words <<< "$remover"
+      : > "$LOG"; rc=0
+      HOME=$PWD/home OMARCHY_SUDO=root PATH=$PWD/gone:${omarchy}/bin:$PATH \
+        "$bin/omarchy-remove-''${words[0]}" "''${words[@]:1}" > stdout 2> stderr < /dev/null || rc=$?
+      [ "$rc" != 0 ] || bad "removing $remover claims to have worked"
+      grep -q 'pacman is not how NixOS' stderr stdout || bad "removing $remover never asked pacman: $(cat stderr)"
+      ! grep '^rm ' "$LOG" || bad "removing $remover deleted files after pacman failed"
     done
     [ ! -e "$FORBIDDEN" ] || bad "ran: $(cat "$FORBIDDEN")"
     [ ! -e ${omarchy}/share/omarchy/default/polkit/org.omarchy.apply-app-setup.policy ] || bad "the root setup's polkit policy ships"

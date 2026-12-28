@@ -5,8 +5,10 @@ theme_command=omarchy-theme-set-login
 if [ -e "$greeter_bin/omarchy-theme-set-splash" ]; then
   theme_command=omarchy-theme-set-splash
 fi
-for command in omarchy-system-login omarchy-system-login-recover "$theme_command-colors" omarchy-update-boot-splash; do
+for command in omarchy-system-login omarchy-system-login-recover "$theme_command-colors" "$theme_command-picture" omarchy-update-boot-splash; do
   target=$greeter_bin/$command
+  # New in quattro f327c2d (#2432).
+  if [ "$command" = "$theme_command-picture" ] && [ ! -e "$target" ]; then continue; fi
   grep -q '^# omarchy:summary=' "$target"
   sed -n '1p; /^# omarchy:/p' "$target" >"$target.port"
   {

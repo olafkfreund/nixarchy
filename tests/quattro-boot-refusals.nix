@@ -163,6 +163,12 @@ pkgs.runCommand "quattro-boot-refusals"
       theme=omarchy-theme-set-login
       if present omarchy-theme-set-splash; then theme=omarchy-theme-set-splash; fi
       refuse 'through your NixOS configuration' "$theme-colors" aabbcc bbccdd ccddee ddeeff
+      if present "$theme-picture"; then
+        for screen in unlock shutdown; do
+          refuse 'through your NixOS configuration' "$theme-picture" "$screen" picture.png aabbcc
+          refuse 'through your NixOS configuration' "$theme-picture" "$screen"
+        done
+      fi
       stub nixarchy-greeter-sync 'echo greeter >> calls'
       "$shipped/$theme"
       [[ $(cat calls) == greeter ]] || die "$theme lost its greeter publisher"

@@ -2671,6 +2671,21 @@
             omarchy = self.packages.${system}.omarchy;
           };
 
+          # Why: tests/theme-switch.sh
+          theme-switch =
+            pkgsFor.${system}.runCommand "nixarchy-theme-switch"
+              {
+                nativeBuildInputs = [
+                  pkgsFor.${system}.jq
+                  pkgsFor.${system}.util-linux
+                ];
+                OMARCHY = self.packages.${system}.omarchy;
+              }
+              ''
+                bash ${./tests/theme-switch.sh}
+                touch "$out"
+              '';
+
           theme-backgrounds = import ./tests/theme-backgrounds.nix {
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;

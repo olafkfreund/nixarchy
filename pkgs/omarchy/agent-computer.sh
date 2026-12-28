@@ -17,3 +17,8 @@ substituteInPlace "$pkg/desktop.py" \
 # ctypes looks a bare soname up in the loader's paths, and NixOS has none.
 substituteInPlace "$pkg/keyboard.py" \
   --replace-fail 'ctypes.CDLL("libxkbcommon.so.0")' "ctypes.CDLL(\"@xkbcommon@/lib/libxkbcommon.so.0\")"
+# Where purchases are offered for: the country of the time zone (#2432).
+if [ -e "$pkg/offers.py" ]; then
+  substituteInPlace "$pkg/offers.py" \
+    --replace-fail '"/usr/share/zoneinfo/zone.tab"' '"@tzdata@/share/zoneinfo/zone.tab"'
+fi

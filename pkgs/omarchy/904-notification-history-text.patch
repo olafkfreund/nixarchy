@@ -16,15 +16,6 @@
    // Started, never restarted, so a flood still writes every quarter second.
    Timer {
      id: saveTimer
-@@ -1471,7 +1480,7 @@
-   // ------------------------------------------------------------- history replay
-   //
-   // The last few come back as restored rows: no live sender, a short grace.
--  readonly property int replayCount: 6
-+  readonly property int replayCount: Store.HISTORY_TEXT_ROWS
- 
-   function replayHistory() {
-     var rows = currentHistory().slice(0, replayCount)
 --- a/shell/plugins/notifications/Store.js
 +++ b/shell/plugins/notifications/Store.js
 @@ -149,6 +149,10 @@

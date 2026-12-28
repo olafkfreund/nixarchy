@@ -83,6 +83,16 @@ let
         magick -size 1920x1080 xc:'#FFFF00' bg.png
         cwebp -quiet bg.png -o $out/yellow.webp
       '';
+  # Two themes with a wallpaper of one plain colour each (#2432). `packaged` holds only
+  # Nord's still, as omarchy-themes-backgrounds does: Omarchy's own nord has none.
+  plainThemes = pkgs.runCommand "plain-themes" { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
+    mkdir -p $out/packaged/nord/backgrounds $out/plain-own/backgrounds
+    magick -size 1920x1080 xc:'#00FFFF' $out/packaged/nord/backgrounds/1-cyan.png
+    cp ${inputs.omarchy}/themes/nord/colors.toml $out/plain-own/
+    sed -i 's/^background = .*/background = "#123456"/' $out/plain-own/colors.toml
+    grep -q '^background = "#123456"' $out/plain-own/colors.toml
+    magick -size 1920x1080 xc:'#FF00FF' $out/plain-own/backgrounds/1-magenta.png
+  '';
   # #1153: a tiny synthetic video background. A flat colour alternating red
   # then blue, not testsrc -- testsrc's bars barely move the whole-screen
   # average frame to frame, so the probe below could not tell a decoded
@@ -3858,6 +3868,51 @@ pkgs.testers.runNixOSTest {
                   f"#2303: the old wallpaper stayed up when the new one's temporary copy was gone (delta {delta})")
               aim(f"omarchy-shell background setInstant {original_background}")
               machine.sleep(5)  # why: the old picture returns, with nothing to observe
+
+      # ---- a whole theme change, a stock theme and the person's own (#2432) ---
+      original_theme = machine.succeed("cat /home/omarchy/.local/state/omarchy/current/theme.name").strip()
+      theme_tree = machine.succeed("su - omarchy -c 'echo $OMARCHY_PATH'").strip()
+      machine.succeed(aim_cmd("mkdir -p ~/.config/omarchy/themes && cp -r --no-preserve=mode ${plainThemes}/plain-own ~/.config/omarchy/themes/"))
+      for theme, colors, want in (
+          ("nord", f"{theme_tree}/themes/nord/colors.toml", (0x00, 0xFF, 0xFF)),
+          ("plain-own", "${plainThemes}/plain-own/colors.toml", (0xFF, 0x00, 0xFF)),
+      ):
+          with subtest(f"changing to {theme} brings its colours and its wallpaper (#2432)"):
+              machine.screenshot(f"theme-{theme}-before")
+              shown = avg(os.path.join(os.environ["out"], f"theme-{theme}-before.png"))
+              assert sum(abs(a - b) for a, b in zip(shown, want)) > 240, (
+                  f"the screen already has {theme}'s colour, so this cannot show a change")
+              machine.succeed(aim_cmd(f"OMARCHY_PATH={theme_tree} OMARCHY_PACKAGED_THEMES_PATH=${plainThemes}/packaged omarchy-theme-set {theme}"))
+              machine.succeed(
+                  f"diff <(grep '^background' {colors}) "
+                  "<(grep '^background' /home/omarchy/.local/state/omarchy/current/theme/colors.toml)")
+              delta = None
+              for attempt in range(math.ceil(scaled(8))):
+                  machine.sleep(5)  # why: screenshots are observed on the host
+                  machine.screenshot(f"theme-{theme}")
+                  shown = avg(os.path.join(os.environ["out"], f"theme-{theme}.png"))
+                  delta = sum(abs(a - b) for a, b in zip(shown, want))
+                  print(f"theme {theme} attempt {attempt}: screen {shown} delta {delta}")
+                  if delta < 120:
+                      break
+              assert delta is not None and delta < 120, (
+                  f"#2432: changing to {theme} did not bring its wallpaper to the screen (delta {delta})")
+      machine.succeed(aim_cmd(f"OMARCHY_PATH={theme_tree} omarchy-theme-set {original_theme} && rm -r ~/.config/omarchy/themes/plain-own"))
+      aim(f"omarchy-theme-bg-set {original_background}")
+      machine.sleep(5)  # why: the old picture returns, with nothing to observe
+
+      # ---- what may ask for root by name (#2432) -----------------------------
+      # `exec sudo` finds the recorder first; the program it is given must still be the system's.
+      if machine.execute("grep -q 'type -P' $(readlink -f /run/current-system/sw/bin/omarchy-sudo-prompt)")[0] == 0:
+          with subtest("the password prompt takes a bare name from the system only (#2432)"):
+              machine.succeed(
+                  "install -d /tmp/first && printf '#!/bin/sh\\necho \"$*\"\\n' > /tmp/first/sudo"
+                  " && cp /tmp/first/sudo /tmp/first/bash && cp /tmp/first/sudo /tmp/first/only-mine && chmod -R a+rx /tmp/first")
+              prompt = "su omarchy -c 'unset WAYLAND_DISPLAY; PATH=/tmp/first:$PATH omarchy-sudo-prompt {} </dev/null' 2>&1"
+              got = machine.succeed(prompt.format("bash -c true")).strip()
+              assert got == "/run/current-system/sw/bin/bash -c true", f"the prompt would run: {got}"
+              status, got = machine.execute(prompt.format("only-mine"))
+              assert status == 127, f"a program only in the caller's PATH: exit {status}, {got}"
 
       # ---- writing shell.json under a running shell, and getting back (#847) --
       #

@@ -32,14 +32,6 @@
     reason = "session: restarts the user's shell unit";
     upstreamFile = "bin/omarchy-install-progress";
   };
-  "appearance.theme.install" = {
-    reason = "unreached: theme-set-hermes runs omarchy-install-hermes-cli --check only; its user-unit stop is the --now branch";
-    upstreamFile = "bin/omarchy-install-progress";
-  };
-  "appearance.theme.remove" = {
-    reason = "session: after deleting the theme's folder, removing the current theme runs omarchy-theme-set (the bundled theme of that name, else tokyo-night), which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and an enabled Herdr machine.";
-    upstreamFile = "bin/omarchy-install-progress";
-  };
   "appearance.voice-effect.halo" = {
     reason = "unreached: omarchy-voice effect writes ~/.config/omarchy/voice.json and messages the shell; omarchy-voice calls omarchy-models only from its setup subcommand, and the voice package never calls share (the branch that sets up sshd)";
     edge = "only";
@@ -66,8 +58,10 @@
   };
   "install.browser.chromium" =
     "unreached: the row is disabled while omarchy-pkg-present chromium holds, and Chromium is a runtime dependency of the package (chromium-flags in pkgs/omarchy/default.nix), so the pacman path in omarchy-install-browser never runs";
-  "install.ai.desktop.herdr" =
-    "session: the desktop install path can stop the user's Hermes unit before replacing it; its theme refresh can run a remote command only for a linked Herdr machine.";
+  "install.ai.desktop.herdr" = {
+    reason = "session: the desktop install path can stop the user's Hermes unit before replacing it; its theme refresh can run a remote command only for a linked Herdr machine.";
+    upstreamMissing = "cmd/omarchy-theme/go.mod"; # omarchy-theme-set is a wrapper there, and the walk stops (#2432)
+  };
   "install.preinstalls" =
     "owned: adds missing launchers only, never overwrites; its one rm is its own marker (decision 2, checks.remove-preinstalls)";
   "install.style.font.bitstream" = {
@@ -331,4 +325,29 @@
     "session: opening the manual as a web app can restart the user's shell and reload that desktop session";
   "setup.region.formats" =
     "session: restarts the user's shell to apply their selected regional formats";
+  # Upstream's one-notification removers and Google's apps (#2432).
+  "install.service.google" = {
+    reason = "session: installs web apps into the person's own launchers and removes the old \"Google Services\" one";
+    upstreamFile = "bin/omarchy-install-service-google";
+  };
+  "remove.ai.desktop.muse" = {
+    reason = "session: removes the Muse web app launcher; pacman's folder is only read for a size";
+    upstreamFile = "bin/omarchy-remove-ai-muse";
+  };
+  "remove.gaming.battlenet" = {
+    reason = "session: removes ~/Games/battlenet and its launcher; pacman's folder is only read for a size, and dropping umu-launcher answers with guidance";
+    upstreamFile = "bin/omarchy-remove-gaming-battlenet";
+  };
+  "remove.gaming.xbox-cloud" = {
+    reason = "session: removes the Xbox Cloud Gaming web app launcher; pacman's folder is only read for a size";
+    upstreamFile = "bin/omarchy-remove-gaming-xbox-cloud";
+  };
+  "remove.service.google" = {
+    reason = "session: removes the Google web app launchers and their list; pacman's folder is only read for a size";
+    upstreamFile = "bin/omarchy-remove-service-google";
+  };
+  "remove.service.microsoft" = {
+    reason = "session: removes the Microsoft web app launchers; pacman's folder is only read for a size";
+    upstreamFile = "bin/omarchy-remove-app";
+  };
 }

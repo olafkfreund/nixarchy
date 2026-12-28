@@ -295,6 +295,11 @@
     class = "native";
     reason = "systemd.services.\"user@\".serviceConfig.LimitNICE = 20 in modules/nixos.nix, gated on this file (#2281). Chromium raises a lowered priority back to nice 0 before it lowers background tabs' renderer main threads to nice 5.";
   };
+  "systemd/system/user@.service.d/29-omarchy-npu.conf" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Lets a user's services ask for up to 2 GiB of locked memory, for local models on AMD's NPU. No NPU runtime is packaged here, so nothing asks; a host that adds one sets systemd.services.\"user@\".serviceConfig.LimitMEMLOCK (#2432).";
+  };
   "systemd/system/user@.service.d/30-omarchy-shutdown-splash.conf" = {
     class = "divergent";
     reason = "Orders the Arch user manager around its compositor handoff. The NixOS user manager and Plymouth service retain their existing ordering.";
@@ -654,6 +659,12 @@
   "udev/rules.d/60-omarchy-nvme-tuning.rules" = {
     class = "divergent";
     reason = "Lowers default NVMe APST exit latency from 100 ms to 15 ms, trading idle power for response time. Nixarchy leaves the kernel default and host NVMe power policy in control.";
+  };
+
+  "udev/rules.d/60-omarchy-yoga-be200.rules" = {
+    edge = "only";
+    class = "divergent";
+    reason = "Keeps the BE200 Wi-Fi card of one laptop, the Yoga Pro 7 14IAH10, out of D3cold so its PCIe link survives sleep. Model-specific hardware fixes belong to nixos-hardware or the host's services.udev.extraRules (#2432).";
   };
 
   "udev/rules.d/71-omarchy-tpm-uaccess.rules" = {

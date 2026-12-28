@@ -110,6 +110,7 @@
     reason = "writes and removes only state markers in ~/.local/state/omarchy";
   };
   "omarchy-theme-set-icons" = {
+    edge = "only"; # not needed from quattro f327c2d on (#2432)
     follow = true;
     reason = "renders the selected icon set into user state and links it into the hicolor applications directory (#1985)";
   };
@@ -118,6 +119,7 @@
     reason = "runs omarchy-theme-set for the active theme, which rewrites themed user configs in ~/.config and ~/.local/share";
   };
   "omarchy-theme-set-browser" = {
+    edge = "only"; # not needed from quattro f327c2d on (#2432)
     follow = false;
     reason = "reads ~/.local/state/omarchy/current/theme and writes only system policy files under /etc via omarchy-theme-set-browser-policy";
   };

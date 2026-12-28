@@ -55,7 +55,9 @@ MIN_MATCHES = 40
 # A class the ledger may declare. `vendor` is derived and normally unwritable --
 # a row for a file identical to upstream is a rubber stamp -- with one exception
 # carved out below for the pacman allowlist this check subsumes.
-CLASSES = ("patch", "replace", "new", "vendor")
+CLASSES = ("patch", "replace", "new", "vendor", "built")
+# Compiled from upstream's source by a package of ours, so in no bin/ to compare with (#2432).
+BUILT = {"omarchy-theme-core"}
 
 # Upstream's package manager, and the AUR helper it reaches for. Word-boundary
 # matched after comments are stripped, so prose about pacman does not count.
@@ -236,6 +238,8 @@ def derive(upstream_bin, shipped_bin, nix_bin):
             derived[name] = "new"
         elif name in replaced:
             derived[name] = "replace"
+        elif name not in upstream and name in BUILT:
+            derived[name] = "built"
         elif name not in upstream:
             # Shipped, not upstream's, and not from nix-bin. Nothing produces
             # this today -- the pacman shim people reach for as the example is

@@ -714,10 +714,23 @@
     reason = "Vendored unchanged. Disables the openclaw user units it installed under ~/.config/systemd/user, which is the user's own tree.";
     allow = "systemctl-user";
   };
+  "omarchy-remove-app" = {
+    class = "vendor";
+    reason = "Vendored unchanged. Runs a remover and reports how it went; it reads pacman's package folder only to say how much space came back, and finds none here (#2432).";
+    pacman = "It names pacman's local database for the size, and calls nothing.";
+    upstreamFile = "bin/omarchy-remove-app";
+  };
+  "omarchy-voxtype-local" = {
+    class = "vendor";
+    reason = "Vendored unchanged. Points the person's own Voxtype at a local model and restarts their voxtype user unit; the settings are in ~/.config/voxtype, which is seeded once and theirs (#2432).";
+    allow = "systemctl-user";
+    upstreamFile = "bin/omarchy-voxtype-local";
+  };
   "omarchy-remove-browser" = {
     class = "patch";
     reason = "It writes chromium.desktop as the fallback default browser, a name nixpkgs does not use, and its `|| true` swallowed the failure -- so removing Chrome left a default resolving to nothing. Its Zen fallback compared against zen.desktop, which nixarchy's Zen does not install; it names zen-beta.desktop (#1303).";
     allow = "etc-write";
+    pacman = "Runs it only to see whether the other Brave is installed, after omarchy-pkg-drop has already failed here, so neither that nor the delete behind it is reached (#2432).";
   };
   "omarchy-remove-dev-env" = {
     class = "replace";
@@ -1015,9 +1028,14 @@
     upstreamFile = "bin/omarchy-system-tiny";
     reason = "Refuses all Tiny operations before marker, service or login changes. Removing the UWSM take hook keeps the Tiny terminal and theme paths inactive during normal login.";
   };
+  "omarchy-theme-core" = {
+    class = "built";
+    reason = "Upstream's Go theme program, built by pkgs/omarchy/theme-core.nix with its tests. Edited there: the shell limit follows OMARCHY_SHELL_IPC_TIMEOUT (#2303), the Zed setter is called, and an icon theme the person chose stays (#1760). Its /usr and /var/lib paths belong to the splash and login commands, which are replaced here.";
+    upstreamFile = "cmd/omarchy-theme/go.mod";
+  };
   "omarchy-theme-set" = {
     class = "patch";
-    reason = "Four edits: `cp -r` from $OMARCHY_THEMES_PATH and from the packaged stills preserves the store's read-only modes, so the next switch cannot clean up; OMARCHY_PACKAGED_THEMES_PATH defaults to the omarchy-themes-backgrounds package instead of Arch's /usr/share/omarchy/themes; omarchy-theme-set-zed is appended, which upstream has no equivalent of; and the #1153 video-backgrounds backport (omacom/omarchy #6792, #12429) adds is_video_path and the staged-background lookups it needs, carried as a patch and deleted by the quattro bump with the rest of it.";
+    reason = "From quattro f327c2d on it wraps omarchy-theme-core, and gets our 10 s shell limit and the themes path as defaults (#2432). Before that, four edits: `cp -r` from $OMARCHY_THEMES_PATH and from the packaged stills preserves the store's read-only modes, so the next switch cannot clean up; OMARCHY_PACKAGED_THEMES_PATH defaults to the omarchy-themes-backgrounds package instead of Arch's /usr/share/omarchy/themes; omarchy-theme-set-zed is appended, which upstream has no equivalent of; and the #1153 video-backgrounds backport (omacom/omarchy #6792, #12429) adds is_video_path and the staged-background lookups it needs, carried as a patch and deleted by the quattro bump with the rest of it.";
   };
   "omarchy-remove-service-microsoft" = {
     class = "patch";
@@ -1038,6 +1056,7 @@
   "omarchy-theme-set-gnome" = {
     class = "patch";
     reason = "Keeps a user-chosen GTK icon theme while moving Yaru to Adwaita (#1760).";
+    adopted = "f327c2d"; # a wrapper there; the same rule is in pkgs/omarchy/theme-core.nix
   };
   "omarchy-theme-set-herdr-machines" = {
     class = "vendor";

@@ -650,12 +650,32 @@
     decision = "not-needed";
     reason = "seeds ~/.config/cliamp/config.toml with welcome_track, which nixpkgs' cliamp 2.4.0 does not read; port it when cliamp reads the key (#2070)";
   };
+  "1796972059" = {
+    edge = "only";
+    decision = "ported";
+    run = "upstream";
+    reason = "keeps the speaker tuning's two filter nodes running, in the person's own ~/.config/pipewire fragment; it skips a link and any setting of theirs (#2432)";
+  };
+  "1798327487" = {
+    edge = "only";
+    decision = "ported";
+    run = "upstream";
+    reason = "the Quake console starts a terminal by default now; writes `agent` to ~/.config/omarchy/defaults/qconsole for a person without that file, so theirs keeps starting the agent (#2432)";
+  };
+  "1798390043" = {
+    edge = "only";
+    decision = "ported";
+    run = "upstream";
+    reason = "swaps two labels in ~/.config/tmux/tmux.conf where the lines are still Omarchy's; a file that cannot be written, as Home Manager's, is left alone with a message (#2432)";
+  };
   "1796126326" = {
+    edge = "only"; # quattro f327c2d's omarchy-theme-set-icons is a wrapper, which the scan does not follow (#2432)
     decision = "ported";
     run = "edited";
     reason = "refreshes the selected icon set only when its output paths are unmanaged (#1985)";
   };
   "1796213685" = {
+    edge = "only"; # quattro f327c2d's omarchy-theme-set-icons is a wrapper, which the scan does not follow (#2432)
     decision = "ported";
     run = "edited";
     reason = "redraws Cursor's icon as Grok Build's mark when the icon outputs are unmanaged (#1985)";

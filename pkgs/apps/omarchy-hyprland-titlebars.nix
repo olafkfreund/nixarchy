@@ -11,13 +11,13 @@ mkHyprlandPlugin (finalAttrs: {
   # mkHyprlandPlugin sets pname in nixpkgs' file, so meta.position would point there;
   # update.yml's launch job and nix-update find this file by it (#1943).
   pos = __curPos;
-  version = "0.7.4";
+  version = "0.7.6";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omarchy-hyprland-titlebars";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-dDeuwS5SNIgst/1QZt0ODJAHJYfAWHsWmgdLawtKix4=";
+    hash = "sha256-AhrjJKXjRiOwM3rAvzR4/WdQTy1dHrv8pMZYrDXa5LY=";
   };
 
   nativeBuildInputs = [ cmake ];

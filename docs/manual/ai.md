@@ -618,10 +618,9 @@ Which to use depends on the card:
 | About 8 GB (a laptop RTX, say) | `programs.nixarchy.localAi` (Ollama), above |
 | A large discrete card | `services.agent-local` |
 
-The runner's catalog is sized for large cards: the smallest recipe needs 38 GiB
-of GPU memory, so an 8 GB card cannot run any of it. A discrete AMD card with
-less than that can try `omarchy agent local use --unqualified`, but expect it to
-run mostly out of GTT (system memory the GPU maps), which is slow.
+Each model in the runner's catalog lists the cards it was measured on. The
+smallest coding model needs a 12 GB NVIDIA laptop card, and most need more. An
+8 GB card runs only extras such as music.
 
 The two do not conflict: `localAi` is Ollama's server and provider files,
 `agent-local` is containers, and you can turn on both.

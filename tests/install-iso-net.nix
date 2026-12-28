@@ -199,7 +199,11 @@ pkgs.testers.runNixOSTest {
   nodes.cache =
     { pkgs, ... }:
     {
-      virtualisation.vlans = [ 1 ];
+      virtualisation = {
+        vlans = [ 1 ];
+        # At the default 1 GB it failed an allocation and dropped a download (#2428).
+        memorySize = 4096;
+      };
       # Serving the closure means holding it: these paths land in this
       # derivation's closure, on the host store the node sees over 9p.
       #

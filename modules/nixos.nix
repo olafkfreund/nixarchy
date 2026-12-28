@@ -117,11 +117,16 @@ let
   isMesa = p: (p.pname or (lib.getName p)) == "mesa" && (p.outputName or "out") == "out";
   ours = hyprPkgs.mesa;
   ours32 = hyprPkgs.pkgsi686Linux.mesa;
-  mesaClash = mine: extras: lib.filter (p: isMesa p && p.outPath != mine.outPath) extras;
-  clash64 = lib.optionals (g.package.outPath == ours.outPath) (mesaClash g.package g.extraPackages);
-  clash32 = lib.optionals (g.enable32Bit && g.package32.outPath == ours32.outPath) (
-    mesaClash g.package32 g.extraPackages32
-  );
+  mesaClash =
+    mine: oursPkg: extras:
+    let
+      candidates = lib.filter isMesa extras;
+    in
+    lib.optionals (candidates != [ ] && mine.outPath == oursPkg.outPath) (
+      lib.filter (p: p.outPath != mine.outPath) candidates
+    );
+  clash64 = mesaClash g.package ours g.extraPackages;
+  clash32 = lib.optionals g.enable32Bit (mesaClash g.package32 ours32 g.extraPackages32);
 
   # The rows of upstream's /etc overlay that are installed as themselves.
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib cfg.package.version;
@@ -161,46 +166,53 @@ let
   #
   # ## So the list is asked for instead of the option
   #
-  # A minimal machine, evaluated only to be asked what all-hardware adds, and
-  # its answer used here. The list stays nixpkgs-maintained -- it rises when
-  # they raise it -- while the firmware decision stays ours.
-  #
-  # It deliberately does NOT import nixarchy's own module: this is evaluated
-  # from inside it, and importing it would recurse. It needs no packages
-  # either, so it is cheap -- measured at 0.9s, against a flake evaluation
-  # that already builds several systems.
+  # Evaluate nixpkgs' all-hardware.nix by itself inside a minimal lib.evalModules
+  # (only the three options all-hardware.nix reads or defines) rather than a full
+  # ~1,000-module lib.nixosSystem. The list stays nixpkgs-maintained -- it rises
+  # when they raise it -- while the firmware decision stays ours, and evaluation
+  # takes ~1 ms instead of ~0.9s.
   allHardwareInitrdModules =
-    (inputs.nixpkgs.lib.nixosSystem {
-      inherit (pkgs.stdenv.hostPlatform) system;
+    (lib.evalModules {
+      specialArgs = {
+        inherit pkgs;
+      };
       modules = [
+        "${inputs.nixpkgs}/nixos/modules/hardware/all-hardware.nix"
         {
-          nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
-          boot.loader.grub.device = "nodev";
-          fileSystems."/" = {
-            device = "/dev/null";
-            fsType = "ext4";
+          options = {
+            boot.initrd.availableKernelModules = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+            };
+            boot.kernelPackages = lib.mkOption {
+              type = lib.types.raw;
+            };
+            hardware.enableRedistributableFirmware = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+            };
           };
-          system.stateVersion = config.system.stateVersion;
+          config = {
+            hardware.enableAllHardware = true;
 
-          # THE SAME KERNEL this machine runs, and it is load-bearing.
-          #
-          # all-hardware.nix gates part of its list on the kernel version --
-          # `pata_qdi` only for versions older than 7.0, at line 108. A probe
-          # on nixpkgs' default kernel therefore asked for a module that does
-          # not exist in 7.2.4, and the failure surfaced three derivations
-          # away, in modules-shrunk:
-          #
-          #   root module: pata_qdi
-          #   modprobe: FATAL: Module pata_qdi not found in directory
-          #             .../linux-7.2.4-modules/lib/modules/7.2.4
-          #
-          # config.boot.kernelPackages rather than a literal, so an adopter who
-          # pins a different kernel gets a list computed for THEIR kernel. No
-          # cycle: the probe produces initrd module names and reads only the
-          # kernel, which does not depend on them.
-          boot.kernelPackages = config.boot.kernelPackages;
-
-          hardware.enableAllHardware = true;
+            # THE SAME KERNEL this machine runs, and it is load-bearing.
+            #
+            # all-hardware.nix gates part of its list on the kernel version --
+            # `pata_qdi` only for versions older than 7.0, at line 108. A probe
+            # on nixpkgs' default kernel therefore asked for a module that does
+            # not exist in 7.2.4, and the failure surfaced three derivations
+            # away, in modules-shrunk:
+            #
+            #   root module: pata_qdi
+            #   modprobe: FATAL: Module pata_qdi not found in directory
+            #             .../linux-7.2.4-modules/lib/modules/7.2.4
+            #
+            # config.boot.kernelPackages rather than a literal, so an adopter who
+            # pins a different kernel gets a list computed for THEIR kernel. No
+            # cycle: the probe produces initrd module names and reads only the
+            # kernel, which does not depend on them.
+            boot.kernelPackages = config.boot.kernelPackages;
+          };
         }
       ];
     }).config.boot.initrd.availableKernelModules;

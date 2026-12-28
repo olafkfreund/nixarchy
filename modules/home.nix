@@ -13,7 +13,18 @@ inputs:
 let
   cfg = config.programs.nixarchy;
   # Why: docs/internals/modules/nixos.md#built-from-your-nixpkgs-through-this-flakes-overla
-  nixarchyPkgs = inputs.self.lib.overlayPkgs pkgs;
+  # Reuse NixOS's already-extended nixarchyPkgs when Home Manager shares its
+  # global pkgs, avoiding a duplicate pkgs.extend fixpoint and omarchy re-eval
+  # per user while keeping standalone and non-global-pkgs homes independent.
+  nixarchyPkgs =
+    if
+      osConfig != null
+      && (osConfig.home-manager.useGlobalPkgs or false)
+      && (osConfig._module.args or { }) ? nixarchyPkgs
+    then
+      osConfig._module.args.nixarchyPkgs
+    else
+      inputs.self.lib.overlayPkgs pkgs;
 
   # Why: docs/internals/modules/home.md#what-omarchy-path-points-at-and-the-source-of-ever
   omarchyPath = osConfig.programs.nixarchy.tree or "${cfg.package}/share/omarchy";
@@ -173,17 +184,38 @@ let
   owe = nixarchyPkgs.nixarchy-apps.owe;
   greeterSync = nixarchyPkgs.nixarchy-greeter-sync;
 
-  aiMirrorConfig =
-    args:
-    inputs.mcp-servers-nix.lib.mkConfig pkgs (
-      {
-        settings.servers.ai-mirror = {
-          command = "${inputs.ai-mirror.packages.${pkgs.stdenv.hostPlatform.system}.ai-mirror}/bin/ai-mirror";
-          args = [ "mcp" ];
-        };
-      }
-      // args
-    );
+  # Render MCP configs directly through mcp-servers-nix's flavor transforms and
+  # nixpkgs' formats rather than calling mcp-servers-nix.lib.mkConfig per agent:
+  # mkConfig runs two pkgs.extend fixpoints and a full evalModules across every
+  # server module on every call, while producing the exact same configFile drv.
+  mcpFlavors = import "${inputs.mcp-servers-nix}/lib/flavors.nix" { inherit lib; };
+  renderMcpConfig =
+    {
+      servers,
+      flavor,
+      fileName,
+      format ? "json",
+    }:
+    let
+      renderer = mcpFlavors.flavors.${flavor};
+      rendered = lib.mapAttrs (
+        name: server: renderer.renderServer name (mcpFlavors.normalizeServer server)
+      ) servers;
+      serverConfig = lib.mapAttrs (_: r: r.server) rendered;
+      warnings = lib.concatMap (r: r.warnings) (lib.attrValues rendered);
+      assertions = lib.concatMap (r: r.assertions) (lib.attrValues rendered);
+      fmt = pkgs.formats.${format} { };
+      generated = fmt.generate fileName (lib.setAttrByPath renderer.keys serverConfig);
+    in
+    lib.asserts.checkAssertWarn assertions warnings generated;
+
+  aiMirrorServers = {
+    ai-mirror = {
+      command = "${inputs.ai-mirror.packages.${pkgs.stdenv.hostPlatform.system}.ai-mirror}/bin/ai-mirror";
+      args = [ "mcp" ];
+    };
+  };
+  aiMirrorConfig = args: renderMcpConfig ({ servers = aiMirrorServers; } // args);
   languageServer = osConfig.programs.nixarchy.languageServer or false;
   nixdSettings = osConfig.programs.nixarchy.nixdSettings or { };
 
@@ -305,19 +337,18 @@ let
   # Code, `mcp_servers` in TOML for Codex, `mcp` with the command as an array
   # and a `type` of "local" for opencode. Three files, one declaration, and no
   # chance of a key that one agent reads and the other two ignore.
-  mcpConfig =
-    args:
-    inputs.mcp-servers-nix.lib.mkConfig pkgs (
-      {
-        programs.nixos.enable = true;
-        # mcp-nixarchy, for #1166: a fork of mcp-nixos that also answers
-        # from nixarchy's own options and manual. The server key stays
-        # `nixos`, so tool names and permissions are unchanged.
-        programs.nixos.package =
-          inputs.mcp-nixarchy.packages.${pkgs.stdenv.hostPlatform.system}.mcp-nixarchy;
-      }
-      // args
-    );
+  mcpServers = {
+    # mcp-nixarchy, for #1166: a fork of mcp-nixos that also answers
+    # from nixarchy's own options and manual. The server key stays
+    # `nixos`, so tool names and permissions are unchanged.
+    nixos = {
+      command = lib.getExe inputs.mcp-nixarchy.packages.${pkgs.stdenv.hostPlatform.system}.mcp-nixarchy;
+      args = [ ];
+      env = { };
+      headers = { };
+    };
+  };
+  mcpConfig = args: renderMcpConfig ({ servers = mcpServers; } // args);
 
   # Merge a generated JSON fragment into a config file the user also owns.
   #

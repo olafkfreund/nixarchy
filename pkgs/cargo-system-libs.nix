@@ -9,13 +9,18 @@ let
     builtins.pathExists hookFile && lib.hasInfix "cargoUseSystemLibs" (builtins.readFile hookFile);
   # Why: docs/internals/pkgs/lessons.md#cargo-system-libs-1722
   # A row is <pname> = [ libs ]; # NixOS/nixpkgs@<upstream-commit>.
-  present = lib.filterAttrs (n: _: prev ? ${n}) needs;
+  present = builtins.intersectAttrs prev needs;
   missing =
     n: libs:
     let
-      have = map (d: d.pname or null) (prev.${n}.buildInputs or [ ]);
+      have = builtins.listToAttrs (
+        map (d: {
+          name = d.pname;
+          value = true;
+        }) (builtins.filter (d: d ? pname && builtins.isString d.pname) (prev.${n}.buildInputs or [ ]))
+      );
     in
-    lib.filter (l: !(lib.elem prev.${l}.pname have)) libs;
+    lib.filter (l: !(have ? ${prev.${l}.pname})) libs;
   carried = lib.mapAttrs (
     n: libs:
     let

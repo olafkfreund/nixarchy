@@ -1168,8 +1168,8 @@ let
               description = "Use nixarchy-menu, which replaces Omarchy's";
             };
           }
-      // lib.listToAttrs (
-        lib.mapAttrsToList
+      //
+        lib.mapAttrs'
           (
             name: app:
             lib.nameValuePair app.menuId (
@@ -1199,20 +1199,17 @@ let
             # A row marked edge = "only"/"absent" names a menu row only one pin has (#1752).
             lib.filterAttrs (_: a: a ? menuId && (a.edge or null) != (if isEdge then "absent" else "only")) apps
           )
-      )
       # Why: docs/internals/modules/apps.md#the-services-catalogue-as-menu-rows
-      // lib.listToAttrs (
-        lib.mapAttrsToList (
-          name: fp:
-          lib.nameValuePair "install.flatpak.${name}" {
-            icon = "󰏓";
-            inherit (fp) label;
-            action = "nixarchy-service-enable ${name}";
-            disabled = "grep -qE '^[[:space:]]*[^#[:space:]].*#@ ${name}([[:space:]]|$)' $HOME/.config/nixarchy/services.nix";
-            description = "Flatpak — declared in your configuration, but updated by Flathub rather than by a rebuild";
-          }
-        ) flatpakCatalogue
-      )
+      // lib.mapAttrs' (
+        name: fp:
+        lib.nameValuePair "install.flatpak.${name}" {
+          icon = "󰏓";
+          inherit (fp) label;
+          action = "nixarchy-service-enable ${name}";
+          disabled = "grep -qE '^[[:space:]]*[^#[:space:]].*#@ ${name}([[:space:]]|$)' $HOME/.config/nixarchy/services.nix";
+          description = "Flatpak — declared in your configuration, but updated by Flathub rather than by a rebuild";
+        }
+      ) flatpakCatalogue
       # The Flatpak rows' parent: without it every one is an orphan,
       # reachable only by search (#1302).
       // lib.optionalAttrs (flatpakCatalogue != { }) {
@@ -1221,26 +1218,24 @@ let
           label = "Flatpak";
         };
       }
-      // lib.listToAttrs (
-        lib.mapAttrsToList (
-          name: svc:
-          lib.nameValuePair (svc.menuId or "install.service.${name}") {
-            icon = svc.icon or "󰒓";
-            inherit (svc) label;
-            action =
-              if svc.terminal or false then
-                "omarchy-launch-floating-terminal-with-presentation 'nixarchy-service-enable ${name}'"
-              else
-                "nixarchy-service-enable ${name}";
-            # Dim when the marked line is live, which is the same question
-            # nixarchy-service-enable asks. Not the app rows' test: a plain
-            # entry's line begins with services.flatpak, not with the id, so
-            # matching on the id would never fire.
-            disabled = "grep -qE '^[[:space:]]*[^#[:space:]].*#@ ${name}([[:space:]]|$)' $HOME/.config/nixarchy/services.nix";
-            description = svc.note;
-          }
-        ) serviceCatalogue
-      )
+      // lib.mapAttrs' (
+        name: svc:
+        lib.nameValuePair (svc.menuId or "install.service.${name}") {
+          icon = svc.icon or "󰒓";
+          inherit (svc) label;
+          action =
+            if svc.terminal or false then
+              "omarchy-launch-floating-terminal-with-presentation 'nixarchy-service-enable ${name}'"
+            else
+              "nixarchy-service-enable ${name}";
+          # Dim when the marked line is live, which is the same question
+          # nixarchy-service-enable asks. Not the app rows' test: a plain
+          # entry's line begins with services.flatpak, not with the id, so
+          # matching on the id would never fire.
+          disabled = "grep -qE '^[[:space:]]*[^#[:space:]].*#@ ${name}([[:space:]]|$)' $HOME/.config/nixarchy/services.nix";
+          description = svc.note;
+        }
+      ) serviceCatalogue
       // cfg.menu.extraEntries
     )
   );
@@ -1250,10 +1245,8 @@ let
   # their `when`, and rewrite them to disable the app in the selection instead.
   archMap = pkgs.writeText "nixarchy-arch-map.json" (
     builtins.toJSON (
-      lib.listToAttrs (
-        lib.mapAttrsToList (name: app: lib.nameValuePair app.arch name) (
-          lib.filterAttrs (_: a: a ? arch) available
-        )
+      lib.mapAttrs' (name: app: lib.nameValuePair app.arch name) (
+        lib.filterAttrs (_: a: a ? arch) available
       )
     )
   );
@@ -1477,20 +1470,22 @@ let
   # translate those back. A renamed AI id is listed under both names, since
   # only one exists on a given pin (#2260).
   menuUserFields = builtins.toJSON (
-    lib.foldlAttrs (
-      acc: id: e:
-      let
-        fields = builtins.filter (f: e ? ${f}) [
-          "label"
-          "title"
-          "description"
-        ];
-      in
-      if fields == [ ] then
-        acc
-      else
-        acc // { ${id} = fields; } // lib.optionalAttrs (aiRenames ? ${id}) { ${aiRenames.${id}} = fields; }
-    ) { } cfg.menu.extraEntries
+    lib.mergeAttrsList (
+      lib.mapAttrsToList (
+        id: e:
+        let
+          fields = builtins.filter (f: e ? ${f}) [
+            "label"
+            "title"
+            "description"
+          ];
+        in
+        if fields == [ ] then
+          { }
+        else
+          { ${id} = fields; } // lib.optionalAttrs (aiRenames ? ${id}) { ${aiRenames.${id}} = fields; }
+      ) cfg.menu.extraEntries
+    )
   );
 
   omarchyTree = pkgs.runCommand "nixarchy-omarchy-tree" { nativeBuildInputs = [ pkgs.jq ]; } (
@@ -1645,7 +1640,10 @@ in
         type = lib.types.attrs;
         # Only the keys this pkgs has: a machine with allowUnfree and no
         # predicate (the usual one) made `inherit` throw on reading the default.
-        default = lib.filterAttrs (n: _: n == "allowUnfree" || n == "allowUnfreePredicate") pkgs.config;
+        default = builtins.intersectAttrs {
+          allowUnfree = null;
+          allowUnfreePredicate = null;
+        } pkgs.config;
         defaultText = lib.literalExpression "{ inherit (pkgs.config) allowUnfree allowUnfreePredicate; }";
         description = ''
           nixpkgs config for the other channel. Defaults to carrying this

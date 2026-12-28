@@ -764,6 +764,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     # screen size (Background.qml decodeSize), which stays under the
                     # 4096px GL_MAX_TEXTURE_SIZE that turned 7680px wallpapers black.
 
+                    # A new wallpaper's temporary copy that cannot be read, say because theme-set
+                    # already deleted it, left the old one up for good; show the real file (#2303).
+                    substituteInPlace $out/share/omarchy/shell/plugins/background/Background.qml \
+                      --replace-fail 'function maybeStartReveal() {' "$(cat ${./2303-lost-wallpaper-copy.qml})"
+
                     # Same store-mode problem as omarchy-theme-set, in a different script.
                     # omarchy-plugin-clone copies a first-party plugin out of $OMARCHY_PATH
                     # with `cp -aL`, and -a preserves mode -- so its staging directory lands

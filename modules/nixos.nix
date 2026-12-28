@@ -117,11 +117,16 @@ let
   isMesa = p: (p.pname or (lib.getName p)) == "mesa" && (p.outputName or "out") == "out";
   ours = hyprPkgs.mesa;
   ours32 = hyprPkgs.pkgsi686Linux.mesa;
-  mesaClash = mine: extras: lib.filter (p: isMesa p && p.outPath != mine.outPath) extras;
-  clash64 = lib.optionals (g.package.outPath == ours.outPath) (mesaClash g.package g.extraPackages);
-  clash32 = lib.optionals (g.enable32Bit && g.package32.outPath == ours32.outPath) (
-    mesaClash g.package32 g.extraPackages32
-  );
+  mesaClash =
+    mine: oursPkg: extras:
+    let
+      candidates = lib.filter isMesa extras;
+    in
+    lib.optionals (candidates != [ ] && mine.outPath == oursPkg.outPath) (
+      lib.filter (p: p.outPath != mine.outPath) candidates
+    );
+  clash64 = mesaClash g.package ours g.extraPackages;
+  clash32 = lib.optionals g.enable32Bit (mesaClash g.package32 ours32 g.extraPackages32);
 
   # The rows of upstream's /etc overlay that are installed as themselves.
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib cfg.package.version;
@@ -161,46 +166,53 @@ let
   #
   # ## So the list is asked for instead of the option
   #
-  # A minimal machine, evaluated only to be asked what all-hardware adds, and
-  # its answer used here. The list stays nixpkgs-maintained -- it rises when
-  # they raise it -- while the firmware decision stays ours.
-  #
-  # It deliberately does NOT import nixarchy's own module: this is evaluated
-  # from inside it, and importing it would recurse. It needs no packages
-  # either, so it is cheap -- measured at 0.9s, against a flake evaluation
-  # that already builds several systems.
+  # Evaluate nixpkgs' all-hardware.nix by itself inside a minimal lib.evalModules
+  # (only the three options all-hardware.nix reads or defines) rather than a full
+  # ~1,000-module lib.nixosSystem. The list stays nixpkgs-maintained -- it rises
+  # when they raise it -- while the firmware decision stays ours, and evaluation
+  # takes ~1 ms instead of ~0.9s.
   allHardwareInitrdModules =
-    (inputs.nixpkgs.lib.nixosSystem {
-      inherit (pkgs.stdenv.hostPlatform) system;
+    (lib.evalModules {
+      specialArgs = {
+        inherit pkgs;
+      };
       modules = [
+        "${inputs.nixpkgs}/nixos/modules/hardware/all-hardware.nix"
         {
-          nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
-          boot.loader.grub.device = "nodev";
-          fileSystems."/" = {
-            device = "/dev/null";
-            fsType = "ext4";
+          options = {
+            boot.initrd.availableKernelModules = lib.mkOption {
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+            };
+            boot.kernelPackages = lib.mkOption {
+              type = lib.types.raw;
+            };
+            hardware.enableRedistributableFirmware = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+            };
           };
-          system.stateVersion = config.system.stateVersion;
+          config = {
+            hardware.enableAllHardware = true;
 
-          # THE SAME KERNEL this machine runs, and it is load-bearing.
-          #
-          # all-hardware.nix gates part of its list on the kernel version --
-          # `pata_qdi` only for versions older than 7.0, at line 108. A probe
-          # on nixpkgs' default kernel therefore asked for a module that does
-          # not exist in 7.2.4, and the failure surfaced three derivations
-          # away, in modules-shrunk:
-          #
-          #   root module: pata_qdi
-          #   modprobe: FATAL: Module pata_qdi not found in directory
-          #             .../linux-7.2.4-modules/lib/modules/7.2.4
-          #
-          # config.boot.kernelPackages rather than a literal, so an adopter who
-          # pins a different kernel gets a list computed for THEIR kernel. No
-          # cycle: the probe produces initrd module names and reads only the
-          # kernel, which does not depend on them.
-          boot.kernelPackages = config.boot.kernelPackages;
-
-          hardware.enableAllHardware = true;
+            # THE SAME KERNEL this machine runs, and it is load-bearing.
+            #
+            # all-hardware.nix gates part of its list on the kernel version --
+            # `pata_qdi` only for versions older than 7.0, at line 108. A probe
+            # on nixpkgs' default kernel therefore asked for a module that does
+            # not exist in 7.2.4, and the failure surfaced three derivations
+            # away, in modules-shrunk:
+            #
+            #   root module: pata_qdi
+            #   modprobe: FATAL: Module pata_qdi not found in directory
+            #             .../linux-7.2.4-modules/lib/modules/7.2.4
+            #
+            # config.boot.kernelPackages rather than a literal, so an adopter who
+            # pins a different kernel gets a list computed for THEIR kernel. No
+            # cycle: the probe produces initrd module names and reads only the
+            # kernel, which does not depend on them.
+            boot.kernelPackages = config.boot.kernelPackages;
+          };
         }
       ];
     }).config.boot.initrd.availableKernelModules;
@@ -1676,12 +1688,12 @@ in
       # Omarchy's scripts are unwrapped by design (wrapping breaks the CLI's
       # metadata scan), so their dependencies have to be on the session PATH.
       # lowPrio: a user's own copy wins any binary it shares (#1167, as #809).
-      systemPackages =
-        map lib.lowPrio [
+      systemPackages = builtins.concatLists [
+        (map lib.lowPrio [
           cfg.package
-        ]
-        ++ lib.attrValues cfg.fileManagerLaunchers
-        ++ lib.optional fileManagerServiceChosen (
+        ])
+        (lib.attrValues cfg.fileManagerLaunchers)
+        (lib.optional fileManagerServiceChosen (
           pkgs.runCommandLocal "nixarchy-file-manager-service" { source = cfg.fileManager.service; } ''
             shopt -s nullglob
             matches=()
@@ -1696,24 +1708,24 @@ in
             fi
             install -Dm644 -- "''${matches[0]}" "$out/share/dbus-1/services/org.freedesktop.FileManager1.service"
           ''
-        )
+        ))
         # Why: docs/internals/modules/nixos.md#minus-hyprland-itself
-        ++ map lib.lowPrio (
+        (map lib.lowPrio (
           builtins.filter (
             d: !(lib.hasPrefix "hyprland-" (d.name or "") || (d.pname or "") == "systemd")
           ) cfg.package.passthru.runtimeDeps
-        )
-        ++ [ (lib.lowPrio (pkgs.writeShellScriptBin "vi" ''exec nvim "$@"'')) ]
+        ))
+        [ (lib.lowPrio (pkgs.writeShellScriptBin "vi" ''exec nvim "$@"'')) ]
         # Omarchy's pipewire-jack: nixpkgs deprecated the global jack.enable for the pw-jack wrapper.
-        ++ map lib.lowPrio (lib.optional config.services.pipewire.enable pkgs.pipewire.jack)
+        (map lib.lowPrio (lib.optional config.services.pipewire.enable pkgs.pipewire.jack))
         # sessionPackages alone does not populate
         # /run/current-system/sw/share/wayland-sessions, and that is where greetd
         # greeters actually look -- so the session package goes here as well.
-        ++ map lib.lowPrio (lib.optional cfg.session omarchySession)
-        ++ map lib.lowPrio (lib.optional cfg.package.passthru.hasQtengine pkgs.qtengine)
+        (map lib.lowPrio (lib.optional cfg.session omarchySession))
+        (map lib.lowPrio (lib.optional cfg.package.passthru.hasQtengine pkgs.qtengine))
         # Built against the session's own Hyprland, so its ABI matches (#1572).
         # lowPrio like everything else here: a user's own copy wins (#1167).
-        ++ lib.optional cfg.session (
+        (lib.optional cfg.session (
           lib.lowPrio (
             pkgs.callPackage ../pkgs/apps/omarchy-hyprland-titlebars.nix {
               inherit (pkgs.hyprlandPlugins.override { hyprland = config.programs.hyprland.package; })
@@ -1721,8 +1733,8 @@ in
                 ;
             }
           )
-        )
-        ++ map lib.lowPrio (
+        ))
+        (map lib.lowPrio (
           with pkgs;
           [
             # omarchy-theme-set-gnome applies the light/dark half of every theme
@@ -1746,11 +1758,11 @@ in
             # Yaru inherits from Adwaita for anything it does not draw itself.
             adwaita-icon-theme
           ]
-        )
-        ++ lib.optionals (
+        ))
+        (lib.optionals (
           config.programs.nixarchyThemeEngine.enable && config.programs.nixarchyThemeEngine.targets.gtk
-        ) [ (lib.lowPrio pkgs.adw-gtk3) ]
-        ++ map lib.lowPrio (
+        ) [ (lib.lowPrio pkgs.adw-gtk3) ])
+        (map lib.lowPrio (
           # Why: docs/internals/modules/nixos.md#config-hypr-xdph-conf-which-the-package-seeds-into
           #
           # Conditional, and loud when it is absent. nixos-26.05 carries no
@@ -1777,8 +1789,8 @@ in
             screen sharing will fail in every application -- silently, with no
             dialog (#202). nixos-26.05 is the known case; unstable has it.
           '' (lib.optional (pkgs ? hyprland-preview-share-picker) pkgs.hyprland-preview-share-picker)
-        )
-        ++ map lib.lowPrio (
+        ))
+        (map lib.lowPrio (
           with pkgs;
           [
             # Omarchy sets a cursor size but never a cursor theme -- on Arch one
@@ -1788,8 +1800,8 @@ in
             # the theme: Ice is white for dark themes, Classic black for light.
             bibata-cursors
           ]
-        )
-        ++ map lib.lowPrio (
+        ))
+        (map lib.lowPrio (
           lib.optionals cfg.commandNotFound [
             # nix-locate, backed by the prebuilt database rather than by one this
             # machine would have to spend an afternoon building -- and `comma`,
@@ -1806,8 +1818,8 @@ in
             # no evaluation-time check can do more than grep for.
             commandNotFound
           ]
-        )
-        ++ map lib.lowPrio (
+        ))
+        (map lib.lowPrio (
           lib.optionals cfg.languageServer [
             # The language server itself. The editors are pointed at it by
             # modules/home.nix, which is where an editor's configuration file
@@ -1829,16 +1841,16 @@ in
             pkgs.tree-sitter
             pkgs.gcc
           ]
-        )
-        ++ map lib.lowPrio (
+        ))
+        (map lib.lowPrio (
           lib.optionals (config.sops.secrets != { } || config.sops.templates != { }) [
             # nvim-sops execs `sops` by name (#658). Gated on the same predicate
             # sops-nix gates itself on, so a machine that declares no secret gains
             # no package -- the inertness tests/options.nix asserts for sops-nix.
             pkgs.sops
           ]
-        )
-        ++ map lib.lowPrio (
+        ))
+        (map lib.lowPrio (
           lib.optionals cfg.preinstalls (
             # Filtered by attribute name rather than by pname: the name someone
             # writes in preinstallsExclude is the one they would look up on
@@ -1886,8 +1898,9 @@ in
               ) cfg.preinstallsExclude
             )
           )
-        )
-        ++ lib.optional greeterThemeOn (lib.lowPrio nixarchyPkgs.nixarchy-greeter-sync);
+        ))
+        (lib.optional greeterThemeOn (lib.lowPrio nixarchyPkgs.nixarchy-greeter-sync))
+      ];
     };
 
     # install/config/*.sh and install/config/enable-services.sh, expressed as

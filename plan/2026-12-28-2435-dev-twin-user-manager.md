@@ -92,8 +92,13 @@ Revert the commit. Only the test changes.
 
 ## Deviations
 
-None yet.
+- Step 1: the test waits 330 s for `default.target`, not 180 s, so a start that takes the whole 5 minutes
+  passes as O1 promises. The limit is asserted after that wait, so a wrong limit still shows the journal.
 
 ## Evidence
 
 ## Review triage
+
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 [blocker] The limit assertion ran before the wait and hid the journal in the red run => fixed (tests/microvm-dev-twin-boot.nix)
+- codex-diff r1 F2 A 180 s wait can end while a 5-minute start is still valid => fixed (tests/microvm-dev-twin-boot.nix)

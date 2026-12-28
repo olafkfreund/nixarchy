@@ -27,9 +27,14 @@ let
 
   # nixpkgs' devenv 2.4.0 does not compile with the recipes of Nix's development
   # version (#2446). Same change as NixOS/nixpkgs#607650, and the identical
-  # derivation once nixpkgs has that. Drop it then.
+  # derivation once nixpkgs has that. Drop it then. A devenv from the user's own
+  # overlay, or a package set without the 2.35 recipes, is left alone.
   devenv =
-    if pkgs.devenv.version == "2.4.0" then
+    if
+      (pkgs.devenv.version or null) == "2.4.0"
+      && (pkgs.devenv.override.__functionArgs or { }) ? nixVersions
+      && pkgs.nixVersions ? nixComponents_2_35
+    then
       pkgs.devenv.override {
         nixVersions = pkgs.nixVersions // {
           nixComponents_git = pkgs.nixVersions.nixComponents_2_35;

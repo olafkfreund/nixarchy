@@ -13,6 +13,7 @@
 #   and toolkit settings (#1577).
 # - sysctl-razer, sysctl-own-mkdefault, sysctl-own-plain: the user's kernel
 #   tuning evaluates and keeps its values beside nixarchy's defaults.
+# - devenv: a pkgs.devenv from the user's own overlay is used as it is (#2446).
 # - openssh: the bundled option hardens sshd, while the user's settings win (#1611).
 # - systempkg-own-ffmpeg: environment.systemPackages' buildEnv sets
 #   ignoreCollisions = true, so a clash resolves silently by meta.priority
@@ -579,6 +580,11 @@ let
       && !((superwhisperHm c).xdg.mimeApps.defaultApplications ? "x-scheme-handler/superwhisper")
     ))
   ];
+  devenvScripts = [
+    (agentLocalCheck "devenv-own-wrapper" (
+      c: c.programs.nixarchy.services.devenv.package.name == "own-devenv"
+    ))
+  ];
   opensshScripts = [
     (agentLocalCheck "openssh-on-reference" (
       c:
@@ -989,6 +995,7 @@ pkgs.runCommand "nixarchy-coexistence"
     lua ${keyHarness} voxtype installed '${reference.config.programs.nixarchy.package}/share/omarchy/default/hypr/bindings/dictation.lua' || fail=1
     lua ${keyHarness} superwhisper missing '${reference.config.programs.nixarchy.package}/share/omarchy/default/hypr/bindings/dictation.lua' || fail=1
     ${lib.concatStrings sysctlScripts}
+    ${lib.concatStrings devenvScripts}
     ${lib.concatStrings opensshScripts}
     ${opensshMkDefault}
     ${lib.concatStrings keyboardScripts}

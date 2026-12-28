@@ -85,4 +85,15 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build .#checks.x86_64-linux.gnome-keyring-race` → rc 0
+- 1: 4bfe8af1
+- 1 red: `the same check with nixpkgs 08188e72 and the module's overlay dropped` → rc 1, FAIL: read 58 of 1000 killed the keyring: Message recipient disconnected from message bus
+- 2: `nix build .#omarchy-screensaver` → rc 0, omarchy-screensaver-1.4.0
+- 2: feed1ae6
+- O1: `gnome-keyring-race with nixpkgs 08188e72` → rc 0, the keyring answered all 1000 reads
+- O1: `gnome-keyring-race with the nixpkgs on main` → rc 0
+- O2: `nix path-info -r on the package` → only glibc, gcc-lib, libgcc, libidn2 and libunistring; no fontconfig, no libxkbcommon
+- O2: `the program under headless sway for 9 s` → starts, maps its overlay and keeps running. It draws one frame and stops there; the package on main does the same, so the headless output is the cause
+- O2: `cmp of the program inside main's wrapper and the new one` → byte-identical; the source embeds its font with include_bytes and has no font lookup
+
 ## Review triage

@@ -194,7 +194,8 @@ pkgs.testers.runNixOSTest {
           else:
               continue
           break
-      de.succeed(unlocked)
+      # Asked again: a busy shell can answer "not responding" once, which is not locked.
+      de.wait_until_succeeds(unlocked, timeout=60)
 
       encrypted_boot(de, "${nodes.de.specialisation.boot-luks.configuration.system.build.toplevel}", "zy", "yz")
 

@@ -44,6 +44,9 @@ group() {
       # entry, so a new template brings its image with no second edit here or
       # in build.yml's producer step. Keep the pinned images unmodified.
       echo ".#box-test-image"
+      # #2440: the one build input of the titlebars plugin that no closure here
+      # refers to. Without it every plugin change compiles Hyprland.
+      echo ".#hyprland-dev"
       ;;
     # Commit-specific system closures must be excluded on dated bump PRs (#1738).
     commit-specific)

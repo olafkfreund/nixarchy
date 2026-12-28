@@ -297,6 +297,14 @@ cannot read.
 - 7 red: `menu-guards` without the menu's half of the dictation fix → `the menu says true, bin/omarchy-pkg-present says false`
 - 7 red: `bin-ledger` on v4.6.3 without `pacmanFile` → `omarchy-remove-browser: carries a pacman reason and no longer calls it`
 - 7 red: `install-progress` without the dictation fix → `[omarchy-dictation] already installed. Nothing to add`
+- 9: `nix build --keep-going $(generated-checks.sh)` on aae6cbc → exit 0, 259 checks
+- 9: `nix build --keep-going $(generated-checks.sh)` with `main`'s pin, v4.6.3 → exit 0, 259 checks
+- 9: `diff -r` of `share/omarchy` on v4.6.3, `main` against this branch, store hashes removed, pictures left out → differences only from #2281's edits, already on edge, and this plan's package lookup and icon list
+- O3: `nix build .#checks.x86_64-linux.theme-switch` → exit 0
+- O4: `nix build .#checks.x86_64-linux.{theme-set-zed,theme-switch}` → exit 0
+- O5: `nix build .#checks.x86_64-linux.theme-gnome-gtk` → exit 0
+- O6: `nix build .#checks.x86_64-linux.{quattro-boot-refusals,omarchy-system}` → exit 0
+- O7: `nix build --keep-going $(generated-checks.sh)` with `main`'s pin → exit 0, 259 checks
 
 ## Review triage
 

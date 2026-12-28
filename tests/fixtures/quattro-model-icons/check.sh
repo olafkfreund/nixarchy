@@ -214,6 +214,8 @@ new_case() {
       [[ -x $OMARCHY_PATH/bin/$command ]] || die "missing $command"
       ln -s "$OMARCHY_PATH/bin/$command" "$root/bin/$command"
     done
+    # The two setters are wrappers around this where it exists (#2432).
+    [[ ! -e $OMARCHY_PATH/bin/omarchy-theme-core ]] || ln -s "$OMARCHY_PATH/bin/omarchy-theme-core" "$root/bin/"
   fi
   apps="$XDG_DATA_HOME/applications"
   links="$XDG_DATA_HOME/icons/hicolor/scalable/apps"

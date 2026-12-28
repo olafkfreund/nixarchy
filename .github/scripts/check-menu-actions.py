@@ -20,6 +20,7 @@ import sys
 
 # The menu has ~400 rows; far fewer with an action means the wrong file.
 FLOOR = 300
+THEME_SET = "omarchy-theme-core set "  # the one subcommand that starts other commands
 CMD = re.compile(r"(?<![\w./-])omarchy-[a-z0-9-]+")
 
 
@@ -71,6 +72,15 @@ def main():
     cache = {}
 
     def body(name):
+        if name == THEME_SET:
+            # Compiled, so its own source says what it starts (#2432).
+            src = os.path.join(a.upstream or "", "cmd/omarchy-theme")
+            if not os.path.isdir(src):
+                sys.exit("menu-actions: a wrapped omarchy-theme-set needs --upstream with cmd/omarchy-theme")
+            return "\n".join(re.sub(r"(?m)^\s*//.*", "", open(os.path.join(src, f), encoding="utf-8").read())
+                             for f in sorted(os.listdir(src)) if f.endswith(".go") and not f.endswith("_test.go"))
+        if name == "omarchy-theme-core":
+            return None
         if name not in cache:
             try:
                 with open(os.path.join(a.bin, name), encoding="utf-8", errors="replace") as h:
@@ -88,7 +98,10 @@ def main():
             for group, rx in groups.items():
                 if group not in found and rx.search(text):
                     found[group] = where
-            for cmd in sorted(set(CMD.findall(text))):
+            called = set(CMD.findall(text))
+            if THEME_SET in text:
+                called.add(THEME_SET)
+            for cmd in sorted(called):
                 if cmd not in seen:
                     seen.add(cmd)
                     t = body(cmd)

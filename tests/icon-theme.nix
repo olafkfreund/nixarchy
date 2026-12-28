@@ -39,6 +39,8 @@ pkgs.runCommand "nixarchy-icon-theme"
           export QT_SCRIPT=$qt QT_CALLS=$root/qt-calls
           printf '%s\n' '#!${pkgs.bash}/bin/bash' 'echo call >> "$QT_CALLS"' 'exec "$QT_SCRIPT"' > "$root/bin/omarchy-theme-set-qt"
           chmod +x "$root/bin/omarchy-theme-set-qt"
+          # The setters are wrappers around this where it exists (#2432).
+          [[ ! -e $package/bin/omarchy-theme-core ]] || ln -s "$package/bin/omarchy-theme-core" "$root/bin/"
           config=$XDG_CONFIG_HOME/qtengine/config.json
 
           printf "'Papirus'\n" > "$GSETTINGS_STATE"

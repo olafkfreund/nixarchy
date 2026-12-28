@@ -250,7 +250,14 @@ cannot read.
 
 ## Deviations
 
-None yet.
+- Step 7 also changes `.github/scripts/check-menu-actions.py`, which `files:` does not name. It read
+  the compiled program as text, so every row that runs any of its subcommands looked like a remote
+  command. It now reads `cmd/omarchy-theme` from the source, and only behind `omarchy-theme-core set`.
+  With that, `appearance.theme.install`, `appearance.theme.remove` and `install.ai.desktop.herdr` are
+  not stale on the Go version, so their rows stay as they were.
+- Step 6 gives one more file the store's Python: `shell/Commons/InputMethodState.qml`, new in
+  f327c2d, names `/usr/bin/python3`. The Arch path scan in `quattro-script-ports.sh` found it, and
+  now skips `.frag` files, which name `qsb` in a comment only.
 
 ## Evidence
 

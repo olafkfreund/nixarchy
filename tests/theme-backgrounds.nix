@@ -32,6 +32,10 @@ pkgs.runCommand "nixarchy-theme-backgrounds"
     export PATH=${omarchy}/bin:$PATH
     mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
     state=$HOME/.local/state/omarchy/current
+    from=$packaged
+    # The Go program replaces a file by renaming over it, which needs only a writable folder (#2432).
+    replaced=()
+    [ ! -e "$tree/bin/omarchy-theme-core" ] || replaced=(-type d)
 
     fail() {
       echo "FAIL: $*" >&2
@@ -51,14 +55,20 @@ pkgs.runCommand "nixarchy-theme-backgrounds"
         *) fail "'$name' background $bg is outside the staged theme" ;;
       esac
       [ "$still" != omarchy.png ] || fail "'$name' got the generated omarchy.png: no packaged still reached it"
-      cmp -s "$bg" "$packaged/$slug/backgrounds/$still" || fail "'$name' background $still is not the packaged still"
-      ro=$(find "$state/theme" ! -perm -u+w -print -quit)
-      [ -z "$ro" ] || fail "'$name' staged a read-only file, which the next switch cannot replace: $ro"
+      cmp -s "$bg" "$from/$slug/backgrounds/$still" || fail "'$name' background $still is not the one in $from"
+      ro=$(find "$state/theme" "''${replaced[@]}" ! -perm -u+w -print -quit)
+      [ -z "$ro" ] || fail "'$name' staged something read-only, which the next switch cannot replace: $ro"
       echo "ok  $name -> $still"
     }
 
     switch "Tokyo Night" tokyo-night
     switch "Catppuccin" catppuccin
+    # The person's own theme, replacing one that came from the store.
+    from=$HOME/.config/omarchy/themes
+    mkdir -p "$from/my-own/backgrounds"
+    cp --no-preserve=mode "$tree/themes/nord/colors.toml" "$from/my-own/"
+    cp --no-preserve=mode "$tree/themes/nord/preview.png" "$from/my-own/backgrounds/1-own.png"
+    switch "my-own" my-own
 
     # shellcheck disable=SC2154  # Nix supplies out to the builder.
     touch "$out"

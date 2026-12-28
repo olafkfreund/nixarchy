@@ -152,7 +152,9 @@ pkgs.runCommand "nixarchy-theme-set-zed"
     # The script is useless if nothing calls it. omarchy-theme-set runs a list
     # of per-app setters and upstream's list has no zed in it; pkgs/omarchy
     # patches it in.
-    grep -q 'omarchy-theme-set-zed' ${omarchy}/share/omarchy/bin/omarchy-theme-set ||
+    # Where the list is compiled, checks.theme-switch counts the call itself (#2432).
+    [ -e ${omarchy}/share/omarchy/bin/omarchy-theme-core ] ||
+      grep -q 'omarchy-theme-set-zed' ${omarchy}/share/omarchy/bin/omarchy-theme-set ||
       { echo "  FAILED  omarchy-theme-set no longer calls the zed setter"; fails=$((fails + 1)); }
     echo "  ok      omarchy-theme-set calls it"
 

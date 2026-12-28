@@ -1211,6 +1211,11 @@
     class = "patch";
     reason = "Refuse the Arch writer for the ESP and root-owned splash files. The Nixarchy publisher handles the login palette, and NixOS owns the boot splash.";
   };
+  "omarchy-theme-set-splash-picture" = {
+    class = "patch";
+    reason = "Refuse the Arch writer that puts a theme's picture into the root-owned login and shutdown screens. NixOS owns both (#2432).";
+    upstreamFile = "bin/omarchy-theme-set-splash-picture";
+  };
   "omarchy-update-apple-graphics" = {
     class = "patch";
     reason = "NixOS manages the graphics stack. Refuse the Arch Mesa and Vulkan package swap before probing the hardware.";

@@ -35,6 +35,9 @@ fail() {
 
 # A theme of the person's own, for the last change.
 cp -r --no-preserve=mode "$OMARCHY_PATH/themes/nord" "$HOME/.config/omarchy/themes/my-own"
+# Omarchy's own nord carries no still, and a change without one has nothing to hand over.
+mkdir -p "$HOME/.config/omarchy/themes/my-own/backgrounds"
+cp "$HOME/.config/omarchy/themes/my-own/preview.png" "$HOME/.config/omarchy/themes/my-own/backgrounds/1-own.png"
 
 change() {
   local name=$1 slug=$2 handover=$3 i

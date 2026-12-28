@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2432
 spec: spec/2026-12-27-2432-go-theme-engine.md
 tiers:

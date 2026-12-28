@@ -64,14 +64,14 @@ let
     inherit homes;
     stateRoots = [ stateDir ];
   };
-  reservedTags = [
-    "ro-store"
-    "hostdir"
-    "work0"
-    "work1"
-    "work2"
-    "work3"
-  ];
+  reservedTags = {
+    ro-store = true;
+    hostdir = true;
+    work0 = true;
+    work1 = true;
+    work2 = true;
+    work3 = true;
+  };
   lowerMount = share: "/mnt/.share/${share.tag}";
 
   checkShareSources =
@@ -369,12 +369,16 @@ in
     })
 
     (lib.mkIf wanted {
-      assertions = lib.flatten (
+      assertions = builtins.concatLists (
         lib.mapAttrsToList (
           name: machine:
+          let
+            tags = map (share: share.tag) machine.shares;
+          in
           [
             {
-              assertion = lib.allUnique (map (share: share.tag) machine.shares);
+              assertion =
+                builtins.length (builtins.attrNames (builtins.groupBy (t: t) tags)) == builtins.length tags;
               message = "MicroVM ${name}: share tags must be unique.";
             }
           ]
@@ -391,8 +395,7 @@ in
                 message = "MicroVM ${name}: ${verdict.reason}";
               }
               {
-                assertion =
-                  builtins.match "[A-Za-z0-9_-]+" share.tag != null && !(builtins.elem share.tag reservedTags);
+                assertion = builtins.match "[A-Za-z0-9_-]+" share.tag != null && !(reservedTags ? ${share.tag});
                 message = "MicroVM ${name}: invalid or reserved share tag ${share.tag}";
               }
             ]

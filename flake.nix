@@ -1100,8 +1100,7 @@
                 # node and the question cannot be asked at runtime at all.
                 (
                   let
-                    lock = builtins.fromJSON (builtins.readFile ./flake.lock);
-                    node = lock.nodes.${lock.nodes.root.inputs.nixpkgs};
+                    node = ownLock.nodes.${ownLock.nodes.root.inputs.nixpkgs};
                   in
                   toString node.locked.lastModified
                 )
@@ -2834,7 +2833,7 @@
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;
             inherit omarchyVersion;
-            lock = builtins.fromJSON (builtins.readFile ./flake.lock);
+            lock = ownLock;
           };
           # #1370: omarchy-restart-terminal must reach nixpkgs' wrapped kitty and ghostty.
           restart-terminal-wrapped = import ./tests/restart-terminal-wrapped.nix {

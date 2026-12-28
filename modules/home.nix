@@ -686,6 +686,12 @@ let
     (osConfig.programs.nixarchy.enable or false) && p.gate && (cfg.defaultPlugins.${name} or true)
   ) cfg.defaultPluginSet;
   defaultIds = lib.mapAttrsToList (_: p: p.id) resolvedDefaults;
+  defaultIdSet = builtins.listToAttrs (
+    map (id: {
+      name = id;
+      value = true;
+    }) defaultIds
+  );
   # Installed is not turned on: nixarchy-menu stays off unless asked for (#1283).
   enableOnceIds = builtins.filter (
     id: !(id == "nixarchy.menu" && (osConfig.programs.nixarchy.menu.default or "omarchy") == "omarchy")
@@ -750,7 +756,7 @@ let
         fi
 
         id=$(jq -r '.id' "$src/manifest.json")
-        ${lib.optionalString (builtins.elem name defaultIds) ''
+        ${lib.optionalString (defaultIdSet ? ${name}) ''
           # A default is named by id in menu rows and binds, so a pin that
           # renames it must fail here, not leave those rows opening nothing.
           if [ "$id" != ${lib.escapeShellArg name} ]; then

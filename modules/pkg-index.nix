@@ -27,8 +27,6 @@ let
       allowUnsupportedSystem = true;
     };
   };
-  inherit (pkgs) lib;
-
   try =
     v: d:
     let
@@ -52,33 +50,39 @@ let
     m ? license
     && !(builtins.all (l: if builtins.isAttrs l then (l.free or true) else true) (asList m.license));
 
-  row = path: v: {
-    attr = path;
-    version = try (v.version or "") "";
-    description = try (v.meta.description or "") "";
-    homepage =
-      let
-        h = try (v.meta.homepage or "") "";
-      in
-      if builtins.isList h then (if h == [ ] then "" else builtins.head h) else builtins.toString h;
-    license = try (licNames (try v.meta { })) "";
-    unfree = try (isUnfree (try v.meta { })) false;
-    broken = try (v.meta.broken or false) false;
-    insecure =
-      let
-        m = try (v.meta or { }) { };
-      in
-      builtins.isAttrs m
-      && (
-        try ((m.insecure or false) == true) false
-        || try (
+  row =
+    path: v:
+    let
+      mRaw = if v ? meta then try v.meta { } else { };
+      m = if builtins.isAttrs mRaw then mRaw else { };
+    in
+    {
+      attr = path;
+      version = if v ? version then try v.version "" else "";
+      description = if m ? description then try m.description "" else "";
+      homepage =
+        if m ? homepage then
           let
-            kv = m.knownVulnerabilities or null;
+            h = try m.homepage "";
           in
-          builtins.isList kv && kv != [ ]
-        ) false
-      );
-  };
+          if builtins.isList h then (if h == [ ] then "" else builtins.head h) else builtins.toString h
+        else
+          "";
+      license = if m ? license then try (licNames m) "" else "";
+      unfree = if m ? license then try (isUnfree m) false else false;
+      broken = if m ? broken then try m.broken false else false;
+      insecure =
+        (m ? insecure && try (m.insecure == true) false)
+        || (
+          m ? knownVulnerabilities
+          && try (
+            let
+              kv = m.knownVulnerabilities;
+            in
+            builtins.isList kv && kv != [ ]
+          ) false
+        );
+    };
 
   go =
     prefix: set:
@@ -88,14 +92,17 @@ let
         r = builtins.tryEval (builtins.getAttr n set);
         v = r.value;
       in
-      if !r.success then
+      if !r.success || !(builtins.isAttrs v) then
         [ ]
-      else if try (lib.isDerivation v) false then
-        [ (builtins.tryEval (row (prefix + n) v)) ]
-      else if try (builtins.isAttrs v && (v.recurseForDerivations or false)) false then
+      else if v ? type && try (v.type == "derivation") false then
+        let
+          e = builtins.tryEval (row (prefix + n) v);
+        in
+        if e.success then [ e.value ] else [ ]
+      else if v ? recurseForDerivations && try (v.recurseForDerivations == true) false then
         go (prefix + n + ".") v
       else
         [ ]
     ) (builtins.attrNames set);
 in
-map (r: r.value) (builtins.filter (r: r.success) (go "" pkgs))
+go "" pkgs

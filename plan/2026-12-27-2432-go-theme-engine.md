@@ -312,6 +312,8 @@ cannot read.
 - 6 red: `provision-launchers` with upstream's Google commands → `Google's keyword went elsewhere`
 - 7 red: `ledger-gate-fixtures.py` with the checker before the review → `a subcommand that starts one is: exit 0, wanted non-zero`
 - 7 red: `install-progress` with the script rule instead of `dictate` → `an installed Omarchy Dictation is not seen`
+- 8: `gh run view 52282374018` (build.yml at a0c96d4a) → success, `system-session` included
+- 8 red: `session` with no packaged wallpapers (run 52282379170) → `changing to nord did not bring its wallpaper to the screen (delta 438)`
 - 8 red: `session` without the 902 patch (run 52272512889) → `close-me-1032` still in live.json, `action timed out after 60.13 seconds`
 - 9: `nix build --keep-going $(generated-checks.sh)` on aae6cbc → exit 0, 259 checks
 - 9: `nix build --keep-going $(generated-checks.sh)` with `main`'s pin, v4.6.3 → exit 0, 259 checks
@@ -319,6 +321,7 @@ cannot read.
 - O3: `nix build .#checks.x86_64-linux.theme-switch` → exit 0
 - O4: `nix build .#checks.x86_64-linux.{theme-set-zed,theme-switch}` → exit 0
 - O5: `nix build .#checks.x86_64-linux.theme-gnome-gtk` → exit 0
+- O2: `gh run view 52282374018` → success; the desktop test changes theme and finds its colours and wallpaper
 - O6: `nix build .#checks.x86_64-linux.{quattro-boot-refusals,omarchy-system}` → exit 0
 - O7: `nix build --keep-going $(generated-checks.sh)` with `main`'s pin → exit 0, 259 checks
 

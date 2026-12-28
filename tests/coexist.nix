@@ -237,7 +237,8 @@ pkgs.testers.runNixOSTest {
           return machine.succeed(f"su omarchy -c 'bash /tmp/{name}.sh'")
 
       def clients():
-          return json.loads(desktop("clients", "hyprctl clients -j"))
+          # hyprctl gives up after 5 s (exit 6) while Hyprland is busy; ask again, three times at most.
+          return json.loads(desktop("clients", "for _ in 1 2 3; do hyprctl clients -j && break; done"))
 
       def classes():
           return [(c.get("class") or "").lower() for c in clients()]

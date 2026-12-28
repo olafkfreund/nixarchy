@@ -331,7 +331,7 @@
     # Pinned to a release tag (release-please); the nightly review flags a newer
     # one. Bump it deliberately.
     mcp-nixarchy = {
-      url = "github:olafkfreund/mcp-nixarchy/v5.0.0";
+      url = "github:olafkfreund/mcp-nixarchy/v5.1.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

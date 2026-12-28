@@ -3,16 +3,18 @@ status: draft
 issue: 2394
 tiers:
   1: "light: one expression and one sentence of documentation, with an existing check"
+  2: "light: deletes unused dependencies from one package file, with an existing check"
 reviewers:
   - "codex (diff): agent-team diff review"
 files:
   - plan/2026-12-28-2394-keyring-daemon-path.md
   - flake.nix
   - docs/internals/modules/nixos.md
+  - pkgs/apps/omarchy-screensaver.nix
 dependencies: []
 ---
 
-# Plan: the keyring check finds the daemon where the new nixpkgs ships it
+# Plan: the keyring check works with the new nixpkgs, and the screensaver drops two unused libraries
 
 ## Why
 
@@ -23,9 +25,14 @@ The nixpkgs update in #2437 cannot pass. `checks.gnome-keyring-race` reads the d
 The other cause of that run's failures, `devenv` 2.4.0, is fixed in nixpkgs and arrives with the next channel
 update. This one would still be there.
 
+Separately, `omarchy-screensaver` 1.4.0 carries its own font and no longer uses fontconfig or libxkbcommon. The
+nightly updater bumps the version, but it leaves our `fc-match` wrapper, both libraries and a comment that
+is no longer true.
+
 ## Proposed outcome
 
 - **O1.** `gnome-keyring-race` runs the reference system's patched daemon with the nixpkgs on `main` and with the one in #2437.
+- **O2.** `omarchy-screensaver` 1.4.0 is built without fontconfig and libxkbcommon, and starts.
 
 ## Design
 
@@ -36,19 +43,28 @@ With the nixpkgs on `main` this is the same store path as the wrapper's source, 
 Rejected: `pkgsFor.gnome-keyring` on x86_64 as well. That always carries our patch, so the check would pass even
 if the patch stopped reaching the system (#2319).
 
-Risk: none for users. Only a check and an internal page change.
+In `omarchy-screensaver.nix`, `libxkbcommon`, `fontconfig`, `makeWrapper` and `postFixup` go. `wayland` and
+`pkg-config` go too if 1.4.0 builds and links without them.
+
+Risk: none for users from step 1, where only a check and an internal page change. Step 2 changes how the
+screensaver is packaged; a font lookup left in 1.4.0 would show as missing text, which the run in O2 would show.
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 `gnome-keyring-race` runs the reference system's patched daemon with both nixpkgs versions | the check builds in both trees, and fails when the module stops applying the patch | pre-merge |
+| O2 `omarchy-screensaver` 1.4.0 is built without the two libraries, and starts | the package builds, its closure has neither, and the program runs in a headless Wayland session | pre-merge |
 
 ## Steps
 
 1. `flake.nix:2611`: replace the wrapper's `source` with the D-Bus package's `bin/gnome-keyring-daemon`. `docs/internals/modules/nixos.md:128-129`: the sentence that counts four places and names the setuid wrapper no longer does. → verify by `nix build .#checks.x86_64-linux.gnome-keyring-race`
    Deps: none
    Traps: AGENTS.md §1: prove it fails without the patch, by dropping the overlay in `modules/nixos.nix:1179`. Keep the page's anchor, code points to it.
+   Skills: none
+2. `pkgs/apps/omarchy-screensaver.nix`: once `main` has 1.4.0, remove the two libraries, the wrapper and its comment. → verify by `nix build .#omarchy-screensaver`, `nix path-info -r`, and a run under a headless compositor
+   Deps: none
+   Traps: keep the install path, `postInstall`'s comment says why.
    Skills: none
 
 ## Post-merge

@@ -100,7 +100,7 @@ pkgs.runCommand "nixarchy-install-progress"
     as_root /usr/bin/tailscale up
     grep -qx "sudo $PWD/sys/tailscale up" "$LOG" || bad "sudo-prompt /usr/bin/tailscale: $(cat "$LOG" stderr)"
     as_root docker ps
-    if grep -q 'type -P' "$prompt"; then
+    if grep -q 'type -P' ${omarchySrc}/bin/omarchy-sudo-prompt; then
       grep -qx "sudo $PWD/sys/docker ps" "$LOG" || bad "sudo-prompt docker: $(cat "$LOG" stderr)"
       as_root only-mine
       [ "$rc" = 127 ] && [ ! -s "$LOG" ] || bad "a program only in the caller's PATH: exit $rc, $(cat "$LOG")"
@@ -116,6 +116,9 @@ pkgs.runCommand "nixarchy-install-progress"
       printf '#!%s\n%s\n' ${pkgs.bash}/bin/bash 'echo "''${0##*/} $*" >> "$LOG"' > gone/$name; chmod +x gone/$name
     done
     printf '#!%s\nexec "$@"\n' ${pkgs.bash}/bin/bash > gone/root; chmod +x gone/root
+    # A linked network, whose removal upstream runs before it asks pacman.
+    printf '#!%s\n%s\n' ${pkgs.bash}/bin/bash '[ "$1" != list ] || { printf "home\tHome\n"; exit 0; }; echo "rm bridge $*" >> "$LOG"' > gone/omarchy-tailscale-bridge
+    chmod +x gone/omarchy-tailscale-bridge
     for remover in ai-ollama service-1password service-dropbox service-tailscale "browser chrome" "browser brave"; do
       read -ra words <<< "$remover"
       : > "$LOG"; rc=0
@@ -131,6 +134,10 @@ pkgs.runCommand "nixarchy-install-progress"
       HOME=$PWD/home PATH=${omarchy}/bin:$PATH "$bin/omarchy-install-dictation-dictate" > stdout 2>&1 < /dev/null || rc=$?
       [ "$rc" != 0 ] && grep -q 'Cannot install \[omarchy-dictation\]' stdout || bad "installing Omarchy Dictation: exit $rc, $(cat stdout)"
       ! PATH=${omarchy}/bin:$PATH "$bin/omarchy-pkg-present" omarchy-dictation || bad "Omarchy Dictation counts as installed"
+      # Its program is `dictate`; with that, it is installed.
+      mkdir -p have; printf '#!/bin/sh\n' > have/dictate; chmod +x have/dictate
+      PATH=$PWD/have:${omarchy}/bin:$PATH "$bin/omarchy-pkg-present" omarchy-dictation || bad "an installed Omarchy Dictation is not seen"
+      PATH=$PWD/have:${omarchy}/bin:$PATH "$bin/omarchy-pkg-add" omarchy-dictation > stdout 2>&1 || bad "adding an installed Omarchy Dictation: $(cat stdout)"
     fi
     [ ! -e "$FORBIDDEN" ] || bad "ran: $(cat "$FORBIDDEN")"
     [ ! -e ${omarchy}/share/omarchy/default/polkit/org.omarchy.apply-app-setup.policy ] || bad "the root setup's polkit policy ships"

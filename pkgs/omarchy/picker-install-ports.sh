@@ -68,10 +68,28 @@ if grep -qs 'omarchy.disklock open' "$bin/omarchy-security-tpm"; then
     --replace-fail 'if [[ $(omarchy-shell omarchy.disklock open 2>/dev/null) != "ok" ]]; then' 'if true; then'
 fi
 
+# Upstream signs every linked network out and deletes its state, then asks pacman, which
+# always refuses here (#2432). Ask first.
+substituteInPlace "$bin/omarchy-remove-service-tailscale" \
+  --replace-fail 'echo "Removing Tailscale..."' 'echo "Removing Tailscale..."
+omarchy-pkg-drop tailscale || exit'
+
+# omarchy-webapp-install writes to the person's data folder, wherever that is (#2432).
+for f in omarchy-install-service-google omarchy-remove-service-google; do
+  [ -e "$bin/$f" ] || continue
+  substituteInPlace "$bin/$f" \
+    --replace-fail $'\nset -e\n' $'\nset -e\n\n# shellcheck source=/dev/null\nsource \''"${launcherAliases:?}"$'\'\napps=$(desktop_data_home)/applications\n' \
+    --replace-fail '$HOME/.local/share/applications' '$apps'
+done
+if [ -e "$bin/omarchy-install-service-google" ]; then
+  sed -i '/^  "\(install\|remove\)\.service\.google"/s|\$HOME/\.local/share/applications|${XDG_DATA_HOME:-$HOME/.local/share}/applications|g' \
+    "$out/share/omarchy/default/omarchy/omarchy-menu.jsonc"
+fi
+
 # pacman's answer picks between Omarchy's repository and the AUR; here it is
 # always the first, whose command names what to enable.
 if grep -q 'pacman -Si' "$bin/omarchy-install-browser"; then
   substituteInPlace "$bin/omarchy-install-browser" \
     --replace-fail 'pacman -Si "$1" &>/dev/null' 'true'
 fi
-unset bin launcher cursors
+unset bin launcher cursors f

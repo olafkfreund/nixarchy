@@ -638,6 +638,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   adwaitaCursors = "${adwaita-icon-theme}/share/icons/Adwaita/cursors";
   installProgress = ./install-progress.sh;
   appSetup = ./apply-app-setup.sh;
+  inherit launcherAliases;
   # Why: docs/internals/pkgs/patching.md#the-stock-themes-stills-are-their-own-package
   packagedThemes = "${omarchy-themes-backgrounds}/share/omarchy/themes";
   browserWritable = ./browser-theme-writable.sh;

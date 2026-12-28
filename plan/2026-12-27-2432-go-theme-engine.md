@@ -252,7 +252,7 @@ cannot read.
 
 - Step 7 also changes `.github/scripts/check-menu-actions.py`, which `files:` does not name. It read
   the compiled program as text, so every row that runs any of its subcommands looked like a remote
-  command. It now reads `cmd/omarchy-theme` from the source, and only behind `omarchy-theme-core set`.
+  command. It now reads the subcommand's function in `cmd/omarchy-theme`, and the whole source for `set`.
   With that, `appearance.theme.install`, `appearance.theme.remove` and `install.ai.desktop.herdr` are
   not stale on the Go version, so their rows stay as they were.
 - Step 6 gives one more file the store's Python: `shell/Commons/InputMethodState.qml`, new in
@@ -262,8 +262,13 @@ cannot read.
   merge 341ac7e6 had kept edge's older v4.0.1; no other locked input differs from `main` but Omarchy.
 - Step 7's dictation check found a bug: Omarchy ships a script called `omarchy-dictation`, so
   `omarchy-pkg-add` and `omarchy-pkg-present` took the package of that name as installed. Both now
-  ignore a command that is Omarchy's own script (`pkgs/omarchy/nix-bin/`), and so does the menu's copy
-  of the rule (`1301-pkg-has.new.js`), which `checks.menu-guards` compares with them.
+  look for its program, `dictate` (`pkgs/omarchy/nix-bin/`), and so does the menu's copy of the rule
+  (`1301-pkg-has.new.js`), which `checks.menu-guards` compares with them.
+- The diff review and the first CI run added four edits in `picker-install-ports.sh` and the tests:
+  the Tailscale remover asks `omarchy-pkg-drop` before it touches a linked network; Google's
+  installer, remover and menu rows follow the data folder `omarchy-webapp-install` uses; the desktop
+  test accepts `compress`'s new usage line and lists three more unset-`XDG_DATA_DIRS` fallbacks; and
+  `data/menu-exceptions.nix` explains Install > Google.
 - Step 7 adds a `pacmanFile` field to `check-bin-ledger.py`: stable's `omarchy-remove-browser` never
   calls pacman, so its `pacman` reason holds only where `bin/omarchy-remove-app` exists.
 - Step 6 adds a case to `checks.provision-launchers`: nothing tested `--keep-listed`.
@@ -297,6 +302,11 @@ cannot read.
 - 7 red: `menu-guards` without the menu's half of the dictation fix → `the menu says true, bin/omarchy-pkg-present says false`
 - 7 red: `bin-ledger` on v4.6.3 without `pacmanFile` → `omarchy-remove-browser: carries a pacman reason and no longer calls it`
 - 7 red: `install-progress` without the dictation fix → `[omarchy-dictation] already installed. Nothing to add`
+- 5 red: `install-progress` with the prompt's lookup removed → `a program only in the caller's PATH: exit 0, sudo -- only-mine`
+- 5 red: `install-progress` with upstream's Tailscale remover → `removing service-tailscale deleted files after pacman failed`
+- 6 red: `provision-launchers` with upstream's Google commands → `Google's keyword went elsewhere`
+- 7 red: `ledger-gate-fixtures.py` with the checker before the review → `a subcommand that starts one is: exit 0, wanted non-zero`
+- 7 red: `install-progress` with the script rule instead of `dictate` → `an installed Omarchy Dictation is not seen`
 - 9: `nix build --keep-going $(generated-checks.sh)` on aae6cbc → exit 0, 259 checks
 - 9: `nix build --keep-going $(generated-checks.sh)` with `main`'s pin, v4.6.3 → exit 0, 259 checks
 - 9: `diff -r` of `share/omarchy` on v4.6.3, `main` against this branch, store hashes removed, pictures left out → differences only from #2281's edits, already on edge, and this plan's package lookup and icon list
@@ -316,3 +326,10 @@ cannot read.
 - codex-plan r1 F5 Step 7 misses two migration rows and the class of the compiled program => fixed (plan/2026-12-27-2432-go-theme-engine.md)
 - codex-plan r1 F6 The removers' new root shells have no behaviour test => fixed (plan/2026-12-27-2432-go-theme-engine.md)
 - codex-plan r1 F7 No edge dry run, and no check that edge was published => fixed (plan/2026-12-27-2432-go-theme-engine.md)
+- codex-diff r1: 6 findings
+- codex-diff r1 F1 [blocker] Three new unset-XDG_DATA_DIRS fallbacks would stop the session test's path scan => fixed (tests/session.nix)
+- codex-diff r1 F2 [blocker] Removing Tailscale deletes a linked network before pacman refuses, and the test had none linked => fixed (pkgs/omarchy/picker-install-ports.sh)
+- codex-diff r1 F3 Google's commands and menu rows ignore a moved data folder => fixed (pkgs/omarchy/picker-install-ports.sh)
+- codex-diff r1 F4 A real Omarchy Dictation is reported missing => fixed (pkgs/omarchy/nix-bin/omarchy-pkg-present)
+- codex-diff r1 F5 The password prompt's tests chose their rules from the file under test => fixed (tests/install-progress.nix)
+- codex-diff r1 F6 The menu checker followed one theme subcommand only => fixed (.github/scripts/check-menu-actions.py)

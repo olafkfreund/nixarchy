@@ -48,7 +48,7 @@ function world(name, present) {
   // The reference machine: x86_64 with no /etc/omarchy/region, so global (quattro efcf615).
   for (const [n, rc] of [["omarchy-hw-x86", 0], ["omarchy-region-global", 0], ["omarchy-region-cn", 1]])
     fs.writeFileSync(path.join(bin, n), `#!/bin/sh\nexit ${rc}\n`, { mode: 0o755 })
-  const env = { PATH: bin + ":" + basePath, HOME: home, OMARCHY_PATH: tree }
+  const env = { PATH: bin + ":" + basePath, HOME: home }
   const script = M.guardScript(rows)
   const r = spawnSync(bash, ["--noprofile", "--norc", "-c", script], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
   if (r.status !== 0) fail(`${name}: guard batch exited ${r.status}: ${r.stderr}`)

@@ -76,11 +76,8 @@ for pkg in "$@"; do
     continue ;;
   esac
 
-  # omarchy-dictation is a package and also Omarchy's own script, which proves nothing (#2432).
-  if [ -e "$(dirname "$(readlink -f "$0")")/$pkg" ]; then
-    missing=$((missing + 1))
-    continue
-  fi
+  # Omarchy's own omarchy-dictation script always exists; the package's program is dictate (#2432).
+  [ "$pkg" != omarchy-dictation ] || pkg=dictate
 
   # brave-bin provides `brave`; zen-browser-stable provides `zen-browser`.
   for candidate in "$bin" "$pkg" "${pkg%-bin}" "${pkg%-stable}"; do

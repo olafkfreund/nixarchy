@@ -21,8 +21,8 @@ for pkg in "$@"; do
       continue
     fi ;;
   esac
-  # omarchy-dictation is a package and also Omarchy's own script, which proves nothing (#2432).
-  [ ! -e "$(dirname "$(readlink -f "$0")")/$pkg" ] || exit 1
+  # Omarchy's own omarchy-dictation script always exists; the package's program is dictate (#2432).
+  [ "$pkg" != omarchy-dictation ] || pkg=dictate
   candidate=${pkg%-bin}
   candidate=${candidate%-stable}
   command -v "$pkg" >/dev/null 2>&1 || command -v "$candidate" >/dev/null 2>&1 || exit 1

@@ -451,6 +451,23 @@ pkgs.runCommand "nixarchy-provision-launchers"
     expect_absent "$A/Microsoft Word.desktop"
     expect_absent "$default_apps/Microsoft Teams.desktop"
 
+    if [[ -e $tree/bin/omarchy-remove-service-google ]]; then
+      cp custom-webapp "$A/Google Docs.desktop"
+      run_command google-remove "$tree/bin/omarchy-remove-service-google"
+      expect_absent "$A/Google Docs.desktop"
+      # The installer adds a keyword to the launcher omarchy-webapp-install wrote.
+      mkdir google-stub
+      printf '#!%s\n' ${pkgs.runtimeShell} > google-stub/omarchy-webapp-install
+      chmod +x google-stub/omarchy-webapp-install
+      cp custom-webapp "$A/Gmail.desktop"
+      mkdir google-home
+      HOME=$PWD/google-home PATH=$PWD/google-stub:$PATH bash "$tree/bin/omarchy-install-service-google" > google-install.log 2>&1 ||
+        fail "installing Google's apps failed: $(cat google-install.log)"
+      grep -qx 'Keywords=Google;' "$A/Gmail.desktop" || fail "Google's keyword went elsewhere"
+      expect_absent "$PWD/google-home/.local/share"
+      rm "$A/Gmail.desktop"
+    fi
+
     explicit_dir=$TMPDIR/explicit-apps
     mkdir -p "$explicit_dir"
     cp custom-webapp "$explicit_dir/Explicit.desktop"

@@ -812,8 +812,8 @@
     allow = "systemctl-user ufw";
   };
   "omarchy-remove-service-tailscale" = {
-    class = "vendor";
-    reason = "Vendored unchanged. Disables tailscaled.service, which modules/services/tailscale.nix declares, so the disable is undone by the next rebuild rather than by a mistake.";
+    class = "patch";
+    reason = "Asks omarchy-pkg-drop first, which refuses here and names the NixOS option. Upstream first signs out every linked network, deletes its state and disables tailscaled.service, which modules/services/tailscale.nix declares (#2432).";
     allow = "systemctl-system systemctl-user";
   };
   "omarchy-restart-audio" = {
@@ -1038,6 +1038,16 @@
   "omarchy-theme-set" = {
     class = "patch";
     reason = "From quattro f327c2d on it wraps omarchy-theme-core, and gets our 10 s shell limit and the themes path as defaults (#2432). Before that, four edits: `cp -r` from $OMARCHY_THEMES_PATH and from the packaged stills preserves the store's read-only modes, so the next switch cannot clean up; OMARCHY_PACKAGED_THEMES_PATH defaults to the omarchy-themes-backgrounds package instead of Arch's /usr/share/omarchy/themes; omarchy-theme-set-zed is appended, which upstream has no equivalent of; and the #1153 video-backgrounds backport (omacom/omarchy #6792, #12429) adds is_video_path and the staged-background lookups it needs, carried as a patch and deleted by the quattro bump with the rest of it.";
+  };
+  "omarchy-install-service-google" = {
+    class = "patch";
+    reason = "Finds Gmail's launcher in the data folder omarchy-webapp-install writes to, which follows XDG_DATA_HOME here (#2432).";
+    upstreamFile = "bin/omarchy-install-service-google";
+  };
+  "omarchy-remove-service-google" = {
+    class = "patch";
+    reason = "Looks for the launchers in the data folder omarchy-webapp-install writes to, which follows XDG_DATA_HOME here (#2432).";
+    upstreamFile = "bin/omarchy-remove-service-google";
   };
   "omarchy-remove-service-microsoft" = {
     class = "patch";

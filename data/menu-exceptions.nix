@@ -33,6 +33,11 @@
   # which works here unchanged. An action, not a package.
   "install.service.microsoft" =
     "Microsoft 365 as web apps: omarchy-webapp-install creates them, the same as on Arch; nothing to map.";
+  # Quattro f327c2d (#2432).
+  "install.service.google" = {
+    reason = "Google's apps as web apps: omarchy-webapp-install creates them; nothing to map.";
+    edge = "only";
+  };
   # quattro's Install > AI > Claude Desktop (#1278).
   "install.ai.claude" =
     "Claude Desktop: nixpkgs has no claude-desktop package (checked 2026-10-15). The Claude Code agent is in the Default Agent menu.";

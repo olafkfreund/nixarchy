@@ -129,6 +129,17 @@ def menu_actions(script, ledger):
                check("with", missing), True)
         expect("menu-actions: and read where it is missing (here, stale)",
                check("without", missing), False, "entry for row.1, which reaches no hazard: stale")
+        # A compiled program is read from its source, one subcommand at a time.
+        write(f"{tmp}/with/cmd/omarchy-theme/main.go",
+              'var m = map[string]cmdFunc{\n\t"set-a": cmdA,\n\t"set-b": cmdB,\n}\n'
+              'func cmdA() {\n\texec.Command("omarchy-danger")\n}\n\nfunc cmdB() {\n}\n')
+        write(f"{tmp}/bin/omarchy-safe", "#!/bin/bash\nexec omarchy-theme-core set-b\n")
+        only = {"row.danger": "fixture"}
+        menu["row.2"] = {"action": "omarchy-safe"}
+        write(f"{tmp}/menu.jsonc", json.dumps(menu))
+        expect("menu-actions: a subcommand that starts nothing is no hazard", check("with", only), True)
+        write(f"{tmp}/bin/omarchy-safe", "#!/bin/bash\nexec omarchy-theme-core set-a\n")
+        expect("menu-actions: a subcommand that starts one is", check("with", only), False, "row.2 reaches omarchy-danger")
         expect("menu-actions: a gate needs --upstream", check("", gated), False, "needs --upstream")
 
 

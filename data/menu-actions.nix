@@ -332,10 +332,6 @@
   "setup.region.formats" =
     "session: restarts the user's shell to apply their selected regional formats";
   # Upstream's one-notification removers and Google's apps (#2432).
-  "install.service.google" = {
-    reason = "session: installs web apps into the person's own launchers and removes the old \"Google Services\" one";
-    upstreamFile = "bin/omarchy-install-service-google";
-  };
   "remove.ai.desktop.muse" = {
     reason = "session: removes the Muse web app launcher; pacman's folder is only read for a size";
     upstreamFile = "bin/omarchy-remove-ai-muse";

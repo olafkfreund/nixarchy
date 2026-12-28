@@ -9,6 +9,9 @@ let
   inherit (import ./lib.nix { }) readinessScale;
   omarchyPkg = (inputs.self.lib.overlayPkgs pkgs).omarchy;
   # Quattro's native systemd user session in place of uwsm (#2258).
+  sudoPromptLooksUp =
+    builtins.pathExists "${inputs.omarchy}/bin/omarchy-sudo-prompt"
+    && pkgs.lib.hasInfix "type -P" (builtins.readFile "${inputs.omarchy}/bin/omarchy-sudo-prompt");
   nativeSession = builtins.pathExists "${inputs.omarchy}/bin/omarchy-system-session";
   greetdDefault =
     inputs.self.nixosConfigurations.vm.config.programs.nixarchy.displayManagerBackend == "greetd";
@@ -2093,7 +2096,8 @@ pkgs.testers.runNixOSTest {
       # it reaches upstream's bash implementation.
       ran = machine.succeed(
           user % 'fish -i -c "compress" 2>&1 || true')
-      assert "tar" in ran, (
+      # Upstream's function runs tar, or from f327c2d on asks for a name first (#2432).
+      assert "tar" in ran or "Usage: compress" in ran, (
           f"the fish wrapper did not reach the bash implementation: {ran}")
 
       # And the same in bash, which must not have regressed.
@@ -2907,6 +2911,9 @@ pkgs.testers.runNixOSTest {
                  # for an unset XDG_DATA_DIRS, a Flatpak's own icon folder, and
                  # /usr/bin/env, which NixOS has.
                  "omarchy-agent", "omarchy-cursors", "omarchy-install-service-once",
+                 # Quattro aae6cbc (#2432): the same unset-XDG_DATA_DIRS fallback in three
+                 # more, and the theme program, whose splash and login commands are replaced.
+                 "omarchy-agent-app-id", "omarchy-agent-desktop", "omarchy-dock", "omarchy-theme-core",
                  # quattro 237a63e (#2281): omarchy-sudo-prompt, which it goes
                  # through, takes tailscale from the system profile.
                  "omarchy-install-service-tailscale", "omarchy-sudo-prompt",
@@ -3903,7 +3910,7 @@ pkgs.testers.runNixOSTest {
 
       # ---- what may ask for root by name (#2432) -----------------------------
       # `exec sudo` finds the recorder first; the program it is given must still be the system's.
-      if machine.execute("grep -q 'type -P' $(readlink -f /run/current-system/sw/bin/omarchy-sudo-prompt)")[0] == 0:
+      if ${if sudoPromptLooksUp then "True" else "False"}:
           with subtest("the password prompt takes a bare name from the system only (#2432)"):
               machine.succeed(
                   "install -d /tmp/first && printf '#!/bin/sh\\necho \"$*\"\\n' > /tmp/first/sudo"

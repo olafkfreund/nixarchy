@@ -97,6 +97,10 @@ Revert the commit. Only the test changes.
 
 ## Evidence
 
+- 1 red: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot` with a 5 s limit → `Failed to start User Manager for UID 1000`, exit 1 after 756 s, with the unit's journal in the log. Run before the review fixes: it asserted `5s` and waited 180 s
+- 1: `nix build .#checks.x86_64-linux.microvm-dev-twin-boot` → exit 0 after 2389 s; the limit read `5min` in all three guests
+- 1: `nix fmt`, `statix check .`, `deadnix --fail .` → clean
+
 ## Review triage
 
 - codex-diff r1: 2 findings

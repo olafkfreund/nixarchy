@@ -274,6 +274,9 @@ cannot read.
   `omarchy` job failed on any edge build. One line now names what the built tree ships.
 - The desktop test probed a drained notification after 16 s; quattro's cards live 16 s plus a
   one-second sweep. It now waits 20 s.
+- Post-merge 1 and 2 dispatch with `candidate_ref=carry/2432-go-theme-engine` instead of pushing to
+  `edge-candidate`: that branch held a failed run's leftovers, and replacing them needs a force push.
+  The option keeps the branch's own pin, as `from_candidate` does.
 - Step 7 adds a `pacmanFile` field to `check-bin-ledger.py`: stable's `omarchy-remove-browser` never
   calls pacman, so its `pacman` reason holds only where `bin/omarchy-remove-app` exists.
 - Step 6 adds a case to `checks.provision-launchers`: nothing tested `--keep-listed`.

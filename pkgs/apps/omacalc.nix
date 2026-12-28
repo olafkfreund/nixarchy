@@ -3,6 +3,7 @@
   stdenv,
   fetchFromGitHub,
   cmake,
+  ninja,
   qt6,
   makeDesktopItem,
   copyDesktopItems,
@@ -25,6 +26,7 @@ stdenv.mkDerivation (finalAttrs: {
   # by default through omarchyApps.enable.
   nativeBuildInputs = [
     cmake
+    ninja
     qt6.wrapQtAppsHook
     copyDesktopItems
   ];

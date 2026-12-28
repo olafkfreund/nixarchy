@@ -271,7 +271,7 @@ jobs:
 
           : > "$RUNNER_TEMP/attrib.txt"
           while IFS= read -r f; do
-            gh api "repos/basecamp/omarchy/commits?sha=$new&path=$f&per_page=20" \
+            gh api -X GET repos/basecamp/omarchy/commits -f sha="$new" -f path="$f" -F per_page=20 \
               --jq '.[] | .sha + "\t" + (.commit.message | split("\n")[0])' |
               while IFS="$(printf '\t')" read -r sha subject; do
                 grep -qx "$sha" "$RUNNER_TEMP/range.txt" || continue

@@ -23,13 +23,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "owe";
-  version = "0.2.22";
+  version = "0.2.24";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "owe";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-0r6RNyBkXk3vxD6pmQJnEyO0bJCHUARTtuHAWXKRB+E=";
+    hash = "sha256-3bwG2qRUz6SbHWqtu3g8mDUX/4RXBgQBk524VQPjnWc=";
   };
 
   # No binary here is a Qt app -- owed/owe-render/owe/owe-idle are plain
@@ -89,6 +89,7 @@ stdenv.mkDerivation (finalAttrs: {
   # NOT run until it is named here. Diff test/meson.build on every bump.
   mesonCheckFlags = [
     "ipc-clients"
+    "hypr"
     "egl-context"
     "wayland-lifecycle"
     "render-feed"

@@ -3,6 +3,7 @@
   stdenv,
   fetchFromGitHub,
   cmake,
+  ninja,
   qt6,
   pkg-config,
   wayland,
@@ -23,6 +24,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [
     cmake
+    ninja
     qt6.wrapQtAppsHook
     pkg-config
   ];

@@ -3,6 +3,7 @@
   stdenv,
   fetchFromGitHub,
   cmake,
+  ninja,
   pkg-config,
   qt6,
   ffmpeg,
@@ -30,6 +31,7 @@ stdenv.mkDerivation (finalAttrs: {
   # Omarchy 4.5 default app, on through omarchyApps.enable, built like pkgs/apps/omawrite.nix.
   nativeBuildInputs = [
     cmake
+    ninja
     pkg-config
     qt6.wrapQtAppsHook
   ];

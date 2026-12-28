@@ -2577,6 +2577,37 @@ pkgs.testers.runNixOSTest {
           pid = machine.succeed(
               f"${pkgs.jq}/bin/jq -r 'first(.[] | select(.class == \"{cls}\") | .pid)' /tmp/clients-{cls}.json").strip()
           machine.succeed(f"kill {pid}")
+      # aether's page runs in WebKit's sandbox, which a build cannot start: 5.2.0
+      # can pass its install checks and still abort at start (#2394). Upstream
+      # shows the window only once the page has loaded.
+      machine.succeed(
+          "cat > /tmp/run-aether.sh <<'PROBE_EOF'\n"
+          "echo $$ > /tmp/launch-aether.pid\n"
+          "exec aether > /tmp/launch-aether.err 2>&1\n"
+          "PROBE_EOF")
+      machine.succeed(
+          "cat > /tmp/launch-aether.sh <<'PROBE_EOF'\n"
+          "export XDG_RUNTIME_DIR=/run/user/1000\n"
+          "export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t /run/user/1000/hypr | head -1)\n"
+          "hyprctl dispatch 'hl.dsp.exec_cmd(\"sh /tmp/run-aether.sh\")' </dev/null\n"
+          "PROBE_EOF")
+      machine.succeed("su omarchy -c 'bash /tmp/launch-aether.sh'")
+      machine.wait_until_succeeds("test -s /tmp/launch-aether.pid", timeout=scaled(30))
+      aether_pid = machine.succeed("cat /tmp/launch-aether.pid").strip()
+      # The started process owns the window; a second aether would hand over and exit.
+      aether_window = (
+          on_desktop("hyprctl clients -j")
+          + f" | ${pkgs.jq}/bin/jq -e 'any(.[]; .class == \"li.oever.aether\" and .mapped and .pid == {aether_pid})'")
+      try:
+          machine.wait_until_succeeds(aether_window, timeout=scaled(60))
+          time.sleep(10)  # why: tells a window that stays from one that maps and then crashes
+          machine.succeed(aether_window)
+      except Exception:
+          print("aether: " + machine.execute("grep -v '^r[0-9a-z]* ' /tmp/launch-aether.err | head -40")[1])
+          raise
+      machine.succeed(f"kill {aether_pid}")
+      print("aether opens its window and stays up")
+
       # Qt themes through qtengine on Omarchy builds that ship it (#1736). qtdiag
       # runs inside Hyprland's environment: a plain su shell lacks envs.lua's
       # QT_QPA_PLATFORMTHEME and WAYLAND_DISPLAY and would fail a working session.
@@ -3791,6 +3822,42 @@ pkgs.testers.runNixOSTest {
       aim(f"omarchy-theme-bg-set {original_background}")
       machine.sleep(3)  # why: the theme set settles, with nothing to observe
       print("a WebP background draws (#1284)")
+
+      # ---- a theme change whose temporary picture cannot be read (#2303) -----
+      # omarchy-theme-set hands the shell a copy of the new wallpaper and deletes
+      # it seconds later. The shell may load that copy cold, or after `prepare`
+      # already failed on it; either way the real picture has to show.
+      for order in ("cold", "prepared"):
+          with subtest(f"a lost temporary wallpaper still changes the background, {order} (#2303)"):
+              gone = f"/home/omarchy/.cache/omarchy/background-transitions/gone-{order}.webp"
+              machine.succeed(f"test ! -e {gone}")
+              machine.screenshot(f"lost-{order}-before")
+              s_r, s_g, s_b = avg(os.path.join(os.environ["out"], f"lost-{order}-before.png"))
+              assert abs(s_r - want[0]) + abs(s_g - want[1]) + abs(s_b - want[2]) > 240, (
+                  "the screen is already yellow, so this cannot show a change")
+              change = aim_cmd(f"omarchy-shell background themeTransition \"\" {gone} ${webpBackground}/yellow.webp"
+                  " \"$(base64 -w0 $HOME/.local/state/omarchy/current/theme/colors.toml)\" \"\"")
+              if order == "prepared":
+                  # The shell drops a prepared picture after 5 s, so the guest itself waits for
+                  # the failed load and hands over the theme in the same command.
+                  change = (aim_cmd(f"omarchy-shell background prepare {gone}")
+                      + "; for i in $(seq 40); do journalctl -b -t omarchy-shell -o cat --no-pager -n 300"
+                      f" | grep 'Cannot open.*gone-{order}' >/dev/null && break; sleep 0.1; done;"
+                      ' [ "$i" -lt 40 ] || { echo "the prepared picture never failed" >&2; exit 1; }; ' + change)
+              machine.succeed(change)
+              delta = None
+              for attempt in range(math.ceil(scaled(6))):
+                  machine.sleep(5)  # why: screenshots are observed on the host
+                  machine.screenshot(f"lost-{order}")
+                  s_r, s_g, s_b = avg(os.path.join(os.environ["out"], f"lost-{order}.png"))
+                  delta = abs(s_r - want[0]) + abs(s_g - want[1]) + abs(s_b - want[2])
+                  print(f"lost {order} attempt {attempt}: screen #{s_r:02X}{s_g:02X}{s_b:02X} delta {delta}")
+                  if delta < 120:
+                      break
+              assert delta is not None and delta < 120, (
+                  f"#2303: the old wallpaper stayed up when the new one's temporary copy was gone (delta {delta})")
+              aim(f"omarchy-shell background setInstant {original_background}")
+              machine.sleep(5)  # why: the old picture returns, with nothing to observe
 
       # ---- writing shell.json under a running shell, and getting back (#847) --
       #

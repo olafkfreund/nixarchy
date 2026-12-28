@@ -2553,7 +2553,7 @@ pkgs.testers.runNixOSTest {
               f"${pkgs.jq}/bin/jq -r 'first(.[] | select(.class == \"{cls}\") | .pid)' /tmp/clients-{cls}.json").strip()
           machine.succeed(f"kill {pid}")
       # aether's page runs in WebKit's sandbox, which a build cannot start: 5.2.0
-      # passed its install checks and aborted on a real desktop (#2394). Upstream
+      # can pass its install checks and still abort at start (#2394). Upstream
       # shows the window only once the page has loaded.
       machine.succeed(
           "cat > /tmp/run-aether.sh <<'PROBE_EOF'\n"

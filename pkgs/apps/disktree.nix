@@ -35,6 +35,9 @@ stdenv.mkDerivation (finalAttrs: {
 
   nativeBuildInputs = [ autoPatchelfHook ];
 
+  dontConfigure = true;
+  dontBuild = true;
+
   buildInputs = [
     gcc-unwrapped.lib
     wayland

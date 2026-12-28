@@ -3,6 +3,7 @@
   stdenv,
   fetchFromGitHub,
   cmake,
+  ninja,
   qt6,
   ffmpeg,
   nix-update,
@@ -24,6 +25,7 @@ stdenv.mkDerivation (finalAttrs: {
   # omarchyApps.enable.
   nativeBuildInputs = [
     cmake
+    ninja
     qt6.wrapQtAppsHook
   ];
 

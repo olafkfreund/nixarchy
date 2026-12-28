@@ -534,6 +534,8 @@ let
   # in from the source tree -- the package does not install it, and a tree
   # shipped on every machine has to say what licence it is under. Exactly what
   # gitlabPipelines below does, and for the same reason.
+  # Not runCommandLocal, here and in the three plugins below: the package each one
+  # copies is not in the cache, so every machine would have to build it.
   nixSkillsTree = pkgs.runCommand "nixarchy-nix-skills" { } ''
     cp -r ${inputs.nix-skills.packages.${pkgs.stdenv.hostPlatform.system}.default} $out
     chmod -R u+w $out
@@ -592,7 +594,7 @@ let
   # flake, so this is the package: the plugin without its design documents, and
   # its scripts' `#!/bin/bash` pointed into the store -- they run by path, and
   # today that only works through envfs.
-  herdrSessions = pkgs.runCommand "nixarchy-herdr" { } ''
+  herdrSessions = pkgs.runCommandLocal "nixarchy-herdr" { } ''
     cp -r ${inputs.nixarchy-herdr} $out
     chmod -R u+w $out
     rm -rf $out/intent $out/spec $out/plan $out/tests $out/preview.png
@@ -606,7 +608,7 @@ let
 
   # Hyprforge (#1059): upstream (Aziz, MIT) has no flake, so it is packaged
   # here like herdr. MIT needs the notice to travel with the code.
-  hyprforgePlugin = pkgs.runCommand "nixarchy-hyprforge" { } ''
+  hyprforgePlugin = pkgs.runCommandLocal "nixarchy-hyprforge" { } ''
     cp -r ${inputs.nixarchy-hyprsettngs} $out
     chmod -R u+w $out
     rm -rf $out/test $out/preview.png $out/.github $out/.gitignore \
@@ -700,7 +702,7 @@ let
   # Why: docs/internals/modules/home.md#each-declared-plugin-checked-at-build-time-against
   validatedPlugins = lib.mapAttrs (
     name: plugin:
-    pkgs.runCommand "nixarchy-plugin-${name}"
+    pkgs.runCommandLocal "nixarchy-plugin-${name}"
       {
         nativeBuildInputs = [
           pkgs.jq

@@ -11,7 +11,7 @@ let
   # The installer's questions, cut out of installer/install.sh rather than
   # copied, so the two cannot drift. A rename there fails this build instead of
   # leaving first boot calling a function that is not there.
-  ask = pkgs.runCommand "nixarchy-firstboot-ask" { } ''
+  ask = pkgs.runCommandLocal "nixarchy-firstboot-ask" { } ''
     for fn in set_keyboard xkb_for_keymap ask_keymap validate_username validate_hostname \
       validate_timezone validate_keymap password_moved_char ask_password load_repo_keymap ask_identity; do
       sed -n "/^$fn()/,/^}/p" ${../installer/install.sh} > fn.sh

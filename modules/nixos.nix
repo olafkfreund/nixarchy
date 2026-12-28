@@ -56,7 +56,7 @@ let
 
   filteredBrowserPolicy =
     name: source:
-    pkgs.runCommand name
+    pkgs.runCommandLocal name
       {
         nativeBuildInputs = [ pkgs.jq ];
         inherit source;
@@ -1694,7 +1694,7 @@ in
         ])
         (lib.attrValues cfg.fileManagerLaunchers)
         (lib.optional fileManagerServiceChosen (
-          pkgs.runCommand "nixarchy-file-manager-service" { source = cfg.fileManager.service; } ''
+          pkgs.runCommandLocal "nixarchy-file-manager-service" { source = cfg.fileManager.service; } ''
             shopt -s nullglob
             matches=()
             for service in "$source"/share/dbus-1/services/*.service; do
@@ -1917,7 +1917,7 @@ in
         lib.optional
           (builtins.pathExists "${cfg.package.src or inputs.omarchy}/default/udev/shure-mv7plus.rules")
           (
-            pkgs.runCommand "shure-mv7plus-udev" { } ''
+            pkgs.runCommandLocal "shure-mv7plus-udev" { } ''
               mkdir -p "$out/lib/udev/rules.d"
               if [ -f ${cfg.package}/share/omarchy/default/udev/shure-mv7plus.rules ]; then
                 cp ${cfg.package}/share/omarchy/default/udev/shure-mv7plus.rules "$out/lib/udev/rules.d/62-shure-mv7plus.rules"
@@ -1931,7 +1931,7 @@ in
               cfg.package.src or inputs.omarchy
             }/etc/udev/rules.d/60-omarchy-motorcomm-pm.rules")
             (
-              pkgs.runCommand "omarchy-motorcomm-pm-udev" { } ''
+              pkgs.runCommandLocal "omarchy-motorcomm-pm-udev" { } ''
                 install -Dm444 ${cfg.package}/share/omarchy/etc/udev/rules.d/60-omarchy-motorcomm-pm.rules \
                   "$out/lib/udev/rules.d/60-omarchy-motorcomm-pm.rules"
               ''

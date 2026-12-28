@@ -3,6 +3,7 @@
   stdenv,
   fetchFromGitHub,
   cmake,
+  ninja,
   qt6,
   nix-update,
   writeShellApplication,
@@ -23,6 +24,7 @@ stdenv.mkDerivation (finalAttrs: {
   # omarchyApps.enable.
   nativeBuildInputs = [
     cmake
+    ninja
     qt6.wrapQtAppsHook
   ];
 

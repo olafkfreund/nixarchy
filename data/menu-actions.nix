@@ -342,11 +342,11 @@
   };
   "remove.gaming.battlenet" = {
     reason = "guidance: the remover answers that Battle.net is managed in the NixOS configuration; pacman's folder is only read for a size";
-    upstreamFile = "bin/omarchy-remove-gaming-battlenet";
+    upstreamFile = "bin/omarchy-remove-app";
   };
   "remove.gaming.xbox-cloud" = {
     reason = "session: removes the Xbox Cloud Gaming web app launcher; pacman's folder is only read for a size";
-    upstreamFile = "bin/omarchy-remove-gaming-xbox-cloud";
+    upstreamFile = "bin/omarchy-remove-app";
   };
   "remove.service.google" = {
     reason = "session: removes the Google web app launchers and their list; pacman's folder is only read for a size";

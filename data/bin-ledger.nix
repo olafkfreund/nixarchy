@@ -63,6 +63,7 @@
 # `upstreamContains` enables a row only where the vendored command has that
 # source marker. The shipped file is still compared with the vendored file.
 # `upstreamFile` limits a row to pins that carry the specified source file.
+# `pacmanFile` does the same for the row's `pacman` reason alone.
 #
 # The patterns over-match on purpose -- `cp /etc/skel/. ~/` reads /etc and
 # still counts -- because a false positive costs one row saying so, and a false
@@ -731,6 +732,7 @@
     reason = "It writes chromium.desktop as the fallback default browser, a name nixpkgs does not use, and its `|| true` swallowed the failure -- so removing Chrome left a default resolving to nothing. Its Zen fallback compared against zen.desktop, which nixarchy's Zen does not install; it names zen-beta.desktop (#1303).";
     allow = "etc-write";
     pacman = "Runs it only to see whether the other Brave is installed, after omarchy-pkg-drop has already failed here, so neither that nor the delete behind it is reached (#2432).";
+    pacmanFile = "bin/omarchy-remove-app";
   };
   "omarchy-remove-dev-env" = {
     class = "replace";

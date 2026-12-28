@@ -571,7 +571,7 @@ def main():
                         break
                     die(f"{name}: invalid field syntax near {row_body[position:].strip()[:60]!r}; fields must be quoted strings")
                 key, value = match.groups()
-                if key not in {"class", "reason", "allow", "pacman", "stub", "edge", "edge_allow", "tag_allow", "adopted", "upstreamFile", "upstreamContains"}:
+                if key not in {"class", "reason", "allow", "pacman", "stub", "edge", "edge_allow", "tag_allow", "adopted", "upstreamFile", "upstreamContains", "pacmanFile"}:
                     die(f"{name}: unknown field {key!r}")
                 if key in row:
                     die(f"{name}: duplicate field {key!r}")
@@ -613,6 +613,10 @@ def main():
             or os.path.isfile(os.path.join(args.upstream, row["upstreamFile"]))
         )
     }
+
+    for row in ledger.values():
+        if "pacmanFile" in row and not os.path.isfile(os.path.join(args.upstream, row["pacmanFile"])):
+            row.pop("pacman", None)
 
     upstream_bin = os.path.join(args.upstream, "bin")
     shipped_bin = os.path.join(args.shipped, "bin")

@@ -262,7 +262,10 @@ cannot read.
   merge 341ac7e6 had kept edge's older v4.0.1; no other locked input differs from `main` but Omarchy.
 - Step 7's dictation check found a bug: Omarchy ships a script called `omarchy-dictation`, so
   `omarchy-pkg-add` and `omarchy-pkg-present` took the package of that name as installed. Both now
-  ignore a command that is Omarchy's own script (`pkgs/omarchy/nix-bin/`).
+  ignore a command that is Omarchy's own script (`pkgs/omarchy/nix-bin/`), and so does the menu's copy
+  of the rule (`1301-pkg-has.new.js`), which `checks.menu-guards` compares with them.
+- Step 7 adds a `pacmanFile` field to `check-bin-ledger.py`: stable's `omarchy-remove-browser` never
+  calls pacman, so its `pacman` reason holds only where `bin/omarchy-remove-app` exists.
 - Step 6 adds a case to `checks.provision-launchers`: nothing tested `--keep-listed`.
 
 ## Evidence
@@ -291,6 +294,8 @@ cannot read.
 - 7 red: `bin-ledger` with a second command classed built → `omarchy-other-core: the row says built and the build produces unknown`
 - 7 red: `menu-actions` without a new row → `remove.service.google reaches omarchy-remove-app: pacman; omarchy-remove-service-google: home-rm`
 - 7 red: `home-links-quattro` without the new tile → `unrecorded generated tiles: mistral.svg`
+- 7 red: `menu-guards` without the menu's half of the dictation fix → `the menu says true, bin/omarchy-pkg-present says false`
+- 7 red: `bin-ledger` on v4.6.3 without `pacmanFile` → `omarchy-remove-browser: carries a pacman reason and no longer calls it`
 - 7 red: `install-progress` without the dictation fix → `[omarchy-dictation] already installed. Nothing to add`
 
 ## Review triage

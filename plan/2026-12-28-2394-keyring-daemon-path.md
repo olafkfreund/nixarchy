@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2394
 tiers:
   1: "light: one expression and one sentence of documentation, with an existing check"

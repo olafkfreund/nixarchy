@@ -109,13 +109,13 @@
 
     # Why: docs/internals/flake.md#zen-is-not-in-nixpkgs-and-upstream-maintains-its-o
     zen-browser = {
-      url = "github:0xc000022070/zen-browser-flake/4e50f8583c504ec76f270d7ad481f6e63ada0b30";
+      url = "github:0xc000022070/zen-browser-flake/72a8b125a9551521244c01efec3221317a69d547";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Why: docs/internals/flake.md#gliff-from-a-non-flake-input-pinned-to-a-tag
     gliff = {
-      url = "github:omacom/gliff/v0.5.1";
+      url = "github:omacom/gliff/v0.5.2";
       flake = false;
     };
 
@@ -314,7 +314,7 @@
     # (`git ls-remote --tags` is empty), which is the situation sops-nix is
     # already in. Bump it deliberately; never track the branch.
     mcp-servers-nix = {
-      url = "github:natsukium/mcp-servers-nix/93a3ddd8d1b1769d5581568ea9a16a50baa75f72";
+      url = "github:natsukium/mcp-servers-nix/375174948a4e839e6b6cf9e8ac3c0afb99bbd921";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

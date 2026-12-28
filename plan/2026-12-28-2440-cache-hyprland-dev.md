@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2440
 tiers:
   1: "standard: a new package entry and a cache entry across four files, with a regression check"

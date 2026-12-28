@@ -15,6 +15,7 @@
 # else anything.
 #
 # Not enabled by default and not a small closure: devenv bundles its own Nix.
+inputs:
 {
   config,
   lib,
@@ -24,24 +25,6 @@
 let
   cfg = config.programs.nixarchy;
   svc = cfg.services.devenv;
-
-  # nixpkgs' devenv 2.4.0 does not compile with the recipes of Nix's development
-  # version (#2446). Same change as NixOS/nixpkgs#607650, and the identical
-  # derivation once nixpkgs has that. Drop it then. A devenv from the user's own
-  # overlay, or a package set without the 2.35 recipes, is left alone.
-  devenv =
-    if
-      (pkgs.devenv.version or null) == "2.4.0"
-      && (pkgs.devenv.override.__functionArgs or { }) ? nixVersions
-      && pkgs.nixVersions ? nixComponents_2_35
-    then
-      pkgs.devenv.override {
-        nixVersions = pkgs.nixVersions // {
-          nixComponents_git = pkgs.nixVersions.nixComponents_2_35;
-        };
-      }
-    else
-      pkgs.devenv;
 
   # `devenv`, not the store path, on purpose. The store path would keep working
   # in a shell that outlived a deselect, which sounds like a kindness and is
@@ -89,7 +72,9 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = devenv;
+      # nixpkgs' own, repaired where 2.4.0 does not compile or hangs with curl 8.24
+      # (#2446); a devenv from the user's own overlay comes back as it is.
+      default = inputs.nixarchy-devenv.lib.devenv pkgs;
       defaultText = lib.literalExpression "pkgs.devenv";
       description = ''
         Which devenv. The default is nixpkgs', which is the point -- it

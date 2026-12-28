@@ -53,6 +53,9 @@ let
   '';
 in
 {
+  # Names this file as "declared in", which the import with `inputs` loses.
+  _file = ./devenv.nix;
+
   options.programs.nixarchy.services.devenv = {
     enable = lib.mkEnableOption ''
       devenv, with per-project environments activating on `cd` in bash, zsh

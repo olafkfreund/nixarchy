@@ -2608,7 +2608,11 @@
             # The check runs the daemon, so only x86_64 can take the reference system's.
             daemon =
               if system == "x86_64-linux" then
-                self.nixosConfigurations.reference.config.security.wrappers.gnome-keyring-daemon.source
+                "${
+                  nixpkgs.lib.findFirst (p: (p.pname or "") == "gnome-keyring")
+                    (throw "gnome-keyring-race: the reference system's D-Bus packages have no gnome-keyring")
+                    self.nixosConfigurations.reference.config.services.dbus.packages
+                }/bin/gnome-keyring-daemon"
               else
                 "${pkgsFor.${system}.gnome-keyring}/bin/gnome-keyring-daemon";
           };

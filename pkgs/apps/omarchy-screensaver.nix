@@ -12,16 +12,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "omarchy-screensaver";
-  version = "1.3.1";
+  version = "1.4.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omarchy-screensaver";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-9uvcYUXPExFEUZq2VdvSZz6n2foqiPqyD9CMphgBCTw=";
+    hash = "sha256-rgSVlB3vMW3pHi0Wzbx3Bo341daTPOnJHckej2FfO50=";
   };
 
-  cargoHash = "sha256-GnXuI+ceJpNz9npfLE9KpoQHU7MgYD9SnUKgNwfmTgM=";
+  cargoHash = "sha256-RhsoX9qDRXP2jg+w6XP5eHXKdnAuc3e9d/W7HLWod+A=";
 
   nativeBuildInputs = [
     pkg-config

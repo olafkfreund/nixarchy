@@ -64,7 +64,7 @@ inputs: {
   imports = [
     ./agent-local.nix
     ./boxes.nix
-    ./devenv.nix
+    (import ./devenv.nix inputs)
     (inputs.nixpkgs.lib.mkRemovedOptionModule [ "programs" "nixarchy" "services" "hypr-rdp" ] ''
       hypr-rdp was removed from nixarchy (#1462). For a remote desktop between Hyprland machines use gliff,
       installed by default (Setup > Remote desktop > Connect with gliff). You can also delete

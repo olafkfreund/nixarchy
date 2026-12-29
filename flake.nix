@@ -115,7 +115,7 @@
 
     # Why: docs/internals/flake.md#gliff-from-a-non-flake-input-pinned-to-a-tag
     gliff = {
-      url = "github:omacom/gliff/v0.5.2";
+      url = "github:omacom/gliff/v0.5.3";
       flake = false;
     };
 
@@ -274,7 +274,7 @@
     # Why: docs/internals/flake.md#the-dev-environments-panel-wherever-devenv-is-802
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-devenv = {
-      url = "github:olafkfreund/nixarchy-devenv/0d56f9c4556361bf6289455e823ab02a3d8af683";
+      url = "github:olafkfreund/nixarchy-devenv/17124b5d7ffddb23d58c9a17dd3dc4d2016c8d08";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -331,7 +331,7 @@
     # Pinned to a release tag (release-please); the nightly review flags a newer
     # one. Bump it deliberately.
     mcp-nixarchy = {
-      url = "github:olafkfreund/mcp-nixarchy/v5.0.0";
+      url = "github:olafkfreund/mcp-nixarchy/v5.1.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -1590,6 +1590,10 @@
             images = boxImages.${system};
           };
 
+          # What omarchy-hyprland-titlebars builds against. No closure refers to a
+          # dev output, so the cache serves it only as an entry of its own (#2440).
+          hyprland-dev = pkgsFor.${system}.nixarchy-hyprland.dev;
+
           # Same reason again: tests/menu-verbs.nix reads the verbs out of the
           # command the Secrets menu rows exec, and it can only do that if the
           # command is a package it can build.
@@ -2634,7 +2638,11 @@
             # The check runs the daemon, so only x86_64 can take the reference system's.
             daemon =
               if system == "x86_64-linux" then
-                self.nixosConfigurations.reference.config.security.wrappers.gnome-keyring-daemon.source
+                "${
+                  nixpkgs.lib.findFirst (p: (p.pname or "") == "gnome-keyring")
+                    (throw "gnome-keyring-race: the reference system's D-Bus packages have no gnome-keyring")
+                    self.nixosConfigurations.reference.config.services.dbus.packages
+                }/bin/gnome-keyring-daemon"
               else
                 "${pkgsFor.${system}.gnome-keyring}/bin/gnome-keyring-daemon";
           };
@@ -2896,6 +2904,8 @@
           # a stubbed nix, curl and cachix. See tests/cache-budget.nix.
           cache-budget = import ./tests/cache-budget.nix {
             pkgs = pkgsFor.${system};
+            inherit (self.packages.${system}) hyprland-dev;
+            titlebars = self.packages.${system}.omarchy-hyprland-titlebars;
             reference = self.nixosConfigurations.reference;
           };
 

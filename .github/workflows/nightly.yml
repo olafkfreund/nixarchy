@@ -157,7 +157,8 @@ jobs:
     runs-on: [self-hosted, nixos, kvm, big]
     needs: install-iso-net
     if: ${{ !cancelled() }}
-    timeout-minutes: 80
+    # 66-70 minutes on a normal night; a busy p620 cut run 52363397244 off at 80 (#2435).
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v5
       - name: Root this flake's source and inputs for the job (#1909)

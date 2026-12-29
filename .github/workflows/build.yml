@@ -1603,11 +1603,12 @@ jobs:
         if: needs.gate.outputs.relevant == 'true'
         run: .github/scripts/build-unless-proven.sh .#checks.x86_64-linux.coexistence
 
-      # The box image needs realizing before this push on a cold store;
-      # its tests run later, and cachix-push deliberately does not build (#788).
-      - name: Build the box image before publishing
+      # Both need realizing before this push on a cold store: the box tests run
+      # later, nothing else here builds Hyprland's dev output (#2440), and
+      # cachix-push deliberately does not build (#788).
+      - name: Build the box image and Hyprland's dev output before publishing
         if: needs.gate.outputs.relevant == 'true'
-        run: nix build --no-link .#box-test-image
+        run: nix build --no-link .#box-test-image .#hyprland-dev
 
       # The two closures that decide whether somebody's rebuild downloads or
       # compiles. Same reason as the omarchy push above (#439); this is the

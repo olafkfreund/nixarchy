@@ -164,16 +164,16 @@
     "gliff": {
       "flake": false,
       "locked": {
-        "lastModified": 1798174638,
-        "narHash": "sha256-u7cgTWB4YuLMeP6WJuQXPTbCTcz4g/POK5Ew7cWpoq8=",
+        "lastModified": 1798407313,
+        "narHash": "sha256-ofll5xBsWVcWsxrqgwl/m5Ft12Q9oyk/Zl9RSnPlonM=",
         "owner": "omacom",
         "repo": "gliff",
-        "rev": "339e4bfdd22364e5b7181356a935e44b1b22dd5d",
+        "rev": "2f5a49a19d1856f79d3a47ee9ec54f13881e3a94",
         "type": "github"
       },
       "original": {
         "owner": "omacom",
-        "ref": "v0.5.2",
+        "ref": "v0.5.3",
         "repo": "gliff",
         "type": "github"
       }
@@ -608,16 +608,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798228351,
-        "narHash": "sha256-KuPftpefS4MDlV/5qdmQC6/Lndw1/9BlQtxqKjF9nsU=",
+        "lastModified": 1798442107,
+        "narHash": "sha256-4a54C+6vUXssa72ZguJYmcBht1elBVAt8SWYcHJwByQ=",
         "owner": "olafkfreund",
         "repo": "mcp-nixarchy",
-        "rev": "1ec5ad7f8395ebe26c7e03524d1b2a122586139c",
+        "rev": "3722b78918ccd823b02536b63eb41ecf396c1802",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
-        "ref": "v5.0.0",
+        "ref": "v5.1.0",
         "repo": "mcp-nixarchy",
         "type": "github"
       }
@@ -754,17 +754,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795093916,
-        "narHash": "sha256-3MPfwC4KdoZ1Xx+Ocz/CTlM9AJg7CrEuWEUKpOPL1sA=",
+        "lastModified": 1798498837,
+        "narHash": "sha256-9TFqrHeTl4Y3Dm08yApnmgjfLFpz2HdagpTS1/P+r4o=",
         "owner": "olafkfreund",
         "repo": "nixarchy-devenv",
-        "rev": "0d56f9c4556361bf6289455e823ab02a3d8af683",
+        "rev": "17124b5d7ffddb23d58c9a17dd3dc4d2016c8d08",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-devenv",
-        "rev": "0d56f9c4556361bf6289455e823ab02a3d8af683",
+        "rev": "17124b5d7ffddb23d58c9a17dd3dc4d2016c8d08",
         "type": "github"
       }
     },

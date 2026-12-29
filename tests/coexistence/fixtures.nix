@@ -419,6 +419,17 @@ in
       programs.nixarchy.services.openssh.enable = true;
     };
 
+  # A user's own wrapper as pkgs.devenv: it has no `override` to call (#2446).
+  devenv-own-wrapper =
+    { lib, ... }:
+    {
+      programs.nixarchy.user = lib.mkDefault "omarchy";
+      programs.nixarchy.services.devenv.enable = true;
+      nixpkgs.overlays = [
+        (_: prev: { devenv = prev.runCommand "own-devenv" { version = "2.4.0"; } "mkdir $out"; })
+      ];
+    };
+
   openssh-own-passwords =
     { lib, ... }:
     {

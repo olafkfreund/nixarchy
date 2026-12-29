@@ -25,6 +25,8 @@ let
       microvm.qemu.machineOpts = lib.mkForce { accel = "tcg"; };
       # Nested TCG: activation takes 3.5 of Home Manager's 5 minutes, and a loaded host ran out (#2207).
       systemd.services.home-manager-dev.serviceConfig.TimeoutStartSec = lib.mkForce "15min";
+      # The user manager took 49-80 s here against systemd's default 90, and one night ran out (#2435).
+      systemd.services."user@".serviceConfig.TimeoutStartSec = "5min";
     };
   declaredSshProbe =
     { pkgs, ... }:
@@ -246,7 +248,14 @@ pkgs.testers.runNixOSTest {
         guest('test "$USER:$HOME" = dev:/home/dev && test "$(stat -c %U "$HOME")" = dev && touch ~/twin-write')
         guest('test "$(twin-tool)" = portable && test "$(cat ~/.config/twin/setting)" = portable')
         guest("""test "$(basename "$(getent passwd dev | cut -d: -f7)")" = bash && test "$(bash -ic twin)" = portable""")
-        machine.wait_until_succeeds(guest_command("systemctl --user is-active default.target"), timeout=60)
+        try:
+            machine.wait_until_succeeds(guest_command("systemctl --user is-active default.target"), timeout=330)
+        except Exception:
+            # Slow or stuck: the unit's own journal is what tells them apart (#2435).
+            print(machine.execute(guest_command("systemctl status --no-pager -l user@1000.service; journalctl --no-pager -b -u user@1000.service"))[1])
+            raise
+        limit = guest("systemctl show user@1000.service -p TimeoutStartUSec --value")
+        assert limit == "5min", f"user manager start limit: {limit}"
         unit = "twin-host-only.service"
         load = guest(f"systemctl --user show {unit} -p LoadState --value")
         active = guest(f"systemctl --user show {unit} -p ActiveState --value")

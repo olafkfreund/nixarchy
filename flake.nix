@@ -2254,6 +2254,14 @@
           wifi-hwsim = import ./tests/wifi-hwsim.nix {
             pkgs = pkgsFor.${system};
           };
+          agent-remote = import ./tests/agent-remote.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
+          agent-remote-flags = import ./tests/agent-remote-flags.nix {
+            pkgs = pkgsFor.${system};
+            inherit (inputs.self.nixosConfigurations) reference;
+          };
           # Why: tests/gvfs-sleep.nix
           gvfs-sleep = import ./tests/gvfs-sleep.nix {
             pkgs = pkgsFor.${system};

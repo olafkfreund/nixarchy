@@ -1,0 +1,239 @@
+{ inputs, pkgs }:
+# services.agent-remote with stand-ins for Claude Code and Codex: when it starts,
+# when it does not, as whom, and what is left when it is turned off (#2467).
+# Why: docs/internals/tests/desktop.md#agent-remote-2467
+let
+  work = "/srv/homes/alice/my 100% work";
+
+  # What a stand-in writes down before it stays, as the agent it plays.
+  record = name: ''
+    {
+      echo "user=$(id -un) home=$HOME folder=$PWD"
+      echo "args=$*"
+      echo "profile=$(only-alice)"
+      t=$(mktemp) && echo "tmp=ok" && rm "$t"
+      git init -q "$HOME/repo" && git -C "$HOME/repo" -c user.name=a -c user.email=a@b commit -q --allow-empty -m x && echo "git=ok"
+      nix-store -q --hash "$(readlink -f /run/current-system)" >/dev/null && echo "nix=ok"
+      sudo -n true 2>&1 && echo "sudo=ok" || echo "sudo=refused"
+    } > /srv/seen/${name}-run 2>&1
+    env > /srv/seen/${name}-run-env
+    [ ! -e /srv/fail ] || exit 3
+    exec sleep infinity
+  '';
+
+  standIns = _: _: {
+    claude-code = pkgs.writeShellScriptBin "claude" ''
+      if [ "$1 $2" = "auth status" ]; then
+        env > /srv/seen/claude-ready-env
+        cat /srv/claude-status
+        exit 0
+      fi
+      ${record "claude"}
+    '';
+    codex = pkgs.writeShellScriptBin "codex" ''
+      case "$*" in
+        "login status") env > /srv/seen/codex-ready-env; cat /srv/codex-status >&2; exit 0 ;;
+        "app-server daemon version") kill -0 "$(cat /srv/codex-owner)" 2>/dev/null; exit $? ;;
+      esac
+      ${record "codex"}
+    '';
+  };
+in
+(pkgs.extend standIns).testers.runNixOSTest {
+  name = "nixarchy-agent-remote";
+
+  nodes.machine =
+    { lib, pkgs, ... }:
+    {
+      imports = [ inputs.self.nixosModules.nixarchy ];
+
+      programs.nixarchy = {
+        enable = true;
+        session = false;
+        displayManager = false;
+        user = "alice";
+        services.agent-remote = {
+          claude = {
+            enable = true;
+            directory = work;
+          };
+          codex.enable = true;
+        };
+      };
+
+      users.users.alice = {
+        isNormalUser = true;
+        uid = 1000;
+        home = "/srv/homes/alice";
+        password = "alice";
+        extraGroups = [ "wheel" ];
+        packages = [
+          pkgs.git
+          (pkgs.writeShellScriptBin "only-alice" "echo found")
+        ];
+      };
+      home-manager.users.alice.home.stateVersion = "25.05";
+      security.sudo.wheelNeedsPassword = false;
+
+      # Sees what the agents must not.
+      systemd.services.unfiltered = {
+        serviceConfig.Type = "oneshot";
+        script = "env > /srv/seen/unfiltered-env";
+      };
+
+      system.switch.enable = true;
+      specialisation.off.configuration.programs.nixarchy.services.agent-remote = {
+        claude.enable = lib.mkForce false;
+        codex.enable = lib.mkForce false;
+      };
+      virtualisation.memorySize = 2048;
+    };
+
+  testScript = ''
+    import json
+    import shlex
+
+    work = ${builtins.toJSON work}
+    agents = ["claude", "codex"]
+    removed = {
+        "claude": ["CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"],
+        "codex": ["CODEX_HOME", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"],
+    }
+
+
+    def show(agent, prop):
+        return machine.succeed(f"systemctl show -P {prop} nixarchy-agent-{agent}").strip()
+
+
+    def put(path, text):
+        machine.succeed(f"printf %s {shlex.quote(text)} > {shlex.quote(path)}; chmod a+r {shlex.quote(path)}")
+
+
+    def refused(agent, reason):
+        """The start is skipped, says why, is no failure, and the agent never ran."""
+        machine.succeed(f"rm -f /srv/seen/{agent}-run")
+        machine.execute(f"systemctl restart nixarchy-agent-{agent}")
+        state, result = show(agent, "ActiveState"), show(agent, "Result")
+        log = machine.succeed(f"journalctl -b -o cat _SYSTEMD_INVOCATION_ID={show(agent, 'InvocationID')}")
+        assert (state, result) == ("inactive", "exec-condition"), f"{agent}: {state}/{result}: {log}"
+        assert reason in log, f"{agent}: the journal does not say {reason!r}: {log}"
+        machine.fail(f"test -e /srv/seen/{agent}-run")
+
+
+    def running(agent):
+        machine.wait_for_unit(f"nixarchy-agent-{agent}")
+        machine.wait_for_file(f"/srv/seen/{agent}-run-env")
+        return show(agent, "MainPID")
+
+
+    machine.wait_for_unit("multi-user.target")
+    machine.succeed("mkdir -p /srv/seen && chown alice /srv/seen")
+
+    with subtest("not signed in"):
+        put("/srv/claude-status", json.dumps({"loggedIn": False}))
+        put("/srv/codex-status", "Not logged in")
+        put("/srv/codex-owner", "none")
+        machine.succeed(f"mkdir {shlex.quote(work)}")
+        refused("claude", "not signed in with a claude.ai account")
+        refused("codex", "cli_auth_credentials_store")
+        put("/srv/claude-status", json.dumps({"loggedIn": True, "authMethod": "api_key"}))
+        refused("claude", "not signed in with a claude.ai account")
+        put("/srv/claude-status", json.dumps({"loggedIn": True, "authMethod": "claude.ai"}))
+        put("/srv/codex-status", "Logged in using ChatGPT")
+
+    with subtest("the folder is not trusted, or not there"):
+        refused("claude", "does not trust " + work)
+        put("/srv/homes/alice/.claude.json", json.dumps({"projects": {work: {"hasTrustDialogAccepted": True}}}))
+        machine.succeed(f"rmdir {shlex.quote(work)}")
+        refused("claude", f"the folder {work} does not exist")
+        machine.succeed(f"install -d -o alice {shlex.quote(work)}")
+
+    with subtest("somebody else already runs the agent"):
+        units = "/srv/homes/alice/.config/systemd/user"
+        machine.succeed(f"mkdir -p {units}")
+        for agent in agents:
+            machine.succeed(f"touch {units}/omarchy-agent-{agent}.service")
+            refused(agent, "already runs this agent")
+            machine.succeed(f"rm {units}/omarchy-agent-{agent}.service")
+        machine.succeed("systemd-run --unit=owner --uid=alice sleep infinity")
+        owner = machine.succeed("systemctl show -P MainPID owner").strip()
+        put("/srv/codex-owner", owner)
+        refused("codex", "another Codex server already runs")
+        assert machine.succeed("systemctl show -P MainPID owner").strip() == owner
+        machine.succeed("systemctl stop owner")
+
+    with subtest("from boot, with nobody logged in"):
+        machine.succeed("rm -f /srv/seen/*; sync")
+        machine.shutdown()
+        machine.start()
+        machine.wait_for_unit("multi-user.target")
+        assert machine.execute("systemctl is-active graphical.target")[1].strip() == "inactive"
+        folders = {"claude": work, "codex": "/srv/homes/alice"}
+        for agent in agents:
+            running(agent)
+            assert machine.execute("systemctl is-active user@1000.service")[0] != 0, "alice has a session"
+            seen = machine.succeed(f"cat /srv/seen/{agent}-run")
+            for line in [
+                f"user=alice home=/srv/homes/alice folder={folders[agent]}\n",
+                "profile=found\n", "tmp=ok\n", "git=ok\n", "nix=ok\n",
+            ]:
+                assert line in seen, f"{agent}: no {line!r} in: {seen}"
+        assert "args=remote-control --name machine --spawn=same-dir" in machine.succeed("cat /srv/seen/claude-run")
+        assert "args=app-server --remote-control --listen unix://" in machine.succeed("cat /srv/seen/codex-run")
+
+    with subtest("no sudo inside, though the user has it"):
+        machine.succeed("su - alice -c 'sudo -n true'")
+        for agent in agents:
+            assert "sudo=refused" in machine.succeed(f"cat /srv/seen/{agent}-run")
+
+    with subtest("no key arrives"):
+        every = removed["claude"] + removed["codex"]
+        machine.succeed("systemctl set-environment " + " ".join(f"{v}=marker-{v}" for v in every))
+        machine.succeed("systemctl start unfiltered")
+        control = machine.succeed("cat /srv/seen/unfiltered-env")
+        for v in every:
+            assert f"{v}=marker-{v}" in control, f"the control does not see {v}, so this proves nothing"
+        for agent in agents:
+            machine.succeed(f"rm /srv/seen/{agent}-*; systemctl restart nixarchy-agent-{agent}")
+            running(agent)
+            for part in ["ready", "run"]:
+                env = machine.succeed(f"cat /srv/seen/{agent}-{part}-env")
+                for v in removed[agent]:
+                    assert f"{v}=" not in env, f"{v} reached {agent}'s {part} step"
+        machine.fail("grep -rs marker- /etc/systemd/system/nixarchy-agent-*")
+        machine.succeed("systemctl unset-environment " + " ".join(every))
+
+    with subtest("a crash is retried, ever more slowly"):
+        assert show("claude", "RestartUSec") == "10s"
+        assert show("claude", "RestartSteps") == "5"
+        assert show("claude", "RestartMaxDelayUSec") == "5min"
+        machine.succeed("touch /srv/fail; systemctl restart nixarchy-agent-claude")
+        machine.wait_until_succeeds("[ $(systemctl show -P NRestarts nixarchy-agent-claude) -ge 1 ]", timeout=60)
+        machine.succeed("rm /srv/fail; systemctl restart nixarchy-agent-claude")
+
+    with subtest("a login and a logout change nothing"):
+        before = {a: running(a) for a in agents}
+        machine.wait_until_tty_matches("1", "login: ")
+        machine.send_chars("alice\n")
+        machine.wait_until_tty_matches("1", "Password: ")
+        machine.send_chars("alice\n")
+        machine.wait_for_unit("user@1000.service")
+        machine.succeed("loginctl terminate-user alice")
+        machine.wait_until_fails("systemctl is-active user@1000.service", timeout=60)
+        assert {a: show(a, "MainPID") for a in agents} == before
+
+    with subtest("turned off, it is gone and lingering is as it was"):
+        on = machine.succeed("readlink -f /run/current-system").strip()
+        for linger in [False, True]:
+            pids = [running(a) for a in agents]
+            if linger:
+                machine.succeed("loginctl enable-linger alice")
+            machine.succeed(f"{on}/specialisation/off/bin/switch-to-configuration test")
+            for agent, pid in zip(agents, pids):
+                assert show(agent, "LoadState") == "not-found", f"{agent}'s unit is still there"
+                machine.fail(f"test -e /proc/{pid}")
+            assert (machine.execute("test -e /var/lib/systemd/linger/alice")[0] == 0) == linger
+            if not linger:
+                machine.succeed(f"{on}/bin/switch-to-configuration test")
+  '';
+}

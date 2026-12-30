@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2471
 tiers:
   1: "standard: one CI step moves to another job, with a new check on the order"

@@ -125,7 +125,7 @@ let
         for node in nodes:
             wait(node, "the shell", lambda: shells(node))
             # The first login's hook restarts the shell once; that must not pass for a recovery.
-            node.wait_until_succeeds("journalctl -b --no-pager | grep -q 'omarchy-hook'", timeout=60)
+            node.wait_until_succeeds("journalctl -b --no-pager | grep 'omarchy-hook' >&2", timeout=60)
             node.wait_until_fails("pgrep -u omarchy -f 'omarchy-hook post-boot'", timeout=180)
             wait(node, "the shell after the hook", lambda: shells(node))
             node.succeed(

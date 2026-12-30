@@ -4447,6 +4447,8 @@ pkgs.testers.runNixOSTest {
           def beside_agent(cmd):
               return desktop_user(cmd).replace("$(ls -t /run/user/1000/hypr | head -1)", person)
 
+          manager_display = beside_agent("systemctl --user show-environment | grep -E \"^(WAYLAND_DISPLAY|HYPRLAND_INSTANCE_SIGNATURE)=\"")
+          display_before = machine.succeed(manager_display)
           own = "omarchy-agent-computer "
           machine.succeed(beside_agent("timeout 90 " + own
               + "launch ${pkgs.zenity}/bin/zenity --entry --title=agent-2281 --text=agent-2281 > /tmp/agent-launch.out 2>&1"
@@ -4460,6 +4462,8 @@ pkgs.testers.runNixOSTest {
                   + machine.execute("cat /tmp/agent-launch.out /tmp/agent-controls.out")[1]) from exc
           people = machine.succeed(beside_agent("hyprctl clients -j"))
           assert "agent-2281" not in people, "#2281: the agent's app opened on the person's desktop"
+          assert machine.succeed(manager_display) == display_before, (
+              "#2281: the agent's desktop replaced the person's display: " + machine.succeed(manager_display))
           # End it, so the newest Hyprland is the person's again.
           # Closing its window is the way that also stops its portal; an exit leaves that to crash.
           agent_pids = {i["pid"] for i in json.loads(machine.succeed(beside_agent("hyprctl instances -j")))

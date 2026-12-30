@@ -1025,6 +1025,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                   --replace-fail '  active: granted' '  visible: false; active: granted' \
                   --replace-fail '    if (!root.bar) return' '    return'
                 . ${./quattro-desktop-compat.sh} ${bash}/bin/bash ${jq}/bin/jq${agentComputerInstall}
+                # As the person's own desktop has it; the window crashes when that desktop closes (#2281).
+                ${lib.optionalString hasComputerCore "substituteInPlace $out/share/omarchy/default/computer/desktop.lua --replace-fail '  animations =' '  ecosystem = { no_update_news = true, no_donation_nag = true }, animations ='"}
 
                 # quattro's /usr paths that a nixarchy session actually reaches (#1278).
                 # The input-method and font tools run stdlib-only Python helpers.

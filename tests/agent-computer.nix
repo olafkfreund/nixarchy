@@ -40,6 +40,10 @@ pkgs.runCommand "nixarchy-agent-computer" { } (
         echo "agent-computer: no app folder for an unset XDG_DATA_DIRS" >&2
         exit 1
       fi
+      if ! grep -qaF HYPRLAND_NO_SD_VARS=1 "$program"; then
+        echo "agent-computer: the agent's desktop would replace the person's display in the user manager" >&2
+        exit 1
+      fi
       # A failed helper launch is ignored, so each path the programs name must exist.
       for want in libexec/at-spi-bus-launcher libexec/at-spi2-registryd share/zoneinfo/zone.tab; do
         found=$(grep -aoE "/nix/store/[a-z0-9]{32}-[A-Za-z0-9.+_-]+/$want" "$program" | sort -u)

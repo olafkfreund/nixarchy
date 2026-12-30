@@ -70,8 +70,7 @@ let
   };
 
   codexReady = condition "codex" codex ''
-    status=$(codex login status 2>&1) || true
-    [[ $status == *"Logged in using ChatGPT"* ]] ||
+    { status=$(codex login status 2>&1) && [[ $status == *"Logged in using ChatGPT"* ]]; } ||
       skip "Codex is not signed in with ChatGPT. Run: codex login. If you did, the sign-in is in the desktop's keyring, which is closed before you log in: set cli_auth_credentials_store = \"file\" in ~/.codex/config.toml and sign in again."
 
     if codex app-server daemon version >/dev/null 2>&1; then
@@ -87,7 +86,7 @@ let
     text = ''exec codex app-server --remote-control --listen unix:// "$@"'';
   };
 
-  unit = description: ready: start: unset: {
+  unit = description: ready: start: {
     inherit description;
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
@@ -104,7 +103,16 @@ let
       WorkingDirectory = "~";
       ExecCondition = lib.getExe ready;
       ExecStart = start;
-      UnsetEnvironment = unset;
+      # Both agents' keys for both: neither needs the other's.
+      UnsetEnvironment = [
+        "CLAUDE_CONFIG_DIR"
+        "ANTHROPIC_API_KEY"
+        "CLAUDE_CODE_OAUTH_TOKEN"
+        "ANTHROPIC_AUTH_TOKEN"
+        "CODEX_HOME"
+        "OPENAI_API_KEY"
+        "CODEX_ACCESS_TOKEN"
+      ];
       # No sudo, not even where the user needs no password.
       NoNewPrivileges = lib.mkDefault true;
       Restart = lib.mkDefault "on-failure";
@@ -172,23 +180,14 @@ in
         # lowPrio: a user's own copy wins (#1167).
         environment.systemPackages = [ (lib.lowPrio pkgs.claude-code) ];
         systemd.services.nixarchy-agent-claude =
-          unit "Claude Code Remote Control" claudeReady "${lib.getExe claudeStart} %H"
-            [
-              "CLAUDE_CONFIG_DIR"
-              "ANTHROPIC_API_KEY"
-              "CLAUDE_CODE_OAUTH_TOKEN"
-              "ANTHROPIC_AUTH_TOKEN"
-            ];
+          unit "Claude Code Remote Control" claudeReady
+            "${lib.getExe claudeStart} %H";
       })
       (lib.mkIf (validUser && svc.codex.enable) {
         environment.systemPackages = [ (lib.lowPrio codex) ];
-        systemd.services.nixarchy-agent-codex =
-          unit "Codex remote control" codexReady (lib.getExe codexStart)
-            [
-              "CODEX_HOME"
-              "OPENAI_API_KEY"
-              "CODEX_ACCESS_TOKEN"
-            ];
+        systemd.services.nixarchy-agent-codex = unit "Codex remote control" codexReady (
+          lib.getExe codexStart
+        );
       })
     ]
   );

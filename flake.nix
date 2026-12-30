@@ -2259,8 +2259,8 @@
             pkgs = pkgsFor.${system};
           };
           agent-remote-flags = import ./tests/agent-remote-flags.nix {
+            inherit inputs;
             pkgs = pkgsFor.${system};
-            inherit (inputs.self.nixosConfigurations) reference;
           };
           # Why: tests/gvfs-sleep.nix
           gvfs-sleep = import ./tests/gvfs-sleep.nix {

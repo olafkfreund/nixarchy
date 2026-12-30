@@ -5,14 +5,18 @@
 let
   work = "/srv/homes/alice/my 100% work";
 
+  socat = "${pkgs.socat}/bin/socat";
+  # Fails when nobody answers on the socket, as `codex app-server daemon version` does.
+  ask = "${socat} -T2 - UNIX-CONNECT:/srv/run/codex.sock </dev/null 2>/dev/null";
+
   # What a stand-in writes down before it stays, as the agent it plays.
   record = name: ''
+    printf '%s\n' "$@" > /srv/seen/${name}-args
     {
       echo "user=$(id -un) home=$HOME folder=$PWD"
-      echo "args=$*"
       echo "profile=$(only-alice)"
       t=$(mktemp) && echo "tmp=ok" && rm "$t"
-      git init -q "$HOME/repo" && git -C "$HOME/repo" -c user.name=a -c user.email=a@b commit -q --allow-empty -m x && echo "git=ok"
+      git init -q "$HOME/${name}" && git -C "$HOME/${name}" -c user.name=a -c user.email=a@b commit -q --allow-empty -m x && echo "git=ok"
       nix-store -q --hash "$(readlink -f /run/current-system)" >/dev/null && echo "nix=ok"
       sudo -n true 2>&1 && echo "sudo=ok" || echo "sudo=refused"
     } > /srv/seen/${name}-run 2>&1
@@ -32,8 +36,8 @@ let
     '';
     codex = pkgs.writeShellScriptBin "codex" ''
       case "$*" in
-        "login status") env > /srv/seen/codex-ready-env; cat /srv/codex-status >&2; exit 0 ;;
-        "app-server daemon version") kill -0 "$(cat /srv/codex-owner)" 2>/dev/null; exit $? ;;
+        "login status") env > /srv/seen/codex-ready-env; cat /srv/codex-status >&2; exit "$(cat /srv/codex-status-rc)" ;;
+        "app-server daemon version") ${ask}; exit $? ;;
       esac
       ${record "codex"}
     '';
@@ -91,14 +95,15 @@ in
 
   testScript = ''
     import json
+    import re
     import shlex
 
     work = ${builtins.toJSON work}
     agents = ["claude", "codex"]
-    removed = {
-        "claude": ["CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"],
-        "codex": ["CODEX_HOME", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN"],
-    }
+    removed = [
+        "CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN",
+        "CODEX_HOME", "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN",
+    ]
 
 
     def show(agent, prop):
@@ -112,7 +117,9 @@ in
     def refused(agent, reason):
         """The start is skipped, says why, is no failure, and the agent never ran."""
         machine.succeed(f"rm -f /srv/seen/{agent}-run")
-        machine.execute(f"systemctl restart nixarchy-agent-{agent}")
+        # A skipped start counts towards systemd's limit of five in ten seconds.
+        machine.execute(f"systemctl reset-failed nixarchy-agent-{agent}")
+        machine.succeed(f"systemctl restart nixarchy-agent-{agent}")
         state, result = show(agent, "ActiveState"), show(agent, "Result")
         log = machine.succeed(f"journalctl -b -o cat _SYSTEMD_INVOCATION_ID={show(agent, 'InvocationID')}")
         assert (state, result) == ("inactive", "exec-condition"), f"{agent}: {state}/{result}: {log}"
@@ -127,12 +134,12 @@ in
 
 
     machine.wait_for_unit("multi-user.target")
-    machine.succeed("mkdir -p /srv/seen && chown alice /srv/seen")
+    machine.succeed("install -d -o alice /srv/seen /srv/run")
 
     with subtest("not signed in"):
         put("/srv/claude-status", json.dumps({"loggedIn": False}))
         put("/srv/codex-status", "Not logged in")
-        put("/srv/codex-owner", "none")
+        put("/srv/codex-status-rc", "0")
         machine.succeed(f"mkdir {shlex.quote(work)}")
         refused("claude", "not signed in with a claude.ai account")
         refused("codex", "cli_auth_credentials_store")
@@ -140,6 +147,9 @@ in
         refused("claude", "not signed in with a claude.ai account")
         put("/srv/claude-status", json.dumps({"loggedIn": True, "authMethod": "claude.ai"}))
         put("/srv/codex-status", "Logged in using ChatGPT")
+        put("/srv/codex-status-rc", "1")
+        refused("codex", "not signed in with ChatGPT")
+        put("/srv/codex-status-rc", "0")
 
     with subtest("the folder is not trusted, or not there"):
         refused("claude", "does not trust " + work)
@@ -155,11 +165,14 @@ in
             machine.succeed(f"touch {units}/omarchy-agent-{agent}.service")
             refused(agent, "already runs this agent")
             machine.succeed(f"rm {units}/omarchy-agent-{agent}.service")
-        machine.succeed("systemd-run --unit=owner --uid=alice sleep infinity")
+        machine.succeed(
+            "systemd-run --unit=owner --uid=alice ${socat} UNIX-LISTEN:/srv/run/codex.sock,fork 'SYSTEM:echo alive'"
+        )
+        machine.wait_until_succeeds("${ask}", timeout=30)
         owner = machine.succeed("systemctl show -P MainPID owner").strip()
-        put("/srv/codex-owner", owner)
         refused("codex", "another Codex server already runs")
         assert machine.succeed("systemctl show -P MainPID owner").strip() == owner
+        assert "alive" in machine.succeed("${ask}"), "the other server lost its socket"
         machine.succeed("systemctl stop owner")
 
     with subtest("from boot, with nobody logged in"):
@@ -178,8 +191,13 @@ in
                 "profile=found\n", "tmp=ok\n", "git=ok\n", "nix=ok\n",
             ]:
                 assert line in seen, f"{agent}: no {line!r} in: {seen}"
-        assert "args=remote-control --name machine --spawn=same-dir" in machine.succeed("cat /srv/seen/claude-run")
-        assert "args=app-server --remote-control --listen unix://" in machine.succeed("cat /srv/seen/codex-run")
+        args = {
+            "claude": ["remote-control", "--name", "machine", "--spawn=same-dir", "--no-create-session-in-dir"],
+            "codex": ["app-server", "--remote-control", "--listen", "unix://"],
+        }
+        for agent in agents:
+            got = machine.succeed(f"cat /srv/seen/{agent}-args").splitlines()
+            assert got == args[agent], f"{agent} was started with {got}"
 
     with subtest("no sudo inside, though the user has it"):
         machine.succeed("su - alice -c 'sudo -n true'")
@@ -187,21 +205,24 @@ in
             assert "sudo=refused" in machine.succeed(f"cat /srv/seen/{agent}-run")
 
     with subtest("no key arrives"):
-        every = removed["claude"] + removed["codex"]
-        machine.succeed("systemctl set-environment " + " ".join(f"{v}=marker-{v}" for v in every))
+        machine.succeed("systemctl set-environment " + " ".join(f"{v}=marker-{v}" for v in removed))
         machine.succeed("systemctl start unfiltered")
         control = machine.succeed("cat /srv/seen/unfiltered-env")
-        for v in every:
+        for v in removed:
             assert f"{v}=marker-{v}" in control, f"the control does not see {v}, so this proves nothing"
         for agent in agents:
             machine.succeed(f"rm /srv/seen/{agent}-*; systemctl restart nixarchy-agent-{agent}")
             running(agent)
             for part in ["ready", "run"]:
                 env = machine.succeed(f"cat /srv/seen/{agent}-{part}-env")
-                for v in removed[agent]:
+                for v in removed:
                     assert f"{v}=" not in env, f"{v} reached {agent}'s {part} step"
-        machine.fail("grep -rs marker- /etc/systemd/system/nixarchy-agent-*")
-        machine.succeed("systemctl unset-environment " + " ".join(every))
+            text = machine.succeed(f"systemctl cat nixarchy-agent-{agent}")
+            files = re.findall(rf"/nix/store/\S*/bin/nixarchy-agent-{agent}\S*", text) + [show(agent, "FragmentPath")]
+            assert len(files) == 3, f"expected a condition, a start script and a unit: {files}"
+            status, out = machine.execute("grep marker- " + " ".join(files))
+            assert status == 1, f"grep ended with {status}: {out}"
+        machine.succeed("systemctl unset-environment " + " ".join(removed))
 
     with subtest("a crash is retried, ever more slowly"):
         assert show("claude", "RestartUSec") == "10s"

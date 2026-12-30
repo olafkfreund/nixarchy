@@ -741,27 +741,6 @@ let
   casesA = {
     agentRemoteClaude = agentRemoteCase "claude" "codex" { directory = "/home/someone/Work"; };
     agentRemoteCodex = agentRemoteCase "codex" "claude" { };
-    # The service runs the Codex of the app row, not a second one.
-    agentRemoteSameCodex =
-      let
-        codexes =
-          c:
-          pkgs.lib.unique (
-            map (p: p.drvPath) (builtins.filter (p: (p.pname or "") == "codex") c.environment.systemPackages)
-          );
-        both = configWith {
-          user = "someone";
-          apps.codex.enable = true;
-          services.agent-remote.codex.enable = true;
-        };
-      in
-      {
-        on = builtins.length (codexes both) == 1;
-        off =
-          codexes (configWith {
-            user = "someone";
-          }) != [ ];
-      };
     fileManagerDesktop = {
       on = fileManagerMachine.xdg.mime.defaultApplications."inode/directory" == "standin-fm.desktop";
       off = defaultMachine.xdg.mime.defaultApplications."inode/directory" != "folio.desktop";

@@ -35,6 +35,36 @@ let
   );
   # Shared with tests/coexist.nix (#2205).
   portalProbe = ./portal-probe.py;
+  # One theme, in the shape of themes.omarchy.org's catalog.json.
+  themeCatalog = pkgs.writeText "theme-catalog.json" (
+    builtins.toJSON {
+      themes = [
+        {
+          slug = "demo";
+          commit = "0123456789abcdef0123456789abcdef01234567";
+          name = "Demo";
+          author.login = "demo";
+          mode = "dark";
+          stars = 1;
+          added_at = "2026-12-01T00:00:00Z";
+          pushed_at = "2026-12-01T00:00:00Z";
+          tags = [ ];
+          description = "Demo";
+          license = "MIT";
+          hue = "blue";
+          backgrounds = {
+            count = 1;
+            total_bytes = 1048576;
+          };
+          colors = {
+            background = "#111111";
+            foreground = "#eeeeee";
+            accent = "#8888ff";
+          };
+        }
+      ];
+    }
+  );
   # ai-mirror's MCP requests for the #773 block at the end of the script, one
   # JSON-RPC message per line, as the server reads them.
   aimMsg =
@@ -4380,6 +4410,44 @@ pkgs.testers.runNixOSTest {
               "#2295: omarchy-agent-computer windows does not list the focused terminal "
               + term + ": " + repr(sorted(listed)))
           print("#2295: omarchy-agent-computer lists the focused terminal among " + str(len(listed)) + " windows")
+
+      # ---- the agent works an app on its own desktop (#2281) ----------------
+      # The Go program starts a nested Hyprland and the AT-SPI helpers itself; a helper
+      # it cannot start leaves the desktop up with no controls to list.
+      if ${
+        if builtins.pathExists "${omarchyPkg.src}/cmd/omarchy-computer/go.mod" then "True" else "False"
+      }:
+          own = "omarchy-agent-computer "
+          machine.succeed(desktop_user("timeout 90 " + own
+              + "launch ${pkgs.zenity}/bin/zenity --entry --title=agent-2281 --text=agent-2281 > /tmp/agent-launch.out 2>&1"
+              + " || { cat /tmp/agent-launch.out; exit 1; }"))
+          try:
+              machine.wait_until_succeeds(desktop_user(
+                  "timeout 30 " + own + "controls --window agent-2281 > /tmp/agent-controls.out 2>&1")
+                  + " && grep -q OK /tmp/agent-controls.out", timeout=scaled(90))
+          except Exception as exc:
+              raise AssertionError("#2281: the agent's desktop listed no controls: "
+                  + machine.execute("cat /tmp/agent-launch.out /tmp/agent-controls.out")[1]) from exc
+          people = machine.succeed(desktop_user("hyprctl clients -j"))
+          assert "agent-2281" not in people, "#2281: the agent's app opened on the person's desktop"
+          print("#2281: the agent's own desktop lists its app's controls")
+
+      # ---- More themes opens on its catalogue (#2281) -----------------------
+      if ${if builtins.pathExists "${omarchyPkg.src}/bin/omarchy-theme-browse" then "True" else "False"}:
+          # A list under an hour old is shown without asking the site.
+          machine.succeed("install -d -o omarchy /home/omarchy/.cache/omarchy /home/omarchy/.cache/omarchy/theme-catalog"
+              " && install -m 644 -o omarchy ${themeCatalog} /home/omarchy/.cache/omarchy/theme-catalog/themes.json"
+              " && touch /home/omarchy/.cache/omarchy/theme-catalog/themes.json")
+          listed_themes = json.loads(machine.succeed(desktop_user("omarchy-theme-catalog")))
+          assert [t["name"] for t in listed_themes] == ["demo"], repr(listed_themes)
+          browser_layer = (on_desktop("hyprctl layers -j")
+              + " | ${pkgs.jq}/bin/jq -e '[.. | objects | select(.namespace? == \"omarchy-theme-browser\")] | length > 0'")
+          machine.fail(browser_layer)
+          machine.succeed(desktop_user("omarchy-theme-browse"))
+          machine.wait_until_succeeds(browser_layer, timeout=scaled(30))
+          machine.succeed(desktop_user("omarchy-shell shell hide omarchy.theme-browser"))
+          machine.wait_until_fails(browser_layer, timeout=scaled(30))
+          print("#2281: More themes opens and closes")
 
       # ---- power actions ask before closing windows (#1659) -----------------
       import shlex

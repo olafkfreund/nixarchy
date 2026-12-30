@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2462
 tiers:
   1: "standard: unit settings with an evaluation check and a VM check"

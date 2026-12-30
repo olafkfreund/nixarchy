@@ -84,7 +84,11 @@ in
           (pkgs.writeShellScriptBin "only-alice" "echo found")
         ];
       };
-      home-manager.users.alice.home.stateVersion = "25.05";
+      home-manager = {
+        # In the system, as on a nixarchy machine; a profile of alice's own needs the network.
+        useUserPackages = true;
+        users.alice.home.stateVersion = "25.05";
+      };
       security.sudo.wheelNeedsPassword = false;
 
       # Sees what the agents must not.
@@ -254,7 +258,8 @@ in
         machine.send_chars("alice\n")
         machine.wait_until_tty_matches("1", "Password: ")
         machine.send_chars("alice\n")
-        machine.wait_for_unit("user@1000.service")
+        # Not wait_for_unit: it gives up at once while the login has not queued the unit yet.
+        machine.wait_until_succeeds("systemctl is-active user@1000.service", timeout=60)
         machine.succeed("loginctl terminate-user alice")
         machine.wait_until_fails("systemctl is-active user@1000.service", timeout=60)
         assert {a: show(a, "MainPID") for a in agents} == before

@@ -178,9 +178,13 @@ the rendered `60-nixos.conf`, and sweeps a sentinel `mkDefault` over every `nati
 key that differs needs a `differs` entry on its row in `data/etc-overlay.nix`, and that entry
 goes red when upstream moves again or the configuration stops differing.
 
+It compares the two `[OOM]` thresholds of `oomd.conf.d/10-omarchy.conf` with the rendered
+`systemd/oomd.conf` too (#2460). Both keys are named in the check, so upstream dropping one is
+red as well. `coexistence`'s `oomd-own` fixture sees the user's own values win.
+
 The holes, by name:
 
-- the other `native` rows, including the `key=value` drop-ins for systemd, logind, oomd,
+- the other `native` rows, including the `key=value` drop-ins for systemd, logind,
   NetworkManager, sudo and Docker logs, map to differently shaped options and are classified
   by name only, so an edit to one of those files stays silent;
 - a key upstream deletes is not noticed, because the rendered file also holds nixpkgs' keys

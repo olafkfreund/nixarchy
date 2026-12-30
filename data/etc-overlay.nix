@@ -496,7 +496,7 @@
 
   "systemd/oomd.conf.d/10-omarchy.conf" = {
     class = "native";
-    reason = "systemd-oomd kills at 50% memory pressure held for 20s rather than nixpkgs' 60% and systemd's 30s, so one runaway app goes before the session thrashes. modules/nixos.nix sets both through systemd.oomd.settings.OOM at mkDefault.";
+    reason = "systemd-oomd kills at 60% memory pressure held for 10s rather than systemd's 30s, so one runaway app goes before the session thrashes. modules/nixos.nix sets both through systemd.oomd.settings.OOM at mkDefault, and checks.etc-sysctl compares them with upstream's file.";
   };
 
   "systemd/resolved.conf.d/10-disable-multicast.conf" = {

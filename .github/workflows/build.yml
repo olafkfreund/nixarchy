@@ -285,7 +285,6 @@ jobs:
           skipAddingSubstituter: true
           name: nixarchy
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          extraPullNames: devenv
 
       - name: Every preset still evaluates
         if: needs.gate.outputs.relevant == 'true'
@@ -2145,6 +2144,7 @@ jobs:
               .#checks.x86_64-linux.wifi-hwsim
               .#checks.x86_64-linux.update-launch-vm
               .#checks.x86_64-linux.hibernate-resume
+              .#checks.x86_64-linux.gvfs-sleep
               .#checks.x86_64-linux.boot-hang-detect
               .#checks.x86_64-linux.factory-reset
               .#checks.x86_64-linux.remove-fingerprint-vm

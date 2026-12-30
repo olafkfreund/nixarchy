@@ -2329,8 +2329,8 @@ in
       # etc/systemd/oomd.conf.d/10-omarchy.conf.
       # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       oomd.settings.OOM = {
-        DefaultMemoryPressureDurationSec = lib.mkDefault "20s";
-        DefaultMemoryPressureLimit = lib.mkDefault "50%";
+        DefaultMemoryPressureDurationSec = lib.mkDefault "10s";
+        DefaultMemoryPressureLimit = lib.mkDefault "60%";
       };
 
       # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
@@ -2343,6 +2343,9 @@ in
           lib.mkIf (builtins.pathExists "${cfg.package.src or inputs.omarchy}/etc/systemd/system/user@.service.d/28-omarchy-nice.conf") (
             lib.mkDefault 20
           );
+        nixarchy-gvfs-sleep = lib.mkIf config.services.gvfs.enable (
+          import ./gvfs-sleep.nix { inherit config pkgs; }
+        );
         # plocate-updatedb.service.d/ac-only.conf, on the unit NixOS names
         # update-locatedb.
         update-locatedb.unitConfig.ConditionACPower = lib.mkIf config.services.locate.enable (
@@ -2779,6 +2782,9 @@ in
     # breaks at evaluation with the package named, which is a better failure
     # than a machine that cannot see its screen.
     boot = {
+      # Wine and Proton use it when it is there (#2458). A kernel without it logs one line.
+      kernelModules = [ "ntsync" ];
+
       # See allHardwareInitrdModules above: the drivers, without the firmware
       # decision that hardware.enableAllHardware would take away.
       initrd.availableKernelModules = allHardwareInitrdModules;

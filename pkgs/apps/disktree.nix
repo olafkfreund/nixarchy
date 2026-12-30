@@ -10,30 +10,34 @@
   libglvnd,
   vulkan-loader,
   fontconfig,
+  jq,
 }:
 let
   sources = {
     x86_64-linux = {
       arch = "x86_64";
-      hash = "sha256-fnWvoig8i0+SkNUurb/ADZ8UwTrtLSJMzfD3gm/MBbI=";
+      hash = "sha256-9eTnT3qKyQlz3BJBi/8GSIAykLkPWzGo1SMxXiGyP0g=";
     };
     aarch64-linux = {
       arch = "aarch64";
-      hash = "sha256-PHX5yCBp5AMQyCE1elKu4vEanD4rRUUsmJPb98teRUo=";
+      hash = "sha256-bKefQLhpFOqS2XGE8XmtwKJJDhThj/B69dXo5EXFmrc=";
     };
   };
   source = sources.${stdenv.hostPlatform.system};
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "disktree";
-  version = "0.11.0";
+  version = "1.6.0";
 
   src = fetchurl {
     url = "https://github.com/tobi/disktree/releases/download/v${finalAttrs.version}/disktree-${finalAttrs.version}-${source.arch}-linux.tar.gz";
     inherit (source) hash;
   };
 
-  nativeBuildInputs = [ autoPatchelfHook ];
+  nativeBuildInputs = [
+    autoPatchelfHook
+    jq
+  ];
 
   dontConfigure = true;
   dontBuild = true;
@@ -69,6 +73,36 @@ stdenv.mkDerivation (finalAttrs: {
       disktree.desktop.in > $out/share/applications/disktree.desktop
 
     runHook postInstall
+  '';
+
+  # The SSH scanners are appended to the program: the files, a JSON index with
+  # absolute offsets, its length, a marker. strip and patchelf drop them, so
+  # they go back on after both.
+  dontAutoPatchelf = true;
+  postFixup = ''
+    autoPatchelf -- $out
+    bin=$out/bin/disktree
+    size=$(stat -c %s disktree)
+    len=$(tail -c 24 disktree | od -An -tu8 -N8 | tr -d ' ')
+    index=$(tail -c $((len + 24)) disktree | head -c "$len")
+    base=$(jq .base_length <<< "$index")
+    moved=$(jq -cj --argjson by $(($(stat -c %s "$bin") - base)) \
+      '.base_length += $by | .entries[].offset += $by' <<< "$index")
+    [ "''${#moved}" = "$len" ] || { echo "disktree: the scanner index changed length" >&2; exit 1; }
+    {
+      tail -c +$((base + 1)) disktree | head -c $((size - len - 24 - base))
+      printf %s "$moved"
+      tail -c 24 disktree
+    } >> "$bin"
+  '';
+
+  doInstallCheck = stdenv.buildPlatform.canExecute stdenv.hostPlatform;
+  installCheckPhase = ''
+    runHook preInstallCheck
+    for arch in x86_64 aarch64; do
+      HOME=$TMPDIR $out/bin/disktree extract-scanner "$arch" "$TMPDIR/scanner-$arch"
+    done
+    runHook postInstallCheck
   '';
 
   # Not nix-update: it cannot rewrite a per-architecture hash. To bump, change

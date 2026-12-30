@@ -3,7 +3,7 @@
   reference,
   upstream,
 }:
-# Upstream's sysctl.d, value for value, against the file a machine reads.
+# Upstream's sysctl.d and oomd.conf.d, value for value, against the files a machine reads.
 # Why: docs/internals/tests/evaluation.md#etc-sysctl-compares-values-every-other-native-row-is-still-a-name
 let
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib (pkgs.nixarchy-omarchy or pkgs.omarchy).version;
@@ -125,11 +125,44 @@ let
     !(got.success && got.value == "sentinel")
   ) nativeKeys;
 
+  # oomd.conf.d the same way (#2460). Both keys are named, so losing one side of either fails.
+  oomdRow = "systemd/oomd.conf.d/10-omarchy.conf";
+  oomd =
+    text:
+    let
+      # Only what stands under [OOM]: systemd ignores the keys anywhere else.
+      parts = lib.splitString "\n[OOM]\n" "\n${text}";
+    in
+    (parse (
+      lib.optionalString (builtins.length parts > 1) (
+        builtins.head (lib.splitString "\n[" (builtins.elemAt parts 1))
+      )
+    )).values;
+  oomdWant = oomd (builtins.readFile "${upstream}/etc/${oomdRow}");
+  oomdHave = oomd reference.config.environment.etc."systemd/oomd.conf".text;
+  oomdKeys = lib.unique (
+    [
+      "DefaultMemoryPressureLimit"
+      "DefaultMemoryPressureDurationSec"
+    ]
+    ++ builtins.attrNames oomdWant
+  );
+  oomdProblems = lib.concatMap (
+    key:
+    let
+      want = oomdWant.${key} or "nothing";
+      have = oomdHave.${key} or "nothing";
+    in
+    lib.optional (want != have || want == "nothing")
+      "${key}: upstream's ${oomdRow} says ${want}, this configuration says ${have}. Set it in modules/nixos.nix."
+  ) oomdKeys;
+
   # An empty list passes everything, so too few keys is itself a failure.
   floor = 10;
 
   problems =
     lib.concatMap fileProblems (builtins.attrValues files)
+    ++ oomdProblems
     ++ map (
       key:
       "${key}: a user's own mkDefault does not survive. Its priority in modules/nixos.nix must stay weaker than 1000."
@@ -142,7 +175,7 @@ pkgs.runCommand "nixarchy-etc-sysctl"
   {
     problems = lib.concatStringsSep "\n" problems;
     passAsFile = [ "problems" ];
-    found = builtins.length allKeys;
+    found = builtins.length allKeys + builtins.length oomdKeys;
   }
   ''
     if [ -s "$problemsPath" ]; then

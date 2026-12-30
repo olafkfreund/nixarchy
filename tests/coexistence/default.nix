@@ -13,6 +13,7 @@
 #   and toolkit settings (#1577).
 # - sysctl-razer, sysctl-own-mkdefault, sysctl-own-plain: the user's kernel
 #   tuning evaluates and keeps its values beside nixarchy's defaults.
+# - oomd-own: the user's memory-pressure limits stand (#2460).
 # - devenv: a pkgs.devenv from the user's own overlay is used as it is (#2446).
 # - openssh: the bundled option hardens sshd, while the user's settings win (#1611).
 # - systempkg-own-ffmpeg: environment.systemPackages' buildEnv sets
@@ -626,6 +627,14 @@ let
     ))
   ];
 
+  oomdOwn = agentLocalCheck "oomd-own" (
+    c:
+    let
+      o = c.systemd.oomd.settings.OOM;
+    in
+    o.DefaultMemoryPressureLimit == "80%" && o.DefaultMemoryPressureDurationSec == "45s"
+  );
+
   opensshMkDefault =
     let
       r = builtins.tryEval (configOf fixtures.openssh-own-mkdefault)
@@ -1125,6 +1134,7 @@ pkgs.runCommand "nixarchy-coexistence"
     lua ${keyHarness} voxtype installed '${reference.config.programs.nixarchy.package}/share/omarchy/default/hypr/bindings/dictation.lua' || fail=1
     lua ${keyHarness} superwhisper missing '${reference.config.programs.nixarchy.package}/share/omarchy/default/hypr/bindings/dictation.lua' || fail=1
     ${lib.concatStrings sysctlScripts}
+    ${oomdOwn}
     ${lib.concatStrings devenvScripts}
     ${lib.concatStrings opensshScripts}
     ${opensshMkDefault}

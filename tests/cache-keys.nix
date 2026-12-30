@@ -24,6 +24,17 @@ pkgs.runCommand "nixarchy-cache-keys" { nativeBuildInputs = [ python ]; } ''
   work=$(mktemp -d)
   cd ${src}
 
+  # `cachix use` writes a whole `substituters =` line, which drops this repo's own cache:
+  # devenv-presets then compiled what nixarchy.cachix.org served (#2453).
+  rc=0
+  grep -rnE '^[^#]*extraPullNames:' .github >"$work/pulls" || rc=$?
+  [ "$rc" -le 1 ] || { echo "grep failed (exit $rc), so nothing was checked" >&2; exit 1; }
+  if [ -s "$work/pulls" ]; then
+    echo "extraPullNames replaces the caches .github/actions/setup-nix sets; add the cache there:" >&2
+    cat "$work/pulls" >&2
+    exit 1
+  fi
+
   rc=0
   grep -rnoE '[a-z0-9-]+\.cachix\.org-1:[A-Za-z0-9+/]{43}=' . >"$work/hits" || rc=$?
   [ "$rc" -le 1 ] || { echo "grep failed (exit $rc), so nothing was checked" >&2; exit 1; }

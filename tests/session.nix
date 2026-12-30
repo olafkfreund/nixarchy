@@ -1266,6 +1266,8 @@ pkgs.testers.runNixOSTest {
       summon_draws("after switching back to Omarchy's menu")
       print("the menu switch goes both ways and always leaves a menu (#1283)")
 
+      machine.succeed("test -c /dev/ntsync")  # #2458
+
       # ---- nixarchy-apply --detach, against real systemd (#765 PR 3) ---------
       # Not a real switch: this VM is offline and cannot evaluate its flake. A
       # detach at a missing flake still proves the unit, its kept result and its

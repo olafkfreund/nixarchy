@@ -175,6 +175,8 @@
   };
   "omarchy-agent-usage-codex" = {
     class = "patch";
+    # A wrapper of the Go program from 3592a45 on (#2281).
+    upstreamContains = "def find_codex_binary";
     reason = "Skips agent dispatch entries when probing for Codex, so a dispatcher does not count as an installed CLI or get run by the usage probe.";
   };
   "omarchy-agent-account-copy" = {
@@ -196,12 +198,16 @@
     class = "patch";
     edge = "only";
     upstreamFile = "bin/omarchy-agent-computer";
+    # A wrapper of the Go program from 3592a45 on (#2281).
+    upstreamContains = "omarchy_computer";
     reason = "Upstream execs `python3` from the caller's PATH. Here it execs a store Python with PyGObject and the AT-SPI typelib; its package's /usr/lib/at-spi* launchers and bare libxkbcommon soname are store paths (#2295).";
   };
   "omarchy-agent-browser" = {
     class = "patch";
     edge = "only";
     upstreamFile = "bin/omarchy-agent-browser";
+    # A wrapper of the Go program from 3592a45 on (#2281).
+    upstreamContains = "omarchy_computer";
     reason = "Upstream execs `python3` from the caller's PATH. Here it execs the same store Python as omarchy-agent-computer; the browser is still the first Chromium on PATH (#2295).";
   };
   "omarchy-apply-bluetooth-privacy" = {
@@ -1030,6 +1036,58 @@
     upstreamFile = "bin/omarchy-system-tiny";
     reason = "Refuses all Tiny operations before marker, service or login changes. Removing the UWSM take hook keeps the Tiny terminal and theme paths inactive during normal login.";
   };
+  "omarchy-agents-core" = {
+    class = "built";
+    reason = "Upstream's Go program behind the agent usage and account commands, built by pkgs/omarchy/agents-core.nix with its tests. Edited there: sqlite3 and zstd are store paths, the Codex lookup skips this port's dispatch wrappers and never asks mise (agents-core-codex.patch), and the xdg-open stand-in is a script (#2281).";
+    upstreamFile = "cmd/omarchy-agents/go.mod";
+  };
+  "omarchy-computer-core" = {
+    class = "built";
+    reason = "Upstream's Go program behind the agent's desktop, browser and email tools, built by pkgs/omarchy/computer-core.nix with its tests. Edited there: the AT-SPI helpers and the time zone table are store paths, and an unset XDG_DATA_DIRS falls back to the system profile (#2281).";
+    upstreamFile = "cmd/omarchy-computer/go.mod";
+  };
+  "omarchy-boot-mkinitcpio-hooks" = {
+    class = "patch";
+    reason = "Refuses to edit mkinitcpio's hooks; NixOS builds its initrd from the flake (#2281).";
+    upstreamFile = "bin/omarchy-boot-mkinitcpio-hooks";
+  };
+  "omarchy-boot-repair-hooks" = {
+    class = "patch";
+    reason = "Refuses to repair mkinitcpio's hooks; NixOS builds its initrd from the flake (#2281).";
+    upstreamFile = "bin/omarchy-boot-repair-hooks";
+  };
+  "omarchy-boot-cmdline" = {
+    class = "patch";
+    edge = "only";
+    reason = "Refuses, naming boot.kernelParams. It reads a refused omarchy-boot-backend as Limine, so it would write /etc/limine-entry-tool.d for a bootloader that is not there (#2281).";
+    upstreamFile = "bin/omarchy-boot-cmdline";
+  };
+  "omarchy-hw-msm-psr-sync" = {
+    class = "patch";
+    reason = "Refuses, naming boot.kernelParams. Upstream writes a kernel parameter for Snapdragon laptops and rebuilds Arch boot images (#2281).";
+    upstreamFile = "bin/omarchy-hw-msm-psr-sync";
+  };
+  "omarchy-update-repo-priority" = {
+    class = "patch";
+    reason = "Refuses: upstream reorders /etc/pacman.conf as root, and NixOS has none. omarchy-update, its one caller, is replaced (#2281).";
+    upstreamFile = "bin/omarchy-update-repo-priority";
+  };
+  "omarchy-install-ai-service" = {
+    class = "patch";
+    reason = "Refuses, naming #2467: upstream writes a user unit with a mise and /usr/bin PATH and turns on lingering with sudo. Its menu rows are removed.";
+    upstreamFile = "bin/omarchy-install-ai-service";
+  };
+  "omarchy-remove-ai-service" = {
+    class = "patch";
+    reason = "Refuses, naming #2467: the service it removes cannot be installed here. Its menu rows are removed.";
+    upstreamFile = "bin/omarchy-remove-ai-service";
+  };
+  "omarchy-update-analyze-logs" = {
+    class = "vendor";
+    reason = "Vendored unchanged.";
+    pacman = "Only looks for a failed-hook line in Omarchy's own update log, which nothing writes here.";
+    pacmanFile = "bin/omarchy-update-repo-priority";
+  };
   "omarchy-theme-core" = {
     class = "built";
     reason = "Upstream's Go theme program, built by pkgs/omarchy/theme-core.nix with its tests. Edited there: the shell limit follows OMARCHY_SHELL_IPC_TIMEOUT (#2303), the Zed setter is called, and an icon theme the person chose stays (#1760). Its /usr and /var/lib paths belong to the splash and login commands, which are replaced here.";
@@ -1328,9 +1386,9 @@
     allow = "etc-write systemctl-system";
   };
   "omarchy-device-keyboard-toprow" = {
-    class = "vendor";
-    reason = "Vendored unchanged (#1552; renamed from omarchy-keyboard-toprow in quattro c6945de, which also handles a read-only sysfs). Writes /etc/modprobe.d/omarchy-toprow.conf for hid_apple, hid_asus and asus_wmi, sets hid_apple's live fnmode, and reruns limine-mkinitcpio, which NixOS does not have, so a run on a machine with one of those drivers stops at the boot-image rebuild. The declarative equivalent is boot.extraModprobeConfig.";
-    allow = "modprobe";
+    class = "patch";
+    edge = "only";
+    reason = "Refuses, naming boot.extraModprobeConfig. Upstream writes /etc/modprobe.d and marks a boot rebuild as owed before it calls omarchy-boot-rebuild, which already refused, so a run changed the machine and then failed (#2281).";
   };
   "omarchy-remove-ai-ollama" = {
     class = "vendor";

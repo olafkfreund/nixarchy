@@ -40,6 +40,26 @@
     reason = "session: after deleting the theme's folder, removing the current theme runs omarchy-theme-set (the bundled theme of that name, else tokyo-night), which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and an enabled Herdr machine.";
     upstreamFile = "bin/omarchy-install-progress";
   };
+  "appearance.theme.update" = {
+    reason = "session: pulls the person's own themes and refreshes the current one, which restarts the user's session units; its theme refresh runs a remote command only with Herdr theme sync on and an enabled Herdr machine. The boot and /etc writers are only named by omarchy-launch-shell's owner setup, which an installed machine never enters (#2281)";
+    upstreamFile = "bin/omarchy-theme-fetch";
+  };
+  "appearance.voice-effect.auto" = {
+    reason = "unreached: as for halo below; omarchy-models is only reached from omarchy-voice's setup subcommand (#2281)";
+    upstreamFile = "bin/omarchy-theme-fetch";
+  };
+  "appearance.voice-effect.bars" = {
+    reason = "unreached: as for halo below; omarchy-models is only reached from omarchy-voice's setup subcommand (#2281)";
+    upstreamFile = "bin/omarchy-theme-fetch";
+  };
+  "appearance.voice-effect.blocks" = {
+    reason = "unreached: as for halo below; omarchy-models is only reached from omarchy-voice's setup subcommand (#2281)";
+    upstreamFile = "bin/omarchy-theme-fetch";
+  };
+  "appearance.voice-effect.orb" = {
+    reason = "unreached: as for halo below; omarchy-models is only reached from omarchy-voice's setup subcommand (#2281)";
+    upstreamFile = "bin/omarchy-theme-fetch";
+  };
   "appearance.voice-effect.halo" = {
     reason = "unreached: omarchy-voice effect writes ~/.config/omarchy/voice.json and messages the shell; omarchy-voice calls omarchy-models only from its setup subcommand, and the voice package never calls share (the branch that sets up sshd)";
     edge = "only";
@@ -50,6 +70,7 @@
   };
   "setup.default.voice-brain" = {
     reason = "session: omarchy-voice brain --menu saves the brain choice in ~/.config/omarchy/voice.json and an API key with secret-tool; a local brain may start an already set-up model's user unit through omarchy-models, and the voice package never calls share (the branch that sets up sshd)";
+    upstreamMissing = "bin/omarchy-theme-fetch";
     edge = "only";
   };
   "setup.default.voice.install" = {

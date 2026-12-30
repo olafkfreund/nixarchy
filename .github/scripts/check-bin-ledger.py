@@ -57,7 +57,7 @@ MIN_MATCHES = 40
 # carved out below for the pacman allowlist this check subsumes.
 CLASSES = ("patch", "replace", "new", "vendor", "built")
 # Compiled from upstream's source by a package of ours, so in no bin/ to compare with (#2432).
-BUILT = {"omarchy-theme-core"}
+BUILT = {"omarchy-agents-core", "omarchy-computer-core", "omarchy-theme-core"}
 
 # Upstream's package manager, and the AUR helper it reaches for. Word-boundary
 # matched after comments are stripped, so prose about pacman does not count.

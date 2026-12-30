@@ -37,6 +37,7 @@
     ];
   };
   "tree/bin/omarchy-agent-usage-codex" = {
+    agentsCore = "absent"; # a Go program from 3592a45 on (#2281)
     reason = "rejects generated launchers and mise shims without running them";
     lines = [
       "data_home = ENV.get(\"MISE_DATA_DIR\") or os.path.join("
@@ -202,6 +203,7 @@
     ];
   };
   "tree/shell/plugins/agents/collectors.py" = {
+    agentsCore = "absent"; # a Go program from 3592a45 on (#2281)
     reason = "a path or name lookup that runs nothing";
     lines = [
       "f\"{home}/.local/share/mise/shims\","

@@ -10,6 +10,18 @@ let
   cfg = config.programs.nixarchy;
   isEdge = import ../pkgs/omarchy/is-quattro.nix lib cfg.package.version;
   apps = import ../data/apps.nix;
+  # Quattro 3592a45 moved the dictation engines out of Setup > Default. Asked of the
+  # menu, not the version. Not lib.hasInfix: its regex overflows CI's nix (#2281).
+  menuIdOf =
+    app:
+    let
+      menu = builtins.readFile "${cfg.package.src or inputs.omarchy}/default/omarchy/omarchy-menu.jsonc";
+      moved = lib.replaceStrings [ "setup.default.dictation." ] [ "setup.dictation.engine." ] app.menuId;
+    in
+    if moved != app.menuId && lib.replaceStrings [ "\"${moved}\"" ] [ "" ] menu != menu then
+      moved
+    else
+      app.menuId;
   carried =
     (import ../pkgs/cargo-system-libs.nix {
       inherit lib;
@@ -1227,7 +1239,7 @@ let
         lib.mapAttrs'
           (
             name: app:
-            lib.nameValuePair app.menuId (
+            lib.nameValuePair (menuIdOf app) (
               # An edge-only row an older edge pin (a fallback build) may not ship yet: drop it there (#1896).
               lib.optionalAttrs ((app.edge or null) == "only") { ifUpstream = true; }
               // (

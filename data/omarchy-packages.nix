@@ -796,6 +796,18 @@
   "samsung-galaxy-book4-edge-14-support" = {
     skip = "Samsung Galaxy Book4 Edge 14 (Snapdragon) board package; aarch64 hardware, not targeted.";
   };
+  "lenovo-thinkpad-t14s-gen7-audio" = {
+    edge = "only";
+    skip = "ThinkPad T14s Gen 7 (Snapdragon) audio package; aarch64 hardware, not targeted.";
+  };
+  "omarchy-dictation" = {
+    edge = "only";
+    skip = "Omarchy's own dictation engine, not in nixpkgs (#2468). Choosing it says so and keeps the saved engine.";
+  };
+  "omarchy-voice" = {
+    edge = "only";
+    skip = "Omi's offline voice, not in nixpkgs (#2468). The voice code uses the voice server the person set up.";
+  };
   "samsung-galaxy-book4-edge-16-support" = {
     edge = "only";
     skip = "Samsung Galaxy Book4 Edge 16 (Snapdragon) board package; aarch64 hardware, not targeted.";

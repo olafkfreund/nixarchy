@@ -2838,6 +2838,14 @@
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;
           };
+          voice-fallback = import ./tests/voice-fallback.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
+          };
+          theme-fetch = import ./tests/theme-fetch.nix {
+            pkgs = pkgsFor.${system};
+            omarchy = self.packages.${system}.omarchy;
+          };
           quattro-boot-refusals = import ./tests/quattro-boot-refusals.nix {
             pkgs = pkgsFor.${system};
             omarchy = self.packages.${system}.omarchy;

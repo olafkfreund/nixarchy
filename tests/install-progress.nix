@@ -129,6 +129,14 @@ pkgs.runCommand "nixarchy-install-progress"
       ! grep '^rm ' "$LOG" || bad "removing $remover deleted files after pacman failed"
     done
     # Omarchy's script of the same name is not the Omarchy Dictation package.
+    # A dictation engine with no package here stops there: the saved engine stays (#2281).
+    mkdir -p home/.config/omarchy/defaults; echo voxtype > home/.config/omarchy/defaults/dictation
+    for engine in dictate:omarchy-dictation hex:hex-bin; do
+      [ -e "$bin/omarchy-install-dictation-''${engine%:*}" ] || continue
+      rc=0; HOME=$PWD/home PATH=${omarchy}/bin:$PATH "$bin/omarchy-install-dictation-''${engine%:*}" > stdout 2>&1 < /dev/null || rc=$?
+      [ "$rc" != 0 ] && grep -qF "Cannot install [''${engine#*:}]" stdout || bad "installing dictation engine $engine: exit $rc, $(cat stdout)"
+      [ "$(cat home/.config/omarchy/defaults/dictation)" = voxtype ] || bad "$engine replaced the saved dictation engine"
+    done
     if [ -e "$bin/omarchy-install-dictation-dictate" ]; then
       : > "$LOG"; rc=0
       HOME=$PWD/home PATH=${omarchy}/bin:$PATH "$bin/omarchy-install-dictation-dictate" > stdout 2>&1 < /dev/null || rc=$?

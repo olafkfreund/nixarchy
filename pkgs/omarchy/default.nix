@@ -279,6 +279,8 @@ let
   hasAppSetup = builtins.pathExists "${src}/bin/omarchy-apply-app-setup";
   hasScreensaverPicker = builtins.pathExists "${src}/bin/omarchy-screensaver-run";
   hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
+  # Quattro 3592a45 quoted the glob on a line the patch has as context (#2281).
+  hasQuotedStateClear = hasExitCover && builtins.length (lib.splitString '''omarchy-state clear "re*-required"''' (builtins.readFile "${src}/bin/omarchy-system")) > 1;
   hasVoice = builtins.pathExists "${src}/default/voice/omarchy_voice/audio.py";
   hasSddm = builtins.pathExists "${src}/default/sddm/omarchy";
   hasSddmRecover = builtins.pathExists "${src}/bin/omarchy-system-sddm-recover";
@@ -1350,6 +1352,23 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       done
                     fi
 
+                    if grep -q '"setup\.dictation\.words":' $menu; then
+                      # A profile from Omarchy can name an engine that is not installed here (#2468).
+                      substituteInPlace $menu --replace-fail \
+                        '"when":"[[ \"$(omarchy-default-dictation)\" == \"dictate\" ]]"' \
+                        '"when":"[[ \"$(omarchy-default-dictation)\" == \"dictate\" ]] && omarchy-pkg-present omarchy-dictation"'
+                    fi
+                    if [ -e $out/share/omarchy/bin/omarchy-install-ai-service ]; then
+                      # Left out (#2467): both commands refuse, so no row may lead to them.
+                      # Two parents with three agents each; another count means upstream moved them.
+                      removed=$(grep -cE '^ *"(install|remove)\.ai\.service(\.(antigravity|claude|codex))?":' $menu || true)
+                      sed -i -E '/^ *"(install|remove)\.ai\.service(\.(antigravity|claude|codex))?":/d' $menu
+                      if [ "$removed" != 8 ] || grep -nE 'omarchy-(install|remove)-ai-service|"(install|remove)\.ai\.service' $menu; then
+                        echo "omarchy-menu.jsonc: removed $removed AI service rows, not 8, or one is left (#2467)" >&2
+                        exit 1
+                      fi
+                    fi
+
                     # quattro ships its own Antigravity row, id agy, which the loop above
                     # install-checks like every other agent.
 
@@ -1393,6 +1412,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       else
                         ./1625-no-mise.patch
                     }
+                    ${lib.optionalString (isEdge && hasAccountDispatch && hasStateDispatch && !hasAgentsCore) ''
+                      # A Go program from 3592a45 on; agents-core-codex.patch is its counterpart (#2281).
+                      patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./1625-no-mise-edge-usage-codex.patch}
+                    ''}
                     ${lib.optionalString (isEdge && hasAccountDispatch && hasStateDispatch) ''
                       patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
                         if hasInstallProgress then
@@ -1412,7 +1435,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     ''}
                     # Why: docs/internals/pkgs/patching.md#power-actions-authorise-before-closing-windows-1659
                     patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
-                      if hasExitCover then
+                      if hasQuotedStateClear then
+                        ./1659-system-authorise-first-cover-quoted.patch
+                      else if hasExitCover then
                         ./1659-system-authorise-first-cover.patch
                       else if isEdge then
                         ./1659-system-authorise-first-edge.patch
@@ -2024,9 +2049,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
                     # Review upstream's script before allowing a new hash.
                     # 8e209b21 changes only the shutdown branch background; f327c2d first tries a
-                    # theme's shutdown picture, which nothing writes here (#2432).
+                    # theme's shutdown picture, which nothing writes here (#2432). 3592a45 only
+                    # animates that picture, over up to 16 frames (#2281).
                     case $(sha256sum < ${src}/default/plymouth/omarchy.script | cut -d' ' -f1) in
-                      908adf752b05afdb2f5b0fe08fa81bf76963baf88aa67860610e3b6391f5725d | e68af11fdf48a5e8ed192a87d215112862e20b136a2d8dbcf9477c0709a58100 | 988953f2cbdca6af9dd5ab80829d713484495a7f36c7e0b2bf531c0fb8f75710 | 8d3de3ba5ec90a4b9056e9dc7abb2c34138622773f7327184bc1cc56f97c046f | c70e239d691a4ecbc7f0f431ca71ec431bcc51add963f577bf2744f4ac8dcfc7 | c269ce1d80944ef34bdbc0ef2a189d1ae914b5e36767b53ec8b573a6c75a988e) ;;
+                      908adf752b05afdb2f5b0fe08fa81bf76963baf88aa67860610e3b6391f5725d | e68af11fdf48a5e8ed192a87d215112862e20b136a2d8dbcf9477c0709a58100 | 988953f2cbdca6af9dd5ab80829d713484495a7f36c7e0b2bf531c0fb8f75710 | 8d3de3ba5ec90a4b9056e9dc7abb2c34138622773f7327184bc1cc56f97c046f | c70e239d691a4ecbc7f0f431ca71ec431bcc51add963f577bf2744f4ac8dcfc7 | c269ce1d80944ef34bdbc0ef2a189d1ae914b5e36767b53ec8b573a6c75a988e | 0237167a6a9a9b3efa0a8592fe94e2ec4933986c3055b10f672f32c762bcbede) ;;
                       *)
                       echo "plymouth: upstream's omarchy.script changed." >&2
                       echo "plymouth: read it against nixarchy-plymouth.script, take what" >&2
@@ -2416,7 +2442,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       --replace-fail "  function openDmenu(payload) {"$'\n'"    requestSerial += 1" "  function openDmenu(payload) {"$'\n'"    root.releaseDisplacedRequest()"$'\n'"    requestSerial += 1"
 
                     # Why: docs/internals/pkgs/patching.md#the-menu-fits-its-widest-label-1339
-                    if grep -q 'root.menuWidths\[root.activeMenu\]' $out/share/omarchy/shell/plugins/menu/Menu.qml; then
+                    if grep -qF ', panel.roomAcross)' $out/share/omarchy/shell/plugins/menu/Menu.qml; then
+                      # 3592a45 also leaves room for a vertical bar (#2281).
+                      substituteInPlace $out/share/omarchy/shell/plugins/menu/Menu.qml \
+                        --replace-fail '  property int cardWidth: Math.min(Style.space(root.dmenuActive ? root.dmenuWidth : (root.menuWidths[root.activeMenu] || 300)), panel.roomAcross)' "$(sed 's/panel\.width - Style\.gapsOut \* 2/panel.roomAcross/' ${./1339-menu-fit-width-menuwidths.qml})"
+                    elif grep -q 'root.menuWidths\[root.activeMenu\]' $out/share/omarchy/shell/plugins/menu/Menu.qml; then
                       substituteInPlace $out/share/omarchy/shell/plugins/menu/Menu.qml \
                         --replace-fail '  property int cardWidth: Math.min(Style.space(root.dmenuActive ? root.dmenuWidth : (root.menuWidths[root.activeMenu] || 300)), panel.width - Style.gapsOut * 2)' "$(cat ${./1339-menu-fit-width-menuwidths.qml})"
                     else
@@ -2565,6 +2595,16 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       substituteInPlace "$voice/audio.py" \
         --replace-fail '"/usr/lib/pipewire-0.3/' '"/run/current-system/sw/lib/pipewire-0.3/' \
         --replace-fail '"/usr/lib/spa-0.2/' '"/run/current-system/sw/lib/spa-0.2/'
+      # Omi's own voice and hearing, for when they are packaged (#2468). Until then
+      # neither file is there, and it uses the voice server the person set up.
+      if [ -e "$voice/speech.py" ]; then
+        substituteInPlace "$voice/speech.py" --replace-fail '"/usr/share/omarchy-voice"' '"/run/current-system/sw/share/omarchy-voice"'
+      fi
+      if [ -e "$voice/hearing.py" ]; then
+        substituteInPlace "$voice/hearing.py" \
+          --replace-fail '"/usr/lib/omarchy-speech/' '"/run/current-system/sw/lib/omarchy-speech/' \
+          --replace-fail '"/usr/share/omarchy-speech"' '"/run/current-system/sw/share/omarchy-speech"'
+      fi
       substituteInPlace "$voice/brain.py" --replace-fail \
         "$(printf '%s\n' '    Path("/usr/local/share/applications"),' '    Path("/usr/share/applications"),')" \
         '    *(Path(d) / "applications" for d in os.environ.get("XDG_DATA_DIRS", "").split(":") if d),'

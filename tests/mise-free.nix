@@ -24,6 +24,7 @@ let
     && lib.hasInfix "local/state/omarchy/agent-accounts" (
       builtins.readFile "${src}/bin/omarchy-agent-account-dispatch"
     );
+  hasAgentsCore = builtins.pathExists "${src}/cmd/omarchy-agents/go.mod";
   # Quattro puts ~/.local/bin ahead of the system directories for SSH commands.
   hasLocalBinFirst = lib.hasInfix "mise/shims:@{HOME}/.local/bin:/usr" (
     builtins.readFile "${src}/install/config/ssh-command-path.sh"
@@ -37,6 +38,7 @@ let
         "absent"
       ])
       || r ? accountDispatch && r.accountDispatch != "absent"
+      || r ? agentsCore && r.agentsCore != "absent"
     ) allRows
   );
   # `edgeLines` replaces `lines` under an edge pin, where quattro words a file differently.
@@ -66,6 +68,7 @@ let
             "stateDispatchLines"
             "localBinFirstLines"
             "accountDispatch"
+            "agentsCore"
           ]
       )
       (
@@ -75,6 +78,7 @@ let
             r.edge or "" == "only" && !isEdge
             || r.edge or "" == "absent" && isEdge
             || r.accountDispatch or "" == "absent" && hasAccountDispatch
+            || r.agentsCore or "" == "absent" && hasAgentsCore
             || name == "tree/bin/omarchy" && !hasMiseGroupDescription
           )
         ) allRows

@@ -270,6 +270,31 @@
     reason = "Keeps the session scope alive long enough for the Arch splash to take the display. NixOS retains its normal session and Plymouth ordering.";
   };
 
+  "systemd/system/systemd-pcrfs-root.service.d/10-omarchy-no-force-reboot.conf" = {
+    class = "na";
+    reason = "Stops a broken TPM from rebooting the machine in a loop. NixOS installs none of the systemd-pcr* services unless the person turns on measured boot (#2281).";
+  };
+
+  "systemd/system/systemd-pcrfs@.service.d/10-omarchy-no-force-reboot.conf" = {
+    class = "na";
+    reason = "Stops a broken TPM from rebooting the machine in a loop. NixOS installs none of the systemd-pcr* services unless the person turns on measured boot (#2281).";
+  };
+
+  "systemd/system/systemd-pcrmachine.service.d/10-omarchy-no-force-reboot.conf" = {
+    class = "na";
+    reason = "Stops a broken TPM from rebooting the machine in a loop. NixOS installs none of the systemd-pcr* services unless the person turns on measured boot (#2281).";
+  };
+
+  "systemd/system/systemd-pcrphase-sysinit.service.d/10-omarchy-no-force-reboot.conf" = {
+    class = "na";
+    reason = "Stops a broken TPM from rebooting the machine in a loop. NixOS installs none of the systemd-pcr* services unless the person turns on measured boot (#2281).";
+  };
+
+  "systemd/system/systemd-pcrphase.service.d/10-omarchy-no-force-reboot.conf" = {
+    class = "na";
+    reason = "Stops a broken TPM from rebooting the machine in a loop. NixOS installs none of the systemd-pcr* services unless the person turns on measured boot (#2281).";
+  };
+
   "systemd/system/systemd-hibernate.service.d/10-omarchy-login-recover.conf" = {
     class = "divergent";
     reason = "Arch restarts a seatless login process after sleep. Nixarchy refreshes only the recorded local greetd greeter after successful sleep.";

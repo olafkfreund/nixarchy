@@ -546,7 +546,8 @@
   # nothing at all until #942; see modules/apps.nix's appBinary.
   dictation = {
     # quattro moved dictation to Setup > Default > Dictation; Voxtype is the
-    # row this option provides.
+    # row this option provides. Newer pins have it at setup.dictation.engine.voxtype,
+    # which menuIdOf in modules/apps.nix follows (#2281).
     menuId = "setup.default.dictation.voxtype";
     label = "Dictation";
     category = "AI";

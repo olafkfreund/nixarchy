@@ -43,7 +43,7 @@ if "install.ai.desktop.amp" in rows:
 
 unmapped = sorted(rows - known)
 # Only Install rows can go stale here: an app may map a row elsewhere in the
-# menu (quattro moved dictation to setup.default.dictation, #1278).
+# menu (quattro moved dictation under Setup, #1278).
 stale = sorted(k for k in known - rows if k.startswith("install."))
 # An edge-only app row an older edge pin lacks (a refused candidate's fallback)
 # is dropped from the menu there, so it is reported, not fatal (#1896).

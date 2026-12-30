@@ -152,6 +152,18 @@ Revert the commit of the setting at fault; each is separate. On a machine: boot 
 
 ## Evidence
 
+- 1: `nix build .#checks.x86_64-linux.options-system` → `ntsyncLoaded: on=1 off=`
+- 1 red: `options-system` without the `kernelModules` line → `these options do not take effect both ways: gvfsSleep ntsyncLoaded`
+- 2: `nix build .#checks.x86_64-linux.gvfs-sleep` → passes in 18s; the mount is absent before the freeze and back after
+- 2 red: `gvfs-sleep` without the unmount → `AssertionError: gvfs was still mounted at the freeze`
+- 2 red: `gvfs-sleep` without the restart → `action timed out after 60.77 seconds`, waiting for the mount to return
+- 2 red: `options-system` with the unit always on → `these options do not take effect both ways: gvfsSleep ntsyncLoaded`
+- 3: `nix build .#checks.x86_64-linux.etc-sysctl`, `etc-overlay`, `coexistence` → pass
+- 3 red: `etc-sysctl` with the old values → `DefaultMemoryPressureLimit: upstream's ... says 60%, this configuration says 50%`
+- 3 red: `etc-sysctl` with one key missing upstream, or its section renamed → `upstream's ... says nothing`
+- 3 red: `coexistence` with `mkForce` → `oomd-own: FAIL the user's own setting did not stand`
+- 4: `nix build .#checks.x86_64-linux.why-pointers`, `register-size` → pass
+
 ## Review triage
 
 - codex-plan r1: 6 findings

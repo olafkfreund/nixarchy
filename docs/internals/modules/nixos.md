@@ -687,6 +687,9 @@ settings for `session.slice` prevent that: it is never swapped out, keeps a part
 - **12.5% and 1G together.** A group is protected only as far as the groups above it, so the desktop gets the smaller
   of the two: 512 MB on 4 GB, 1 GB on 8 GB and more. Upstream writes 1G everywhere, and its installer lowers it on
   small machines.
+- **What the desktop does not claim goes to the user's other programs too**: the kernel shares out the rest of the upper
+  1 GB (`memory_recursiveprot`). On 4 GB, up to 1 GB in total is so kept from the kernel. Measured there with 1G on every
+  level, the stricter case: waits of at most 0.14 s, and as many programs killed as without any protection.
 - **It protects only against a shortage on the whole machine**, not against a limit on `session.slice` itself.
 
 Measured in VMs with 16 GB, memory and zram full, five rounds each:

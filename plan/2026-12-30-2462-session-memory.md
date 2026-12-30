@@ -143,9 +143,24 @@ Revert the commit. One host can take back a single value in its own configuratio
 
 ## Deviations
 
-None yet.
+- The Design says that nothing else can use the upper 1 GB. That is wrong: the kernel shares out what the desktop does
+  not claim, to the user's other programs too. The values stay. On 4 GB, 1G on every level (the stricter case) had the
+  shortest waits, 0.07 to 0.14 s, and 5 of 10 programs were killed, as today. `nixos.md` says it correctly.
+- The Design says that edge needs no change of its own. It needs one: edge already has a `systemd.packages` list, and
+  the merge has to join the two.
+- Step 2: the test waits for the hook of the first login, which restarts the shell once and would pass for a recovery.
 
 ## Evidence
+
+- 1: 3291831d
+- 1: `nix build .#checks.x86_64-linux.options-system` → passes
+- 2: 4dc9981d
+- 2: `nix build .#checks.x86_64-linux.session-memory` → passes on main and on a merge with edge 0a453aea
+- 2 red: `the same test with OOMPolicy=stop in the package` → "a new shell" never comes, the desktop is gone
+- 3: `nix build .#checks.x86_64-linux.etc-overlay` → 111 files classified, the four memory files have the noted values
+- O1: `nix build .#checks.x86_64-linux.session-memory` → same Hyprland, same program, a new shell that answers
+- O2: `nix build .#checks.x86_64-linux.session-memory` → `memory.min` and `memory.swap.max` as designed on 4 and 16 GB
+- O3: `nix build .#checks.x86_64-linux.session-memory` → 256M and OOMPolicy=stop of the user win
 
 ## Review triage
 
@@ -155,3 +170,6 @@ None yet.
 - codex-plan r1 F3 no way to test both session types before the merge => fixed (plan/2026-12-30-2462-session-memory.md)
 - codex-plan r1 F4 the table mixed two kinds of rounds => fixed (plan/2026-12-30-2462-session-memory.md)
 - codex-plan r1 F5 user@.service is adopted only in part, and no check compared the values => fixed (plan/2026-12-30-2462-session-memory.md)
+- codex-diff r1: 2 findings
+- codex-diff r1 F1 programs can use the rest of the upper 1 GB, against the Design => fixed (docs/internals/modules/nixos.md)
+- codex-diff r1 F2 the test did not ask the new shell for an answer => fixed (tests/session-memory.nix)

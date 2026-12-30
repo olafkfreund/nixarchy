@@ -158,6 +158,8 @@ let
                 wait(node, "a new shell", lambda: shells(node) - {old})
                 new = max(shells(node) - {old})
                 assert group(node, new) == group(node, before), "the new shell is outside the desktop's service"
+                node.wait_until_succeeds(
+                    "runuser -l omarchy -c 'XDG_RUNTIME_DIR=/run/user/1000 omarchy-shell shell ping'", timeout=60)
                 assert compositor(node) == before, "Hyprland was restarted"
                 assert windows(node) == program, "the program was closed"
 

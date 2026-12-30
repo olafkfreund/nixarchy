@@ -19,5 +19,12 @@ pkgs.runCommand "nixarchy-menu-guards" { } ''
     ${cfg.tree} \
     ${cfg.package}/share/omarchy/default/omarchy/omarchy-menu.jsonc \
     ${basePath} "$TMPDIR/worlds" ${pkgs.bash}/bin/bash
+  # Voxtype's row is ours under the id this Omarchy has, and there is no second one (#2281).
+  grep -v '^ *//' ${cfg.tree}/default/omarchy/omarchy-menu.jsonc | ${pkgs.jq}/bin/jq -c \
+    '[to_entries[] | select(.key | test("^setup\\..*\\.voxtype$"))] | map({key, action: .value.action})' > voxtype
+  ${pkgs.jq}/bin/jq -e 'length == 1 and (.[0].action | contains("nixarchy-app-enable dictation"))' voxtype || {
+    echo "menu-guards: not one Voxtype row with nixarchy's action: $(cat voxtype)" >&2
+    exit 1
+  }
   touch $out
 ''

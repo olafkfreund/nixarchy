@@ -1393,7 +1393,7 @@
   "omarchy-device-keyboard-toprow" = {
     class = "patch";
     edge = "only";
-    reason = "Refuses, naming boot.extraModprobeConfig. Upstream writes /etc/modprobe.d and marks a boot rebuild as owed before it calls omarchy-boot-rebuild, which already refused, so a run changed the machine and then failed (#2281).";
+    reason = "Setting a mode refuses, naming boot.extraModprobeConfig; reading it is upstream's. Upstream writes /etc/modprobe.d and marks a boot rebuild as owed before it calls omarchy-boot-rebuild, which already refused, so a run changed the machine and then failed (#2281).";
     allow = "modprobe"; # the refusal names /etc/modprobe.d
   };
   "omarchy-remove-ai-ollama" = {

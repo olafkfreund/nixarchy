@@ -157,6 +157,12 @@ pkgs.runCommand "quattro-boot-refusals"
     fi
     if [[ $requireBootCommands == 1 ]] && present omarchy-device-keyboard-toprow; then
       refuse 'set boot.extraModprobeConfig' omarchy-device-keyboard-toprow fnkeys
+      # Reading the mode still works (#2281).
+      mkdir -p sys/hid_apple/parameters none
+      echo 2 > sys/hid_apple/parameters/fnmode
+      stub omarchy-hw-aarch64-apple 'exit 1'
+      mode=$(OMARCHY_SYS_MODULE=$PWD/sys OMARCHY_MODPROBE_DIR=$PWD/none "$shipped/omarchy-device-keyboard-toprow") || die "reading the top row's mode failed"
+      [[ $mode == fnkeys ]] || die "the top row's mode reads as '$mode', not fnkeys"
     fi
     if present omarchy-boot-sync; then
       OMARCHY_BOOT_ESP=$PWD/boot OMARCHY_BOOT_XBOOTLDR=$PWD/boot boot_refusal omarchy-boot-sync sync

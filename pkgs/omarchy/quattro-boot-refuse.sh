@@ -19,8 +19,17 @@ refuse_with 'manages Arch boot images; configure the NixOS bootloader in your fl
   omarchy-boot-repair-hooks
 refuse_with 'sets kernel parameters for an Arch bootloader; set boot.kernelParams in your flake instead.' \
   omarchy-boot-cmdline omarchy-hw-msm-psr-sync
-refuse_with 'writes /etc/modprobe.d; set boot.extraModprobeConfig in your flake instead.' \
-  omarchy-device-keyboard-toprow
+# Without an argument it only reads the mode, which works here: just the setters refuse.
+toprow=$bin/omarchy-device-keyboard-toprow
+if [ -e "$toprow" ]; then
+  sed -i '/^# omarchy:requires-sudo=/d' "$toprow"
+  substituteInPlace "$toprow" --replace-fail $'\nparam() {\n' $'\nif [[ -n $state ]]; then
+  echo "omarchy-device-keyboard-toprow writes /etc/modprobe.d; set boot.extraModprobeConfig in your flake instead." >&2
+  exit 1
+fi
+
+param() {\n'
+fi
 refuse_with 'has nothing to do: NixOS has no pacman.conf.' omarchy-update-repo-priority
 refuse_with 'is not available on NixOS yet: https://github.com/olafkfreund/nixarchy/issues/2467' \
   omarchy-install-ai-service omarchy-remove-ai-service

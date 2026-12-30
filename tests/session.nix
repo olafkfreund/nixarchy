@@ -4421,7 +4421,9 @@ pkgs.testers.runNixOSTest {
           # A list under an hour old is shown without asking the site.
           machine.succeed("install -d -o omarchy /home/omarchy/.cache/omarchy /home/omarchy/.cache/omarchy/theme-catalog"
               " && install -m 644 -o omarchy ${themeCatalog} /home/omarchy/.cache/omarchy/theme-catalog/themes.json"
-              " && touch /home/omarchy/.cache/omarchy/theme-catalog/themes.json")
+              " && cd /home/omarchy/.cache/omarchy/theme-catalog && touch themes.json"
+              # Its install counts are a second download, which a VM waits on in vain.
+              " && echo '{\"themes\":{\"demo\":{\"total\":1,\"week\":1}}}' | install -m 644 -o omarchy /dev/stdin metrics.json")
           listed_themes = json.loads(machine.succeed(desktop_user("omarchy-theme-catalog")))
           assert [t["name"] for t in listed_themes] == ["demo"], repr(listed_themes)
           browser_layer = (on_desktop("hyprctl layers -j")

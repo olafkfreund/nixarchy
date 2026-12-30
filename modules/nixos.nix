@@ -2313,10 +2313,20 @@ in
 
     systemd = {
       # The native session's user units; the slice yields to a host's uwsm (#2272).
-      packages = lib.optionals nativeSession [
-        cfg.package
-        appGraphicalSlice
-      ];
+      packages =
+        lib.optionals nativeSession [
+          cfg.package
+          appGraphicalSlice
+        ]
+        # Drop-ins, not options: only one of the two units exists, and an option would create the other.
+        ++ lib.optional cfg.session (
+          pkgs.runCommand "nixarchy-session-oom" { } ''
+            for unit in wayland-wm@ omarchy-hyprland; do
+              mkdir -p "$out/lib/systemd/user/$unit.service.d"
+              printf '[Service]\nOOMPolicy=continue\n' > "$out/lib/systemd/user/$unit.service.d/20-oom.conf"
+            done
+          ''
+        );
 
       # systemd/system.conf.d/20-mount-events.conf: PID 1's mount-event burst.
       managerEnvironment.SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST = "30";
@@ -2349,6 +2359,8 @@ in
         nixarchy-gvfs-sleep = lib.mkIf config.services.gvfs.enable (
           import ./gvfs-sleep.nix { inherit config pkgs; }
         );
+        # Why: docs/internals/modules/nixos.md#keeping-the-desktop-in-memory
+        "user@".serviceConfig.MemoryMin = lib.mkIf cfg.session (lib.mkDefault "1G");
         # plocate-updatedb.service.d/ac-only.conf, on the unit NixOS names
         # update-locatedb.
         update-locatedb.unitConfig.ConditionACPower = lib.mkIf config.services.locate.enable (
@@ -2631,16 +2643,31 @@ in
         };
       };
 
-      # Why: docs/internals/modules/nixos.md#default-systemd-user-app-slice-d-10-oomd-conf
-      user.units."app.slice" = {
-        overrideStrategy = "asDropin";
-        text = ''
-          [Slice]
-          ManagedOOMMemoryPressure=kill
-        ''
-        # Quattro dropped the swap kill: it took the idle browser, not the app using memory.
-        + lib.optionalString (lib.hasInfix "ManagedOOMSwap=kill" (builtins.readFile "${cfg.package.src or inputs.omarchy}/default/systemd/user/app.slice.d/10-oomd.conf")) "ManagedOOMSwap=kill\n";
+      user = {
+        # Why: docs/internals/modules/nixos.md#default-systemd-user-app-slice-d-10-oomd-conf
+        units."app.slice" = {
+          overrideStrategy = "asDropin";
+          text = ''
+            [Slice]
+            ManagedOOMMemoryPressure=kill
+          ''
+          # Quattro dropped the swap kill: it took the idle browser, not the app using memory.
+          + lib.optionalString (lib.hasInfix "ManagedOOMSwap=kill" (builtins.readFile "${cfg.package.src or inputs.omarchy}/default/systemd/user/app.slice.d/10-oomd.conf")) "ManagedOOMSwap=kill\n";
+        };
+
+        # Why: docs/internals/modules/nixos.md#keeping-the-desktop-in-memory
+        slices.session.sliceConfig = lib.mkIf cfg.session {
+          MemorySwapMax = lib.mkDefault "0";
+          MemoryMin = lib.mkDefault "12.5%";
+          CPUWeight = lib.mkDefault 500;
+        };
       };
+      slices.user.sliceConfig.MemoryMin = lib.mkIf cfg.session (lib.mkDefault "1G");
+      slices."user-" = lib.mkIf cfg.session {
+        overrideStrategy = "asDropin";
+        sliceConfig.MemoryMin = lib.mkDefault "1G";
+      };
+
     };
 
     # Compressed swap in RAM, because there is otherwise none at all.

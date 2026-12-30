@@ -23,11 +23,12 @@ buildGoModule {
     "-w"
   ];
 
-  # Hyprland tells the user manager its display when it starts. Without NO_SD_VARS the agent's
-  # nested one replaces the person's there, and their shell is no longer found (#2281).
+  # A Hyprland that opens the login seat tells the user manager its display, and the agent's nested
+  # one then replaces the person's there: their shell is no longer found (#2281). No libseat backend
+  # is called `none`, so it runs without a seat. HYPRLAND_NO_SD_VARS stops only one of its two writes.
   postPatch = ''
     substituteInPlace cmd/omarchy-computer/desktop.go \
-      --replace-fail '"env", "-u", "NOTIFY_SOCKET", "OMARCHY_AGENT_HOST="' '"env", "-u", "NOTIFY_SOCKET", "HYPRLAND_NO_SD_VARS=1", "OMARCHY_AGENT_HOST="' \
+      --replace-fail '"env", "-u", "NOTIFY_SOCKET", "OMARCHY_AGENT_HOST="' '"env", "-u", "NOTIFY_SOCKET", "LIBSEAT_BACKEND=none", "OMARCHY_AGENT_HOST="' \
       --replace-fail '"/usr/lib/at-spi-bus-launcher"' '"${at-spi2-core}/libexec/at-spi-bus-launcher"' \
       --replace-fail '"/usr/lib/at-spi2-registryd"' '"${at-spi2-core}/libexec/at-spi2-registryd"'
     substituteInPlace cmd/omarchy-computer/workspace.go \

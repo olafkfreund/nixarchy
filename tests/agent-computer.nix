@@ -40,7 +40,7 @@ pkgs.runCommand "nixarchy-agent-computer" { } (
         echo "agent-computer: no app folder for an unset XDG_DATA_DIRS" >&2
         exit 1
       fi
-      if ! grep -qaF HYPRLAND_NO_SD_VARS=1 "$program"; then
+      if ! grep -qaF LIBSEAT_BACKEND=none "$program"; then
         echo "agent-computer: the agent's desktop would replace the person's display in the user manager" >&2
         exit 1
       fi

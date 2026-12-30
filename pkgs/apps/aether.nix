@@ -15,13 +15,13 @@
 }:
 let
   pname = "aether";
-  version = "5.2.0";
+  version = "5.3.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "aether";
     tag = "v${version}";
-    hash = "sha256-xVt3Fdm6HD12eG7yv+Svibon1a6u4gCo814A2Ra0y1g=";
+    hash = "sha256-ns8j+jjY6L5KOPU69m/iLoc79dcXewNCq72X+Brgy+8=";
   };
 
   # The Svelte frontend, built on its own and handed to the Go build finished.
@@ -65,7 +65,7 @@ buildGoModule {
   # a Go backend and a Svelte frontend compiled into one binary and rendered
   # through webkitgtk, so there are two dependency graphs to pin.
 
-  vendorHash = "sha256-sGjsCOZRr3YZpCrzQW2o1yz+RdobllRvUwhOSwaPpXU=";
+  vendorHash = "sha256-FBT/eo4CdJ0pAryEJXRpyFCpN8yYGv136ri+MAa9Si4=";
 
   nativeBuildInputs = [
     pkg-config

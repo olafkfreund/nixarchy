@@ -2,22 +2,31 @@
 status: draft
 issue: 2459
 tiers:
-  1: "light: one module name and one options case, with an existing check"
-  2: "standard: new logic around sleep, with a regression check in a booted desktop"
+  1: "light: one module name, one options case and one assertion, with an existing check"
+  2: "standard: new logic around sleep, with a regression check that freezes a real VM"
   3: "standard: two values and a new comparison in an existing check"
-  4: "light: two notes, no behaviour"
+  4: "light: notes only, no behaviour"
 reviewers:
   - "codex (plan): agent-team plan review"
   - "codex (diff): agent-team diff review"
 files:
   - plan/2026-12-30-2459-sleep-ntsync-oomd.md
   - modules/nixos.nix
+  - modules/gvfs-sleep.nix
+  - tests/gvfs-sleep.nix
   - tests/options.nix
   - tests/session.nix
   - tests/etc-sysctl.nix
+  - tests/coexistence/fixtures.nix
+  - tests/coexistence/default.nix
+  - tests/AGENTS.md
+  - flake.nix
+  - .github/workflows/build.yml
+  - .github/scripts/generated-checks.sh
   - data/etc-overlay.nix
   - docs/internals/modules/nixos.md
   - docs/internals/tests/evaluation.md
+  - docs/internals/tests/vm-boot.md
 dependencies: []
 ---
 
@@ -36,11 +45,11 @@ Closes #2458, #2459 and #2460. One commit per issue.
 
 ## Proposed outcome
 
-- **O1.** A machine with nixarchy enabled loads `ntsync`, and `/dev/ntsync` exists.
-- **O2.** The gvfs mount is gone when the machine sleeps and is back after it resumes.
+- **O1.** With nixarchy enabled, a kernel that has the `ntsync` module loads it, and `/dev/ntsync` exists.
+- **O2.** The gvfs mount is gone while the machine sleeps and is back after it resumes.
 - **O3.** systemd-oomd uses upstream's values, a user's own value wins, and a check fails when upstream
-  changes them.
-- **O4.** With nixarchy imported and not enabled, none of these three settings appears.
+  changes or drops either of them.
+- **O4.** With nixarchy imported and not enabled, none of these settings appears.
 
 ## Design
 
@@ -48,65 +57,77 @@ Closes #2458, #2459 and #2460. One commit per issue.
 failed load (`SuccessExitStatus = "0 1"` on `systemd-modules-load`), so an older kernel without it only logs a
 line. A user turns it off with `boot.blacklistedKernelModules`.
 
-**gvfs.** NixOS has one sleep service, `sleep-actions`: `powerManagement.powerDownCommands` runs before
-`sleep.target`, `resumeCommands` after it. We already restart fprintd there. Both additions apply only while
-`services.gvfs.enable` is on:
+**gvfs.** A oneshot of our own, `nixarchy-gvfs-sleep`, present only while `services.gvfs.enable` is on. It is
+wanted by `sleep.target`, ordered before it, and stops when the target does, like NixOS's `sleep-actions`:
 
-- before: `umount -a -l -t fuse.gvfsd-fuse`, which does what upstream's loop over `/proc/mounts` does;
-- after: `systemctl --user --machine=<uid>@ --no-block try-restart gvfs-daemon.service` for each
+- start: `umount -a -l -t fuse.gvfsd-fuse`, which does what upstream's loop over `/proc/mounts` does;
+- stop: `systemctl --user --machine=<uid>@ --no-block try-restart gvfs-daemon.service` for each
   `/run/user/<uid>` with a bus. `try-restart` leaves a user whose gvfs is not running alone.
 
-Each command ends in `|| true`: a failure here must never stop a machine from sleeping. Upstream delays its
-restart with a timer, because its hook runs while `user.slice` is frozen. `sleep-actions` stops after the
-sleep service has thawed it.
-
-`powerDownCommands` also runs at shutdown, where unmounting is harmless.
+Each command ends in `|| true`: a failure here must never stop a machine from sleeping. The unit lives in
+`modules/gvfs-sleep.nix`, so the VM check runs the same code as the desktop.
 
 **oomd.** 60% and 10 s, at the `mkDefault` they have now. `tests/etc-sysctl.nix` already parses upstream's
-files; it gains upstream's `oomd.conf.d` file against the machine's `/etc/systemd/oomd.conf`.
+files; it also compares both `[OOM]` keys of `oomd.conf.d/10-omarchy.conf` with the machine's
+`/etc/systemd/oomd.conf`, and fails when either key is missing on either side.
 
-Rejected: installing upstream's hook file (its paths and its `fusermount` lookup are Arch's); a kernel version
-guard for ntsync (NixOS tolerates the miss).
+Rejected:
+
+- `powerManagement.powerDownCommands`: it also runs at shutdown, where it would take an open share away from
+  programs that are still closing.
+- Upstream's hook file: its paths and its `fusermount` lookup are Arch's.
+- A kernel version guard for ntsync: NixOS tolerates the miss.
+- Correcting the Kyber note on `main`: edge already has the right text, and it arrives with edge's next merge.
 
 Risks: restarting gvfs drops open network shares (SMB, SFTP) in the file manager at resume, as on Omarchy.
-The suspend failure was never reproduced here, so the check proves the unmount, not a cured suspend.
+The suspend failure was never reproduced here. The check proves that the mount is gone when the kernel
+freezes processes, not that a broken suspend is cured.
+
+**This adds one line to a CI workflow**: the new check joins the existing `box` suite in `build.yml`, because
+it needs KVM.
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 ntsync is loaded and its device exists | `checks.options`, `checks.session` | pre-merge |
-| O2 the gvfs mount is gone for sleep and back after | `checks.session` | pre-merge |
-| O3 oomd matches upstream and a user's value wins | `checks.etc-sysctl`, `checks.options` | pre-merge |
-| O4 nothing appears when nixarchy is not enabled | `checks.options` | pre-merge |
+| O1 ntsync is loaded and its device exists | `checks.options-system`, `checks.session` | pre-merge |
+| O2 the gvfs mount is gone for sleep and back after | `checks.gvfs-sleep` | pre-merge |
+| O3 oomd matches upstream and a user's value wins | `checks.etc-sysctl`, `checks.coexistence` | pre-merge |
+| O4 nothing appears when nixarchy is not enabled | `checks.options-system` | pre-merge |
 
 ## Steps
 
-1. `modules/nixos.nix`, the `boot` block (~2703): `kernelModules = [ "ntsync" ];`. `tests/options.nix`, next to
-   `etcNativeOomd`: a case that is on for the desktop machine and off in Mode A → verify by `checks.options`,
-   red with the line removed.
+1. `modules/nixos.nix`, the `boot` block (~2703): `kernelModules = [ "ntsync" ];`. `tests/options.nix`,
+   `casesC`: a case that is on for the desktop machine and off in Mode A. `tests/session.nix`: assert
+   `test -c /dev/ntsync` → verify by `checks.options-system`, red with the line removed. `session` runs in CI
+   only; its red state is today's desktop, where the device is missing.
    Deps: none
    Traps: §7 plain assignment on lists
    Skills: none
-2. `modules/nixos.nix`, beside the fprintd lines (~2205): the two command blocks. `tests/options.nix`: on with
-   gvfs, off with `services.gvfs.enable = false` and in Mode A. `tests/session.nix`, after `as_user` is defined
-   (~1235): assert `/dev/ntsync` exists; start `gvfs-daemon`, wait for the mount; start `sleep-actions` and
-   assert the mount is gone; stop it and wait for the mount → verify by `checks.session`, red once with the
-   unmount removed and once with the restart removed.
-   Deps: 1
-   Traps: §1 read why it went red; the session check is a VM check (§6: no busy runner, at most two)
+2. `modules/gvfs-sleep.nix` and its import in `modules/nixos.nix`. `tests/options.nix`: on with gvfs, off with
+   `services.gvfs.enable = false`, and off in Mode A with gvfs on. `tests/gvfs-sleep.nix`, a one-node VM: a
+   lingering user starts `gvfs-daemon` and the mount appears; `/sys/power/pm_test` is set to `freezer`, so a
+   real `systemctl suspend` freezes and thaws every process without powering off; a test unit between
+   `sleep.target` and `systemd-suspend.service` records that user's mounts. Assert that the record has no gvfs
+   mount, that the suspend succeeded, and that the mount returns. Register it in `flake.nix`, `build.yml` and
+   `generated-checks.sh` → verify by `checks.gvfs-sleep`, red once with the unmount removed and once with the
+   restart removed.
+   Deps: none
+   Traps: §1 read why it went red; read mounts from `/proc/<pid>/mountinfo`, because touching the path can
+   start gvfs; §6 VM checks only with no busy runner
    Skills: none
-3. `modules/nixos.nix` (~2270): `60%` and `10s`. `tests/etc-sysctl.nix`: compare the `[OOM]` keys.
-   `tests/options.nix`: `etcNativeOomd` expects `60%`, plus a case where a user's own value wins.
-   `data/etc-overlay.nix`: the row's reason → verify by `checks.etc-sysctl`, red with the old values, and red
-   when no OOM key is found.
+3. `modules/nixos.nix` (~2270): `60%` and `10s`. `tests/etc-sysctl.nix`: the comparison.
+   `tests/options.nix`: `etcNativeOomd` expects `60%`, and a second case covers `10s`.
+   `tests/coexistence/`: a fixture with other values for both keys, which must stand.
+   `data/etc-overlay.nix`: the row's reason → verify by `checks.etc-sysctl`, red with the old values and red
+   with one key removed from a copy of upstream's file; `checks.coexistence`, red with `mkForce`.
    Deps: none
    Traps: §1 an empty comparison passes everything
    Skills: none
-4. `data/etc-overlay.nix`: the Kyber row takes edge's wording exactly, so the next merge does not conflict.
-   `docs/internals/modules/nixos.md`: drop the paragraph saying the oomd thresholds were not carried over.
-   `docs/internals/tests/evaluation.md`: name the oomd comparison → verify by `checks.etc-overlay`.
-   Deps: 3
+4. `docs/internals/modules/nixos.md`: drop the paragraph saying the oomd thresholds were not carried over.
+   `docs/internals/tests/evaluation.md`, `docs/internals/tests/vm-boot.md` and `tests/AGENTS.md`: the two
+   checks → verify by `checks.why-pointers` and `checks.register-size`.
+   Deps: 2, 3
    Traps: none
    Skills: none
 
@@ -116,8 +137,9 @@ None. The settings reach edge with the next merge of `main`.
 
 ## Tests
 
-`nix fmt`, `statix check .`, `deadnix --fail .`, then one at a time: `options`, `etc-sysctl`, `etc-overlay`,
-`coexistence`, `grep-q-pipefail`, `session`. All green.
+`nix fmt`, `statix check .`, `deadnix --fail .`, then one at a time: `options-system`, `etc-sysctl`,
+`etc-overlay`, `coexistence`, `why-pointers`, `register-size`, `test-registration`, `sleep-reasons`,
+`grep-q-pipefail`, and `gvfs-sleep` when no runner is busy. `session` in CI. All green.
 
 ## Rollback
 
@@ -130,3 +152,11 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 6 findings
+- codex-plan r1 F1 [blocker] Starting `sleep-actions` alone proves nothing, because it stops when unneeded => fixed (own unit, and a VM check with a real suspend request)
+- codex-plan r1 F2 [blocker] `checks.options` does not exist, and `session` cannot run locally => fixed (`options-system`; the new check runs locally)
+- codex-plan r1 F3 The oomd comparison can miss one dropped key => fixed (both keys required on both sides; gates tested separately)
+- codex-plan r1 F4 `powerDownCommands` also runs at shutdown => fixed (a unit tied to sleep only)
+- codex-plan r1 F5 The file list misses the register and a coexistence fixture => fixed (added; the Kyber change is dropped)
+- codex-plan r1 F6 O1 promises a device on kernels that lack the module => fixed (O1 says which kernels)

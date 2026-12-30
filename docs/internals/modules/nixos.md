@@ -670,9 +670,9 @@ on the user manager's own root slice, which puts the compositor back in
 the candidate pool. asDropin rather than a systemd.user.slices entry so
 systemd's own app.slice definition is extended, not replaced.
 
-Upstream's oomd.conf.d also lowers the global thresholds to 50% over 20s
-from systemd's 60% over 30s. Not carried over: those are a tuning
-preference, and the defaults still fire.
+Upstream's oomd.conf.d also sets the global thresholds, 60% held for 10s.
+`systemd.oomd.settings.OOM` carries both, and `checks.etc-sysctl` compares them
+with upstream's file: they sat at upstream's older 50% over 20s until #2460.
 
 <a id="bluez-bluez-tools-and-bluez-utils-are-all-in"></a>
 

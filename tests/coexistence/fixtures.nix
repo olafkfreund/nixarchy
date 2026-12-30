@@ -402,6 +402,12 @@ in
       };
     };
 
+  # Both of nixarchy's oomd thresholds, set by the user (#2460).
+  oomd-own.systemd.oomd.settings.OOM = {
+    DefaultMemoryPressureLimit = "80%";
+    DefaultMemoryPressureDurationSec = "45s";
+  };
+
   # The advice in pkgs/omarchy/skills/nixos-performance/SKILL.md.
   sysctl-own-plain = {
     boot.kernel.sysctl = {

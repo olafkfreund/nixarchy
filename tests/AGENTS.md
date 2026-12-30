@@ -94,10 +94,11 @@ Read the page for a check before editing it. A new note goes on a page, plus a r
 | `theme-backgrounds` | flat directory hides the mode bug | `shell-traps.md` |
 | lock-order checks | read the kernel's table (#2261) | `shell-traps.md` |
 | `hardware-gates` | what no machine here runs (#2281) | `vm-boot.md` |
+| `gvfs-sleep` | a real freeze through `pm_test` (#2459) | `vm-boot.md` |
 | `sops-evaluates`, evaluation checks | a store path is a build input | `evaluation.md` |
 | `options-*`, `sops-evaluates` | closures are not forced | `evaluation.md` |
 | `bin-ledger`, `etc-overlay` | keys checked, reasons not | `evaluation.md` |
-| `etc-sysctl` | values only for sysctl | `evaluation.md` |
+| `etc-sysctl` | values only for sysctl and oomd | `evaluation.md` |
 | `cache-keys` | verify a signature | `evaluation.md` |
 | test keys and certs | commit fixtures | `evaluation.md` |
 | `why-pointers` | what a pointer must open (#2065) | `evaluation.md` |

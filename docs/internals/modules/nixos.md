@@ -40,6 +40,18 @@ start-hyprland --config line as above. enableDefaultPath stays off there for
 the reason the wayland-wm@ override gives. uwsm, withUWSM and that override
 stay for a pin without the helper.
 
+<a id="nothing-may-take-over-the-sessions-unit"></a>
+
+### Nothing may take over the session's unit
+
+omarchy-hyprland.service is Type=notify with NotifyAccess=all, and what the
+desktop starts inherits NOTIFY_SOCKET. podman uses it to make conmon the
+unit's main process, so stopping a container started from the bar ended the
+session (#2474). The drop-in's ExecStartPost runs after READY=1 and sends
+NOTIFYACCESS=none, which lasts until the unit stops. NotifyAccess=main would
+time the login out: READY=1 comes from Hyprland, a child of start-hyprland.
+Drop the line when Omarchy's own unit does this.
+
 <a id="nixarchy-wrote-this-machine-as-a-property-of-the-c"></a>
 
 ### "Nixarchy wrote this machine", as a property of the configuration rather

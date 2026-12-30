@@ -19,6 +19,11 @@
     follow = true;
     reason = "omarchy-agent-local-launchers, renamed in quattro ebd2974: writes one .desktop file and a vendor-logo SVG icon under ~/.local/share for each local model that is set up, and removes those of models taken away";
   };
+  "omarchy-voice" = {
+    edge = "only";
+    follow = false;
+    reason = "named as a pacman package by 1798510142, not run: the migration only asks whether it is installed (#2281)";
+  };
   "omarchy-audio-tuning" = {
     follow = true;
     reason = "writes ~/.config/pipewire/omarchy-speaker-tuning.conf and ~/.config/systemd/user/omarchy-speaker-tuning.service";

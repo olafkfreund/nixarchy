@@ -25,8 +25,8 @@ buildGoModule {
   postPatch = ''
     # A slow machine's shell gets the time OMARCHY_SHELL_IPC_TIMEOUT allows it, not 2 s.
     substituteInPlace cmd/omarchy-theme/set.go \
-      --replace-fail 'func shellIPC(args ...string) bool {
-    	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)' \
+      --replace-fail 'func shellIPCContext(ctx context.Context, args ...string) bool {
+    	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)' \
     'func shellIPCTimeout() time.Duration {
     	if d, err := time.ParseDuration(os.Getenv("OMARCHY_SHELL_IPC_TIMEOUT")); err == nil && d > 0 {
     		return d + time.Second
@@ -34,8 +34,8 @@ buildGoModule {
     	return 2 * time.Second
     }
 
-    func shellIPC(args ...string) bool {
-    	ctx, cancel := context.WithTimeout(context.Background(), shellIPCTimeout())' \
+    func shellIPCContext(ctx context.Context, args ...string) bool {
+    	ctx, cancel := context.WithTimeout(ctx, shellIPCTimeout())' \
       --replace-fail '	"omarchy-theme-set-obsidian",' '	"omarchy-theme-set-obsidian",
     	"omarchy-theme-set-zed",'
 
@@ -50,7 +50,8 @@ buildGoModule {
 
     substituteInPlace cmd/omarchy-theme/theme_test.go \
       --replace-fail /bin/sleep ${coreutils}/bin/sleep \
-      --replace-fail '"#!/bin/bash\nsleep' '"#!${runtimeShell}\nsleep'
+      --replace-fail /bin/rm ${coreutils}/bin/rm \
+      --replace-fail '#!/bin/bash' '#!${runtimeShell}'
     patchShebangs bin/omarchy-hook
     cp ${./theme-core_test.go} cmd/omarchy-theme/nixarchy_test.go
   '';

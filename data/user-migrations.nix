@@ -765,4 +765,20 @@
     decision = "not-needed";
     reason = "removes the launchers omarchy setup phone wrote into the home folder; ours came from the omarchy-phone package and leave with it, and nixarchy-skills-relink prunes the skill link (#2281)";
   };
+  "1798488620" = {
+    edge = "only";
+    decision = "ported";
+    run = "upstream";
+    reason = "the shell loads a theme's fonts from a copy omarchy-theme-set keeps, which a theme applied before the update lacks; refreshes the theme only when it brings fonts (#2281)";
+  };
+  "1798501624" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "display boot and front camera of the Samsung Galaxy Book4 Edge 14; Snapdragon aarch64 hardware, which this port does not target (#2281)";
+  };
+  "1798510085" = {
+    edge = "only";
+    decision = "not-needed";
+    reason = "sleep mode and speaker tuning of the Samsung Galaxy Book4 Edge 14; Snapdragon aarch64 hardware, which this port does not target (#2281)";
+  };
 }

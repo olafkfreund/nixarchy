@@ -177,7 +177,7 @@ let
     exec ${python3.withPackages (p: [ p.pygobject3 ])}/bin/python3 "$@"
   '';
   # Appended to an existing line, so a pin without the tool builds the same derivation.
-  agentComputerInstall = lib.optionalString (builtins.pathExists "${src}/bin/omarchy-agent-computer") "\n. ${
+  agentComputerInstall = lib.optionalString (builtins.pathExists "${src}/default/computer/omarchy_computer/keyboard.py") "\n. ${
     writeText "agent-computer.sh" (
       builtins.replaceStrings
         [ "@python@" "@atspi@" "@xkbcommon@" "@tzdata@" ]
@@ -272,6 +272,8 @@ let
   '';
   # f327c2d moved the theme commands into one Go program (#2432).
   hasThemeCore = builtins.pathExists "${src}/cmd/omarchy-theme/go.mod";
+  hasAgentsCore = builtins.pathExists "${src}/cmd/omarchy-agents/go.mod";
+  hasComputerCore = builtins.pathExists "${src}/cmd/omarchy-computer/go.mod";
   # 237a63e installs through omarchy-install-progress and a root omarchy-apply-app-setup (#2281).
   hasInstallProgress = builtins.pathExists "${src}/bin/omarchy-install-progress";
   hasAppSetup = builtins.pathExists "${src}/bin/omarchy-apply-app-setup";
@@ -643,6 +645,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   packagedThemes = "${omarchy-themes-backgrounds}/share/omarchy/themes";
   browserWritable = ./browser-theme-writable.sh;
   ${if hasThemeCore then "themeCore" else null} = callPackage ./theme-core.nix {
+    inherit src version;
+  };
+  ${if hasAgentsCore then "agentsCore" else null} = callPackage ./agents-core.nix {
+    inherit src version;
+  };
+  ${if hasComputerCore then "computerCore" else null} = callPackage ./computer-core.nix {
     inherit src version;
   };
 

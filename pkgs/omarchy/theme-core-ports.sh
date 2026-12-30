@@ -2,6 +2,13 @@
 # around one Go program (#2432). theme-shell-ports.sh is its counterpart.
 # The edits inside the program are in theme-core.nix.
 ln -s $themeCore/bin/omarchy-theme-core $out/share/omarchy/bin/omarchy-theme-core
+# Newer sources have two more such programs; the attributes are unset before that (#2281).
+if [ -n "${agentsCore:-}" ]; then
+  ln -s "$agentsCore/bin/omarchy-agents-core" "$out/share/omarchy/bin/omarchy-agents-core"
+fi
+if [ -n "${computerCore:-}" ]; then
+  ln -s "$computerCore/bin/omarchy-computer-core" "$out/share/omarchy/bin/omarchy-computer-core"
+fi
 
 # The program reads these. 10 s: a slow machine's shell needs longer than 2 s to
 # take the new wallpaper (#2303). The stock themes' stills are their own package.

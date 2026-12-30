@@ -1573,7 +1573,10 @@ let
       c:
       c.services.pipewire.extraConfig.jack."50-omarchy-rtkit"."module.rt.args"."rtportal.enabled" or null
     ) false;
-    etcNativeOomd = etcNative (c: c.systemd.oomd.settings.OOM.DefaultMemoryPressureLimit or null) "50%";
+    etcNativeOomd = etcNative (c: c.systemd.oomd.settings.OOM.DefaultMemoryPressureLimit or null) "60%";
+    etcNativeOomdDuration = etcNative (
+      c: c.systemd.oomd.settings.OOM.DefaultMemoryPressureDurationSec or null
+    ) "10s";
     ntsyncLoaded = etcNative (c: builtins.elem "ntsync" c.boot.kernelModules) true;
     # #2459: only where nixarchy and gvfs are both on; each gate off by itself.
     gvfsSleep =

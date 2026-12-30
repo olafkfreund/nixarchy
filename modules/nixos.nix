@@ -2270,8 +2270,8 @@ in
       # etc/systemd/oomd.conf.d/10-omarchy.conf.
       # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       oomd.settings.OOM = {
-        DefaultMemoryPressureDurationSec = lib.mkDefault "20s";
-        DefaultMemoryPressureLimit = lib.mkDefault "50%";
+        DefaultMemoryPressureDurationSec = lib.mkDefault "10s";
+        DefaultMemoryPressureLimit = lib.mkDefault "60%";
       };
 
       # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options

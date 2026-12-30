@@ -1670,3 +1670,90 @@ ships one, and mimeapps lists and the dock's pins name them unprefixed.
 CARRIED (#2312): elsewhen's deferred probe call reads `root` after the panel is gone
 (TypeError at close). Not reported upstream (the owner carries fixes here); drop this
 when upstream guards `root` in that Qt.callLater, then drop the #2312 check.
+
+## Cursor is themed through PATH (#653)
+
+Upstream's last set_theme line names `/usr/bin/cursor` literally, and
+nixpkgs' code-cursor ships bin/cursor. The guard is
+`omarchy-cmd-present "$editor_cmd" || return 0`, and omarchy-cmd-present
+is `command -v` -- which fails on an absolute path that does not exist
+and returns 0. So Cursor was skipped SILENTLY: no error, no warning,
+and the Install menu offers it (data/apps.nix, install.editor.cursor).
+Every other editor changed colour and that one did not. (#653)
+
+The three above it already resolve through PATH and are untouched.
+
+## omarchy-version reports the packaged version
+
+Upstream reads the version from `pacman -Q omarchy`, and treats an
+OMARCHY_PATH that is not /usr/share/omarchy as a developer running from a
+git checkout -- printing "dev", or "dev (abc1234)" when it can read a
+commit. On nixarchy the path is always a store path and there is never a
+.git, so it took the developer branch every time and printed a bare
+"dev".
+
+That is not just cosmetic: etc/fastfetch/config.jsonc -- installed to
+/etc by modules/nixos.nix -- calls this for the OS line of the About
+screen, which reported the desktop as an unversioned dev checkout.
+omarchy-snapshot and omarchy-channel-current read it too.
+
+## The About screen names nixarchy
+
+etc/fastfetch/config.jsonc prints the OS line from a literal
+`echo "Omarchy $version"`, so the About screen on a nixarchy machine
+announced itself as the thing it is a port of. The version stays, and
+stays labelled as Omarchy's, because that is the honest reading: this
+is nixarchy, running Omarchy's tree at that version, and both halves
+are worth knowing when something upstream behaves oddly.
+
+## The channel commands hand over to nixarchy-channel
+
+omarchy-channel-current and omarchy-channel-set decide and change the
+channel through pacman packages and mirrors, none of which exist here.
+The Omarchy axis (stable, edge, or your own checkout) lives in the
+machine's flake.nix, and `nixarchy-channel omarchy` reads and edits it,
+so both commands hand over to it. The shebang and the `# omarchy:` header
+lines are kept because the omarchy CLI reads them -- except
+requires-sudo, which nothing here needs. Written with printf: a heredoc
+in an indented string makes nixfmt reindent the whole file.
+
+## Spotify and Signal are looked up on PATH
+
+Both launchers focus an existing window if there is one, and otherwise
+decide whether the app is installed by testing `-x /usr/bin/<app>`. That
+is never true here -- nixpkgs puts them on PATH from the store -- so a
+user with programs.nixarchy.apps.spotify enabled clicked Spotify in the
+menu and got a terminal offering to install it, with the real Spotify one
+command away on their PATH the whole time.
+
+`command -v` rather than a store path, because the app comes from the
+user's own configuration and may be overridden, in a profile, or absent
+-- and absent is a case these scripts already handle correctly.
+
+## The unlock preview is composited from the theme
+
+preview-unlock.png, the sixth file and the one that made this worth
+finishing. Plymouth does not draw it -- it is what a theme browser
+shows -- but upstream's copy is a 1920x1080 screenshot with OMARCHY
+across the middle, shipped inside a theme this build otherwise
+renamed to nixarchy. Left alone it is the largest piece of another
+project's branding on the disk.
+
+Composited rather than screenshotted, from the assets above and
+omarchy.script's own arithmetic: logo centred, entry 40px below it,
+lock 15px to its left at 0.8 of its height, bullets 20px in on a 12px
+pitch. A preview that is generated from the theme cannot drift out of
+date with it.
+
+## No branded Plymouth file may be upstream's own
+
+And the acceptance asserted rather than believed. Every branded file
+above is a copy that upstream also ships, so the way this regresses is
+not someone deleting a line -- it is an Omarchy bump adding an asset,
+or renaming one, and the cp above quietly restoring another project's
+artwork to the screen a passphrase is typed into. checks.omarchy is
+this package, so the bump fails here instead of at boot.
+
+logos/oma.png is the one exclusion, for the reason given above: it is
+in a subdirectory, nothing draws it, and $out/.../*.png does not reach
+it.

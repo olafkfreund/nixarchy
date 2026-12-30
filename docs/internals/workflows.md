@@ -104,7 +104,8 @@ and data from drifting:
 ### `devenv-presets`, `apps`, `system`, `box`
 `system` is the big one, and since #1341 it is four jobs. `system-build`
 builds the VM and installed-machine closures, pushes them to cachix and
-enforces the cache budget. `system-session` runs the session check (#1461). `system-checks` runs the MicroVM
+enforces the cache budget, which builds the whole allowlist, so it then uploads
+the MicroVM runners too (#2471). `system-session` runs the session check (#1461). `system-checks` runs the MicroVM
 and box templates and the option, integration, coexist, installer-screen and
 plugin checks. `system` itself only passes when all three did, so branch
 protection still names one context. They run in parallel because a nixpkgs bump

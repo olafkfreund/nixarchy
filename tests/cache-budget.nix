@@ -254,6 +254,17 @@ pkgs.runCommand "nixarchy-cache-budget"
       bad "Superwhisper closure failed without naming the property:"; printf '%s\n' "$got"
     fi
 
+    # (d2) Only the budget step builds every runner on main, so the upload has to
+    # follow it in the same job; elsewhere it finds nothing to push (#2471).
+    order=$(awk '/^  [a-z-]+:$/ { job = $1 }
+      /run: \.github\/scripts\/cache-budget\.sh$/ { print job, "budget" }
+      /cache-allowlist\.sh runners\)/ { print job, "push" }' ${../.github/workflows/build.yml})
+    if [ "$order" = "$(printf 'system-build: budget\nsystem-build: push')" ]; then
+      ok "the runners are uploaded after the step that builds them"
+    else
+      bad "the runner upload does not follow the budget step in system-build:"; printf '%s\n' "$order"
+    fi
+
     export CACHIX_AUTH_TOKEN=stub
 
     # (e) A proof is the result path and nothing else, from any ref.

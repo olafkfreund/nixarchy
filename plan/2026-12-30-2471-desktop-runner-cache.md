@@ -96,6 +96,10 @@ None yet.
 
 ## Evidence
 
+- 1: `nix build .#checks.x86_64-linux.cache-budget` → rc 0, "the runners are uploaded after the step that builds them"
+- 1 red: `the same check with build.yml from before the change` → "system-checks: push", 1 case(s) failed
+- 2: `nix build .#checks.x86_64-linux.register-size` → rc 0, 7 registers
+
 ## Review triage
 
 - codex-plan r1: 5 findings

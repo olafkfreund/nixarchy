@@ -65,6 +65,11 @@ options and packages that match, with the ones nixarchy sets up for you first.
 A package that Nix marks as insecure or broken says why, and is added only when
 you press Return a second time.
 
+Options and packages come from a search index that is built on your machine. If
+the footer says there is no index, press `↓` and then `r` to build it.
+
+![Find: one search for google-chrome, with the recommended app first, then the options and the package](../img/plugins/pkg-panel.webp)
+
 ![The package manager: an app found and turned on from Find, then its other tabs](../img/features/pkg.gif)
 
 ![The Services tab: microvm ticked, the footer saying it was enabled in services.nix and counting it in the queue, and the key sheet opened and closed over it](../img/features/services.gif)

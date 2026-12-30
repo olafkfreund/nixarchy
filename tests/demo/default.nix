@@ -757,8 +757,9 @@ let
     pkg = ''
       # ---- the package manager panel ---------------------------------------
       # The panel opens on Find with the keyboard in the search field, so a
-      # letter is text there. Tab changes tab from anywhere. On the other tabs
-      # the keyboard is on the list, and there h/l change tab too.
+      # letter is text there. Tab changes tab from anywhere. On Apps, Services,
+      # Selection and Options the keyboard is on the list, and there h/l change
+      # tab too. Flakes, like Find, starts in its field.
       #
       # The steps are chosen for how much of the screen they REPAINT, not for
       # how many there are. An earlier version moved the cursor three times

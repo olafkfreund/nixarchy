@@ -15,7 +15,6 @@
 # else anything.
 #
 # Not enabled by default and not a small closure: devenv bundles its own Nix.
-inputs:
 {
   config,
   lib,
@@ -53,9 +52,6 @@ let
   '';
 in
 {
-  # Names this file as "declared in", which the import with `inputs` loses.
-  _file = ./devenv.nix;
-
   options.programs.nixarchy.services.devenv = {
     enable = lib.mkEnableOption ''
       devenv, with per-project environments activating on `cd` in bash, zsh
@@ -75,9 +71,7 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      # nixpkgs' own, repaired where 2.4.0 does not compile or hangs with curl 8.24
-      # (#2446); a devenv from the user's own overlay comes back as it is.
-      default = inputs.nixarchy-devenv.lib.devenv pkgs;
+      default = pkgs.devenv;
       defaultText = lib.literalExpression "pkgs.devenv";
       description = ''
         Which devenv. The default is nixpkgs', which is the point -- it

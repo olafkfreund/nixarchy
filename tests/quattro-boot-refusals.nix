@@ -146,6 +146,7 @@ pkgs.runCommand "quattro-boot-refusals"
         echo 0x8086 > pci/0000:00:02.0/vendor
         ln -s "$PWD/drivers/xe" pci/0000:00:02.0/driver
         echo 'MemTotal: 67108864 kB' > meminfo
+        stub getconf 'echo 4096'
         PATH=$PATH:$shipped OMARCHY_PCI_DEVICES_PATH=$PWD/pci OMARCHY_MEMINFO=$PWD/meminfo \
           OMARCHY_AMD_GPU_MEMORY_CONF=$PWD/limine/amd-gpu-memory.conf \
           refuse 'set boot.kernelParams' omarchy-apply-gpu-memory

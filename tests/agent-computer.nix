@@ -27,7 +27,7 @@ pkgs.runCommand "nixarchy-agent-computer" { } (
       program=$(readlink -f ${tree}/bin/omarchy-computer-core)
       agents=$(readlink -f ${tree}/bin/omarchy-agents-core)
       for path in /usr/lib/at-spi-bus-launcher /usr/lib/at-spi2-registryd /usr/share/zoneinfo/zone.tab \
-        /usr/local/share /usr/bin/sqlite3 /usr/bin/zstd /usr/bin/true /usr/bin:/bin; do
+        /usr/bin/sqlite3 /usr/bin/zstd /usr/bin/true /usr/bin:/bin; do
         for exe in "$program" "$agents"; do
           if grep -qaF "$path" "$exe"; then
             echo "agent-computer: ''${exe##*/} still names $path" >&2
@@ -35,6 +35,11 @@ pkgs.runCommand "nixarchy-agent-computer" { } (
           fi
         done
       done
+      # Where it looks for apps when XDG_DATA_DIRS is unset; Go's own MIME table names /usr too.
+      if ! grep -qaF /run/current-system/sw/share "$program"; then
+        echo "agent-computer: no app folder for an unset XDG_DATA_DIRS" >&2
+        exit 1
+      fi
       # A failed helper launch is ignored, so each path the programs name must exist.
       for want in libexec/at-spi-bus-launcher libexec/at-spi2-registryd share/zoneinfo/zone.tab; do
         found=$(grep -aoE "/nix/store/[a-z0-9]{32}-[A-Za-z0-9.+_-]+/$want" "$program" | sort -u)
@@ -98,7 +103,7 @@ pkgs.runCommand "nixarchy-agent-computer" { } (
       export PATH=${tree}/bin:$PATH # the wrappers find their program there, as in a session
       help_names computer --foreground windows --help
       help_names browser --new-tab open --help
-      ${lib.optionalString isGo "help_names email Usage --help"}
+      ${lib.optionalString isGo "help_names email --timeout wait --help"}
 
       missing=""
       for p in ${programs}; do

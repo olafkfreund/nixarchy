@@ -1045,11 +1045,14 @@
     class = "built";
     reason = "Upstream's Go program behind the agent's desktop, browser and email tools, built by pkgs/omarchy/computer-core.nix with its tests. Edited there: the AT-SPI helpers and the time zone table are store paths, and an unset XDG_DATA_DIRS falls back to the system profile (#2281).";
     upstreamFile = "cmd/omarchy-computer/go.mod";
+    pacman = "A false match in the compiled program: yay is a word on its list of buttons that publish, and a language code. It starts no package manager.";
+    pacmanFile = "cmd/omarchy-computer/go.mod";
   };
   "omarchy-boot-mkinitcpio-hooks" = {
     class = "patch";
     reason = "Refuses to edit mkinitcpio's hooks; NixOS builds its initrd from the flake (#2281).";
     upstreamFile = "bin/omarchy-boot-mkinitcpio-hooks";
+    allow = "initrd-boot"; # its name, in the refusal
   };
   "omarchy-boot-repair-hooks" = {
     class = "patch";
@@ -1071,6 +1074,8 @@
     class = "patch";
     reason = "Refuses: upstream reorders /etc/pacman.conf as root, and NixOS has none. omarchy-update, its one caller, is replaced (#2281).";
     upstreamFile = "bin/omarchy-update-repo-priority";
+    pacman = "Only the refusal's own message names pacman.conf.";
+    pacmanFile = "bin/omarchy-update-repo-priority";
   };
   "omarchy-install-ai-service" = {
     class = "patch";
@@ -1389,6 +1394,7 @@
     class = "patch";
     edge = "only";
     reason = "Refuses, naming boot.extraModprobeConfig. Upstream writes /etc/modprobe.d and marks a boot rebuild as owed before it calls omarchy-boot-rebuild, which already refused, so a run changed the machine and then failed (#2281).";
+    allow = "modprobe"; # the refusal names /etc/modprobe.d
   };
   "omarchy-remove-ai-ollama" = {
     class = "vendor";

@@ -293,3 +293,17 @@ evaluation. And a patch hunk that applies at `--fuzz=0` can still be wrong:
 quattro bcbb90cb8 moved notification delivery into `deliver(key, row)`, 903's
 added line kept testing `notification.urgency`, the build applied it, and only
 `checks.session` saw the `ReferenceError`.
+
+<a id="gvfs-sleep"></a>
+
+## gvfs-sleep freezes for real (#2459)
+
+`checks.gvfs-sleep` writes `freezer` to `/sys/power/pm_test`, so `systemd-suspend.service` runs the
+whole sleep path and the kernel freezes and thaws every process without powering off. A unit ordered
+between `sleep.target` and that service records the mounts at the last moment before the freeze.
+
+- **Starting `nixarchy-gvfs-sleep` by hand proves nothing.** It has `StopWhenUnneeded`, as NixOS's
+  own `sleep-actions` does, so systemd stops it at once and the mount is back before a test can look.
+- **Read `/proc/1/mountinfo`, never the mount point**: touching the path can start gvfs.
+- **What it cannot see:** the failed suspend upstream describes. It has not been reproduced here, so
+  the check covers the mount, not the hang.

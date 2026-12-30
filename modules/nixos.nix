@@ -2278,6 +2278,9 @@ in
       services = {
         # user@.service.d/10-faster-shutdown.conf, the user manager's half.
         "user@".serviceConfig.TimeoutStopSec = lib.mkDefault "5s";
+        nixarchy-gvfs-sleep = lib.mkIf config.services.gvfs.enable (
+          import ./gvfs-sleep.nix { inherit config pkgs; }
+        );
         # plocate-updatedb.service.d/ac-only.conf, on the unit NixOS names
         # update-locatedb.
         update-locatedb.unitConfig.ConditionACPower = lib.mkIf config.services.locate.enable (

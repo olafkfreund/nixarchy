@@ -1575,6 +1575,20 @@ let
     ) false;
     etcNativeOomd = etcNative (c: c.systemd.oomd.settings.OOM.DefaultMemoryPressureLimit or null) "50%";
     ntsyncLoaded = etcNative (c: builtins.elem "ntsync" c.boot.kernelModules) true;
+    # #2459: only where nixarchy and gvfs are both on; each gate off by itself.
+    gvfsSleep =
+      let
+        withGvfs =
+          machine: enable:
+          (machine.extendModules {
+            modules = [ { services.gvfs.enable = pkgs.lib.mkForce enable; } ];
+          }).config;
+        has = c: c.systemd.services ? nixarchy-gvfs-sleep;
+      in
+      {
+        on = has adopter.config;
+        off = has (withGvfs adopter false) || has (withGvfs modeAOff true);
+      };
     etcNativeStopTimeout = etcNative (c: c.systemd.settings.Manager.DefaultTimeoutStopSec or null) "5s";
     etcNativeUserStopTimeout = etcNative (
       c: c.systemd.services."user@".serviceConfig.TimeoutStopSec or null

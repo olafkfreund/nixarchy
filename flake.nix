@@ -198,7 +198,7 @@
     # Why: docs/internals/flake.md#the-package-manager-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-pkg = {
-      url = "github:olafkfreund/nixarchy-pkg/4093994f917e50965b51768b8992b26fd0264495";
+      url = "github:olafkfreund/nixarchy-pkg/a291ec5bf67b4ea505bdd69a3b0c035dea6fe653";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -274,7 +274,7 @@
     # Why: docs/internals/flake.md#the-dev-environments-panel-wherever-devenv-is-802
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-devenv = {
-      url = "github:olafkfreund/nixarchy-devenv/644127e0b80577d820217ea16ef9b434e3941e90";
+      url = "github:olafkfreund/nixarchy-devenv/74f75f012ffdac49a01294272167363c7bad1efd";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -2264,6 +2264,11 @@
           };
           # Why: tests/gvfs-sleep.nix
           gvfs-sleep = import ./tests/gvfs-sleep.nix {
+            pkgs = pkgsFor.${system};
+          };
+          # Why: tests/session-memory.nix
+          session-memory = import ./tests/session-memory.nix {
+            inherit inputs;
             pkgs = pkgsFor.${system};
           };
           remove-fingerprint-vm = import ./tests/remove-fingerprint-vm.nix {

@@ -57,6 +57,8 @@ change: propose it, and a human merges it (root §11).
   Adding something means adding it to the allowlist in the same PR;
   `.github/scripts/cache-budget.sh` fails `system-build` over 3 GB. Unfree
   packages stay off: the cache is public (#697, #1461, #1231).
+- Upload an entry in the job that builds it: a check a pull request proved
+  builds nothing on `main` (#2471, `checks.cache-budget`).
 - Check results are pushed as single proof paths
   (`.github/scripts/cachix-push.sh --proof`), which is how
   `.github/scripts/build-unless-proven.sh` skips what already passed.

@@ -1610,6 +1610,42 @@ let
     etcNativeOomdDuration = etcNative (
       c: c.systemd.oomd.settings.OOM.DefaultMemoryPressureDurationSec or null
     ) "10s";
+    # #2462
+    etcNativeSessionMemory = etcNative (c: c.systemd.user.slices.session.sliceConfig or { }) {
+      MemorySwapMax = "0";
+      MemoryMin = "12.5%";
+      CPUWeight = 500;
+    };
+    etcNativeSessionMemoryAbove =
+      etcNative
+        (c: [
+          (c.systemd.slices.user.sliceConfig.MemoryMin or null)
+          (c.systemd.slices."user-".sliceConfig.MemoryMin or null)
+          (c.systemd.services."user@".serviceConfig.MemoryMin or null)
+        ])
+        [
+          "1G"
+          "1G"
+          "1G"
+        ];
+    # A user's own value replaces that one and keeps the others.
+    sessionMemoryOwn =
+      let
+        read = c: c.systemd.user.slices.session.sliceConfig;
+        want = {
+          MemorySwapMax = "0";
+          MemoryMin = "256M";
+          CPUWeight = 500;
+        };
+      in
+      {
+        on =
+          read
+            (adopter.extendModules {
+              modules = [ { systemd.user.slices.session.sliceConfig.MemoryMin = "256M"; } ];
+            }).config == want;
+        off = read adopter.config == want;
+      };
     ntsyncLoaded = etcNative (c: builtins.elem "ntsync" c.boot.kernelModules) true;
     # #2459: only where nixarchy and gvfs are both on; each gate off by itself.
     gvfsSleep =

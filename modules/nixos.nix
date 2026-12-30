@@ -2284,6 +2284,8 @@ in
         nixarchy-gvfs-sleep = lib.mkIf config.services.gvfs.enable (
           import ./gvfs-sleep.nix { inherit config pkgs; }
         );
+        # Why: docs/internals/modules/nixos.md#keeping-the-desktop-in-memory
+        "user@".serviceConfig.MemoryMin = lib.mkIf cfg.session (lib.mkDefault "1G");
         # plocate-updatedb.service.d/ac-only.conf, on the unit NixOS names
         # update-locatedb.
         update-locatedb.unitConfig.ConditionACPower = lib.mkIf config.services.locate.enable (
@@ -2554,15 +2556,39 @@ in
         };
       };
 
-      # Why: docs/internals/modules/nixos.md#default-systemd-user-app-slice-d-10-oomd-conf
-      user.units."app.slice" = {
-        overrideStrategy = "asDropin";
-        text = ''
-          [Slice]
-          ManagedOOMMemoryPressure=kill
-          ManagedOOMSwap=kill
-        '';
+      user = {
+        # Why: docs/internals/modules/nixos.md#default-systemd-user-app-slice-d-10-oomd-conf
+        units."app.slice" = {
+          overrideStrategy = "asDropin";
+          text = ''
+            [Slice]
+            ManagedOOMMemoryPressure=kill
+            ManagedOOMSwap=kill
+          '';
+        };
+
+        # Why: docs/internals/modules/nixos.md#keeping-the-desktop-in-memory
+        slices.session.sliceConfig = lib.mkIf cfg.session {
+          MemorySwapMax = lib.mkDefault "0";
+          MemoryMin = lib.mkDefault "12.5%";
+          CPUWeight = lib.mkDefault 500;
+        };
       };
+      slices.user.sliceConfig.MemoryMin = lib.mkIf cfg.session (lib.mkDefault "1G");
+      slices."user-" = lib.mkIf cfg.session {
+        overrideStrategy = "asDropin";
+        sliceConfig.MemoryMin = lib.mkDefault "1G";
+      };
+
+      # Drop-ins, not options: only one of the two units exists, and an option would create the other.
+      packages = lib.optional cfg.session (
+        pkgs.runCommand "nixarchy-session-oom" { } ''
+          for unit in wayland-wm@ omarchy-hyprland; do
+            mkdir -p "$out/lib/systemd/user/$unit.service.d"
+            printf '[Service]\nOOMPolicy=continue\n' > "$out/lib/systemd/user/$unit.service.d/20-oom.conf"
+          done
+        ''
+      );
     };
 
     # Compressed swap in RAM, because there is otherwise none at all.

@@ -128,6 +128,21 @@ else
         exit 1
       fi
 
+      # The values modules/nixos.nix takes from upstream, so that a change there is
+      # noticed (#2462). Only session.slice differs: 12.5% there, 1G here.
+      memory() {
+        got=$(grep -hE '^(Memory|CPU)[A-Za-z]*=' "$overlay/systemd/$1" | sort | tr '\n' ' ')
+        if [ "$got" != "$2 " ]; then
+          echo "etc-overlay: $1 now says '$got', not '$2'." >&2
+          echo "Look at the memory settings in modules/nixos.nix, then change this line." >&2
+          exit 1
+        fi
+      }
+      memory user/session.slice.d/10-omarchy.conf "CPUWeight=500 MemoryMin=1G MemorySwapMax=0"
+      memory system/user.slice.d/10-omarchy-memory.conf "MemoryMin=1G"
+      memory system/user-.slice.d/10-omarchy-memory.conf "MemoryMin=1G"
+      memory system/user@.service.d/20-omarchy-memory.conf "MemoryMin=1G"
+
       echo "etc-overlay: all $found files classified, none stale"
       touch "$out"
     ''

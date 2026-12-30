@@ -1637,6 +1637,20 @@ jobs:
           CACHE_BUDGET_MIB: "3072"
         run: .github/scripts/cache-budget.sh
 
+      # Here, not where checks.microvm-template runs: the budget step above has just
+      # built every runner, and a check a pull request proved builds none (#2471).
+      - name: Push the MicroVM template runners to cachix
+        if: needs.gate.outputs.relevant == 'true'
+        # `nixarchy vm run` downloads the KVM runner; checks.microvm-boot the
+        # -tcg one. main, or a dated bump PR -- cachix-push.sh says so and exits 0 elsewhere.
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          mapfile -t entries < <(.github/scripts/cache-allowlist.sh runners)
+          .github/scripts/cachix-push.sh "${entries[@]}"
+
       # What failed, last, where a reader of the log ends up (#1384). Reads the
       # log build-unless-proven.sh keeps; never changes this job's status.
       - name: Failure digest
@@ -1781,22 +1795,8 @@ jobs:
         # checks.microvm-template: what hypervisor, whether the store is
         # shared or imaged, whether the network needs root -- read off the
         # built package and qemu command line, plus nixarchy-vm's launch and
-        # locking behaviour against a stub `nix`. Also how the templates
-        # reach nixarchy.cachix.org: cachix-action above pushes what this
-        # job builds.
+        # locking behaviour against a stub `nix`.
         run: .github/scripts/build-unless-proven.sh .#checks.x86_64-linux.microvm-template
-
-      - name: Push the MicroVM template runners to cachix
-        if: needs.gate.outputs.relevant == 'true'
-        # `nixarchy vm run` downloads the KVM runner; checks.microvm-boot the
-        # -tcg one. main, or a dated bump PR -- cachix-push.sh says so and exits 0 elsewhere.
-        continue-on-error: true
-        timeout-minutes: 5
-        env:
-          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
-        run: |
-          mapfile -t entries < <(.github/scripts/cache-allowlist.sh runners)
-          .github/scripts/cachix-push.sh "${entries[@]}"
 
       - name: Read a box template without pulling it online
         if: needs.gate.outputs.relevant == 'true'
@@ -2146,6 +2146,7 @@ jobs:
               .#checks.x86_64-linux.hibernate-resume
               .#checks.x86_64-linux.gvfs-sleep
               .#checks.x86_64-linux.agent-remote
+              .#checks.x86_64-linux.session-memory
               .#checks.x86_64-linux.boot-hang-detect
               .#checks.x86_64-linux.factory-reset
               .#checks.x86_64-linux.remove-fingerprint-vm

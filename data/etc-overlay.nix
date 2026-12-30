@@ -540,8 +540,8 @@
   };
 
   "systemd/user/session.slice.d/10-omarchy.conf" = {
-    class = "divergent";
-    reason = "MemorySwapMax=0 and CPUWeight=500 protect the compositor, shell, audio and portals in session.slice under app.slice pressure. Not adopted: modules/nixos.nix currently tunes app.slice for oomd, and this new user slice policy has not been measured on a NixOS session.";
+    class = "native";
+    reason = "systemd.user.slices.session in modules/nixos.nix: MemorySwapMax=0 and CPUWeight=500 as upstream. MemoryMin is 12.5% for upstream's 1G, which its installer lowers on small machines; the groups above cap it at 1G (#2462).";
   };
 
   "systemd/user.conf.d/20-omarchy-nofile.conf" = {
@@ -580,18 +580,18 @@
   };
 
   "systemd/system/user-.slice.d/10-omarchy-memory.conf" = {
-    class = "divergent";
-    reason = "Delegates 768 MiB of memory.low through per-user system slices. Nixarchy has not adopted the session.slice reclaim policy that consumes this budget.";
+    class = "native";
+    reason = "systemd.slices.\"user-\" in modules/nixos.nix sets the same MemoryMin=1G. It passes on what session.slice asks for, and nothing else asks (#2462).";
   };
 
   "systemd/system/user.slice.d/10-omarchy-memory.conf" = {
-    class = "divergent";
-    reason = "Protects 768 MiB of memory across all user slices to back upstream's session.slice policy. Nixarchy leaves cgroup memory budgets to the host.";
+    class = "native";
+    reason = "systemd.slices.user in modules/nixos.nix sets the same MemoryMin=1G, the most that all desktops together keep from the kernel (#2462).";
   };
 
   "systemd/system/user@.service.d/20-omarchy-memory.conf" = {
     class = "divergent";
-    reason = "Delegates memory.low to the user manager and orders it after upstream's high-memory unit. Nixarchy neither ships that unit nor applies this session memory policy.";
+    reason = "MemoryMin=1G is adopted in modules/nixos.nix (#2462). Not adopted: the ordering after omarchy-high-memory.service, a unit nixarchy does not ship.";
   };
 
   "tmpfiles.d/omarchy-intel-hwp-boost.conf" = {

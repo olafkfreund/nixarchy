@@ -2280,7 +2280,11 @@ in
       # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       services = {
         # user@.service.d/10-faster-shutdown.conf, the user manager's half.
-        "user@".serviceConfig.TimeoutStopSec = lib.mkDefault "5s";
+        "user@".serviceConfig = {
+          TimeoutStopSec = lib.mkDefault "5s";
+          # Why: docs/internals/modules/nixos.md#keeping-the-desktop-in-memory
+          MemoryMin = lib.mkIf cfg.session (lib.mkDefault "1G");
+        };
         nixarchy-gvfs-sleep = lib.mkIf config.services.gvfs.enable (
           import ./gvfs-sleep.nix { inherit config pkgs; }
         );
@@ -2563,6 +2567,28 @@ in
           ManagedOOMSwap=kill
         '';
       };
+
+      # Why: docs/internals/modules/nixos.md#keeping-the-desktop-in-memory
+      user.slices.session.sliceConfig = lib.mkIf cfg.session {
+        MemorySwapMax = lib.mkDefault "0";
+        MemoryMin = lib.mkDefault "12.5%";
+        CPUWeight = lib.mkDefault 500;
+      };
+      slices.user.sliceConfig.MemoryMin = lib.mkIf cfg.session (lib.mkDefault "1G");
+      slices."user-" = lib.mkIf cfg.session {
+        overrideStrategy = "asDropin";
+        sliceConfig.MemoryMin = lib.mkDefault "1G";
+      };
+
+      # Drop-ins, not options: only one of the two units exists, and an option would create the other.
+      packages = lib.optional cfg.session (
+        pkgs.runCommand "nixarchy-session-oom" { } ''
+          for unit in wayland-wm@ omarchy-hyprland; do
+            mkdir -p "$out/lib/systemd/user/$unit.service.d"
+            printf '[Service]\nOOMPolicy=continue\n' > "$out/lib/systemd/user/$unit.service.d/20-oom.conf"
+          done
+        ''
+      );
     };
 
     # Compressed swap in RAM, because there is otherwise none at all.

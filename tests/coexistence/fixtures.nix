@@ -408,6 +408,10 @@ in
     DefaultMemoryPressureDurationSec = "45s";
   };
 
+  # Accessibility, as nixarchy ships it and turned off by the user.
+  a11y-default = { };
+  a11y-own-off.services.gnome.at-spi2-core.enable = false;
+
   # The advice in pkgs/omarchy/skills/nixos-performance/SKILL.md.
   sysctl-own-plain = {
     boot.kernel.sysctl = {

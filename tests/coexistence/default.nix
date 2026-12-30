@@ -14,6 +14,7 @@
 # - sysctl-razer, sysctl-own-mkdefault, sysctl-own-plain: the user's kernel
 #   tuning evaluates and keeps its values beside nixarchy's defaults.
 # - oomd-own: the user's memory-pressure limits stand (#2460).
+# - a11y-default, a11y-own-off: apps may publish their controls, unless the user turns that off.
 # - devenv: a pkgs.devenv from the user's own overlay is used as it is (#2446).
 # - openssh: the bundled option hardens sshd, while the user's settings win (#1611).
 # - systempkg-own-ffmpeg: environment.systemPackages' buildEnv sets
@@ -614,6 +615,13 @@ let
     o.DefaultMemoryPressureLimit == "80%" && o.DefaultMemoryPressureDurationSec == "45s"
   );
 
+  # The two variables NixOS sets for the whole session when the service is off.
+  a11yOff = c: (c.environment.sessionVariables.GTK_A11Y or "") == "none";
+  a11yScripts = [
+    (agentLocalCheck "a11y-default" (c: c.services.gnome.at-spi2-core.enable && !a11yOff c))
+    (agentLocalCheck "a11y-own-off" (c: !c.services.gnome.at-spi2-core.enable && a11yOff c))
+  ];
+
   opensshMkDefault =
     let
       r = builtins.tryEval (configOf fixtures.openssh-own-mkdefault)
@@ -1005,6 +1013,7 @@ pkgs.runCommand "nixarchy-coexistence"
     lua ${keyHarness} superwhisper missing '${reference.config.programs.nixarchy.package}/share/omarchy/default/hypr/bindings/dictation.lua' || fail=1
     ${lib.concatStrings sysctlScripts}
     ${oomdOwn}
+    ${lib.concatStrings a11yScripts}
     ${lib.concatStrings devenvScripts}
     ${lib.concatStrings opensshScripts}
     ${opensshMkDefault}

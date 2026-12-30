@@ -258,7 +258,8 @@ pkgs.runCommand "nixarchy-cache-budget"
     # follow it in the same job; elsewhere it finds nothing to push (#2471).
     order=$(awk '/^  [a-z-]+:$/ { job = $1 }
       /run: \.github\/scripts\/cache-budget\.sh$/ { print job, "budget" }
-      /cache-allowlist\.sh runners\)/ { print job, "push" }' ${../.github/workflows/build.yml})
+      /cache-allowlist\.sh runners\)/ { listed = NR }
+      /cachix-push\.sh/ && listed && NR == listed + 1 { print job, "push" }' ${../.github/workflows/build.yml})
     if [ "$order" = "$(printf 'system-build: budget\nsystem-build: push')" ]; then
       ok "the runners are uploaded after the step that builds them"
     else

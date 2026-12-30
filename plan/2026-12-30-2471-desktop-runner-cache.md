@@ -98,6 +98,7 @@ None yet.
 
 - 1: `nix build .#checks.x86_64-linux.cache-budget` → rc 0, "the runners are uploaded after the step that builds them"
 - 1 red: `the same check with build.yml from before the change` → "system-checks: push", 1 case(s) failed
+- 1 red: `the same check with only the cachix-push.sh line removed` → "system-build: budget" alone, 1 case(s) failed
 - 2: `nix build .#checks.x86_64-linux.register-size` → rc 0, 7 registers
 
 ## Review triage
@@ -108,3 +109,5 @@ None yet.
 - codex-plan r1 F3 [blocker] the check would not see the workflow's own decisions => fixed (plan/2026-12-30-2471-desktop-runner-cache.md)
 - codex-plan r1 F4 a runner without a commit changes VMs started inside it => fixed (plan/2026-12-30-2471-desktop-runner-cache.md)
 - codex-plan r1 F5 the group argument would drop all but the first group => fixed (plan/2026-12-30-2471-desktop-runner-cache.md)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 the check passed when the upload itself was deleted => fixed (tests/cache-budget.nix)

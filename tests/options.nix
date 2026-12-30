@@ -1574,6 +1574,7 @@ let
       c.services.pipewire.extraConfig.jack."50-omarchy-rtkit"."module.rt.args"."rtportal.enabled" or null
     ) false;
     etcNativeOomd = etcNative (c: c.systemd.oomd.settings.OOM.DefaultMemoryPressureLimit or null) "50%";
+    ntsyncLoaded = etcNative (c: builtins.elem "ntsync" c.boot.kernelModules) true;
     etcNativeStopTimeout = etcNative (c: c.systemd.settings.Manager.DefaultTimeoutStopSec or null) "5s";
     etcNativeUserStopTimeout = etcNative (
       c: c.systemd.services."user@".serviceConfig.TimeoutStopSec or null

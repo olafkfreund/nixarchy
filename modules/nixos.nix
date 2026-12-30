@@ -2701,6 +2701,9 @@ in
     # breaks at evaluation with the package named, which is a better failure
     # than a machine that cannot see its screen.
     boot = {
+      # Wine and Proton use it when it is there (#2458). A kernel without it logs one line.
+      kernelModules = [ "ntsync" ];
+
       # See allHardwareInitrdModules above: the drivers, without the firmware
       # decision that hardware.enableAllHardware would take away.
       initrd.availableKernelModules = allHardwareInitrdModules;

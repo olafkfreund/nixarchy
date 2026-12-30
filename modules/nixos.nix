@@ -2041,6 +2041,9 @@ in
 
       # gnome-keyring + libsecret, and the gvfs backends nautilus needs
       gnome.gnome-keyring.enable = lib.mkDefault true;
+      # Off, NixOS sets GTK_A11Y=none and NO_AT_BRIDGE=1, and no app publishes its
+      # controls to a screen reader or an agent. Arch has it as a dependency of GTK.
+      gnome.at-spi2-core.enable = lib.mkDefault true;
       gvfs.enable = lib.mkDefault true;
       udisks2.enable = lib.mkDefault true;
 

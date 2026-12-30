@@ -1858,6 +1858,40 @@ in
             enable = lib.mkDefault true;
           });
         })
+        (lib.mkIf (cfg.apps.offline-voice.enable && omarchyHas available.offline-voice) {
+          # Where Omarchy's voice code looks (#2468).
+          environment.pathsToLink = [
+            "/lib/omarchy-speech"
+            "/lib/omarchy-voice"
+            "/share/omarchy-speech"
+            "/share/omarchy-voice"
+          ];
+        })
+        (lib.mkIf cfg.apps.hex.enable {
+          # Upstream's unit. Declared here, because `systemctl --user enable` would
+          # link a store path that a clean-up deletes. `hex start` writes the file
+          # it waits for, so it stays off for a user who did not choose Hex.
+          systemd.user.services.hex = {
+            description = "Hex background dictation";
+            partOf = [ "graphical-session.target" ];
+            after = [ "graphical-session.target" ];
+            wantedBy = [ "graphical-session.target" ];
+            startLimitIntervalSec = 60;
+            startLimitBurst = 5;
+            # %D: Hex keeps its data under $XDG_DATA_HOME, or ~/.local/share.
+            unitConfig.ConditionPathExists = "%D/hex/session.env";
+            serviceConfig = {
+              Type = "notify";
+              NotifyAccess = "main";
+              ExecStart = "${cfg.apps.hex.package}/bin/hex service";
+              EnvironmentFile = "-%D/hex/session.env";
+              Restart = "on-failure";
+              RestartSec = 3;
+              TimeoutStopSec = 30;
+              UMask = "0077";
+            };
+          };
+        })
         (lib.mkIf cfg.apps.retroarch.enable {
           environment.pathsToLink = [
             "/share/retroarch/cores"

@@ -1256,6 +1256,20 @@
             once = callPackage ./pkgs/apps/once.nix { };
             superwhisper = callPackage ./pkgs/apps/superwhisper.nix { };
 
+            # Models and all, so none of the three is in the public cache (#2468).
+            omarchy-voice = callPackage ./pkgs/apps/omarchy-voice.nix { };
+            omarchy-dictation = callPackage ./pkgs/apps/omarchy-dictation.nix { };
+            hex-dictation = callPackage ./pkgs/apps/hex.nix { };
+            # What the assistant needs to speak and to hear.
+            offline-voice = final.symlinkJoin {
+              name = "offline-voice";
+              paths = [
+                final.nixarchy-apps.omarchy-voice
+                final.nixarchy-apps.omarchy-dictation.speech
+              ];
+              inherit (final.nixarchy-apps.omarchy-voice) meta;
+            };
+
             # nixpkgs' `hey` is an unrelated HTTP load generator, so this cannot
             # simply follow nixpkgs the way most apps here do.
             hey-cli = callPackage ./pkgs/apps/hey-cli.nix { };
@@ -1712,6 +1726,9 @@
           inherit (pkgsFor.${system}.nixarchy-apps)
             once
             superwhisper
+            offline-voice
+            omarchy-dictation
+            hex-dictation
             retroarch
             hey-cli
             omawrite
@@ -2344,6 +2361,17 @@
             pkgs = pkgsFor.${system};
             installScript = ./pkgs/omarchy/nix-bin/omarchy-install-dictation-superwhisper;
             removeScript = ./pkgs/omarchy/nix-bin/omarchy-remove-dictation-superwhisper;
+          };
+
+          # Both engines Omarchy ships as packages (#2468). Why: tests/AGENTS.md
+          dictation-choice = import ./tests/dictation-choice.nix {
+            pkgs = pkgsFor.${system};
+            scripts = ./pkgs/omarchy/nix-bin;
+          };
+
+          # The packaged voice speaks and the packaged recogniser writes it down, offline.
+          offline-voice = import ./tests/offline-voice.nix {
+            pkgs = pkgsFor.${system};
           };
 
           # #2182: Superwhisper off cannot leave Hyprland starting its bridge.

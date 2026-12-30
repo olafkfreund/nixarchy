@@ -446,6 +446,16 @@
     class = "patch";
     reason = "It registers the native-messaging host at $OMARCHY_PATH/bin, a store path that is garbage-collected after an Omarchy update, so the registered host dangles. Registers /run/current-system/sw/bin instead (#1491).";
   };
+  "omarchy-install-dictation-dictate" = {
+    class = "replace";
+    reason = "Turns the app on in the app selection and rebuilds instead of asking pacman, and selects the engine only after that worked (#2468).";
+    upstreamFile = "bin/omarchy-install-dictation-dictate";
+  };
+  "omarchy-remove-dictation-dictate" = {
+    class = "replace";
+    reason = "Turns the app off in the app selection and rebuilds; a failed rebuild keeps the selected engine and says how to finish (#2468).";
+    upstreamFile = "bin/omarchy-remove-dictation-dictate";
+  };
   "omarchy-install-dictation-superwhisper" = {
     class = "replace";
     reason = "Shows vendor terms and asks before enabling the unfree app; writes crash-report preferences before the first daemon start (#1613).";
@@ -1318,9 +1328,8 @@
     allow = "systemctl-user";
   };
   "omarchy-install-dictation-hex" = {
-    class = "vendor";
-    reason = "Vendored unchanged. Enables hex.service, a user unit the install writes under the user's own tree.";
-    allow = "systemctl-user";
+    class = "replace";
+    reason = "Turns the app on in the app selection and rebuilds. The module declares hex.service, because `systemctl --user enable` would link a store path that a clean-up deletes (#2468).";
   };
   "omarchy-install-dictation-voxtype" = {
     class = "vendor";
@@ -1328,8 +1337,8 @@
     allow = "systemctl-user";
   };
   "omarchy-remove-dictation-hex" = {
-    class = "vendor";
-    reason = "Vendored unchanged. Disables hex.service, a user unit installed under the user's own tree, and reloads the user manager.";
+    class = "replace";
+    reason = "Turns the app off in the app selection and rebuilds, then stops hex.service; a failed rebuild changes nothing else (#2468).";
     allow = "systemctl-user";
   };
   "omarchy-remove-dictation-superwhisper" = {

@@ -183,9 +183,16 @@ Turn the app off, or revert the PR. No data is changed; dictation settings stay 
 
 ## Deviations
 
-None yet.
+- Step 3: the four scripts live in `pkgs/omarchy/nix-bin/`, not in a folder of their own. The Dictation pair
+  carries `# nixarchy:only-with-upstream`, and the install loop skips it when Omarchy has no such command.
+  `check-bin-ledger.py` classifies replacements by that folder, so a second folder would have hidden them from it.
 
 ## Evidence
+
+- 3: `nix build .#checks.x86_64-linux.dictation-choice` → rc 0
+- 3 red: `nix build .#checks.x86_64-linux.dictation-choice` with the engine selected before the rebuild → FAILED: installing hex ran omarchy-dictation-use hex, nixarchy-app-enable hex, nixarchy-apply
+- 5: `nix build .#checks.x86_64-linux.cache-budget` → rc 0, the three packages refused and not on the upload list
+- 5 red: `nix build .#checks.x86_64-linux.cache-budget` without the Hex name and without one `prebuilt` → FAILED the public cache accepted the speech package behind .#hexes; FAILED on the upload list: offline-voice
 
 ## Review triage
 

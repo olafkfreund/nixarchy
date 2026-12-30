@@ -501,7 +501,7 @@ is on [the site](https://olafkfreund.github.io/nixarchy/).
 | **`nixarchy` command** | this port's own commands, and a way through to Omarchy's 793 |
 | **Remove menu** | deselects apps, never touches your own config |
 | **Update menu** | `nh os switch --update <flake>` |
-| 88 apps in the selection | 59 from nixpkgs, 7 as NixOS modules, 16 built here, 6 with no equivalent |
+| 91 apps in the selection | 59 from nixpkgs, 7 as NixOS modules, 19 built here, 6 with no equivalent |
 | Learn menu | NixOS wiki, `search.nixos.org` packages and options |
 | Shell functions | bash and zsh source the chain; fish derives it from the same files |
 | RetroArch | 13 libretro cores, resolved from the store rather than `/usr/lib` |

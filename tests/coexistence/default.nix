@@ -490,6 +490,16 @@ let
     && !(builtins.elem "/share/fcitx5/themes" c.environment.pathsToLink);
 
   superwhisperHm = c: c.home-manager.users.omarchy;
+  speechPackages =
+    c:
+    builtins.filter (
+      n:
+      builtins.elem n [
+        "offline-voice"
+        "omarchy-dictation"
+        "hex-dictation"
+      ]
+    ) (map lib.getName c.environment.systemPackages);
   unfreeOff = configOf fixtures.superwhisper-unfree-off;
   forcedOn = configOf fixtures.superwhisper-forced-on;
   forcedPackage = lib.findFirst (
@@ -569,6 +579,10 @@ let
     ))
     # #1613. Each reads what nixarchy would add if it touched the thing the
     # person owns; the fixtures' comments say which.
+    (agentLocalCheck "voice-older-app" (c: c.programs.nixarchy.voice.enable && speechPackages c == [ ]))
+    (agentLocalCheck "voice-both-apps" (
+      c: c.programs.nixarchy.voice.enable && speechPackages c == [ "offline-voice" ]
+    ))
     (agentLocalCheck "superwhisper-own-copy" (
       c:
       !c.programs.nixarchy.apps.superwhisper.enable

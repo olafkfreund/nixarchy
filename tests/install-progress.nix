@@ -128,21 +128,10 @@ pkgs.runCommand "nixarchy-install-progress"
       grep -q 'pacman is not how NixOS' stderr stdout || bad "removing $remover never asked pacman: $(cat stderr)"
       ! grep '^rm ' "$LOG" || bad "removing $remover deleted files after pacman failed"
     done
-    # Omarchy's script of the same name is not the Omarchy Dictation package.
-    # A dictation engine with no package here stops there: the saved engine stays (#2281).
-    mkdir -p home/.config/omarchy/defaults; echo voxtype > home/.config/omarchy/defaults/dictation
-    for engine in dictate:omarchy-dictation hex:hex-bin; do
-      [ -e "$bin/omarchy-install-dictation-''${engine%:*}" ] || continue
-      rc=0; HOME=$PWD/home PATH=${omarchy}/bin:$PATH "$bin/omarchy-install-dictation-''${engine%:*}" > stdout 2>&1 < /dev/null || rc=$?
-      [ "$rc" != 0 ] && grep -qF "Cannot install [''${engine#*:}]" stdout || bad "installing dictation engine $engine: exit $rc, $(cat stdout)"
-      [ "$(cat home/.config/omarchy/defaults/dictation)" = voxtype ] || bad "$engine replaced the saved dictation engine"
-    done
+    # Omarchy's script of the same name is not the Omarchy Dictation package: its program is `dictate` (#2432).
+    # Choosing an engine: tests/dictation-choice.nix.
     if [ -e "$bin/omarchy-install-dictation-dictate" ]; then
-      : > "$LOG"; rc=0
-      HOME=$PWD/home PATH=${omarchy}/bin:$PATH "$bin/omarchy-install-dictation-dictate" > stdout 2>&1 < /dev/null || rc=$?
-      [ "$rc" != 0 ] && grep -q 'Cannot install \[omarchy-dictation\]' stdout || bad "installing Omarchy Dictation: exit $rc, $(cat stdout)"
       ! PATH=${omarchy}/bin:$PATH "$bin/omarchy-pkg-present" omarchy-dictation || bad "Omarchy Dictation counts as installed"
-      # Its program is `dictate`; with that, it is installed.
       mkdir -p have; printf '#!/bin/sh\n' > have/dictate; chmod +x have/dictate
       PATH=$PWD/have:${omarchy}/bin:$PATH "$bin/omarchy-pkg-present" omarchy-dictation || bad "an installed Omarchy Dictation is not seen"
       PATH=$PWD/have:${omarchy}/bin:$PATH "$bin/omarchy-pkg-add" omarchy-dictation > stdout 2>&1 || bad "adding an installed Omarchy Dictation: $(cat stdout)"

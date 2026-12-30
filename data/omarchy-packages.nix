@@ -802,11 +802,11 @@
   };
   "omarchy-dictation" = {
     edge = "only";
-    skip = "Omarchy's own dictation engine, not in nixpkgs (#2468). Choosing it says so and keeps the saved engine.";
+    skip = "Packaged here, but arrives only when the person chooses it (#2468).";
   };
   "omarchy-voice" = {
     edge = "only";
-    skip = "Omi's offline voice, not in nixpkgs (#2468). The voice code uses the voice server the person set up.";
+    skip = "Packaged here as the offline-voice app, off by default for its 415 MB (#2468). Without it the voice code uses the voice server the person set up.";
   };
   "samsung-galaxy-book4-edge-16-support" = {
     edge = "only";

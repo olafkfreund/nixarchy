@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# omarchy:summary=Remove Hex dictation
+
+set -euo pipefail
+
+# The rebuild is the step that can fail, so nothing else changes until it has succeeded (#2179).
+nixarchy-app-disable hex
+if ! nixarchy-apply --yes --no-preview; then
+  echo "The rebuild failed, so Hex is still installed; it is only off in your app selection. Run nixarchy-apply on the desktop, where it can ask for your password, to finish." >&2
+  exit 1
+fi
+systemctl --user stop hex.service 2> /dev/null || true
+
+# Hex's settings, history, and downloaded models stay in ~/.local/share/hex.
+selection=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/dictation
+if [[ -f $selection && $(< "$selection") == hex ]]; then
+  rm "$selection"
+fi
+omarchy-restart-hyprctl

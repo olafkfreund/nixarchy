@@ -92,6 +92,14 @@ pkgs.runCommand "nixarchy-cache-budget"
       ".#huge":   { "/nix/store/ddd-huge":  $((3500 * MiB)) },
       ".#flaky":  { "/nix/store/hhh-flaky": $((7 * MiB)) },
       ".#forced-on": { "${forcedPath}": $((1 * MiB)) },
+      ".#talks": { "${pathOf pkgs.nixarchy-apps.offline-voice}": $((1 * MiB)) },
+      ".#hexes": { "${pathOf pkgs.nixarchy-apps.hex-dictation}": $((1 * MiB)) },
+      ".#types": { "${pathOf pkgs.nixarchy-apps.omarchy-dictation}": $((1 * MiB)) },
+      ".#ears": { "/nix/store/mmm-speech.gguf": $((1 * MiB)) },
+      ".#mouth": { "/nix/store/nnn-LMDIYE0Oa377Qh6Z.safetensors": $((1 * MiB)) },
+      ".#tidy": { "/nix/store/ppp-cleanup.bin": $((1 * MiB)) },
+      ".#older-voice": { "/nix/store/qqq-omarchy-voice-2.4.0": $((1 * MiB)) },
+      ".#menu-search": { "/nix/store/rrr-model.safetensors": $((1 * MiB)) },
       ".#omarchy": { "/nix/store/ooo-omarchy": $((1 * MiB)) },
       ".#checks.x86_64-linux.vm-toplevel": { "/nix/store/vvv-toplevel": $((1 * MiB)), "/nix/store/kkk-sysdep": $((1 * MiB)) },
       ".#bumpy":  { "/nix/store/iii-refsrc": $((1 * MiB)), "/nix/store/jjj-keep": $((1 * MiB)) },
@@ -264,6 +272,32 @@ pkgs.runCommand "nixarchy-cache-budget"
       ok "the runners are uploaded after the step that builds them"
     else
       bad "the runner upload does not follow the budget step in system-build:"; printf '%s\n' "$order"
+    fi
+    for app in talks hexes types ears mouth tidy; do
+      if got=$(bash $budget .#small ".#$app" 2>&1); then
+        bad "the public cache accepted the speech package or model behind .#$app"
+      elif grep -q 'contains a speech package or model' <<<"$got"; then
+        ok "the speech package or model behind .#$app is refused by the public cache"
+      else
+        bad "the speech package or model behind .#$app failed without naming the property:"; printf '%s\n' "$got"
+      fi
+    done
+    if got=$(bash $budget .#small .#older-voice .#menu-search 2>&1); then
+      ok "the older Voice app and the menu search model are not taken for one of them"
+    else
+      bad "the older Voice app or the menu search model was refused as a speech package:"; printf '%s\n' "$got"
+    fi
+    # What the upload really asks for, from the publisher's own script with a real nix.
+    mkdir -p listing/data
+    cp ${../data/apps.nix} listing/data/apps.nix
+    listed=$(cd listing && NIX_STATE_DIR=$PWD/state NIX_STORE_DIR=/nix/store PATH=${pkgs.nix}/bin:$PATH \
+      NIX_CONFIG="experimental-features = nix-command flakes" NIX_REMOTE=dummy:// bash $scripts/cache-allowlist.sh apps 2>&1) || true
+    if ! grep -qx '.#aether' <<<"$listed"; then
+      bad "could not read the upload list:"; printf '%s\n' "$listed"
+    elif grep -E 'voice|dictation|hex' <<<"$listed"; then
+      bad "a speech app is on the upload list"
+    else
+      ok "no speech app is on the upload list"
     fi
 
     export CACHIX_AUTH_TOKEN=stub

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# nixarchy:only-with-upstream
+# omarchy:summary=Remove Omarchy Dictation and its models
+
+set -euo pipefail
+
+if omarchy-cmd-present dictate && [[ $(dictate status) != "idle" ]]; then
+  omarchy-i18n dictation.stopBeforeRemoving >&2
+  exit 1
+fi
+
+# The rebuild is the step that can fail, so nothing else changes until it has succeeded (#2179).
+nixarchy-app-disable omarchy-dictation
+if ! nixarchy-apply --yes --no-preview; then
+  echo "The rebuild failed, so Omarchy Dictation is still installed; it is only off in your app selection. Run nixarchy-apply on the desktop, where it can ask for your password, to finish." >&2
+  exit 1
+fi
+
+selection=${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/dictation
+if [[ -f $selection && $(< "$selection") == dictate ]]; then
+  rm "$selection"
+fi
+omarchy-restart-hyprctl

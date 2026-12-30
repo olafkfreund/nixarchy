@@ -264,6 +264,19 @@ in
       };
     };
 
+  # #2468: the older Voice app alone. It must not bring the new packages.
+  voice-older-app = {
+    programs.nixarchy.apps.omarchy-voice.enable = true;
+  };
+
+  # #2468: both, which live side by side.
+  voice-both-apps = {
+    programs.nixarchy.apps = {
+      omarchy-voice.enable = true;
+      offline-voice.enable = true;
+    };
+  };
+
   # #1613: their own association for the vendor's sign-in scheme.
   superwhisper-own-scheme = {
     xdg.mime.defaultApplications."x-scheme-handler/superwhisper" = "own-superwhisper.desktop";

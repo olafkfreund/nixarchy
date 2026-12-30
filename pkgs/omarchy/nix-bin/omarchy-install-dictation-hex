@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# omarchy:summary=Install and configure Hex dictation
+
+set -euo pipefail
+
+echo "Installing Hex dictation..."
+nixarchy-app-enable hex
+nixarchy-apply --yes --no-preview
+# Download the speech model here, with progress, instead of silently on first launch.
+hex model install
+# Saves this session's display environment for the declared hex.service, then starts it.
+hex start
+omarchy-dictation-use hex
+omarchy-restart-hyprctl
+omarchy-notification-send -g  "$(omarchy-i18n dictation.hexReady)" "$(omarchy-i18n dictation.hint)"

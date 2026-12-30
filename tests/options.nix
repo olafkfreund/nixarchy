@@ -708,6 +708,48 @@ let
 
   # Each case is (what it should look like on, what it should look like off).
   casesA = {
+    # #2468: each folder Omarchy's voice code reads, and Hex's program and unit, only when chosen.
+    offlineVoice =
+      let
+        chosen = configWith { apps.offline-voice.enable = true; };
+        folders = [
+          "/lib/omarchy-speech"
+          "/lib/omarchy-voice"
+          "/share/omarchy-speech"
+          "/share/omarchy-voice"
+        ];
+        linked = cfg: builtins.filter (f: builtins.elem f cfg.environment.pathsToLink) folders;
+        speech =
+          cfg:
+          builtins.filter (hasPackageNamed cfg) [
+            "offline-voice"
+            "omarchy-dictation"
+            "hex-dictation"
+          ];
+      in
+      {
+        # A pin without the voice code installs nothing for it.
+        on =
+          if chosen.programs.nixarchy.package.hasOfflineVoice then
+            linked chosen == folders && speech chosen == [ "offline-voice" ]
+          else
+            linked chosen == [ ] && speech chosen == [ ];
+        off = linked defaultMachine != [ ] || speech defaultMachine != [ ];
+      };
+    hexUnit =
+      let
+        chosen = configWith { apps.hex.enable = true; };
+        unit = chosen.systemd.user.services.hex;
+      in
+      {
+        on =
+          hasPackageNamed chosen "hex-dictation"
+          && unit.serviceConfig.ExecStart == "${chosen.programs.nixarchy.apps.hex.package}/bin/hex service"
+          && unit.wantedBy == [ "graphical-session.target" ]
+          && unit.unitConfig.ConditionPathExists == "%D/hex/session.env"
+          && unit.serviceConfig.EnvironmentFile == "-%D/hex/session.env";
+        off = defaultMachine.systemd.user.services ? hex;
+      };
     fileManagerDesktop = {
       on = fileManagerMachine.xdg.mime.defaultApplications."inode/directory" == "standin-fm.desktop";
       off = defaultMachine.xdg.mime.defaultApplications."inode/directory" != "folio.desktop";

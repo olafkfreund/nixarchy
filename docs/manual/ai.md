@@ -487,6 +487,35 @@ before that.
 - To remove it, use **Remove > Dictation > Superwhisper** in the menu. Your
   preferences, history and models stay where they are.
 
+On the edge channel you can also choose **Omarchy Dictation** or **Hex** in the
+same place. Both are free software and work on your machine only. Choosing one
+turns it on in your app selection, rebuilds and then selects it; if the rebuild
+fails, the engine you had stays.
+
+- **Omarchy Dictation** downloads about 480 MB of models. The first rebuild also
+  compiles its speech library, because nothing with a model in it is in
+  nixarchy's cache.
+- **Hex** is a prebuilt program by Anomaly, which downloads its own speech model.
+  Removing it keeps its settings and history in `~/.local/share/hex`.
+
+## The assistant's offline voice
+
+On the edge channel, Omarchy's assistant can speak and listen with no voice
+server and no account:
+
+```nix
+programs.nixarchy.apps.offline-voice.enable = true;
+```
+
+It speaks English and understands 14 languages. It downloads about 415 MB of
+models from their publishers and compiles two small libraries once.
+
+With the assistant set to English, or to your desktop's language, what you say is
+heard on this machine. If you choose another language in the assistant's own
+settings and have paired it with a voice server, it uses that server first, also
+when that is another machine. This is not the older **Voice** app
+(`apps.omarchy-voice`); you can have both.
+
 ## Running the model locally
 
 ```nix

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# nixarchy:only-with-upstream
+# omarchy:summary=Install Omarchy Dictation
+
+set -euo pipefail
+
+echo "Installing Omarchy Dictation (about 480 MB of speech models)..."
+if omarchy-hw-intel-ptl; then
+  echo "This machine has an Intel NPU. nixarchy does not package the NPU model, so dictation uses the processor."
+fi
+
+# The engine is selected only after the rebuild, so a failed one keeps the old engine (#2468).
+nixarchy-app-enable omarchy-dictation
+nixarchy-apply --yes --no-preview
+omarchy-dictation-use dictate
+omarchy-restart-hyprctl
+omarchy-notification-send -g  "$(omarchy-i18n dictation.dictateReady)" "$(omarchy-i18n dictation.hint)"

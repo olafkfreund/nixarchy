@@ -277,6 +277,8 @@ let
   # 237a63e installs through omarchy-install-progress and a root omarchy-apply-app-setup (#2281).
   hasInstallProgress = builtins.pathExists "${src}/bin/omarchy-install-progress";
   hasAppSetup = builtins.pathExists "${src}/bin/omarchy-apply-app-setup";
+  hasOfflineVoice = builtins.pathExists "${src}/default/voice/omarchy_voice/speech.py";
+  hasDictate = builtins.pathExists "${src}/bin/omarchy-dictation-dictate";
   hasScreensaverPicker = builtins.pathExists "${src}/bin/omarchy-screensaver-run";
   hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
   # Quattro 3592a45 quoted the glob on a line the patch has as context (#2281).
@@ -1274,6 +1276,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                     for replacement in ${./nix-bin}/*; do
                       name=$(basename "$replacement")
                       target=$out/share/omarchy/bin/$name
+                      # For a command only some supported Omarchy versions have (#2468).
+                      if [ ! -e "$target" ] && grep -qx '# nixarchy:only-with-upstream' "$replacement"; then continue; fi
                       if [ ! -e "$target" ] && ! grep -q '^# nixarchy:new' "$replacement" ${lib.optionalString hasSplashGreeter ''&& ! grep -qx '# nixarchy:keep-after-greetd' "$replacement"''}; then
                         echo "nix-bin/$name replaces nothing in this Omarchy version" >&2
                         exit 1
@@ -2553,10 +2557,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       substituteInPlace "$voice/audio.py" \
         --replace-fail '"/usr/lib/pipewire-0.3/' '"/run/current-system/sw/lib/pipewire-0.3/' \
         --replace-fail '"/usr/lib/spa-0.2/' '"/run/current-system/sw/lib/spa-0.2/'
-      # Omi's own voice and hearing, for when they are packaged (#2468). Until then
+      # Omi's own voice and hearing: the offline-voice app (#2468). With that off
       # neither file is there, and it uses the voice server the person set up.
       if [ -e "$voice/speech.py" ]; then
-        substituteInPlace "$voice/speech.py" --replace-fail '"/usr/share/omarchy-voice"' '"/run/current-system/sw/share/omarchy-voice"'
+        substituteInPlace "$voice/speech.py" \
+          --replace-fail '"/usr/share/omarchy-voice"' '"/run/current-system/sw/share/omarchy-voice"' \
+          --replace-fail '"libptts.so"' '"/run/current-system/sw/lib/omarchy-voice/libomarchy-voice.so"'
       fi
       if [ -e "$voice/hearing.py" ]; then
         substituteInPlace "$voice/hearing.py" \
@@ -2729,6 +2735,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       hasFiles
       hasOmaview
       hasPhone
+      hasOfflineVoice
+      hasDictate
       hasPlain
       basePackages
       preinstallsMoonlight

@@ -88,6 +88,13 @@ if grep -E '/nix/store/[^/]*-superwhisper(-|$)' "$work/paths.tsv" >&2; then
   exit 1
 fi
 
+# Speech models are large and their publishers host them, so they stay out of
+# this cache. The same line goes red when a default system would carry one (#2468).
+if grep -E '/nix/store/[^/]*(-(omarchy-dictation-[0-9]|(omarchy-)?offline-voice|hex-dictation)|(\.gguf|-(4SZHfMpw-p46Ywgs|LMDIYE0Oa377Qh6Z)\.safetensors|-cleanup\.bin)([[:space:]]|$))' "$work/paths.tsv" >&2; then
+  echo '::error::an allowlisted closure contains a speech package or model; both stay out of the public cache' >&2
+  exit 1
+fi
+
 # One lookup per distinct path, in parallel: the union of the allowlist is
 # around 3,000 paths and nearly all of them are served upstream.
 cut -f1 "$work/paths.tsv" | sort -u >"$work/unique"

@@ -103,6 +103,8 @@ shown) unless a full path is given.
 | `omarchy-runtime` | the replaced commands run |
 | `patched-files` | every `--replace-fail` patch still applies |
 | `etc-overlay` | upstream's `/etc` files are each classified in `data/etc-overlay.nix` |
+| `offline-voice` | Omarchy's own code speaks a sentence and both recognisers write it down, with no network; it compiles two libraries and downloads 545 MB of models (#2468) |
+| `dictation-choice` | choosing or removing an engine selects it only after every step worked (#2468) |
 | `doctor-graphics` | the doctor's GPU rules, against fixture machines |
 | `doctor-ldd` | the doctor's dynamic-link check, against binaries built broken |
 | `dashboard-clock` | the install dashboard against a rewound clock |

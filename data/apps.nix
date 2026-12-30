@@ -360,6 +360,34 @@
     prebuilt = true;
     note = "Installs only after you choose it as the dictation engine in Setup. Proprietary software; enable allowUnfree to use it.";
   };
+  # `prebuilt` keeps the three out of the public cache: their models are large,
+  # and their publishers host them (#2468).
+  offline-voice = {
+    label = "Offline voice";
+    category = "AI";
+    attr = "offline-voice";
+    ours = true;
+    needsOmarchy = "hasOfflineVoice";
+    prebuilt = true;
+    note = "Lets Omarchy's assistant speak English and hear 14 languages on this machine, with no voice server. About 415 MB.";
+  };
+  omarchy-dictation = {
+    label = "Omarchy Dictation";
+    category = "AI";
+    attr = "omarchy-dictation";
+    ours = true;
+    needsOmarchy = "hasDictate";
+    prebuilt = true;
+    note = "Dictation that runs on this machine only. Choose it in Setup > Dictation > Engine, which turns this on. About 480 MB.";
+  };
+  hex = {
+    label = "Hex";
+    category = "AI";
+    attr = "hex-dictation";
+    ours = true;
+    prebuilt = true;
+    note = "Dictation by Anomaly. Choose it in Setup > Dictation > Engine, which turns this on and downloads its speech model.";
+  };
 
   # ── Development ─────────────────────────────────────────────────────────
   php = {

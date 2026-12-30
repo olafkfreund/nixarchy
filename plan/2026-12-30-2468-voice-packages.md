@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2468
 tiers:
   1: "standard — three new packages with a check that runs them"

@@ -358,7 +358,7 @@
     ours = true;
     unfree = true;
     prebuilt = true;
-    note = "Installs only after you choose it in Setup > Default > Dictation. Proprietary software; enable allowUnfree to use it.";
+    note = "Installs only after you choose it as the dictation engine in Setup. Proprietary software; enable allowUnfree to use it.";
   };
 
   # ── Development ─────────────────────────────────────────────────────────

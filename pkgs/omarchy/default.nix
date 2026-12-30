@@ -1709,8 +1709,16 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       })" 'exec nixarchy-default-install editor "$selection" "$editor"' \
                       --replace-fail '>"$editor_file"' '>"$editor_file" && rm -f "''${XDG_STATE_HOME:-$HOME/.local/state}/nixarchy/pending-default-editor"'
 
+                    # Upstream's own step installs packages. It was superwhisper.sh until quattro
+                    # 3592a45; under a name first login does not run, ours does nothing (#2281).
+                    step=superwhisper.sh
+                    [ -e $out/share/omarchy/install/user/first-run/$step ] || step=dictation.sh
+                    grep -qF "first-run/$step" $out/share/omarchy/bin/omarchy-provision-first-run || {
+                      echo "omarchy: first login runs no first-run/$step; our dictation notice needs a new home (#1613)" >&2
+                      exit 1
+                    }
                     install -Dm755 ${./superwhisper-first-run.sh} \
-                      $out/share/omarchy/install/user/first-run/superwhisper.sh
+                      $out/share/omarchy/install/user/first-run/$step
 
                     # #1303: docs/internals/tests/menu.md#menu-conditions-and-hibernate-resume
                     substituteInPlace $out/share/omarchy/bin/omarchy-launch-editor \

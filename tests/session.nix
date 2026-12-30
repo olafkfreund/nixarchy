@@ -1990,7 +1990,12 @@ pkgs.testers.runNixOSTest {
       machine.succeed("printf '%s\\n' superwhisper > /tmp/sw-notice/config/omarchy/defaults/dictation")
       notice = ("HOME=/tmp/sw-notice XDG_CONFIG_HOME=/tmp/sw-notice/config "
                 "XDG_STATE_HOME=/tmp/sw-notice/state PATH=/tmp/sw-notice/bin:/run/current-system/sw/bin "
-                "bash " + tree + "/install/user/first-run/superwhisper.sh")
+                "bash " + tree + "/install/user/first-run/${
+                  if builtins.pathExists "${omarchyPkg.src}/install/user/first-run/dictation.sh" then
+                    "dictation"
+                  else
+                    "superwhisper"
+                }.sh")
       machine.succeed(notice)
       machine.succeed(notice)
       machine.succeed("test -f /tmp/sw-notice/state/omarchy/done/superwhisper-notice && test $(wc -c < /tmp/sw-notice/calls) -eq 1")

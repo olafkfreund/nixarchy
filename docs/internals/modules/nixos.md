@@ -50,6 +50,8 @@ unit's main process, so stopping a container started from the bar ended the
 session (#2474). The drop-in's ExecStartPost runs after READY=1 and sends
 NOTIFYACCESS=exec, which lasts until the unit stops; uwsm sent the same. NotifyAccess=main would
 time the login out: READY=1 comes from Hyprland, a child of start-hyprland.
+It does not cover a container that an exec-once line starts before the
+compositor is ready: that claim lands first, and nothing gives the unit back.
 Drop the line when a pin carries omacom/omarchy#23492, which adds it to
 Omarchy's own unit.
 

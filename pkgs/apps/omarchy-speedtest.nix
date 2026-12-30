@@ -7,13 +7,13 @@
 }:
 buildGo127Module (finalAttrs: {
   pname = "omarchy-speedtest";
-  version = "0.2.4";
+  version = "0.2.5";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omarchy-speedtest";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-SOqWzqX9PjTtFrWEmVCtsW1nASETL5W9WQ3CUE5HNrs=";
+    hash = "sha256-xRHMeExjX5HSc2zQZ426sSsVL3V2j+Ug+9DnJbWqs+s=";
   };
 
   vendorHash = null;

@@ -128,8 +128,14 @@ let
   oomdRow = "systemd/oomd.conf.d/10-omarchy.conf";
   oomd =
     text:
+    let
+      # Only what stands under [OOM]: systemd ignores the keys anywhere else.
+      parts = lib.splitString "\n[OOM]\n" "\n${text}";
+    in
     (parse (
-      lib.concatStringsSep "\n" (builtins.filter (l: lib.trim l != "[OOM]") (lib.splitString "\n" text))
+      lib.optionalString (builtins.length parts > 1) (
+        builtins.head (lib.splitString "\n[" (builtins.elemAt parts 1))
+      )
     )).values;
   oomdWant = oomd (builtins.readFile "${upstream}/etc/${oomdRow}");
   oomdHave = oomd reference.config.environment.etc."systemd/oomd.conf".text;

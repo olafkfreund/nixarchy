@@ -306,4 +306,5 @@ between `sleep.target` and that service records the mounts at the last moment be
   own `sleep-actions` does, so systemd stops it at once and the mount is back before a test can look.
 - **Read `/proc/1/mountinfo`, never the mount point**: touching the path can start gvfs.
 - **What it cannot see:** the failed suspend upstream describes. It has not been reproduced here, so
-  the check covers the mount, not the hang.
+  the check covers the mount, not the hang. Nor can it see an app that starts gvfs between
+  `sleep.target` and the freeze, a moment later: that suspend behaves as it did before #2459.

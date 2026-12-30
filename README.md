@@ -472,7 +472,7 @@ actually show (`tests/demo/`).
 |---|---|
 | ![The Packages panel: searching nixpkgs, adding a package, and applying without a terminal](docs/img/features/pkg.gif) | ![The Flatpak and Snap panel: pasting a Flathub link, reading the app's card, and queueing it](docs/img/features/flatsnap.gif) |
 | **Install ▸ Packages** — `Super+Alt+N` | **Install ▸ Flatpak & Snap** |
-| ![The Distrobox panel: creating an Arch box from a template and entering it](docs/img/features/boxes.gif) | ![The Herdr panel: agent sessions and what each one is doing](docs/img/features/herdr.gif) |
+| ![The Distrobox panel: creating an Arch box from a template and entering it](docs/img/features/boxes.gif) | ![The Herdr menu: agent sessions and what each one is doing](docs/img/features/herdr.gif) |
 | **Nixarchy ▸ Boxes** — `Super+Alt+D` | **Nixarchy ▸ Herdr** — `Super+Alt+H` |
 | ![The Dev environments panel: scaffolding a devenv project and entering it](docs/img/features/devenv.gif) | |
 | **Nixarchy ▸ Dev environments** — `Super+Alt+E` | |

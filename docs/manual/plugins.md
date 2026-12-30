@@ -139,14 +139,33 @@ switching to its terminal. The bar tells you instead.
 
 **What it does.** Your herdr sessions and the agents inside them, across
 machines, not just this one. You see who is working, who is done, and who
-**needs you**. Open a session, start a new one, or send an agent a prompt from
-the popup. `herdr` itself comes with it from nixpkgs, so update it through
+**needs you**. `Super+Alt+H` opens the menu; `Super+Alt+H` or `Esc` closes it.
+
+| Key | Does |
+|---|---|
+| `Enter` | go to the agent, or open the session |
+| `Tab` | the next agent that needs you |
+| `v` | read an agent's last 40 lines without going to it |
+| `/` | filter the list |
+| `n`, `a` | start a session, or send the agent a prompt |
+| `m` | your hosts: check, add and remove them |
+| `?` | every key |
+
+**Other machines.** Press `m` to add one. The page suggests names from your
+ssh config, Tailscale, herdr and herdr's desktop app. For each host you added
+it shows the herdr version and whether its herdr config is valid, or why it did
+not answer. The other machine needs `herdr` and `jq`, and an ssh key that logs in
+without a question. Other machines are asked only while the menu is open.
+The list is `~/.config/omarchy/herdr.json`; if you manage that file with Nix,
+change it there.
+
+`herdr` itself comes with it from nixpkgs, so update it through
 nixpkgs (`herdr update` cannot write to the Nix store), or put your own build
 ahead of it on `PATH`.
 
-![The herdr popup: workspaces with one agent needing you and two done](../img/features/herdr.gif)
+![The Herdr menu: reading what an agent asks, jumping to the next one that needs you, filtering the list, and the page of hosts](../img/features/herdr.gif)
 
-![The herdr popup, still: three sessions, one agent needing you, two done](../img/plugins/herdr-sessions.jpg)
+![The Herdr menu, still: sessions here and on a workstation, two agents needing you and two done](../img/plugins/herdr-menu.jpg)
 
 ## MicroVMs
 

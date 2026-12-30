@@ -229,6 +229,13 @@ let
   # #1616: the real sender, ssh -T, sshd, a login shell, envfs and the receiver,
   # with nothing rewritten. HOME moves only on the sending side; ssh finds its key
   # through the passwd entry, so the far side is omarchy's real home.
+  # Claims to be the main process of the unit it runs in, as podman does for conmon (#2474).
+  claimMainPid = pkgs.writeShellScript "claim-main-pid" ''
+    sleep 600 &
+    ${pkgs.systemd}/bin/systemd-notify --pid=$!
+    echo "rc=$? socket=''${NOTIFY_SOCKET:+set} $(cat /proc/self/cgroup)" >/tmp/claim.tmp
+    mv /tmp/claim.tmp /tmp/claim
+  '';
   accountCopyProbe = pkgs.writeShellScript "account-copy-probe" ''
     set -euo pipefail
     exec 2>&1
@@ -4665,6 +4672,26 @@ pkgs.testers.runNixOSTest {
                 assert ok and cg.endswith(".scope"), f"{launch}: its window's process {pid} is in {cg}"
                 print(f"#2258: {launch} -> {cg.rsplit('/', 1)[-1]}")
 
+            # A container started from the desktop claims to be the unit's main process
+            # (podman's --sdnotify=container), and its end then ended the session (#2474).
+            def unit_prop(name):
+                return machine.succeed(
+                    sess + "systemctl --user show -p " + name + " --value omarchy-hyprland.service'").strip()
+            before = unit_prop("MainPID")
+            machine.succeed(sess + "hyprctl dispatch \"hl.dsp.exec_cmd(\\\"${claimMainPid}\\\")\"'")
+            machine.wait_until_succeeds("test -e /tmp/claim", timeout=scaled(30))
+            claim = machine.succeed("cat /tmp/claim").strip()
+            assert claim.startswith("rc=0 socket=set ") and claim.endswith("/omarchy-hyprland.service"), \
+                f"the probe itself did not work, so it says nothing about #2474: {claim}"
+            after = unit_prop("MainPID")
+            assert before == after, \
+                f"#2474: a process started by the desktop became the unit's main process ({before} -> {after})"
+            assert unit_prop("NotifyAccess") == "none", unit_prop("NotifyAccess")
+            invocation = unit_prop("InvocationID")
+            first_login = machine.succeed(
+                "loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" && $4 == \"seat0\" { print $1 }'").strip()
+            assert first_login.isalnum(), f"expected one omarchy session on seat0: {first_login!r}"
+
             machine.succeed("loginctl enable-linger omarchy")
             manager = machine.succeed("systemctl show -p MainPID --value user@1000.service").strip()
             env = machine.succeed(sess + "systemctl --user show-environment'")
@@ -4682,6 +4709,31 @@ pkgs.testers.runNixOSTest {
             for gone in ["WAYLAND_DISPLAY=", "HYPRLAND_INSTANCE_SIGNATURE="]:
                 assert gone not in env, f"logout left {gone} in the user manager:\n{env}"
             print("#2258: native session up without uwsm; apps in app-graphical.slice; logout cleared it")
+
+            # The next login must still hear the compositor's READY=1 (#2474).
+            # Only the password is retried: a login whose compositor fails must not get another try.
+            for _ in range(12):
+                for _ in range(12):
+                    machine.send_key("backspace")
+                machine.send_chars("omarchy\n")
+                try:
+                    ready(machine, "a new omarchy session on seat0",
+                          "loginctl list-sessions --no-legend | awk -v old=" + first_login
+                          + " '$1 != old && $3 == \"omarchy\" && $4 == \"seat0\" { found = 1 } END { exit !found }'",
+                          timeout=10)
+                except AssertionError:
+                    continue
+                break
+            else:
+                raise AssertionError("#2474: no second login")
+            ready(machine, "the compositor after the second login",
+                  sess + "systemctl --user is-active omarchy-hyprland.service'", timeout=60)
+            assert unit_prop("InvocationID") != invocation, "this is still the first session"
+            machine.wait_until_succeeds(sess + "hyprctl version'", timeout=scaled(30))
+            assert unit_prop("NotifyAccess") == "none", unit_prop("NotifyAccess")
+            assert machine.succeed("systemctl show -p MainPID --value user@1000.service").strip() == manager, \
+                "the second login replaced the lingering user manager"
+            print("#2474: nothing takes over the session's unit, and a second login works")
       ''}
 
     '';

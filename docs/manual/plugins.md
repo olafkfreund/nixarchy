@@ -208,6 +208,17 @@ projects for AWS, Azure, GCP and five more. It is **Nixarchy ▸ Dev environment
 or **Super+Alt+E** wherever the [devenv service](per-project-environments) is
 on, and `nixarchy dev …` is the same tool in a terminal.
 
+**For coding agents.** Turn on **Add agent files** in the create form, or use
+`nixarchy-devenv new --agents`, and the project starts with an `AGENTS.md`, a
+`CLAUDE.md`, a devenv skill and an `.mcp.json` that names devenv's own MCP
+server. It is off unless you ask, and works with React, Node.js, TypeScript,
+Frontend web, Backend web, Python, Go and Rust.
+
+**Servers and local AI.** **s** starts and stops a project's processes,
+including ones that listen on a port. The **Local AI** template has its own
+Ollama: it takes the next free port beside a system-wide one, keeps its models
+in the project, and downloads none by itself.
+
 ![The Dev environments menu listing a directory bound with devenv --from, offering only revoke, entering its shell, then revoking it](../img/plugins/devenv-bound.gif)
 
 ![The Dev environments menu: demo projects, demo-bound first, reading from its source with no edit button](../img/plugins/devenv-bound.jpg)

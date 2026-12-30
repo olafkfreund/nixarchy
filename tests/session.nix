@@ -4416,27 +4416,6 @@ pkgs.testers.runNixOSTest {
               + term + ": " + repr(sorted(listed)))
           print("#2295: omarchy-agent-computer lists the focused terminal among " + str(len(listed)) + " windows")
 
-      # ---- the agent works an app on its own desktop (#2281) ----------------
-      # The Go program starts a nested Hyprland and the AT-SPI helpers itself; a helper
-      # it cannot start leaves the desktop up with no controls to list.
-      if ${
-        if builtins.pathExists "${omarchyPkg.src}/cmd/omarchy-computer/go.mod" then "True" else "False"
-      }:
-          own = "omarchy-agent-computer "
-          machine.succeed(desktop_user("timeout 90 " + own
-              + "launch ${pkgs.zenity}/bin/zenity --entry --title=agent-2281 --text=agent-2281 > /tmp/agent-launch.out 2>&1"
-              + " || { cat /tmp/agent-launch.out; exit 1; }"))
-          try:
-              machine.wait_until_succeeds(desktop_user(
-                  "timeout 30 " + own + "controls --window agent-2281 > /tmp/agent-controls.out 2>&1")
-                  + " && grep -q OK /tmp/agent-controls.out", timeout=scaled(90))
-          except Exception as exc:
-              raise AssertionError("#2281: the agent's desktop listed no controls: "
-                  + machine.execute("cat /tmp/agent-launch.out /tmp/agent-controls.out")[1]) from exc
-          people = machine.succeed(desktop_user("hyprctl clients -j"))
-          assert "agent-2281" not in people, "#2281: the agent's app opened on the person's desktop"
-          print("#2281: the agent's own desktop lists its app's controls")
-
       # ---- More themes opens on its catalogue (#2281) -----------------------
       if ${if builtins.pathExists "${omarchyPkg.src}/bin/omarchy-theme-browse" then "True" else "False"}:
           # A list under an hour old is shown without asking the site.
@@ -4453,6 +4432,39 @@ pkgs.testers.runNixOSTest {
           machine.succeed(desktop_user("omarchy-shell shell hide omarchy.theme-browser"))
           machine.wait_until_fails(browser_layer, timeout=scaled(30))
           print("#2281: More themes opens and closes")
+
+      # ---- the agent works an app on its own desktop (#2281) ----------------
+      # The Go program starts a nested Hyprland and the AT-SPI helpers itself; a helper
+      # it cannot start leaves the desktop up with no controls to list.
+      if ${
+        if builtins.pathExists "${omarchyPkg.src}/cmd/omarchy-computer/go.mod" then "True" else "False"
+      }:
+          # desktop_user takes the newest Hyprland, which is the agent's once it is up.
+          person = machine.succeed("ls -t /run/user/1000/hypr | head -1").strip()
+
+          def beside_agent(cmd):
+              return desktop_user(cmd).replace("$(ls -t /run/user/1000/hypr | head -1)", person)
+
+          own = "omarchy-agent-computer "
+          machine.succeed(beside_agent("timeout 90 " + own
+              + "launch ${pkgs.zenity}/bin/zenity --entry --title=agent-2281 --text=agent-2281 > /tmp/agent-launch.out 2>&1"
+              + " || { cat /tmp/agent-launch.out; exit 1; }"))
+          try:
+              machine.wait_until_succeeds(beside_agent(
+                  "timeout 30 " + own + "controls --window agent-2281 > /tmp/agent-controls.out 2>&1")
+                  + " && grep -q OK /tmp/agent-controls.out", timeout=scaled(90))
+          except Exception as exc:
+              raise AssertionError("#2281: the agent's desktop listed no controls: "
+                  + machine.execute("cat /tmp/agent-launch.out /tmp/agent-controls.out")[1]) from exc
+          people = machine.succeed(beside_agent("hyprctl clients -j"))
+          assert "agent-2281" not in people, "#2281: the agent's app opened on the person's desktop"
+          # End it, so the newest Hyprland is the person's again.
+          for other in machine.succeed("ls /run/user/1000/hypr").split():
+              if other != person:
+                  machine.execute(beside_agent("hyprctl -i " + other + ' dispatch "hl.dsp.exit()"'))
+          machine.wait_until_succeeds("! pgrep -u omarchy -f default/computer/desktop.lua", timeout=scaled(30))
+          machine.succeed("cd /run/user/1000/hypr && for d in *; do test $d = " + person + " || rm -rf $d; done")
+          print("#2281: the agent's own desktop lists its app's controls")
 
       # ---- power actions ask before closing windows (#1659) -----------------
       import shlex

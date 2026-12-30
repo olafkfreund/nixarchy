@@ -1091,7 +1091,7 @@
     class = "vendor";
     reason = "Vendored unchanged.";
     pacman = "Only looks for a failed-hook line in Omarchy's own update log, which nothing writes here.";
-    pacmanFile = "bin/omarchy-update-repo-priority";
+    upstreamContains = "pacman install hook failed";
   };
   "omarchy-theme-core" = {
     class = "built";

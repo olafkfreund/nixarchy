@@ -273,26 +273,31 @@
   "systemd/system/systemd-pcrfs-root.service.d/10-omarchy-no-force-reboot.conf" = {
     class = "na";
     reason = "Stops a broken TPM from rebooting the machine in a loop. NixOS installs none of the systemd-pcr* services unless the person turns on measured boot (#2281).";
+    upstreamFile = "cmd/omarchy-agents/go.mod"; # came in the same update; 4.6.3 has neither
   };
 
   "systemd/system/systemd-pcrfs@.service.d/10-omarchy-no-force-reboot.conf" = {
     class = "na";
     reason = "Stops a broken TPM from rebooting the machine in a loop. NixOS installs none of the systemd-pcr* services unless the person turns on measured boot (#2281).";
+    upstreamFile = "cmd/omarchy-agents/go.mod"; # came in the same update; 4.6.3 has neither
   };
 
   "systemd/system/systemd-pcrmachine.service.d/10-omarchy-no-force-reboot.conf" = {
     class = "na";
     reason = "Stops a broken TPM from rebooting the machine in a loop. NixOS installs none of the systemd-pcr* services unless the person turns on measured boot (#2281).";
+    upstreamFile = "cmd/omarchy-agents/go.mod"; # came in the same update; 4.6.3 has neither
   };
 
   "systemd/system/systemd-pcrphase-sysinit.service.d/10-omarchy-no-force-reboot.conf" = {
     class = "na";
     reason = "Stops a broken TPM from rebooting the machine in a loop. NixOS installs none of the systemd-pcr* services unless the person turns on measured boot (#2281).";
+    upstreamFile = "cmd/omarchy-agents/go.mod"; # came in the same update; 4.6.3 has neither
   };
 
   "systemd/system/systemd-pcrphase.service.d/10-omarchy-no-force-reboot.conf" = {
     class = "na";
     reason = "Stops a broken TPM from rebooting the machine in a loop. NixOS installs none of the systemd-pcr* services unless the person turns on measured boot (#2281).";
+    upstreamFile = "cmd/omarchy-agents/go.mod"; # came in the same update; 4.6.3 has neither
   };
 
   "systemd/system/systemd-hibernate.service.d/10-omarchy-login-recover.conf" = {

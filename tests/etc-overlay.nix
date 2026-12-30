@@ -35,6 +35,8 @@ let
   manifest = lib.filterAttrs (
     _: r:
     !(r.edge or "" == "only" && !isEdge || r.edge or "" == "absent" && isEdge)
+    # A row for a file a newer pin brought, told by another file of the same update.
+    && !(r ? upstreamFile && !builtins.pathExists "${inputs.omarchy}/${r.upstreamFile}")
     && !(r.removedByGreetd or false && upstreamGreetd)
     && !(r.removedByNativeSession or false && upstreamNativeSession)
   ) allRows;

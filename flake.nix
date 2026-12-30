@@ -252,7 +252,7 @@
     # No flake upstream, so nothing to follow; a commit on master, bumped the
     # way that page says.
     nixarchy-herdr = {
-      url = "github:olafkfreund/nixarchy-herdr/b2a710926f50fe47d4a713542674f53c90de03a9";
+      url = "github:olafkfreund/nixarchy-herdr/739d16f5d158721efdb72930ece3f359cf9f8db9";
       flake = false;
     };
 

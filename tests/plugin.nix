@@ -820,6 +820,19 @@ pkgs.testers.runNixOSTest rec {
         f"herdr-sessions list did not answer ok on the session PATH: {sessions}")
     print("herdr is on the session PATH, and the widget's backend answers ok")
 
+    # #2481: its host page writes herdr.json under a lock, with tools the
+    # package does not name. No host is contacted.
+    hosts = user(
+        "p=$(systemctl --user show-environment | sed -n 's/^PATH=//p')\n"
+        "f=~/.config/omarchy/herdr.json; b=~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions\n"
+        "test ! -e $f && echo '{\"other\":1}' > $f\n"
+        "PATH=$p $b hosts-add demo-host >&2; ${pkgs.jq}/bin/jq -c . $f\n"
+        "PATH=$p $b hosts-remove demo-host >&2; ${pkgs.jq}/bin/jq -c . $f; rm $f")
+    states = [json.loads(line) for line in hosts.splitlines()]
+    assert states == [{"other": 1, "hosts": ["demo-host"]}, {"other": 1, "hosts": []}], (
+        f"herdr-sessions did not add and remove a host on the session PATH: {hosts}")
+    print("a host can be added to herdr.json and removed again")
+
     # IPC enablement precedes the asynchronous shell.json write.
     machine.wait_until_succeeds(
         f"${pkgs.jq}/bin/jq -e --arg id '{tele}' "

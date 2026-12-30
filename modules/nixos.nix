@@ -2556,21 +2556,23 @@ in
         };
       };
 
-      # Why: docs/internals/modules/nixos.md#default-systemd-user-app-slice-d-10-oomd-conf
-      user.units."app.slice" = {
-        overrideStrategy = "asDropin";
-        text = ''
-          [Slice]
-          ManagedOOMMemoryPressure=kill
-          ManagedOOMSwap=kill
-        '';
-      };
+      user = {
+        # Why: docs/internals/modules/nixos.md#default-systemd-user-app-slice-d-10-oomd-conf
+        units."app.slice" = {
+          overrideStrategy = "asDropin";
+          text = ''
+            [Slice]
+            ManagedOOMMemoryPressure=kill
+            ManagedOOMSwap=kill
+          '';
+        };
 
-      # Why: docs/internals/modules/nixos.md#keeping-the-desktop-in-memory
-      user.slices.session.sliceConfig = lib.mkIf cfg.session {
-        MemorySwapMax = lib.mkDefault "0";
-        MemoryMin = lib.mkDefault "12.5%";
-        CPUWeight = lib.mkDefault 500;
+        # Why: docs/internals/modules/nixos.md#keeping-the-desktop-in-memory
+        slices.session.sliceConfig = lib.mkIf cfg.session {
+          MemorySwapMax = lib.mkDefault "0";
+          MemoryMin = lib.mkDefault "12.5%";
+          CPUWeight = lib.mkDefault 500;
+        };
       };
       slices.user.sliceConfig.MemoryMin = lib.mkIf cfg.session (lib.mkDefault "1G");
       slices."user-" = lib.mkIf cfg.session {

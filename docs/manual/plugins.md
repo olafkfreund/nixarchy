@@ -60,15 +60,20 @@ package, and set NixOS options through a form. Everything is written to the
 same files nixarchy's own commands write, then applied with one key. The
 rebuild asks for your password through the Omarchy dialog.
 
-![The package manager: across its tabs, then one app ticked and the line that writes](../img/features/pkg.gif)
+It opens on **Find**. Type what you want, and one list shows the apps, services,
+options and packages that match, with the ones nixarchy sets up for you first.
+A package that Nix marks as insecure or broken says why, and is added only when
+you press Return a second time.
 
-![The Services tab: podman ticked, the footer saying it was enabled in services.nix and is queued but never applied, and the key sheet opened and closed over it](../img/features/services.gif)
+![The package manager: an app found and turned on from Find, then its other tabs](../img/features/pkg.gif)
 
-![The package manager's Apps tab: curated apps and services, with what each one turns on](../img/plugins/pkg-apps.jpg)
+![The Services tab: microvm ticked, the footer saying it was enabled in services.nix and counting it in the queue, and the key sheet opened and closed over it](../img/features/services.gif)
 
-![Searching nixpkgs for a package](../img/plugins/pkg-search.jpg)
+![The Apps tab: curated apps by category, with the line each one writes beside the list](../img/plugins/pkg-apps.jpg)
 
-![Searching NixOS options, then setting one through a form](../img/plugins/pkg-options.jpg)
+![The Selection tab, searching nixpkgs for a package](../img/plugins/pkg-search.jpg)
+
+![Searching NixOS options, with the type and default of the selected one](../img/plugins/pkg-options.jpg)
 
 ## Flatpak and Snap
 

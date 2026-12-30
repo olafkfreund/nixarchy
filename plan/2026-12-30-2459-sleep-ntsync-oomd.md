@@ -147,7 +147,8 @@ Revert the commit of the setting at fault; each is separate. On a machine: boot 
 
 ## Deviations
 
-None yet.
+- Step 2: the check starts `systemd-suspend.service` with `--wait` instead of calling `systemctl suspend`, which
+  returns before the sleep. It is the same unit, and it pulls in `sleep.target` the same way.
 
 ## Evidence
 
@@ -160,3 +161,7 @@ None yet.
 - codex-plan r1 F4 `powerDownCommands` also runs at shutdown => fixed (a unit tied to sleep only)
 - codex-plan r1 F5 The file list misses the register and a coexistence fixture => fixed (added; the Kyber change is dropped)
 - codex-plan r1 F6 O1 promises a device on kernels that lack the module => fixed (O1 says which kernels)
+- codex-diff r1: 3 findings
+- codex-diff r1 F1 A lazy unmount also detaches a user's bind mount beneath the gvfs mount => rejected: no such mount can exist, because the FUSE mount refuses root (`sudo stat /run/user/1000/gvfs` gives "Permission denied")
+- codex-diff r1 F2 An app can start gvfs between the unmount and the freeze => rejected: the gap is a moment long and that suspend then behaves as it does today; the limit is written in docs/internals/tests/vm-boot.md
+- codex-diff r1 F3 The oomd comparison ignores which section a key stands in => fixed (90e5b632)

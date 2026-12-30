@@ -4459,10 +4459,15 @@ pkgs.testers.runNixOSTest {
           people = machine.succeed(beside_agent("hyprctl clients -j"))
           assert "agent-2281" not in people, "#2281: the agent's app opened on the person's desktop"
           # End it, so the newest Hyprland is the person's again.
-          for other in machine.succeed("ls /run/user/1000/hypr").split():
-              if other != person:
-                  machine.execute(beside_agent("hyprctl -i " + other + ' dispatch "hl.dsp.exit()"'))
-          machine.wait_until_succeeds("! pgrep -u omarchy -f default/computer/desktop.lua", timeout=scaled(30))
+          # Closing its window is the way that also stops its portal; an exit leaves that to crash.
+          agent_pids = {i["pid"] for i in json.loads(machine.succeed(beside_agent("hyprctl instances -j")))
+                        if i["instance"] != person}
+          agent_windows = [c["address"] for c in json.loads(people) if c["pid"] in agent_pids]
+          assert len(agent_windows) == 1, "#2281: not one agent desktop window: " + people
+          machine.succeed(beside_agent(
+              'hyprctl dispatch "hl.dsp.window.close({ window = \\"address:' + agent_windows[0] + '\\" })"'))
+          machine.wait_until_succeeds(beside_agent("hyprctl instances -j")
+              + " | ${pkgs.jq}/bin/jq -e 'length == 1'", timeout=scaled(30))
           machine.succeed("cd /run/user/1000/hypr && for d in *; do test $d = " + person + " || rm -rf $d; done")
           print("#2281: the agent's own desktop lists its app's controls")
 

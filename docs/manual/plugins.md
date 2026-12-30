@@ -139,7 +139,8 @@ switching to its terminal. The bar tells you instead.
 
 **What it does.** Your herdr sessions and the agents inside them, across
 machines, not just this one. You see who is working, who is done, and who
-**needs you**. `Super+Alt+H` opens the menu; `Super+Alt+H` or `Esc` closes it.
+**needs you**. `Super+Alt+H` opens and closes the menu. `Esc` goes one step
+back, and closes the menu from the list.
 
 | Key | Does |
 |---|---|
@@ -154,8 +155,8 @@ machines, not just this one. You see who is working, who is done, and who
 **Other machines.** Press `m` to add one. The page suggests names from your
 ssh config, Tailscale, herdr and herdr's desktop app. For each host you added
 it shows the herdr version and whether its herdr config is valid, or why it did
-not answer. The other machine needs `herdr` and `jq`, and an ssh key that logs in
-without a question. Other machines are asked only while the menu is open.
+not answer. The other machine needs `bash`, `jq` and `herdr` on the `PATH` that
+a command over ssh gets, and an ssh key that logs in without a question. Other machines are asked only while the menu is open.
 The list is `~/.config/omarchy/herdr.json`; if you manage that file with Nix,
 change it there.
 

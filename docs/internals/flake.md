@@ -694,14 +694,15 @@ scripts say `#!/bin/bash` and are run by path, which works today only through
 envfs. The build fails unless `LICENSE` still names both holders, Jankees van
 Woezik and olafkfreund.
 
-`herdr` itself comes from nixpkgs (0.9.0 at the pin). `herdr update`
+`herdr` itself comes from nixpkgs (0.9.5 at the pin). `herdr update`
 downloads a new binary into the path it runs from, so it cannot update a
 store copy. Update herdr by bumping nixpkgs, or install your own build ahead
 of it on `PATH`, as the maintainer's machine does.
 
 Measured at 739d16f (2026-12-30): the plugin output is **369 KiB**, and the
-source tree on the ISO is **2479 KiB**. `herdr` adds **25.0 MiB**; the rest of
-its 71.0 MiB closure, `jq` and `iproute2` are already in the reference system.
+source tree on the ISO is **2479 KiB**. Measured in September with herdr 0.9.0, and not again since:
+`herdr` adds **25.0 MiB**; the rest of its 71.0 MiB closure, `jq` and
+`iproute2` are already in the reference system.
 
 **Bumping the pin:**
 

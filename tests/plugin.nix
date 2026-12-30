@@ -821,13 +821,15 @@ pkgs.testers.runNixOSTest rec {
     print("herdr is on the session PATH, and the widget's backend answers ok")
 
     # #2481: its host page writes herdr.json under a lock, with tools the
-    # package does not name. No host is contacted.
+    # package does not name. In a home of its own; no host is contacted.
     hosts = user(
         "p=$(systemctl --user show-environment | sed -n 's/^PATH=//p')\n"
-        "f=~/.config/omarchy/herdr.json; b=~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions\n"
-        "test ! -e $f && echo '{\"other\":1}' > $f\n"
-        "PATH=$p $b hosts-add demo-host >&2; ${pkgs.jq}/bin/jq -c . $f\n"
-        "PATH=$p $b hosts-remove demo-host >&2; ${pkgs.jq}/bin/jq -c . $f; rm $f")
+        "b=~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions\n"
+        "h=$(mktemp -d); trap 'rm -rf \"$h\"' EXIT; f=$h/.config/omarchy/herdr.json\n"
+        "mkdir -p $h/.config/omarchy; echo '{\"other\":1}' > $f\n"
+        "run() { env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME HOME=$h PATH=$p $b \"$@\" >&2; }\n"
+        "run hosts-add demo-host; ${pkgs.jq}/bin/jq -c . $f\n"
+        "run hosts-remove demo-host; ${pkgs.jq}/bin/jq -c . $f")
     states = [json.loads(line) for line in hosts.splitlines()]
     assert states == [{"other": 1, "hosts": ["demo-host"]}, {"other": 1, "hosts": []}], (
         f"herdr-sessions did not add and remove a host on the session PATH: {hosts}")

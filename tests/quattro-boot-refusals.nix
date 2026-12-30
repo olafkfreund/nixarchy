@@ -63,7 +63,9 @@ pkgs.runCommand "quattro-boot-refusals"
     refuse() {
       local guidance=$1 name=$2
       shift 2
-      if "$shipped/$name" "$@" > stdout 2> stderr; then die "$name unexpectedly succeeded"; fi
+      local status=0
+      "$shipped/$name" "$@" > stdout 2> stderr || status=$?
+      [[ $status == 1 ]] || die "$name exited $status, expected 1"
       [[ ! -s calls && ! -s stdout ]] && grep -Fq "$guidance" stderr || die "$name lost its refusal"
     }
     apple_refusal() {
@@ -115,6 +117,46 @@ pkgs.runCommand "quattro-boot-refusals"
       if present "$name"; then boot_refusal "$name"; fi
     done
     if present omarchy-boot-switch; then boot_refusal omarchy-boot-switch confirm; fi
+    # Quattro 3592a45 (#2281). `present` asks upstream's source, so a dropped refusal shows.
+    for name in omarchy-boot-mkinitcpio-hooks omarchy-boot-repair-hooks; do
+      if present "$name"; then boot_refusal "$name"; fi
+    done
+    printf '[core]\n[omarchy]\n' > pacman.conf
+    if present omarchy-update-repo-priority; then
+      OMARCHY_PACMAN_CONF=$PWD/pacman.conf refuse 'NixOS has no pacman.conf' omarchy-update-repo-priority
+      printf '[core]\n[omarchy]\n' | cmp - pacman.conf || die 'pacman.conf was rewritten'
+    fi
+    if present omarchy-hw-msm-psr-sync; then refuse 'set boot.kernelParams' omarchy-hw-msm-psr-sync hp-omnibook-ultra-14-psr; fi
+    for name in omarchy-install-ai-service omarchy-remove-ai-service; do
+      if present "$name"; then refuse 'nixarchy/issues/2467' "$name" claude; fi
+    done
+    if [[ $requireBootCommands == 1 ]] && present omarchy-boot-cmdline; then
+      mkdir limine cmdline
+      echo limine > limine/fred.conf
+      echo cmdline > cmdline/fred.conf
+      export OMARCHY_BOOT_LIMINE_DROPINS=$PWD/limine OMARCHY_BOOT_CMDLINE_DIR=$PWD/cmdline
+      for action in 'set fred fred=on' 'set new new=1' 'unset fred' 'get fred'; do
+        # shellcheck disable=SC2086 # split on purpose
+        refuse 'set boot.kernelParams' omarchy-boot-cmdline $action
+      done
+      if present omarchy-apply-gpu-memory; then
+        # An Intel GPU on xe with 64 GB, the machine that raises the limit.
+        mkdir -p pci/0000:00:02.0 drivers/xe
+        echo 0x030000 > pci/0000:00:02.0/class
+        echo 0x8086 > pci/0000:00:02.0/vendor
+        ln -s "$PWD/drivers/xe" pci/0000:00:02.0/driver
+        echo 'MemTotal: 67108864 kB' > meminfo
+        PATH=$PATH:$shipped OMARCHY_PCI_DEVICES_PATH=$PWD/pci OMARCHY_MEMINFO=$PWD/meminfo \
+          OMARCHY_AMD_GPU_MEMORY_CONF=$PWD/limine/amd-gpu-memory.conf \
+          refuse 'set boot.kernelParams' omarchy-apply-gpu-memory
+      fi
+      [[ $(ls limine cmdline | tr '\n' ' ') == 'cmdline: fred.conf  limine: fred.conf ' ]] || die 'a kernel parameter file came or went'
+      [[ $(cat limine/fred.conf cmdline/fred.conf) == limine$'\n'cmdline ]] || die 'a kernel parameter file changed'
+      unset OMARCHY_BOOT_LIMINE_DROPINS OMARCHY_BOOT_CMDLINE_DIR
+    fi
+    if [[ $requireBootCommands == 1 ]] && present omarchy-device-keyboard-toprow; then
+      refuse 'set boot.extraModprobeConfig' omarchy-device-keyboard-toprow fnkeys
+    fi
     if present omarchy-boot-sync; then
       OMARCHY_BOOT_ESP=$PWD/boot OMARCHY_BOOT_XBOOTLDR=$PWD/boot boot_refusal omarchy-boot-sync sync
       boot_refusal omarchy-boot-sync windows

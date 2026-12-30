@@ -2,12 +2,28 @@
 # commands operate on Arch's Limine, UKI and mkinitcpio state, so they refuse.
 # Each edit is guarded: edge's fallback pin (3642699) lacks these files or their /usr paths.
 bin=$out/share/omarchy/bin
-for name in omarchy-boot-backend omarchy-boot-rebuild omarchy-boot-switch omarchy-boot-sync omarchy-boot-sync-initcpio omarchy-update-secure-bootloader omarchy-boot-partitions omarchy-boot-mkinitcpio-hooks omarchy-boot-repair-hooks; do
-  [ -e "$bin/$name" ] || continue
-  # Keep upstream's `# omarchy:` header: `omarchy commands --check` reads it.
-  header=$(grep '^# omarchy:' "$bin/$name" || true)
-  printf '%s\n' '#!/usr/bin/env bash' "$header" "echo '$name manages Arch boot images; configure the NixOS bootloader in your flake instead.' >&2" 'exit 1' > "$bin/$name"
-done
+refuse_with() {
+  local message=$1 name header
+  shift
+  for name in "$@"; do
+    [ -e "$bin/$name" ] || continue
+    # Keep upstream's `# omarchy:` header: `omarchy commands --check` reads it.
+    header=$(grep '^# omarchy:' "$bin/$name" | grep -v '^# omarchy:requires-sudo=' || true)
+    printf '%s\n' '#!/usr/bin/env bash' "$header" "echo '$name $message' >&2" 'exit 1' > "$bin/$name"
+  done
+}
+# omarchy-boot-cmdline reads "no backend" as Limine, so it would write without the others (#2281).
+refuse_with 'manages Arch boot images; configure the NixOS bootloader in your flake instead.' \
+  omarchy-boot-backend omarchy-boot-rebuild omarchy-boot-switch omarchy-boot-sync omarchy-boot-sync-initcpio \
+  omarchy-update-secure-bootloader omarchy-boot-partitions omarchy-boot-mkinitcpio-hooks \
+  omarchy-boot-repair-hooks
+refuse_with 'sets kernel parameters for an Arch bootloader; set boot.kernelParams in your flake instead.' \
+  omarchy-boot-cmdline omarchy-hw-msm-psr-sync
+refuse_with 'writes /etc/modprobe.d; set boot.extraModprobeConfig in your flake instead.' \
+  omarchy-device-keyboard-toprow
+refuse_with 'has nothing to do: NixOS has no pacman.conf.' omarchy-update-repo-priority
+refuse_with 'is not available on NixOS yet: https://github.com/olafkfreund/nixarchy/issues/2467' \
+  omarchy-install-ai-service omarchy-remove-ai-service
 [ ! -e "$bin/omarchy-rollcall" ] || substituteInPlace "$bin/omarchy-rollcall" \
   --replace-fail '[[ $fragment == /usr/lib/systemd/system/* ]]' '[[ $fragment == /nix/store/* ]]'
 if grep -qs /usr/share/omarchy/themes "$bin/omarchy-theme-bg-boot-intro"; then

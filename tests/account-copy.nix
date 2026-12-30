@@ -37,13 +37,20 @@ pkgs.runCommand "nixarchy-account-copy"
     printf '%s\n' '{"oauthAccount":{"accountUuid":"u-1616","emailAddress":"copy@example.org"}}' > "$pending/.claude.json"
     printf '%s\n' '{"claudeAiOauth":{"rateLimitTier":"","subscriptionType":"fake-1616"}}' > "$pending/.credentials.json"
     as_home "$PWD/src" omarchy-agent-account-state register claude work "$pending" >/dev/null
-    as_home "$PWD/src" omarchy-agent-account-transfer bundle claude > bundle.json
+    # Quattro 3592a45's Go program calls it export, and its receiver runs the command by name (#2281).
+    go="" verb=bundle
+    [ ! -e "$OMARCHY_PATH/bin/omarchy-agents-core" ] || { go=1; verb=export; }
+    as_home "$PWD/src" omarchy-agent-account-transfer "$verb" claude > bundle.json
     cmd=$(as_home "$PWD/src" omarchy-agent-account-transfer receiver-command)
 
     # Before any rewrite: with a broken export, an empty command exits 0 with 0
     # files on every leg, and a changed path makes the rewrite do nothing.
     [[ $cmd == */bin/bash* ]] || bad 'the receiver does not name /bin/bash'
-    [[ $cmd == */usr/bin/python3* ]] || bad 'the receiver does not name /usr/bin/python3'
+    if [ -n "$go" ]; then
+      [[ $cmd == *'exec omarchy-agent-account-transfer import'* ]] || bad "the receiver does not run the transfer command: $cmd"
+    else
+      [[ $cmd == */usr/bin/python3* ]] || bad 'the receiver does not name /usr/bin/python3'
+    fi
     rewritten=$(printf '%s\n' "$cmd" | sed -e 's#/bin/bash#bash#' -e 's#/usr/bin/python3#python3#')
 
     # Leg A: no envfs. A builder with /bin/bash would be testing something else.
@@ -53,10 +60,22 @@ pkgs.runCommand "nixarchy-account-copy"
     grep -qF /bin/bash a.err || bad "leg A: stderr does not name /bin/bash: $(cat a.err)"
     empty a || bad 'leg A: a file was written'
 
-    # Leg B: the receiver is installed and OMARCHY_PATH is not set.
-    rc=0; as_home "$PWD/b" env -u OMARCHY_PATH sh -c "$rewritten" < bundle.json > b.out 2> b.err || rc=$?
-    test "$rc" -eq 1 || bad "leg B: exit $rc, wanted 1: $(cat b.err)"
-    grep -qF 'destination account backend is unavailable' b.err || bad "leg B: wrong reason: $(cat b.err)"
+    if [ -n "$go" ]; then
+      # Leg B: a far end without Omarchy's commands.
+      rc=0; as_home "$PWD/b" env PATH=${
+        pkgs.lib.makeBinPath [
+          pkgs.bash
+          pkgs.coreutils
+        ]
+      } sh -c "$rewritten" < bundle.json > b.out 2> b.err || rc=$?
+      test "$rc" -eq 127 || bad "leg B: exit $rc, wanted 127: $(cat b.err)"
+      grep -qF 'omarchy-agent-account-transfer' b.err || bad "leg B: wrong reason: $(cat b.err)"
+    else
+      # Leg B: the receiver is installed and OMARCHY_PATH is not set.
+      rc=0; as_home "$PWD/b" env -u OMARCHY_PATH sh -c "$rewritten" < bundle.json > b.out 2> b.err || rc=$?
+      test "$rc" -eq 1 || bad "leg B: exit $rc, wanted 1: $(cat b.err)"
+      grep -qF 'destination account backend is unavailable' b.err || bad "leg B: wrong reason: $(cat b.err)"
+    fi
     empty b || bad 'leg B: a file was written'
 
     # Leg C, the control: without it, B could be failing on a bad fixture.

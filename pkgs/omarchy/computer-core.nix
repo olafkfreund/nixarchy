@@ -27,6 +27,8 @@ buildGoModule {
     substituteInPlace cmd/omarchy-computer/desktop.go \
       --replace-fail '"/usr/lib/at-spi-bus-launcher"' '"${at-spi2-core}/libexec/at-spi-bus-launcher"' \
       --replace-fail '"/usr/lib/at-spi2-registryd"' '"${at-spi2-core}/libexec/at-spi2-registryd"'
+    substituteInPlace cmd/omarchy-computer/workspace.go \
+      --replace-fail '"/usr/local/share", "/usr/share"' '"/run/current-system/sw/share"'
     # Where purchases are offered for: the country of the time zone (#2432).
     substituteInPlace cmd/omarchy-computer/shop.go \
       --replace-fail '"/usr/share/zoneinfo/zone.tab"' '"${tzdata}/share/zoneinfo/zone.tab"'

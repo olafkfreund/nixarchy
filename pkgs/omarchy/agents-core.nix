@@ -23,6 +23,9 @@ buildGoModule {
     "-w"
   ];
 
+  # What 1625-no-mise-edge-usage-codex.patch does to the script of older pins.
+  patches = [ ./agents-core-codex.patch ];
+
   postPatch = ''
     substituteInPlace cmd/omarchy-agents/usage/sqlite.go \
       --replace-fail '"/usr/bin/sqlite3"' '"${lib.getExe sqlite}"'
@@ -30,7 +33,8 @@ buildGoModule {
       --replace-fail '"/usr/bin/zstd"' '"${lib.getExe zstd}"'
     # A stand-in for xdg-open. Not coreutils' true: that one refuses to run under another name.
     substituteInPlace cmd/omarchy-agents/usage/agent_agy.go \
-      --replace-fail '"/usr/bin/true"' '"${writeShellScript "no-browser" "exit 0"}"'
+      --replace-fail '"/usr/bin/true"' '"${writeShellScript "no-browser" "exit 0"}"' \
+      --replace-fail 'curPath = "/usr/bin:/bin"' 'curPath = "/run/current-system/sw/bin"'
     find cmd/omarchy-agents -name '*_test.go' -exec sed -i \
       -e 's|#!/bin/bash|#!${runtimeShell}|g' \
       -e 's|:/usr/bin:/bin"|:${coreutils}/bin"|g' \

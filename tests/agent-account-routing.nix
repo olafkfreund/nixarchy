@@ -161,6 +161,26 @@ pkgs.runCommand "nixarchy-agent-account-routing"
 
     # Case 13: the usage probe ignores dispatch, but accepts a real binary.
     mkdir -p empty-codex # the home for the real-binary run; the dispatch run's must not exist
+    if [ -e "${omarchy}/share/omarchy/bin/omarchy-agents-core" ]; then
+      # A Go program from quattro 3592a45 on (#2281): read what the command prints and starts.
+      mkdir -p realcodex
+      printf '%s\n' '#!/bin/sh' 'echo "$*" >> "$PWD/codex-calls"' 'exit 1' > realcodex/codex
+      chmod +x realcodex/codex
+      usage() { HOME=$PWD/usage-home CODEX_HOME=$PWD/no-codex-home omarchy-agent-usage-codex --force; }
+      mkdir -p usage-home
+      : > mise-calls
+      PATH=$D:$base usage > absent.json || bad 'case 13: the usage command failed without codex'
+      test "$(jq -r .usageStatusText absent.json)" = "" \
+        || bad "case 13: dispatch counted as a real binary: $(jq -r .usageStatusText absent.json)"
+      PATH=$D:$base:$PWD/realcodex usage > present.json || bad 'case 13: the usage command failed with codex'
+      test "$(jq -r .usageStatusText present.json)" != "" || bad 'case 13: real codex was not found'
+      PATH=$D:$base:$PWD/realcodex CODEX_ACCESS_TOKEN=fake usage > /dev/null || true
+      case $(cat codex-calls 2>/dev/null) in
+        *app-server*) ;;
+        *) bad "case 13: the real codex was not started: $(cat codex-calls 2>/dev/null)" ;;
+      esac
+      test ! -s mise-calls || bad "case 13: mise was called: $(cat mise-calls)"
+    else
     printf '%s\n' \
       'import importlib.machinery, importlib.util' \
       'loader = importlib.machinery.SourceFileLoader("usage", "${omarchy}/share/omarchy/bin/omarchy-agent-usage-codex")' \
@@ -182,6 +202,7 @@ pkgs.runCommand "nixarchy-agent-account-routing"
     CODEX_HOME=$PWD/empty-codex PATH=$D:$base:$PWD/withcodex python3 with-codex.py \
       || bad 'case 13: real codex was not found'
     test ! -s mise-calls || bad 'case 13: mise was called for real codex'
+    fi
 
     # Case 14: a recorded but absent agent reports itself in a notification.
     printf '%s\n' grok > "$HOME/.config/omarchy/defaults/agent"

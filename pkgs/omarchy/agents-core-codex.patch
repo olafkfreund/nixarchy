@@ -1,0 +1,50 @@
+--- a/cmd/omarchy-agents/usage/agent_codex.go
++++ b/cmd/omarchy-agents/usage/agent_codex.go
+@@ -4,7 +4,6 @@
+ 	"bufio"
+ 	"bytes"
+ 	"cmp"
+-	"context"
+ 	"crypto/sha1"
+ 	"encoding/hex"
+ 	"encoding/json"
+@@ -72,6 +71,10 @@
+ 
+ func codexIsLazyLauncher(path string) bool {
+ 	abs, err := filepath.Abs(path)
++	// nixarchy's wrappers, which only find the real program (#1625).
++	if err == nil && filepath.Base(filepath.Dir(abs)) == "agent-dispatch" {
++		return true
++	}
+ 	if err == nil && filepath.Dir(abs) == codexMiseShimsDir() {
+ 		return true
+ 	}
+@@ -103,19 +106,6 @@
+ 			return cand
+ 		}
+ 	}
+-	if mise := FindCommand("mise"); mise != "" {
+-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+-		defer cancel()
+-		cmd := exec.CommandContext(ctx, mise, "which", "codex")
+-		cmd.Env = append(RuntimeEnv(), "MISE_OFFLINE=1")
+-		out, err := cmd.Output()
+-		if err == nil {
+-			resolved := strings.TrimSpace(string(out))
+-			if resolved != "" && fileExists(resolved) && !codexIsLazyLauncher(resolved) {
+-				return resolved
+-			}
+-		}
+-	}
+ 	return ""
+ }
+ 
+@@ -917,7 +907,7 @@
+ 		retry, _ = current["retryAdvised"].(bool)
+ 	} else {
+ 		_, codexHomeErr := os.Stat(CodexHome())
+-		inUse := FindCommand("codex") != "" || findCodexBinary() != "" || codexHomeErr == nil || os.Getenv("CODEX_ACCESS_TOKEN") != "" || Number(stats["totalSessions"]) > 0
++		inUse := findCodexBinary() != "" || codexHomeErr == nil || os.Getenv("CODEX_ACCESS_TOKEN") != "" || Number(stats["totalSessions"]) > 0
+ 		if inUse {
+ 			rpc = codexCollectLimits("", opts.Force, true)
+ 			accountName = codexSignedInEmail(CodexHome(), true)

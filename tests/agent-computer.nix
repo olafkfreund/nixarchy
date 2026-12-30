@@ -7,6 +7,8 @@ let
   inherit (pkgs) lib;
   omarchy = pkgs.nixarchy-omarchy or pkgs.omarchy;
   tree = "${omarchy}/share/omarchy";
+  # Quattro 3592a45 made both tools, and email, one Go program (#2281).
+  isGo = builtins.pathExists "${omarchy.src}/cmd/omarchy-computer/go.mod";
   ships = builtins.pathExists "${omarchy.src}/bin/omarchy-agent-computer";
   # What omarchy_computer runs by name (subprocess, desktop.lua and the nested session).
   programs = "grim hyprctl Hyprland dbus-run-session dbus-update-activation-environment busctl env sh seq";
@@ -20,6 +22,30 @@ pkgs.runCommand "nixarchy-agent-computer" { } (
   else
     ''
       set -euo pipefail
+    ''
+    + lib.optionalString isGo ''
+      program=$(readlink -f ${tree}/bin/omarchy-computer-core)
+      agents=$(readlink -f ${tree}/bin/omarchy-agents-core)
+      for path in /usr/lib/at-spi-bus-launcher /usr/lib/at-spi2-registryd /usr/share/zoneinfo/zone.tab \
+        /usr/local/share /usr/bin/sqlite3 /usr/bin/zstd /usr/bin/true /usr/bin:/bin; do
+        for exe in "$program" "$agents"; do
+          if grep -qaF "$path" "$exe"; then
+            echo "agent-computer: ''${exe##*/} still names $path" >&2
+            exit 1
+          fi
+        done
+      done
+      # A failed helper launch is ignored, so each path the programs name must exist.
+      for want in libexec/at-spi-bus-launcher libexec/at-spi2-registryd share/zoneinfo/zone.tab; do
+        found=$(grep -aoE "/nix/store/[a-z0-9]{32}-[A-Za-z0-9.+_-]+/$want" "$program" | sort -u)
+        [ -n "$found" ] && [ -e "$found" ] || { echo "agent-computer: no $want: $found" >&2; exit 1; }
+      done
+      for want in bin/sqlite3 bin/zstd; do
+        found=$(grep -aoE "/nix/store/[a-z0-9]{32}-[A-Za-z0-9.+_-]+/$want" "$agents" | sort -u)
+        [ -n "$found" ] && [ -x "$found" ] || { echo "agent-computer: no $want: $found" >&2; exit 1; }
+      done
+    ''
+    + lib.optionalString (!isGo) ''
       pkg=${tree}/default/computer
       bins="${tree}/bin/omarchy-agent-computer ${tree}/bin/omarchy-agent-browser"
 
@@ -53,6 +79,8 @@ pkgs.runCommand "nixarchy-agent-computer" { } (
       done
 
       HOME=$TMPDIR PYTHONPATH=$pkg "$py" ${./agent-computer.py}
+    ''
+    + ''
 
       # Each launcher starts its own module: its argparse help names an option only that tool has.
       help_names() {
@@ -67,8 +95,10 @@ pkgs.runCommand "nixarchy-agent-computer" { } (
           *) echo "agent-computer: omarchy-agent-$tool $* does not name $word: $help" >&2; exit 1 ;;
         esac
       }
+      export PATH=${tree}/bin:$PATH # the wrappers find their program there, as in a session
       help_names computer --foreground windows --help
       help_names browser --new-tab open --help
+      ${lib.optionalString isGo "help_names email Usage --help"}
 
       missing=""
       for p in ${programs}; do

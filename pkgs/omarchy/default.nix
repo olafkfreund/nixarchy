@@ -280,7 +280,11 @@ let
   hasScreensaverPicker = builtins.pathExists "${src}/bin/omarchy-screensaver-run";
   hasRegionSwitch = builtins.pathExists "${src}/bin/omarchy-region-set";
   # Quattro 3592a45 quoted the glob on a line the patch has as context (#2281).
-  hasQuotedStateClear = hasExitCover && builtins.length (lib.splitString '''omarchy-state clear "re*-required"''' (builtins.readFile "${src}/bin/omarchy-system")) > 1;
+  hasQuotedStateClear =
+    hasExitCover
+    && lib.hasInfix "omarchy-state clear \"re*-required\"" (
+      builtins.readFile "${src}/bin/omarchy-system"
+    );
   hasVoice = builtins.pathExists "${src}/default/voice/omarchy_voice/audio.py";
   hasSddm = builtins.pathExists "${src}/default/sddm/omarchy";
   hasSddmRecover = builtins.pathExists "${src}/bin/omarchy-system-sddm-recover";
@@ -1412,10 +1416,13 @@ stdenvNoCC.mkDerivation (finalAttrs: {
                       else
                         ./1625-no-mise.patch
                     }
-                    ${lib.optionalString (isEdge && hasAccountDispatch && hasStateDispatch && !hasAgentsCore) ''
-                      # A Go program from 3592a45 on; agents-core-codex.patch is its counterpart (#2281).
-                      patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./1625-no-mise-edge-usage-codex.patch}
-                    ''}
+                    ${lib.optionalString
+                      (isEdge && hasAccountDispatch && hasStateDispatch && !hasAgentsCore)
+                      ''
+                        # A Go program from 3592a45 on; agents-core-codex.patch is its counterpart (#2281).
+                        patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${./1625-no-mise-edge-usage-codex.patch}
+                      ''
+                    }
                     ${lib.optionalString (isEdge && hasAccountDispatch && hasStateDispatch) ''
                       patch -d "$out/share/omarchy" -p1 --forward --fuzz=0 --no-backup-if-mismatch < ${
                         if hasInstallProgress then

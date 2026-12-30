@@ -285,7 +285,6 @@ jobs:
           skipAddingSubstituter: true
           name: nixarchy
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          extraPullNames: devenv
 
       - name: Every preset still evaluates
         if: needs.gate.outputs.relevant == 'true'

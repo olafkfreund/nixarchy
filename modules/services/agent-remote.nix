@@ -30,6 +30,8 @@ let
       name = "nixarchy-agent-${agent}-ready";
       runtimeInputs = [
         package
+        pkgs.bash
+        pkgs.coreutils
         pkgs.jq
       ];
       text = ''
@@ -37,6 +39,14 @@ let
           echo "Not starting: $1" >&2
           echo "Then run: sudo systemctl start nixarchy-agent-${agent}" >&2
           exit 1
+        }
+
+        # The boot waits for this script, so a program that hangs must not.
+        ask() {
+          local rc=0
+          status=$(timeout 20 bash -c "$2") || rc=$?
+          [ "$rc" != 124 ] || skip "$1 did not answer within 20 seconds."
+          return "$rc"
         }
 
         own="''${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/omarchy-agent-${agent}.service"
@@ -49,8 +59,8 @@ let
     directory=${lib.escapeShellArg svc.claude.directory}
     [ -d "$directory" ] || skip "the folder $directory does not exist. Create it."
 
-    claude auth status --json 2>/dev/null |
-      jq -e '.loggedIn == true and .authMethod == "claude.ai"' >/dev/null ||
+    { ask claude 'claude auth status --json 2>/dev/null' &&
+      jq -e '.loggedIn == true and .authMethod == "claude.ai"' <<<"$status" >/dev/null 2>&1; } ||
       skip "Claude Code is not signed in with a claude.ai account. Run: claude auth login"
 
     jq -e --arg dir "$directory" '.projects[$dir].hasTrustDialogAccepted == true' \
@@ -70,10 +80,10 @@ let
   };
 
   codexReady = condition "codex" codex ''
-    { status=$(codex login status 2>&1) && [[ $status == *"Logged in using ChatGPT"* ]]; } ||
+    { ask codex 'codex login status 2>&1' && [[ $status == *"Logged in using ChatGPT"* ]]; } ||
       skip "Codex is not signed in with ChatGPT. Run: codex login. If you did, the sign-in is in the desktop's keyring, which is closed before you log in: set cli_auth_credentials_store = \"file\" in ~/.codex/config.toml and sign in again."
 
-    if codex app-server daemon version >/dev/null 2>&1; then
+    if ask codex 'codex app-server daemon version 2>&1'; then
       skip "another Codex server already runs for this user. Stop it with: codex app-server daemon stop"
     fi
   '';

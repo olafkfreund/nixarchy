@@ -28,7 +28,9 @@ let
   standIns = _: _: {
     claude-code = pkgs.writeShellScriptBin "claude" ''
       if [ "$1 $2" = "auth status" ]; then
+        [ ! -e /srv/hang ] || sleep infinity
         env > /srv/seen/claude-ready-env
+        echo "a warning beside the answer" >&2
         cat /srv/claude-status
         exit 0
       fi
@@ -36,7 +38,13 @@ let
     '';
     codex = pkgs.writeShellScriptBin "codex" ''
       case "$*" in
-        "login status") env > /srv/seen/codex-ready-env; cat /srv/codex-status >&2; exit "$(cat /srv/codex-status-rc)" ;;
+        "login status")
+          [ ! -e /srv/hang ] || sleep infinity
+          env > /srv/seen/codex-ready-env
+          cat /srv/codex-status >&2
+          [ "$(cat /srv/codex-status-rc)" = 0 ]
+          exit $?
+          ;;
         "app-server daemon version") ${ask}; exit $? ;;
       esac
       ${record "codex"}
@@ -85,6 +93,8 @@ in
         script = "env > /srv/seen/unfiltered-env";
       };
 
+      # So that a unit only the graphical target wants does not start here.
+      systemd.defaultUnit = lib.mkForce "multi-user.target";
       system.switch.enable = true;
       specialisation.off.configuration.programs.nixarchy.services.agent-remote = {
         claude.enable = lib.mkForce false;
@@ -150,6 +160,12 @@ in
         put("/srv/codex-status-rc", "1")
         refused("codex", "not signed in with ChatGPT")
         put("/srv/codex-status-rc", "0")
+
+    with subtest("a program that never answers"):
+        machine.succeed("touch /srv/hang")
+        for agent in agents:
+            refused(agent, "did not answer within 20 seconds")
+        machine.succeed("rm /srv/hang")
 
     with subtest("the folder is not trusted, or not there"):
         refused("claude", "does not trust " + work)

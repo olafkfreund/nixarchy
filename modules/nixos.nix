@@ -2530,7 +2530,7 @@ in
             hyprlandStart
           ];
           # Why: docs/internals/modules/nixos.md#nothing-may-take-over-the-sessions-unit
-          serviceConfig.ExecStartPost = "-${pkgs.coreutils}/bin/timeout 5 ${config.systemd.package}/bin/systemd-notify NOTIFYACCESS=none";
+          serviceConfig.ExecStartPost = "-${pkgs.coreutils}/bin/timeout 5 ${config.systemd.package}/bin/systemd-notify NOTIFYACCESS=exec";
         };
 
         # Not only "!root": the display manager's user has no subuid range, so

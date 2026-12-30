@@ -4686,7 +4686,7 @@ pkgs.testers.runNixOSTest {
             after = unit_prop("MainPID")
             assert before == after, \
                 f"#2474: a process started by the desktop became the unit's main process ({before} -> {after})"
-            assert unit_prop("NotifyAccess") == "none", unit_prop("NotifyAccess")
+            assert unit_prop("NotifyAccess") == "exec", unit_prop("NotifyAccess")
             invocation = unit_prop("InvocationID")
             first_login = machine.succeed(
                 "loginctl list-sessions --no-legend | awk '$3 == \"omarchy\" && $4 == \"seat0\" { print $1 }'").strip()
@@ -4730,7 +4730,7 @@ pkgs.testers.runNixOSTest {
                   sess + "systemctl --user is-active omarchy-hyprland.service'", timeout=60)
             assert unit_prop("InvocationID") != invocation, "this is still the first session"
             machine.wait_until_succeeds(sess + "hyprctl version'", timeout=scaled(30))
-            assert unit_prop("NotifyAccess") == "none", unit_prop("NotifyAccess")
+            assert unit_prop("NotifyAccess") == "exec", unit_prop("NotifyAccess")
             assert machine.succeed("systemctl show -p MainPID --value user@1000.service").strip() == manager, \
                 "the second login replaced the lingering user manager"
             print("#2474: nothing takes over the session's unit, and a second login works")

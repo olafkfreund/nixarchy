@@ -48,9 +48,10 @@ omarchy-hyprland.service is Type=notify with NotifyAccess=all, and what the
 desktop starts inherits NOTIFY_SOCKET. podman uses it to make conmon the
 unit's main process, so stopping a container started from the bar ended the
 session (#2474). The drop-in's ExecStartPost runs after READY=1 and sends
-NOTIFYACCESS=none, which lasts until the unit stops. NotifyAccess=main would
+NOTIFYACCESS=exec, which lasts until the unit stops; uwsm sent the same. NotifyAccess=main would
 time the login out: READY=1 comes from Hyprland, a child of start-hyprland.
-Drop the line when Omarchy's own unit does this.
+Drop the line when a pin carries omacom/omarchy#23492, which adds it to
+Omarchy's own unit.
 
 <a id="nixarchy-wrote-this-machine-as-a-property-of-the-c"></a>
 

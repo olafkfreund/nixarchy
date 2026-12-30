@@ -670,6 +670,36 @@ on the user manager's own root slice, which puts the compositor back in
 the candidate pool. asDropin rather than a systemd.user.slices entry so
 systemd's own app.slice definition is extended, not replaced.
 
+<a id="keeping-the-desktop-in-memory"></a>
+
+### Keeping the desktop in memory (#2462)
+
+```nix
+user.slices.session.sliceConfig = {
+```
+
+When memory runs out, the kernel used to swap out the desktop itself, and it stood still for seconds. Omarchy's
+settings for `session.slice` prevent that: it is never swapped out, keeps a part of the memory, and gets more CPU time.
+
+- **`OOMPolicy=continue` belongs to it.** The shell runs in Hyprland's service, and by default systemd stops a service
+  when the kernel kills one of its processes. The settings make a kill of the shell more likely, so without this they
+  can end the session. Do not take one without the other.
+- **12.5% and 1G together.** A group is protected only as far as the groups above it, so the desktop gets the smaller
+  of the two: 512 MB on 4 GB, 1 GB on 8 GB and more. Upstream writes 1G everywhere, and its installer lowers it on
+  small machines.
+- **It protects only against a shortage on the whole machine**, not against a limit on `session.slice` itself.
+
+Measured in VMs with 16 GB, memory and zram full, five rounds each:
+
+| | without | upstream's settings | with `OOMPolicy=continue` |
+|---|---|---|---|
+| Longest wait, shell alive | 0.9 to 4.1 s | 0.1 to 1.0 s | 0.1 to 1.4 s |
+| Desktop memory swapped out | 426 to 503 MiB | 0 | 0 |
+| Kernel killed the shell | 0 of 5 | 1 of 5 | 2 of 5 |
+| Session ended | 0 of 5 | 1 of 5 | 0 of 5 |
+
+After a kill of the shell, Hyprland's longest wait was 2.5 and 15.6 s. No real machine was measured.
+
 Upstream's oomd.conf.d also sets the global thresholds, 60% held for 10s.
 `systemd.oomd.settings.OOM` carries both, and `checks.etc-sysctl` compares them
 with upstream's file: they sat at upstream's older 50% over 20s until #2460.

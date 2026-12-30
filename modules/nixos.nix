@@ -2280,14 +2280,12 @@ in
       # Why: docs/internals/modules/nixos.md#the-rest-of-upstreams-etc-overlay-as-nixos-options
       services = {
         # user@.service.d/10-faster-shutdown.conf, the user manager's half.
-        "user@".serviceConfig = {
-          TimeoutStopSec = lib.mkDefault "5s";
-          # Why: docs/internals/modules/nixos.md#keeping-the-desktop-in-memory
-          MemoryMin = lib.mkIf cfg.session (lib.mkDefault "1G");
-        };
+        "user@".serviceConfig.TimeoutStopSec = lib.mkDefault "5s";
         nixarchy-gvfs-sleep = lib.mkIf config.services.gvfs.enable (
           import ./gvfs-sleep.nix { inherit config pkgs; }
         );
+        # Why: docs/internals/modules/nixos.md#keeping-the-desktop-in-memory
+        "user@".serviceConfig.MemoryMin = lib.mkIf cfg.session (lib.mkDefault "1G");
         # plocate-updatedb.service.d/ac-only.conf, on the unit NixOS names
         # update-locatedb.
         update-locatedb.unitConfig.ConditionACPower = lib.mkIf config.services.locate.enable (

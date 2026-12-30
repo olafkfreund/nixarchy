@@ -308,3 +308,19 @@ between `sleep.target` and that service records the mounts at the last moment be
 - **What it cannot see:** the failed suspend upstream describes. It has not been reproduced here, so
   the check covers the mount, not the hang. Nor can it see an app that starts gvfs between
   `sleep.target` and the freeze, a moment later: that suspend behaves as it did before #2459.
+
+<a id="session-memory"></a>
+
+## session-memory lets the kernel kill the shell (#2462)
+
+`checks.session-memory` starts the desktop on three machines, gives the shell the highest `oom_score_adj` and writes
+`f` to `/proc/sysrq-trigger`, so the kernel's own OOM killer takes it. Hyprland and an open program must go on, and a
+new shell must draw.
+
+- **Killing the shell by hand proves nothing.** systemd counts the kernel's kills in the service's cgroup, and only
+  those trigger `OOMPolicy`.
+- **The test framework sets `vm.panic_on_oom=2`.** Without setting it to 0, the machine stops.
+- **The third machine has `OOMPolicy=stop`** and its session must end. That shows that the user's value wins, and that
+  the first two would fail without the fix.
+- **On edge the service is `omarchy-hyprland`.** The test takes the name from the configuration.
+- **What it cannot see:** how long the desktop stands still under real load. That was measured once, by hand.

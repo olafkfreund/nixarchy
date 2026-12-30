@@ -2258,6 +2258,11 @@
           gvfs-sleep = import ./tests/gvfs-sleep.nix {
             pkgs = pkgsFor.${system};
           };
+          # Why: tests/session-memory.nix
+          session-memory = import ./tests/session-memory.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
           remove-fingerprint-vm = import ./tests/remove-fingerprint-vm.nix {
             pkgs = pkgsFor.${system};
           };

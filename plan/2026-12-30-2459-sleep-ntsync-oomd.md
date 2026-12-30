@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2459
 tiers:
   1: "light: one module name, one options case and one assertion, with an existing check"

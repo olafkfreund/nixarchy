@@ -312,11 +312,11 @@ pkgs.runCommand "nixarchy-menu-verbs"
         echo "ERROR: herdr-sessions runs 'herdr $level $sub', which herdr ${pkgs.herdr.version} does not list" >&2
         fail=1
       }
-    done < <(grep -hoE '(\bherdr|"\$\{base\[@\]\}") +(session|api|agent) +[a-z-]+' \
+    done < <(grep -hoE '(\bherdr|"\$\{base\[@\]\}") +(session|api|agent|machine|config) +[a-z-]+' \
                ${herdrSrc}/bin/herdr-sessions \
              | awk '{print $(NF-1), $NF}' | sort -u)
-    test "$herdrcalls" -ge 8 || {
-      echo "ERROR: found $herdrcalls herdr subcommands in herdr-sessions, expected 8" >&2
+    test "$herdrcalls" -ge 10 || {
+      echo "ERROR: found $herdrcalls herdr subcommands in herdr-sessions, expected 10" >&2
       exit 1
     }
     # Captured first: under pipefail, `herdr --help | grep -q` fails whenever

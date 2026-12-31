@@ -882,14 +882,21 @@ pkgs.testers.runNixOSTest rec {
     grep -q 'demo-host: herdr does not accept the new file' "$said"; grep -q '^unknown config key no_such_key' "$said"
     cmp "$t/before" "$c"; test "$(ls "$c".bak-* | wc -l)" = 1
     printf '# here\n' | cmp - "$here"
-    # What the plugin's notifications are sent with.
-    n=$(command -v omarchy-notification-send); grep -q -- '--app-name)' "$n"; grep -q -- '--body-text)' "$n"
+    # Its notifications: this Omarchy's command takes the arguments the plugin
+    # gives, and hands the desktop both texts. 2.0.0 used an option that only
+    # quattro has.
+    printf '%s\n' '#!/bin/sh' 'printf "[%s]" "$@" > "$T/bus"' > "$t/bin/busctl"; chmod +x "$t/bin/busctl"
+    grep -qF '"--app-name", "Herdr",' "''${b%/bin/*}/HerdrStore.qml"; grep -qF 'text.summary, text.body])' "''${b%/bin/*}/HerdrStore.qml"
+    T=$t omarchy-notification-send -u normal --app-name Herdr 'Herdr: A needs you' 'In Workspace 3'
+    grep -qF '[Herdr: A needs you][In Workspace 3]' "$t/bus"
     """.replace("\n    ", "\n") + "\nEDIT_EOF")
     user("bash /tmp/herdr-edit.sh")
     print("e saves a host's herdr config, and refuses one that herdr does not accept")
 
     opened = user(
-        "export PATH=$(systemctl --user show-environment | sed -n 's/^PATH=//p')\n"
+        "for v in PATH WAYLAND_DISPLAY; do\n"
+        "  export $v=\"$(systemctl --user show-environment | sed -n s/^$v=//p)\"\n"
+        "done\n"
         "~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions --host demo-host config-open")
     assert json.loads(opened).get("ok") is True, f"config-open did not answer ok: {opened}"
     machine.wait_until_succeeds(

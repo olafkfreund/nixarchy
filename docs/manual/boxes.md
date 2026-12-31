@@ -107,13 +107,15 @@ default. Two things to know:
 - A templates file of your own, `~/.config/distrobox/boxes.ini`, is no longer
   read unless you point the panel's **Your templates** setting at it (Setup →
   Plugins). The panel reads one file.
-- The panel refuses `exported_apps` and `exported_bins`, which run commands
-  inside the box, and it never hands your file to `distrobox-assemble` --
-  assemble writes each `key=value` into a file it then *sources as shell*, so
-  an unquoted `$(...)` in a template runs on the host merely from being read.
-  The panel parses the INI itself to avoid that.
+- The panel never hands your file to `distrobox-assemble` -- assemble writes
+  each `key=value` into a file it then *sources as shell*, so an unquoted
+  `$(...)` in a template runs on the host merely from being read. The panel
+  parses the INI itself to avoid that. `exported_apps` and `exported_bins`
+  work: it exports them after the box's first start, one by one, and only
+  into `~/.local/bin` and your launcher.
 
-  A template that needs those fields therefore has to go through
+  It still refuses some keys, `root=true` and `replace=true` among them, and
+  says which. A template that needs those has to go through
   `distrobox-assemble --file <your file>` yourself. That is upstream's own
   tool and it works, but you are taking on the thing the panel declines to do
   for you: run it only on a file you wrote or have read.

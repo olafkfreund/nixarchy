@@ -267,7 +267,7 @@
     # Why: docs/internals/flake.md#the-distrobox-panel-wherever-boxes-are-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-distrobox = {
-      url = "github:olafkfreund/nixarchy-distrobox/4fa3210e51f5a4ee18f2536e1528ecc9e16174e1";
+      url = "github:olafkfreund/nixarchy-distrobox/a331e2bf19006501b3f03339d74b5ddb4ceee6d2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

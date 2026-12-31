@@ -252,7 +252,7 @@
     # No flake upstream, so nothing to follow; a commit on master, bumped the
     # way that page says.
     nixarchy-herdr = {
-      url = "github:olafkfreund/nixarchy-herdr/b2a710926f50fe47d4a713542674f53c90de03a9";
+      url = "github:olafkfreund/nixarchy-herdr/739d16f5d158721efdb72930ece3f359cf9f8db9";
       flake = false;
     };
 
@@ -267,14 +267,14 @@
     # Why: docs/internals/flake.md#the-distrobox-panel-wherever-boxes-are-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-distrobox = {
-      url = "github:olafkfreund/nixarchy-distrobox/431b3b215bd743f2dab4abba47287b9f728fec6c";
+      url = "github:olafkfreund/nixarchy-distrobox/891496bdd0037800cc0130cec9059ff69824e149";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Why: docs/internals/flake.md#the-dev-environments-panel-wherever-devenv-is-802
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-devenv = {
-      url = "github:olafkfreund/nixarchy-devenv/74f75f012ffdac49a01294272167363c7bad1efd";
+      url = "github:olafkfreund/nixarchy-devenv/05bbf4927adadd8644fb47614881992fcc13bb17";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

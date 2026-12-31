@@ -397,10 +397,10 @@ where `virtualisation.podman.enable` is true -- the Podman services row or boxes
 panel that fails. It is an input, with `follows`, for the reasons
 nixarchy-pkg's entry above gives: pure QML, nothing to build, one nixpkgs.
 
-Measured at 03d9f02 (2026-09-19): the plugin output is **106 KiB**, and ships
+Measured at v1.1.1 (2026-12-31): the plugin output is **136 KiB**, and ships
 its MIT `LICENSE` (its flake lists it among the copied files). The input's
 source tree, which `lib.inputSources` carries onto the network ISO and the
-installed host whether or not podman is on, is **5.2 MiB**, mostly docs images.
+installed host whether or not podman is on, is **5.7 MiB**, mostly docs images.
 
 Not in `checks`, like nixarchy-pkg: `validatedPlugins` validates it in every
 home that installs it, and `checks.menu-verbs` builds a machine with boxes, so
@@ -736,8 +736,8 @@ LICENSE. The panel can promote since dd9e89c: `p` on a row copies a
 retired `nixarchy box promote` printed. That was the last thing #801 wanted
 from this side, and #801 has since retired the command.
 
-Measured at dd9e89c (2026-09-20): the plugin output is **131 KiB**. The source
-tree on the ISO is **2.9 MiB**, mostly its docs site's screenshots.
+Measured at 4fa3210 (v1.1.0, 2026-12-31): the plugin output is **190 KiB**. The
+source tree on the ISO is **6.5 MiB**, mostly its docs site's pictures and videos.
 
 **Bumping the pin:**
 

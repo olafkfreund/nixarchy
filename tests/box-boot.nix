@@ -94,7 +94,7 @@ pkgs.testers.runNixOSTest {
 
     # The image comes out of the generated INI rather than being repeated
     # here, so this varies with what modules/services/boxes.nix writes: the
-    # panel reads that file for its "Start from" list, and a drift between
+    # panel reads that file for its "Distro" list, and a drift between
     # the catalogue and what gets created is exactly what this should catch.
     image = machine.succeed(alice(
         "sed -n '/^\\[archlinux\\]/,/^\\[/p' /etc/nixarchy/box-templates.ini"

@@ -203,9 +203,9 @@
     };
 
     # Why: docs/internals/flake.md#the-podman-panel-wherever-podman-is-on-766
-    # A commit on master (that repo's default branch, no tags).
+    # The commit tagged v1.1.1, on master (that repo's default branch).
     nixarchy-podman = {
-      url = "github:olafkfreund/nixarchy-podman/20cbdf74bd6b0253aa865fc31f102b9a0649f1c1";
+      url = "github:olafkfreund/nixarchy-podman/d9f390258aa96369cc9b490532b3f6922160c11c";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -267,7 +267,7 @@
     # Why: docs/internals/flake.md#the-distrobox-panel-wherever-boxes-are-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-distrobox = {
-      url = "github:olafkfreund/nixarchy-distrobox/891496bdd0037800cc0130cec9059ff69824e149";
+      url = "github:olafkfreund/nixarchy-distrobox/4fa3210e51f5a4ee18f2536e1528ecc9e16174e1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

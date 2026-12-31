@@ -63,6 +63,7 @@
 inputs: {
   imports = [
     ./agent-local.nix
+    ./agent-remote.nix
     ./boxes.nix
     ./devenv.nix
     (inputs.nixpkgs.lib.mkRemovedOptionModule [ "programs" "nixarchy" "services" "hypr-rdp" ] ''

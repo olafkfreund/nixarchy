@@ -405,9 +405,25 @@ measured in Chrome, Firefox and GTK4 apps (Firefox only on a visible
 workspace). It still needs your yes, and the mark is still red. Some results
 it cannot confirm, and it says "not confirmed": a list option whose state the
 page owns, a Chrome spin button, GTK4 text.
-[The measured table](https://github.com/olafkfreund/ai-mirror/blob/v3.0.0/src/ai_mirror/gotchas.md)
+[The measured table](https://github.com/olafkfreund/ai-mirror/blob/v5.2.0/src/ai_mirror/measured.md)
 has every case. If you script the CLI: since 3.0.0 `window`, `launch` and
 `a11y-act` need `--generation` too, as `input` always did.
+
+**It asks again before a risky button.** Since 5.0.0, when the agent wants to
+press something it recognizes as risky, such as Delete, Send or Pay, a second
+dialog asks you, and without a yes it is not done. This is a heuristic: it does
+not see a click at a position, for example.
+[What it does not cover](https://github.com/olafkfreund/ai-mirror/blob/v5.2.0/docs/usage.md#what-the-check-does-not-cover).
+
+**It hides passwords, as well as it can.** The agent's picture has a black box
+over each password field that ai-mirror finds, and windows it recognizes as
+private, such as password managers, are blacked out or left out. Some
+applications do not say where their password fields are, so do not rely on it.
+[The limits](https://github.com/olafkfreund/ai-mirror/blob/v5.2.0/docs/usage.md#password-fields-in-captures).
+
+**It hands over to you.** For a code, a CAPTCHA or a decision, the agent gives
+you the desktop and a card says what it needs. Press A when you are done, and
+it goes on.
 
 **An agent asks, and you answer.** When an agent wants control, a dialog asks
 you on screen. Nothing is granted until you press yes, and an unanswered

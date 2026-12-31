@@ -11,7 +11,7 @@
 # - hyprland-own-package: the titlebars plugin follows programs.hyprland.package.
 # - podman-own-config, nvidia-ctk-own: agent-local yields to the user's podman
 #   and toolkit settings (#1577).
-# - agent-remote-own-linger: the user's lingering and own service stand (#2467).
+# - agent-remote-own-linger: the user's lingering, own service and changed settings stand (#2467).
 # - sysctl-razer, sysctl-own-mkdefault, sysctl-own-plain: the user's kernel
 #   tuning evaluates and keeps its values beside nixarchy's defaults.
 # - oomd-own: the user's memory-pressure limits stand (#2460).
@@ -512,7 +512,8 @@ let
       c:
       c.users.users.omarchy.linger
       && c.systemd.user.services ? own-agent
-      && c.systemd.services ? nixarchy-agent-codex
+      && c.systemd.services.nixarchy-agent-codex.description == "My Codex"
+      && c.systemd.services.nixarchy-agent-codex.serviceConfig.WorkingDirectory == "/srv/work"
     ))
     (agentLocalCheck "nvidia-ctk-own" (c: !c.hardware.nvidia-container-toolkit.enable))
     (agentLocalCheck "input-own-ibus" ibusHolds)

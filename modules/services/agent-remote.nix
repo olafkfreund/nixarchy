@@ -97,7 +97,7 @@ let
   };
 
   unit = description: ready: start: {
-    inherit description;
+    description = lib.mkDefault description;
     wantedBy = [ "multi-user.target" ];
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
@@ -109,10 +109,10 @@ let
       "/run/current-system/sw"
     ];
     serviceConfig = {
-      User = user;
-      WorkingDirectory = "~";
-      ExecCondition = lib.getExe ready;
-      ExecStart = start;
+      User = lib.mkDefault user;
+      WorkingDirectory = lib.mkDefault "~";
+      ExecCondition = lib.mkDefault (lib.getExe ready);
+      ExecStart = lib.mkDefault start;
       # Both agents' keys for both: neither needs the other's.
       UnsetEnvironment = [
         "CLAUDE_CONFIG_DIR"

@@ -325,15 +325,21 @@ in
       };
     };
 
-  # A user who lingers on purpose and already runs a service of their own keeps
-  # both beside agent-remote, which uses neither (#2467).
+  # A user who lingers on purpose, already runs a service of their own and changes
+  # agent-remote's keeps all three (#2467).
   agent-remote-own-linger =
     { lib, ... }:
     {
       programs.nixarchy.user = lib.mkDefault "omarchy";
       programs.nixarchy.services.agent-remote.codex.enable = true;
       users.users.omarchy.linger = true;
-      systemd.user.services.own-agent.serviceConfig.ExecStart = "/run/current-system/sw/bin/true";
+      systemd = {
+        user.services.own-agent.serviceConfig.ExecStart = "/run/current-system/sw/bin/true";
+        services.nixarchy-agent-codex = {
+          description = "My Codex";
+          serviceConfig.WorkingDirectory = "/srv/work";
+        };
+      };
     };
 
   # The same service on an NVIDIA machine whose owner turned the container

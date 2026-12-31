@@ -835,6 +835,34 @@ pkgs.testers.runNixOSTest rec {
         f"herdr-sessions did not add and remove a host on the session PATH: {hosts}")
     print("a host can be added to herdr.json and removed again")
 
+    # #2492: `e` on a host, in a terminal: read, edit, difference, yes, the real
+    # herdr's check, save. The ssh here runs the command in a home of its own,
+    # so no host is contacted. A second edit with an unknown key is refused.
+    machine.succeed("cat > /tmp/herdr-edit.sh <<'EDIT_EOF'\n" + r"""
+    set -eu
+    b=~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions
+    PATH=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
+    h=$(mktemp -d); trap 'rm -rf "$h"' EXIT
+    unset XDG_CONFIG_HOME XDG_CACHE_HOME HERDR_CONFIG_PATH VISUAL
+    mkdir -p "$h/bin" "$h/.config/herdr"; c=$h/.config/herdr/config.toml
+    printf '# old\n' > "$c"
+    printf '%s\n' '#!/bin/sh' 'while [ "$1" != -- ]; do shift; done; shift 2; exec sh -c "$*"' > "$h/bin/ssh"
+    printf '%s\n' '#!/bin/sh' 'cp "$NEW" "$1"' > "$h/bin/edit"
+    chmod +x "$h/bin/ssh" "$h/bin/edit"
+    export HOME=$h PATH=$h/bin:$PATH EDITOR=edit NEW=$h/new
+    edit_host() { (printf 'y\n\n\n'; sleep 15) | timeout 60 ${pkgs.util-linux}/bin/script -qec "$b --host demo-host config-edit" /dev/null | tr -d '\r' > "$h/said"; cat "$h/said" >&2; }
+    printf '# new\n' > "$NEW"; edit_host
+    grep -qxF -- '-# old' "$h/said"; grep -qxF -- '+# new' "$h/said"
+    cmp "$NEW" "$c"; grep -qx '# old' "$c".bak-*
+    printf 'no_such_key = 1\n' > "$NEW"; edit_host
+    grep -q 'herdr does not accept' "$h/said"; grep -q no_such_key "$h/said"
+    grep -qx '# new' "$c"; test "$(ls "$c".bak-* | wc -l)" = 1
+    # What the plugin's notifications are sent with.
+    n=$(command -v omarchy-notification-send); grep -q -- '--app-name)' "$n"; grep -q -- '--body-text)' "$n"
+    """.replace("\n    ", "\n") + "\nEDIT_EOF")
+    user("bash /tmp/herdr-edit.sh")
+    print("e saves a host's herdr config, and refuses one that herdr does not accept")
+
     # IPC enablement precedes the asynchronous shell.json write.
     machine.wait_until_succeeds(
         f"${pkgs.jq}/bin/jq -e --arg id '{tele}' "

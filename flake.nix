@@ -198,7 +198,7 @@
     # Why: docs/internals/flake.md#the-package-manager-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-pkg = {
-      url = "github:olafkfreund/nixarchy-pkg/a291ec5bf67b4ea505bdd69a3b0c035dea6fe653";
+      url = "github:olafkfreund/nixarchy-pkg/e97e9c1e5003a604c99c268322966e91af79f606";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

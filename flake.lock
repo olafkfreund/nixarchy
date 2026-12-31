@@ -991,17 +991,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798662605,
-        "narHash": "sha256-0UxQS88on+cQHXVM8BtBnPf2PM/KIXn5yeWhk6Sgx84=",
+        "lastModified": 1798709146,
+        "narHash": "sha256-Eh7z+l7Pcp58rguEL+bDucE/yIsrCciwn2OQ8RzK7go=",
         "owner": "olafkfreund",
         "repo": "nixarchy-pkg",
-        "rev": "a291ec5bf67b4ea505bdd69a3b0c035dea6fe653",
+        "rev": "e97e9c1e5003a604c99c268322966e91af79f606",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-pkg",
-        "rev": "a291ec5bf67b4ea505bdd69a3b0c035dea6fe653",
+        "rev": "e97e9c1e5003a604c99c268322966e91af79f606",
         "type": "github"
       }
     },

@@ -299,10 +299,12 @@ pkgs.runCommand "nixarchy-menu-verbs"
     echo "nixarchy-vm verbs the MicroVMs panel runs: $vmcalls, all accepted"
 
     # herdr (#771): every `<level> <sub>` herdr-sessions sends, spelled either
-    # `herdr ...` or through its `"''${base[@]}"` array, must be a subcommand
+    # `herdr ...`, through its `"''${base[@]}"` array or added to one (`cmd+=(agent
+    # explain`), must be a subcommand
     # the pinned herdr lists under that level, and its two flags must be in
     # the top-level usage. A floor, because a pattern that stopped matching
-    # would check nothing and pass.
+    # would check nothing and pass. Comments and messages also say "herdr config
+    # of ..." and are left out (#2492).
     export HOME=$TMPDIR
     herdrcalls=0
     while read -r level sub; do
@@ -312,9 +314,9 @@ pkgs.runCommand "nixarchy-menu-verbs"
         echo "ERROR: herdr-sessions runs 'herdr $level $sub', which herdr ${pkgs.herdr.version} does not list" >&2
         fail=1
       }
-    done < <(grep -hoE '(\bherdr|"\$\{base\[@\]\}") +(session|api|agent|machine|config) +[a-z-]+' \
-               ${herdrSrc}/bin/herdr-sessions \
-             | awk '{print $(NF-1), $NF}' | sort -u)
+    done < <(grep -vE '^ *(#|printf )' ${herdrSrc}/bin/herdr-sessions \
+             | grep -oE '(\bherdr +|"\$\{base\[@\]\}" +|\+=\()(session|api|agent|machine|config) +[a-z-]+' \
+             | sed -E 's/.*[ (]([a-z]+) +([a-z-]+)$/\1 \2/' | sort -u)
     test "$herdrcalls" -ge 10 || {
       echo "ERROR: found $herdrcalls herdr subcommands in herdr-sessions, expected 10" >&2
       exit 1

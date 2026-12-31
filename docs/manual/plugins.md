@@ -159,7 +159,8 @@ back, and closes the menu from the list.
 | `v` | read an agent's last 40 lines without going to it |
 | `/` | filter the list |
 | `n`, `a` | start a session, or send the agent a prompt |
-| `m` | your hosts: check, add and remove them |
+| `m` | your hosts: check, add and remove them; `e` there edits a host's herdr config |
+| `,` | settings: notifications, refresh and motion |
 | `?` | every key |
 
 **Other machines.** Press `m` to add one. The page suggests names from your
@@ -169,6 +170,27 @@ not answer. The other machine needs `bash`, `jq` and `herdr` on the `PATH` that
 a command over ssh gets, and an ssh key that logs in without a question. Other machines are asked only while the menu is open.
 The list is `~/.config/omarchy/herdr.json`; if you manage that file with Nix,
 change it there.
+
+**A host's herdr config.** `e` on a host opens a copy of its `config.toml` in
+your editor. When you close it you see the difference and are asked; Enter
+means no. The herdr there checks the file first, and one with a mistake is not
+saved. The host also needs `flock`, `sha256sum`, `base64` and `iconv`, which
+NixOS has.
+
+- The old file stays beside the new one, with `.bak-<time>` after its name.
+  Backups are not cleaned up for you.
+- A herdr that is running there reads the new file after
+  `herdr server reload-config`, which you run yourself.
+- Permissions and the group are kept; access lists and extra attributes are
+  not. If another program there saves the file at the same moment, one of the
+  two changes is lost.
+- A config that comes from Home Manager or NixOS, or that you cannot write, is
+  shown and not edited.
+
+**Notifications.** `,` can turn on a desktop notification for an agent on this
+machine that needs you, or also for one that is done. They are off until then
+and need the widget in the bar. They show the agent's title, so think of
+screen shares.
 
 `herdr` itself comes with it from nixpkgs, so update it through
 nixpkgs (`herdr update` cannot write to the Nix store), or put your own build

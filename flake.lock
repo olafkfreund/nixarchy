@@ -883,17 +883,17 @@
     "nixarchy-herdr": {
       "flake": false,
       "locked": {
-        "lastModified": 1798707335,
-        "narHash": "sha256-ILpu/NBKBhzD7qGNDson0Vpgv8sWin7LP1MQuFiDs7k=",
+        "lastModified": 1798709096,
+        "narHash": "sha256-HsHJpCVv4/xnzxg85WV+iQpLagnxYj3iyG4KYHHI3xE=",
         "owner": "olafkfreund",
         "repo": "nixarchy-herdr",
-        "rev": "116aeba5418f500eee910f55647c9ba1bf8d8007",
+        "rev": "565715063568e8ef08126d0dc77dd00e1c2fe934",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-herdr",
-        "rev": "116aeba5418f500eee910f55647c9ba1bf8d8007",
+        "rev": "565715063568e8ef08126d0dc77dd00e1c2fe934",
         "type": "github"
       }
     },

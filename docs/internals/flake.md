@@ -699,7 +699,7 @@ downloads a new binary into the path it runs from, so it cannot update a
 store copy. Update herdr by bumping nixpkgs, or install your own build ahead
 of it on `PATH`, as the maintainer's machine does.
 
-Measured at 116aeba (2026-12-31): the plugin output is **415 KiB**, and the
+Measured at 5657150 (2026-12-31): the plugin output is **415 KiB**, and the
 source tree on the ISO is **2699 KiB**. Measured in September with herdr 0.9.0, and not again since:
 `herdr` adds **25.0 MiB**; the rest of its 71.0 MiB closure, `jq` and
 `iproute2` are already in the reference system.

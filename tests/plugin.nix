@@ -820,6 +820,16 @@ pkgs.testers.runNixOSTest rec {
         f"herdr-sessions list did not answer ok on the session PATH: {sessions}")
     print("herdr is on the session PATH, and the widget's backend answers ok")
 
+    # nixarchy-herdr#62: QML refuses a whole file for one property that this
+    # Omarchy's shell does not have. The backend above answers all the same,
+    # and enabling the plugin says ok, so look at what the shell draws.
+    user("omarchy-shell shell toggle nixarchy.herdr '{}'")
+    user("hyprctl layers -j | grep '\"nixarchy-herdr-menu\"' >/dev/null", timeout=60, wait=True)
+    user("omarchy-shell shell toggle nixarchy.herdr '{}'")
+    failed = machine.execute("journalctl -b -t omarchy-shell --no-pager | grep -A3 'nixarchy.herdr failed'")[1]
+    assert not failed, f"the herdr bar widget does not load: {failed[:2000]}"
+    print("the herdr menu opens, and its bar widget loads")
+
     # #2481: its host page writes herdr.json under a lock, with tools the
     # package does not name. In a home of its own; no host is contacted.
     hosts = user(
@@ -900,7 +910,7 @@ pkgs.testers.runNixOSTest rec {
         "~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions --host demo-host config-open")
     assert json.loads(opened).get("ok") is True, f"config-open did not answer ok: {opened}"
     machine.wait_until_succeeds(
-        "ps -u omarchy -o tty=,args= | grep -q '^pts/.*herdr-sessions --host demo-host config-edit'", timeout=60)
+        "ps -u omarchy -o tty=,args= | grep '^pts/.*herdr-sessions --host demo-host config-edit' >/dev/null", timeout=60)
     machine.succeed("pkill -u omarchy -f 'herdr-sessions --host demo-host config-[e]dit'")
     print("the key's command opens the desktop's terminal with the edit in it")
 

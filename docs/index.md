@@ -23,7 +23,7 @@ flake, with its menus rewired to Nix instead of pacman.
   <a href="video/nixarchy.mp4">A minute of nixarchy (video, 3.7 MB)</a>
 </video>
 
-![Search every package and NixOS option from one picker, with its type and docs](img/plugins/pkg-panel.webp)
+![Find in the package panel: one search for google-chrome, with the recommended app first, then the options and the package](img/plugins/pkg-panel.webp)
 
 ![The Ask menu: ten questions, each routed to the skill that answers it](img/desktop/menu-ask.webp)
 
@@ -163,7 +163,8 @@ are not using: it sets a slider, picks a list item and saves a form while your
 cursor and your focused terminal stay where you left them.
 
 It still needs your yes, and the bar mark is red the whole time. Super+Shift+Escape
-takes control back. When it cannot confirm a result, it says so: see
+takes control back. Before a button it recognizes as risky, such as Delete or
+Pay, it asks you again. When it cannot confirm a result, it says so: see
 [the page](manual/plugins#ai-mirror).
 
 ![An agent sets a slider, picks a list item and saves a form in Chrome while the cursor and the focused terminal never move](video/ai-mirror-background.gif)

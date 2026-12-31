@@ -60,15 +60,25 @@ package, and set NixOS options through a form. Everything is written to the
 same files nixarchy's own commands write, then applied with one key. The
 rebuild asks for your password through the Omarchy dialog.
 
-![The package manager: across its tabs, then one app ticked and the line that writes](../img/features/pkg.gif)
+It opens on **Find**. Type what you want, and one list shows the apps, services,
+options and packages that match, with the ones nixarchy sets up for you first.
+A package that Nix marks as insecure or broken says why, and is added only when
+you press Return a second time.
 
-![The Services tab: podman ticked, the footer saying it was enabled in services.nix and is queued but never applied, and the key sheet opened and closed over it](../img/features/services.gif)
+Options and packages come from a search index that is built on your machine. If
+the footer says there is no index, press `↓` and then `r` to build it.
 
-![The package manager's Apps tab: curated apps and services, with what each one turns on](../img/plugins/pkg-apps.jpg)
+![Find: one search for google-chrome, with the recommended app first, then the options and the package](../img/plugins/pkg-panel.webp)
 
-![Searching nixpkgs for a package](../img/plugins/pkg-search.jpg)
+![The package manager: an app found and turned on from Find, then its other tabs](../img/features/pkg.gif)
 
-![Searching NixOS options, then setting one through a form](../img/plugins/pkg-options.jpg)
+![The Services tab: microvm ticked, the footer saying it was enabled in services.nix and counting it in the queue, and the key sheet opened and closed over it](../img/features/services.gif)
+
+![The Apps tab: curated apps by category, with the line each one writes beside the list](../img/plugins/pkg-apps.jpg)
+
+![The Selection tab, searching nixpkgs for a package](../img/plugins/pkg-search.jpg)
+
+![Searching NixOS options, with the type and default of the selected one](../img/plugins/pkg-options.jpg)
 
 ## Flatpak and Snap
 
@@ -139,14 +149,56 @@ switching to its terminal. The bar tells you instead.
 
 **What it does.** Your herdr sessions and the agents inside them, across
 machines, not just this one. You see who is working, who is done, and who
-**needs you**. Open a session, start a new one, or send an agent a prompt from
-the popup. `herdr` itself comes with it from nixpkgs, so update it through
+**needs you**. `Super+Alt+H` opens and closes the menu. `Esc` goes one step
+back, and closes the menu from the list.
+
+| Key | Does |
+|---|---|
+| `Enter` | go to the agent, or open the session |
+| `Tab` | the next agent that needs you |
+| `v` | read an agent's last 40 lines without going to it |
+| `/` | filter the list |
+| `n`, `a` | start a session, or send the agent a prompt |
+| `m` | your hosts: check, add and remove them; `e` there edits a host's herdr config |
+| `,` | settings: notifications, refresh and motion |
+| `?` | every key |
+
+**Other machines.** Press `m` to add one. The page suggests names from your
+ssh config, Tailscale, herdr and herdr's desktop app. For each host you added
+it shows the herdr version and whether its herdr config is valid, or why it did
+not answer. The other machine needs `bash`, `jq` and `herdr` on the `PATH` that
+a command over ssh gets, and an ssh key that logs in without a question. Other machines are asked only while the menu is open.
+The list is `~/.config/omarchy/herdr.json`; if you manage that file with Nix,
+change it there.
+
+**A host's herdr config.** `e` on a host opens a copy of its `config.toml` in
+your editor. When you close it you see the difference and are asked; Enter
+means no. The herdr there checks the file first, and one with a mistake is not
+saved. The host also needs `flock`, `sha256sum`, `base64` and `iconv`, which
+NixOS has.
+
+- The old file stays beside the new one, with `.bak-<time>` after its name.
+  Backups are not cleaned up for you.
+- A herdr that is running there reads the new file after
+  `herdr server reload-config`, which you run yourself.
+- Permissions and the group are kept; access lists and extra attributes are
+  not. If another program there saves the file at the same moment, one of the
+  two changes is lost.
+- A config that comes from Home Manager or NixOS, or that you cannot write, is
+  shown and not edited.
+
+**Notifications.** `,` can turn on a desktop notification for an agent on this
+machine that needs you, or also for one that is done. They are off until then
+and need the widget in the bar. They show the agent's title, so think of
+screen shares.
+
+`herdr` itself comes with it from nixpkgs, so update it through
 nixpkgs (`herdr update` cannot write to the Nix store), or put your own build
 ahead of it on `PATH`.
 
-![The herdr popup: workspaces with one agent needing you and two done](../img/features/herdr.gif)
+![The Herdr menu: reading what an agent asks, jumping to the next one that needs you, filtering the list, and the page of hosts](../img/features/herdr.gif)
 
-![The herdr popup, still: three sessions, one agent needing you, two done](../img/plugins/herdr-sessions.jpg)
+![The Herdr menu, still: sessions here and on a workstation, two agents needing you and two done](../img/plugins/herdr-menu.jpg)
 
 ## MicroVMs
 
@@ -375,9 +427,27 @@ measured in Chrome, Firefox and GTK4 apps (Firefox only on a visible
 workspace). It still needs your yes, and the mark is still red. Some results
 it cannot confirm, and it says "not confirmed": a list option whose state the
 page owns, a Chrome spin button, GTK4 text.
-[The measured table](https://github.com/olafkfreund/ai-mirror/blob/v3.0.0/src/ai_mirror/gotchas.md)
+[The measured table](https://github.com/olafkfreund/ai-mirror/blob/v5.2.0/src/ai_mirror/measured.md)
 has every case. If you script the CLI: since 3.0.0 `window`, `launch` and
 `a11y-act` need `--generation` too, as `input` always did.
+
+**It asks again before a risky button.** Since 5.0.0, when the agent wants to
+press something it recognizes as risky, such as Delete, Send or Pay, a second
+dialog asks you, and without a yes it is not done. This is a heuristic: it does
+not see a click at a position, for example.
+[What it does not cover](https://github.com/olafkfreund/ai-mirror/blob/v5.2.0/docs/usage.md#what-the-check-does-not-cover).
+
+**It hides passwords, as well as it can.** The agent's picture has a black box
+over each password field that ai-mirror finds. When a window it recognizes as
+private, such as a password manager, is in view, that window is blacked out or
+the agent gets no picture at all. This is best effort: some applications do not
+say where their password fields are, and a field can stay partly visible.
+[The limits](https://github.com/olafkfreund/ai-mirror/blob/v5.2.0/docs/usage.md#password-fields-in-captures).
+
+**It hands over to you.** For a code, a CAPTCHA or a decision, the agent gives
+you the desktop and a card says what it needs. When you are done, click the card
+and press A, and it goes on. It waits two minutes unless it asked for a
+different time.
 
 **An agent asks, and you answer.** When an agent wants control, a dialog asks
 you on screen. Nothing is granted until you press yes, and an unanswered

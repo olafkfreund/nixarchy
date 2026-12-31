@@ -597,7 +597,11 @@ let
   herdrSessions = pkgs.runCommandLocal "nixarchy-herdr" { } ''
     cp -r ${inputs.nixarchy-herdr} $out
     chmod -R u+w $out
-    rm -rf $out/intent $out/spec $out/plan $out/tests $out/preview.png
+    rm -rf $out/intent $out/spec $out/plan $out/tests $out/preview.png \
+      $out/docs $out/assets/*.png $out/assets/*.gif
+    # Its key sheet names the plugin's own key; ours is SUPER + ALT + H (#2481).
+    substituteInPlace $out/bin/herdr-menu-keys \
+      --replace-fail "SUPER SHIFT + H            " "SUPER ALT + H              "
     chmod +x $out/bin/*
     patchShebangs $out/bin
     grep -q "Jankees van Woezik" $out/LICENSE && grep -q olafkfreund $out/LICENSE || {

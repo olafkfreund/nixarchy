@@ -756,11 +756,10 @@ let
 
     pkg = ''
       # ---- the package manager panel ---------------------------------------
-      # The keys are the panel's own, from Menu.qml: j/k move the cursor, h/l
-      # change tab, `/` focuses the search and Escape hands the keyboard back
-      # to the list. That last pair matters -- the panel CLEARS the search
-      # field's focus when it opens, with a comment warning that a stray `l`
-      # would be typed into the query instead of changing tab.
+      # The panel opens on Find with the keyboard in the search field, so a
+      # letter is text there. Tab changes tab from anywhere. On Apps, Services,
+      # Selection and Options the keyboard is on the list, and there h/l change
+      # tab too. Flakes, like Find, starts in its field.
       #
       # The steps are chosen for how much of the screen they REPAINT, not for
       # how many there are. An earlier version moved the cursor three times
@@ -769,40 +768,31 @@ let
       # list, and those are what this scene is made of now.
       user("omarchy-shell shell toggle nixarchy.pkg", timeout=30)
       machine.sleep(3)
-      shot("pkg-apps", hold=4)
+      shot("pkg-find", hold=3)
 
-      for label in ("services", "selection", "options"):
-          machine.send_key("l")
-          machine.sleep(2)
-          shot(f"pkg-{label}", hold=4)
-
-      # Back to Apps, three tabs left.
-      for _ in range(3):
-          machine.send_key("h")
-          machine.sleep(1)
-      machine.sleep(1)
-      shot("pkg-back", hold=3)
-
-      # No filter. Four rounds went into typing one into this panel and the
-      # last frame explained why that was the wrong idea twice over: the
-      # query survived but the Apps tab said `nothing matches "alacritty"`,
-      # because this node's app list is not the one a real install has, and
-      # the space still reached the FIELD rather than the list.
-      #
-      # The claim being filmed does not need a filter. It is that a pick
-      # becomes a line in a file you own, and that is the footer changing
-      # from "nothing queued" to a count. So: land on a row, tick it.
-      # TWO rows down, to bitwarden. One was not enough and the frame said
-      # why: the cursor landed on `_1password.settings`, a settings row drawn
-      # with a different glyph, and the footer underneath it read "configures
-      # _1password -- edit it in ~/.config/nixarchy/apps.nix". Space toggles
-      # where a row has two states, and that row has none.
-      machine.send_key("j")
-      machine.send_key("j")
-      machine.sleep(1)
-      machine.send_key("spc")
-      machine.sleep(2)
+      # An app from the local catalogue, so it needs no package index. The
+      # claim is that a pick becomes a line in a file you own, and that is the
+      # queue count in the footer going up by one. The first letter loads the
+      # icons, and keys sent meanwhile are lost.
+      machine.send_chars("b")
+      machine.sleep(8)
+      machine.send_chars("itwarden", delay=0.2)
+      machine.sleep(3)
+      shot("pkg-found", hold=4)
+      machine.send_key("ret")
+      machine.sleep(3)
       shot("pkg-queued", hold=5)
+
+      # Return leaves the keyboard on the list. Escape would close the panel.
+      # The first look at Apps and at Services loads that list's icons, and the
+      # panel stands still meanwhile: with 2 s here neither tab was recorded.
+      machine.send_key("tab")
+      machine.sleep(12)
+      shot("pkg-apps", hold=4)
+      for label, wait in (("services", 12), ("selection", 2), ("options", 2)):
+          machine.send_key("l")
+          machine.sleep(wait)
+          shot(f"pkg-{label}", hold=4)
 
       # The key sheet: a full repaint, and the thing a reader wants next
       # anyway. Diversity is earned with panels that change, not with steps.
@@ -823,11 +813,18 @@ let
       # services.nix, and nothing is built until you apply.
       user("omarchy-shell shell toggle nixarchy.pkg", timeout=30)
       machine.sleep(3)
-      shot("services-apps", hold=4)
+      shot("services-find", hold=3)
 
-      # `l` moves a tab (Menu.qml), and Services is the next one along.
+      # The panel opens on Find, in the search field, where `l` is a letter.
+      # Tab leaves it for Apps, and from there `l` moves to Services. Each
+      # list loads its icons the first time and the panel stands still
+      # meanwhile, up to 10 s for Services: with a 2 s wait every shot showed
+      # the step before it.
+      machine.send_key("tab")
+      machine.sleep(8)
+      shot("services-apps", hold=3)
       machine.send_key("l")
-      machine.sleep(2)
+      machine.sleep(12)
       shot("services-tab", hold=5)
 
       # Two rows down, onto a row with two states for Space to toggle (podman
@@ -1109,8 +1106,9 @@ let
       # own count is permanent but small, and at the GIF's 900px it OCRs as
       # "1 change queved". This line is permanent AND large enough: measured
       # on a downscaled frame, it reads back exactly.
+      # "Find +Apps" is the tab row, which a recording from before Find lacks.
       expects = [
-        "Services"
+        "Find +Apps"
         "enabled bitwarden"
       ];
       minDistinct = 4;

@@ -820,6 +820,100 @@ pkgs.testers.runNixOSTest rec {
         f"herdr-sessions list did not answer ok on the session PATH: {sessions}")
     print("herdr is on the session PATH, and the widget's backend answers ok")
 
+    # nixarchy-herdr#62: QML refuses a whole file for one property that this
+    # Omarchy's shell does not have. The backend above answers all the same,
+    # and enabling the plugin says ok, so look at what the shell draws.
+    user("omarchy-shell shell toggle nixarchy.herdr '{}'")
+    user("hyprctl layers -j | grep '\"nixarchy-herdr-menu\"' >/dev/null", timeout=60, wait=True)
+    user("omarchy-shell shell toggle nixarchy.herdr '{}'")
+    failed = machine.execute("journalctl -b -t omarchy-shell --no-pager | grep -A3 'nixarchy.herdr failed'")[1]
+    assert not failed, f"the herdr bar widget does not load: {failed[:2000]}"
+    print("the herdr menu opens, and its bar widget loads")
+
+    # #2481: its host page writes herdr.json under a lock, with tools the
+    # package does not name. In a home of its own; no host is contacted.
+    hosts = user(
+        "p=$(systemctl --user show-environment | sed -n 's/^PATH=//p')\n"
+        "b=~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions\n"
+        "h=$(mktemp -d); trap 'rm -rf \"$h\"' EXIT; f=$h/.config/omarchy/herdr.json\n"
+        "mkdir -p $h/.config/omarchy; echo '{\"other\":1}' > $f\n"
+        "run() { env -u XDG_CONFIG_HOME -u XDG_CACHE_HOME HOME=$h PATH=$p $b \"$@\" >&2; }\n"
+        "run hosts-add demo-host; ${pkgs.jq}/bin/jq -c . $f\n"
+        "run hosts-remove demo-host; ${pkgs.jq}/bin/jq -c . $f")
+    states = [json.loads(line) for line in hosts.splitlines()]
+    assert states == [{"other": 1, "hosts": ["demo-host"]}, {"other": 1, "hosts": []}], (
+        f"herdr-sessions did not add and remove a host on the session PATH: {hosts}")
+    print("a host can be added to herdr.json and removed again")
+
+    # #2492: `e` on a host. First what the key runs, config-open: the desktop's
+    # terminal opens with the edit in it, which then says that the VM knows no
+    # demo-host. Then the edit itself in a pseudo-terminal, with the real
+    # herdr's check. Its ssh runs the command in the host's home, a temporary
+    # one, for demo-host only; each answer waits for its question.
+    machine.succeed("cat > /tmp/herdr-edit.sh <<'EDIT_EOF'\n" + r"""
+    set -euo pipefail
+    b=~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions
+    PATH=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
+    t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+    unset XDG_CONFIG_HOME XDG_CACHE_HOME HERDR_CONFIG_PATH VISUAL
+    mkdir -p "$t/bin" "$t/here/.config/herdr" "$t/far/.config/herdr"
+    here=$t/here/.config/herdr/config.toml c=$t/far/.config/herdr/config.toml said=$t/said
+    printf '# here\n' > "$here"; printf '# old\n' > "$c"
+    cat > "$t/bin/ssh" <<'SSH'
+    #!/bin/sh
+    while [ "$1" != -- ]; do shift; done
+    [ "$2" = demo-host ] || exit 255
+    shift 2; export HOME="$FAR"; exec sh -c "$*"
+    SSH
+    printf '%s\n' '#!/bin/sh' 'cp "$NEW" "$1"' > "$t/bin/edit"
+    chmod +x "$t/bin/ssh" "$t/bin/edit"
+    export HOME=$t/here FAR=$t/far PATH=$t/bin:$PATH EDITOR=edit NEW=$t/new
+    # answer <question> <answer>...: a question that never comes gets no answer.
+    answer() {
+      while [ $# -gt 0 ]; do
+        for _ in $(seq 150); do ! grep -qF -- "$1" "$said" || break; sleep 0.2; done
+        grep -qF -- "$1" "$said" || return 0
+        sleep 0.3; printf '%s\n' "$2"; shift 2
+      done
+    }
+    edit_host() {
+      : > "$said"
+      answer "$@" | timeout 60 ${pkgs.util-linux}/bin/script -qefc "$b --host demo-host config-edit" "$said" >/dev/null || { cat "$said" >&2; return 1; }
+      sed -i 's/\r$//' "$said"; cat "$said" >&2
+    }
+    printf '# new\n' > "$NEW"
+    edit_host 'Save this on demo-host?' n 'Enter closes this.' ""
+    grep -qx '# old' "$c"; test -z "$(ls "$c".bak-* 2>/dev/null)"
+    edit_host 'Save this on demo-host?' y 'Enter closes this.' ""
+    grep -qxF -- '-# old' "$said"; grep -qxF -- '+# new' "$said"
+    cmp "$NEW" "$c"; printf '# old\n' | cmp - "$c".bak-*
+    printf 'no_such_key = 1\n' > "$NEW"; cp "$c" "$t/before"
+    edit_host 'Save this on demo-host?' y 'Edit again?' n 'Enter closes this.' ""
+    grep -q 'demo-host: herdr does not accept the new file' "$said"; grep -q '^unknown config key no_such_key' "$said"
+    cmp "$t/before" "$c"; test "$(ls "$c".bak-* | wc -l)" = 1
+    printf '# here\n' | cmp - "$here"
+    # Its notifications: this Omarchy's command takes the arguments the plugin
+    # gives, and hands the desktop both texts. 2.0.0 used an option that only
+    # quattro has.
+    printf '%s\n' '#!/bin/sh' 'printf "[%s]" "$@" > "$T/bus"' > "$t/bin/busctl"; chmod +x "$t/bin/busctl"
+    grep -qF '"--app-name", "Herdr",' "''${b%/bin/*}/HerdrStore.qml"; grep -qF 'text.summary, text.body])' "''${b%/bin/*}/HerdrStore.qml"
+    T=$t omarchy-notification-send -u normal --app-name Herdr 'Herdr: A needs you' 'In Workspace 3'
+    grep -qF '[Herdr: A needs you][In Workspace 3]' "$t/bus"
+    """.replace("\n    ", "\n") + "\nEDIT_EOF")
+    user("bash /tmp/herdr-edit.sh")
+    print("e saves a host's herdr config, and refuses one that herdr does not accept")
+
+    opened = user(
+        "for v in PATH WAYLAND_DISPLAY; do\n"
+        "  export $v=\"$(systemctl --user show-environment | sed -n s/^$v=//p)\"\n"
+        "done\n"
+        "~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions --host demo-host config-open")
+    assert json.loads(opened).get("ok") is True, f"config-open did not answer ok: {opened}"
+    machine.wait_until_succeeds(
+        "ps -u omarchy -o tty=,args= | grep '^pts/.*herdr-sessions --host demo-host config-edit' >/dev/null", timeout=60)
+    machine.succeed("pkill -u omarchy -f 'herdr-sessions --host demo-host config-[e]dit'")
+    print("the key's command opens the desktop's terminal with the edit in it")
+
     # IPC enablement precedes the asynchronous shell.json write.
     machine.wait_until_succeeds(
         f"${pkgs.jq}/bin/jq -e --arg id '{tele}' "

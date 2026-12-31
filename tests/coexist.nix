@@ -238,7 +238,9 @@ pkgs.testers.runNixOSTest {
 
       def clients():
           # hyprctl gives up after 5 s (exit 6) while Hyprland is busy; ask again, three times at most.
-          return json.loads(desktop("clients", "for _ in 1 2 3; do hyprctl clients -j && break; done"))
+          # It says so on stdout, so only a good answer is passed on.
+          return json.loads(desktop(
+              "clients", 'for _ in 1 2 3; do o=$(hyprctl clients -j) && { echo "$o"; break; }; done'))
 
       def classes():
           return [(c.get("class") or "").lower() for c in clients()]

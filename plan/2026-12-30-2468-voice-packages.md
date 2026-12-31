@@ -186,13 +186,31 @@ Turn the app off, or revert the PR. No data is changed; dictation settings stay 
 - Step 3: the four scripts live in `pkgs/omarchy/nix-bin/`, not in a folder of their own. The Dictation pair
   carries `# nixarchy:only-with-upstream`, and the install loop skips it when Omarchy has no such command.
   `check-bin-ledger.py` classifies replacements by that folder, so a second folder would have hidden them from it.
+- Step 2: the unit and the folders are checked in `options-system`, where those cases live, not in `options-files`.
+- O4: the default systems are searched as derivations, which also covers build inputs, instead of with `cache-budget.sh`.
 
 ## Evidence
 
+- 1: `nix build .#checks.x86_64-linux.offline-voice` → rc 0: library opened, the build for the processor picked, upstream's `make test` passed, `hex --version` 3.9.1
+- 2: `nix build .#checks.x86_64-linux.options-system` and `.options-files` → rc 0
+- 2 red: `options-system without /lib/omarchy-voice in pathsToLink` → "these options do not take effect both ways: offlineVoice"
+- 2 red: `options-system without wantedBy on Hex's unit` → "these options do not take effect both ways: hexUnit"
 - 3: `nix build .#checks.x86_64-linux.dictation-choice` → rc 0
 - 3 red: `nix build .#checks.x86_64-linux.dictation-choice` with the engine selected before the rebuild → FAILED: installing hex ran omarchy-dictation-use hex, nixarchy-app-enable hex, nixarchy-apply
 - 5: `nix build .#checks.x86_64-linux.cache-budget` → rc 0, the three packages refused and not on the upload list
 - 5 red: `nix build .#checks.x86_64-linux.cache-budget` without the Hex name and without one `prebuilt` → FAILED the public cache accepted the speech package behind .#hexes; FAILED on the upload list: offline-voice
+- 4: `nix build .#checks.x86_64-linux.offline-voice` → rc 0: man and woman both heard back as "The quick brown fox jumps over the lazy dog."
+- 4 red: `offline-voice with the library name unported` → FAIL: speech.py does not look in the system profile
+- 4 red: `offline-voice without speech.gguf` → RuntimeError: Omi can't load what it hears with
+- 1: `readme-counts.sh --check` → rc 0
+- 5 red: `cache-budget with every .safetensors refused` → FAILED the older Voice app or the menu search model was refused as a speech package
+- O1: `nix build .#checks.x86_64-linux.offline-voice` → rc 0
+- O2: `nix build .#checks.x86_64-linux.offline-voice` and `.dictation-choice` → rc 0, the packaged `omarchy-dictation-dictate` pastes the sentence
+- O3: `nix build .#checks.x86_64-linux.dictation-choice` and `.options-system` → rc 0
+- O4: `nix-store -qR <toplevel.drv of reference and reference-unencrypted>` searched for the three packages and their models → none
+- O4: `nix build .#checks.x86_64-linux.coexistence` → rc 0
+- O4 red: `coexistence with the older Voice app enabling offline-voice` → voice-older-app: FAIL the user's own setting did not stand
+- O5: `nix build .#checks.x86_64-linux.cache-budget` → rc 0
 
 ## Review triage
 
@@ -203,3 +221,15 @@ Turn the app off, or revert the PR. No data is changed; dictation settings stay 
 - codex-plan r1 F4 O2 and O3 could pass with broken Setup actions => fixed (plan/2026-12-30-2468-voice-packages.md)
 - codex-plan r1 F5 O4 needs a check that sees an indirect download => fixed (plan/2026-12-30-2468-voice-packages.md)
 - codex-plan r1 F6 step 1's check depended on step 4 => fixed (plan/2026-12-30-2468-voice-packages.md)
+- codex-diff r1: 11 findings
+- codex-diff r1 F1 [blocker] the README counts were not refreshed for three new apps => fixed (README.md)
+- codex-diff r1 F2 [blocker] the manual promised that no speech ever leaves the machine => fixed (docs/manual/ai.md)
+- codex-diff r1 F3 Hex's unit ignored $XDG_DATA_HOME => fixed (modules/apps.nix)
+- codex-diff r1 F4 the apps were offered where Omarchy cannot use them => fixed (data/apps.nix)
+- codex-diff r1 F5 the cache rule also refused the older Voice app => fixed (.github/scripts/cache-budget.sh)
+- codex-diff r1 F6 the upload list was not read from the publisher => fixed (tests/cache-budget.nix)
+- codex-diff r1 F7 one missing or leaked folder went unseen => fixed (tests/options.nix)
+- codex-diff r1 F8 Hex's program and unit wiring were not checked => fixed (tests/options.nix)
+- codex-diff r1 F9 the voice test skipped itself when packaging lost the file => fixed (tests/offline-voice.nix)
+- codex-diff r1 F10 AVX2 was taken for the whole of x86-64-v3 => fixed (tests/offline-voice.nix)
+- codex-diff r1 F11 the hearing test went around Omarchy's own method => fixed (tests/offline-voice.nix)

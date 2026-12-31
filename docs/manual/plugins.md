@@ -416,14 +416,16 @@ not see a click at a position, for example.
 [What it does not cover](https://github.com/olafkfreund/ai-mirror/blob/v5.2.0/docs/usage.md#what-the-check-does-not-cover).
 
 **It hides passwords, as well as it can.** The agent's picture has a black box
-over each password field that ai-mirror finds, and windows it recognizes as
-private, such as password managers, are blacked out or left out. Some
-applications do not say where their password fields are, so do not rely on it.
+over each password field that ai-mirror finds. When a window it recognizes as
+private, such as a password manager, is in view, that window is blacked out or
+the agent gets no picture at all. This is best effort: some applications do not
+say where their password fields are, and a field can stay partly visible.
 [The limits](https://github.com/olafkfreund/ai-mirror/blob/v5.2.0/docs/usage.md#password-fields-in-captures).
 
 **It hands over to you.** For a code, a CAPTCHA or a decision, the agent gives
-you the desktop and a card says what it needs. Press A when you are done, and
-it goes on.
+you the desktop and a card says what it needs. When you are done, click the card
+and press A, and it goes on. It waits two minutes unless it asked for a
+different time.
 
 **An agent asks, and you answer.** When an agent wants control, a dialog asks
 you on screen. Nothing is granted until you press yes, and an unanswered

@@ -128,7 +128,9 @@ pkgs.runCommand "quattro-boot-refusals"
     fi
     if present omarchy-hw-msm-psr-sync; then refuse 'set boot.kernelParams' omarchy-hw-msm-psr-sync hp-omnibook-ultra-14-psr; fi
     for name in omarchy-install-ai-service omarchy-remove-ai-service; do
-      if present "$name"; then refuse 'nixarchy/issues/2467' "$name" claude; fi
+      if present "$name"; then
+        for agent in claude codex; do refuse 'set programs.nixarchy.services.agent-remote.claude.enable or .codex.enable' "$name" "$agent"; done
+      fi
     done
     if [[ $requireBootCommands == 1 ]] && present omarchy-boot-cmdline; then
       mkdir limine cmdline

@@ -1033,17 +1033,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1795196922,
-        "narHash": "sha256-/OgfN/6uP/2CL6Gghesg92PJbdC8ydudhe0LegfmdWk=",
+        "lastModified": 1798710807,
+        "narHash": "sha256-0KAMr+vlp4k9yiDdt8KLGXHH4on+2jbeAAD4gYL/LZw=",
         "owner": "olafkfreund",
         "repo": "nixarchy-podman",
-        "rev": "20cbdf74bd6b0253aa865fc31f102b9a0649f1c1",
+        "rev": "d9f390258aa96369cc9b490532b3f6922160c11c",
         "type": "github"
       },
       "original": {
         "owner": "olafkfreund",
         "repo": "nixarchy-podman",
-        "rev": "20cbdf74bd6b0253aa865fc31f102b9a0649f1c1",
+        "rev": "d9f390258aa96369cc9b490532b3f6922160c11c",
         "type": "github"
       }
     },

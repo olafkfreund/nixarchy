@@ -188,6 +188,8 @@ Turn the app off, or revert the PR. No data is changed; dictation settings stay 
   `check-bin-ledger.py` classifies replacements by that folder, so a second folder would have hidden them from it.
 - Step 2: the unit and the folders are checked in `options-system`, where those cases live, not in `options-files`.
 - O4: the default systems are searched as derivations, which also covers build inputs, instead of with `cache-budget.sh`.
+- O4: `voice-both-apps` first expected the package under every Omarchy pin, and failed edge run 52878844650 in
+  `main-pin`. It now expects it only where the pin has the voice code, as `options-system` already did.
 
 ## Evidence
 
@@ -210,6 +212,9 @@ Turn the app off, or revert the PR. No data is changed; dictation settings stay 
 - O4: `nix-store -qR <toplevel.drv of reference and reference-unencrypted>` searched for the three packages and their models → none
 - O4: `nix build .#checks.x86_64-linux.coexistence` → rc 0
 - O4 red: `coexistence with the older Voice app enabling offline-voice` → voice-older-app: FAIL the user's own setting did not stand
+- O4: `nix build .#checks.x86_64-linux.coexistence` under main's pin (4.6.3) and under quattro 3592a45 → rc 0
+- O4 red: `coexistence under main's pin before the fix` → voice-both-apps: FAIL the user's own setting did not stand
+- O4 red: `coexistence under quattro 3592a45 with offline-voice left out` → voice-both-apps: FAIL the user's own setting did not stand
 - O5: `nix build .#checks.x86_64-linux.cache-budget` → rc 0
 
 ## Review triage

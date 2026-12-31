@@ -589,7 +589,10 @@ let
     # person owns; the fixtures' comments say which.
     (agentLocalCheck "voice-older-app" (c: c.programs.nixarchy.voice.enable && speechPackages c == [ ]))
     (agentLocalCheck "voice-both-apps" (
-      c: c.programs.nixarchy.voice.enable && speechPackages c == [ "offline-voice" ]
+      # A pin without the voice code installs nothing for it, as on main's (#2468).
+      c:
+      c.programs.nixarchy.voice.enable
+      && speechPackages c == lib.optional c.programs.nixarchy.package.hasOfflineVoice "offline-voice"
     ))
     (agentLocalCheck "superwhisper-own-copy" (
       c:

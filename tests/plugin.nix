@@ -835,33 +835,67 @@ pkgs.testers.runNixOSTest rec {
         f"herdr-sessions did not add and remove a host on the session PATH: {hosts}")
     print("a host can be added to herdr.json and removed again")
 
-    # #2492: `e` on a host, in a terminal: read, edit, difference, yes, the real
-    # herdr's check, save. The ssh here runs the command in a home of its own,
-    # so no host is contacted. A second edit with an unknown key is refused.
+    # #2492: `e` on a host. First what the key runs, config-open: the desktop's
+    # terminal opens with the edit in it, which then says that the VM knows no
+    # demo-host. Then the edit itself in a pseudo-terminal, with the real
+    # herdr's check. Its ssh runs the command in the host's home, a temporary
+    # one, for demo-host only; each answer waits for its question.
     machine.succeed("cat > /tmp/herdr-edit.sh <<'EDIT_EOF'\n" + r"""
-    set -eu
+    set -euo pipefail
     b=~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions
     PATH=$(systemctl --user show-environment | sed -n 's/^PATH=//p')
-    h=$(mktemp -d); trap 'rm -rf "$h"' EXIT
+    t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
     unset XDG_CONFIG_HOME XDG_CACHE_HOME HERDR_CONFIG_PATH VISUAL
-    mkdir -p "$h/bin" "$h/.config/herdr"; c=$h/.config/herdr/config.toml
-    printf '# old\n' > "$c"
-    printf '%s\n' '#!/bin/sh' 'while [ "$1" != -- ]; do shift; done; shift 2; exec sh -c "$*"' > "$h/bin/ssh"
-    printf '%s\n' '#!/bin/sh' 'cp "$NEW" "$1"' > "$h/bin/edit"
-    chmod +x "$h/bin/ssh" "$h/bin/edit"
-    export HOME=$h PATH=$h/bin:$PATH EDITOR=edit NEW=$h/new
-    edit_host() { (printf 'y\n\n\n'; sleep 15) | timeout 60 ${pkgs.util-linux}/bin/script -qec "$b --host demo-host config-edit" /dev/null | tr -d '\r' > "$h/said"; cat "$h/said" >&2; }
-    printf '# new\n' > "$NEW"; edit_host
-    grep -qxF -- '-# old' "$h/said"; grep -qxF -- '+# new' "$h/said"
-    cmp "$NEW" "$c"; grep -qx '# old' "$c".bak-*
-    printf 'no_such_key = 1\n' > "$NEW"; edit_host
-    grep -q 'herdr does not accept' "$h/said"; grep -q no_such_key "$h/said"
-    grep -qx '# new' "$c"; test "$(ls "$c".bak-* | wc -l)" = 1
+    mkdir -p "$t/bin" "$t/here/.config/herdr" "$t/far/.config/herdr"
+    here=$t/here/.config/herdr/config.toml c=$t/far/.config/herdr/config.toml said=$t/said
+    printf '# here\n' > "$here"; printf '# old\n' > "$c"
+    cat > "$t/bin/ssh" <<'SSH'
+    #!/bin/sh
+    while [ "$1" != -- ]; do shift; done
+    [ "$2" = demo-host ] || exit 255
+    shift 2; export HOME="$FAR"; exec sh -c "$*"
+    SSH
+    printf '%s\n' '#!/bin/sh' 'cp "$NEW" "$1"' > "$t/bin/edit"
+    chmod +x "$t/bin/ssh" "$t/bin/edit"
+    export HOME=$t/here FAR=$t/far PATH=$t/bin:$PATH EDITOR=edit NEW=$t/new
+    # answer <question> <answer>...: a question that never comes gets no answer.
+    answer() {
+      while [ $# -gt 0 ]; do
+        for _ in $(seq 150); do ! grep -qF -- "$1" "$said" || break; sleep 0.2; done
+        grep -qF -- "$1" "$said" || return 0
+        sleep 0.3; printf '%s\n' "$2"; shift 2
+      done
+    }
+    edit_host() {
+      : > "$said"
+      answer "$@" | timeout 60 ${pkgs.util-linux}/bin/script -qefc "$b --host demo-host config-edit" "$said" >/dev/null || { cat "$said" >&2; return 1; }
+      sed -i 's/\r$//' "$said"; cat "$said" >&2
+    }
+    printf '# new\n' > "$NEW"
+    edit_host 'Save this on demo-host?' n 'Enter closes this.' ""
+    grep -qx '# old' "$c"; test -z "$(ls "$c".bak-* 2>/dev/null)"
+    edit_host 'Save this on demo-host?' y 'Enter closes this.' ""
+    grep -qxF -- '-# old' "$said"; grep -qxF -- '+# new' "$said"
+    cmp "$NEW" "$c"; printf '# old\n' | cmp - "$c".bak-*
+    printf 'no_such_key = 1\n' > "$NEW"; cp "$c" "$t/before"
+    edit_host 'Save this on demo-host?' y 'Edit again?' n 'Enter closes this.' ""
+    grep -q 'demo-host: herdr does not accept the new file' "$said"; grep -q '^unknown config key no_such_key' "$said"
+    cmp "$t/before" "$c"; test "$(ls "$c".bak-* | wc -l)" = 1
+    printf '# here\n' | cmp - "$here"
     # What the plugin's notifications are sent with.
     n=$(command -v omarchy-notification-send); grep -q -- '--app-name)' "$n"; grep -q -- '--body-text)' "$n"
     """.replace("\n    ", "\n") + "\nEDIT_EOF")
     user("bash /tmp/herdr-edit.sh")
     print("e saves a host's herdr config, and refuses one that herdr does not accept")
+
+    opened = user(
+        "export PATH=$(systemctl --user show-environment | sed -n 's/^PATH=//p')\n"
+        "~/.config/omarchy/plugins/nixarchy.herdr/bin/herdr-sessions --host demo-host config-open")
+    assert json.loads(opened).get("ok") is True, f"config-open did not answer ok: {opened}"
+    machine.wait_until_succeeds(
+        "ps -u omarchy -o tty=,args= | grep -q '^pts/.*herdr-sessions --host demo-host config-edit'", timeout=60)
+    machine.succeed("pkill -u omarchy -f 'herdr-sessions --host demo-host config-[e]dit'")
+    print("the key's command opens the desktop's terminal with the edit in it")
 
     # IPC enablement precedes the asynchronous shell.json write.
     machine.wait_until_succeeds(

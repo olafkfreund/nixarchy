@@ -736,8 +736,8 @@ LICENSE. The panel can promote since dd9e89c: `p` on a row copies a
 retired `nixarchy box promote` printed. That was the last thing #801 wanted
 from this side, and #801 has since retired the command.
 
-Measured at dd9e89c (2026-09-20): the plugin output is **131 KiB**. The source
-tree on the ISO is **2.9 MiB**, mostly its docs site's screenshots.
+Measured at 4fa3210 (v1.1.0, 2026-12-31): the plugin output is **190 KiB**. The
+source tree on the ISO is **6.5 MiB**, mostly its docs site's pictures and videos.
 
 **Bumping the pin:**
 

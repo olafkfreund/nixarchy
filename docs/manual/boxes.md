@@ -101,7 +101,7 @@ than `archlinux`.
 
 ![The generated templates file listing archlinux and debian, distrobox-assemble pulling the Arch image with podman, distrobox enter, /etc/os-release answering Arch Linux, pacman installing fastfetch inside the box, and fastfetch printing "OS: Arch Linux x86_64" with "WM: Hyprland (Wayland)"](../img/features/boxes.gif)
 
-The panel's **Start from** list is these same templates: nixarchy writes them
+The panel's **Distro** list holds these same templates: nixarchy writes them
 to `/etc/nixarchy/box-templates.ini`, and the panel reads that file by
 default. Two things to know:
 - A templates file of your own, `~/.config/distrobox/boxes.ini`, is no longer

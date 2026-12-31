@@ -588,3 +588,15 @@ has to treat a parse failure as a possible short read, not as Hyprland's
 answer: the session probe re-reads up to three times and logs every bad read
 (`hyprctl binds -j was cut short`). A run that needed a retry is visible in
 the log. One that never gets whole JSON still fails.
+
+## agent-remote (#2467)
+
+`checks.agent-remote` boots a VM with stand-ins for `claude` and `codex` that write down
+how they were started. It covers what nixarchy decides: when the service starts, when it
+is skipped and what it says then, as whom it runs, which variables it does not see, and
+what is left when it is turned off. The stand-ins answer the sign-in question from a file, so
+nothing here says that a real sign-in is readable before login, or that a phone reaches the
+agent. That is done by hand, once per agent, on a computer that was just restarted.
+
+`checks.agent-remote-flags` runs the real start script with `--help` against the packaged
+Codex, because Codex calls these options experimental. Claude Code is unfree and has no such check.

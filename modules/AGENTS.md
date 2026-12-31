@@ -45,6 +45,8 @@ working:
   option that one channel lacks on its NAME, through the `options` argument,
   and never write the renamed-away name (`checks.stable-eval`,
   `checks.config-warnings`).
+- Something that must run with nobody logged in is a system service with `User=`,
+  not a user unit with lingering, which outlives its option (#2467).
 - The theme engine's GTK 3 overrides need `adw-gtk3`, installed only while the
   engine and GTK target are on (`checks.theme-gnome-gtk`).
 - A `# Why:` pointer leads to the reasoning in `docs/internals/modules/`: follow

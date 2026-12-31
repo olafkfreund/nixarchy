@@ -288,7 +288,7 @@
     # Why: docs/internals/flake.md#the-microvms-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-microvm = {
-      url = "github:olafkfreund/nixarchy-microvm/d6cf20dfd0ef71896e7e71afc963ab754537db84";
+      url = "github:olafkfreund/nixarchy-microvm/c38bebf705e123a0233a7eabb24e7b09ef846941";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -2252,6 +2252,14 @@
           # --answers, which is exactly how #133 shipped.
           # Why: tests/wifi-hwsim.nix
           wifi-hwsim = import ./tests/wifi-hwsim.nix {
+            pkgs = pkgsFor.${system};
+          };
+          agent-remote = import ./tests/agent-remote.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
+          agent-remote-flags = import ./tests/agent-remote-flags.nix {
+            inherit inputs;
             pkgs = pkgsFor.${system};
           };
           # Why: tests/gvfs-sleep.nix

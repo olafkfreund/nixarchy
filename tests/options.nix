@@ -707,7 +707,40 @@ let
   };
 
   # Each case is (what it should look like on, what it should look like off).
+  # #2467: each agent alone, Codex without a folder, and lingering left as NixOS
+  # has it. Off is the machine that names a user and nothing else.
+  agentRemoteCase =
+    agent: other: settings:
+    let
+      on = configWith {
+        user = "someone";
+        services.agent-remote.${agent} = {
+          enable = true;
+        }
+        // settings;
+      };
+      off = configWith { user = "someone"; };
+      has = c: name: c.systemd.services ? "nixarchy-agent-${name}";
+    in
+    {
+      on =
+        has on agent
+        && !(has on other)
+        && on.systemd.services."nixarchy-agent-${agent}".serviceConfig.User == "someone"
+        && on.users.users.someone.linger == null
+        && builtins.filter (a: !a.assertion) on.assertions == [ ];
+      off =
+        has off agent
+        ||
+          off.system.build.toplevel.drvPath != (configWith {
+            user = "someone";
+            services.agent-remote.${agent}.enable = false;
+          }).system.build.toplevel.drvPath;
+    };
+
   casesA = {
+    agentRemoteClaude = agentRemoteCase "claude" "codex" { directory = "/home/someone/Work"; };
+    agentRemoteCodex = agentRemoteCase "codex" "claude" { };
     fileManagerDesktop = {
       on = fileManagerMachine.xdg.mime.defaultApplications."inode/directory" == "standin-fm.desktop";
       off = defaultMachine.xdg.mime.defaultApplications."inode/directory" != "folio.desktop";

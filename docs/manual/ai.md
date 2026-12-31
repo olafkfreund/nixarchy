@@ -694,6 +694,58 @@ else; not even DNS for anything else.
 [Sandboxes ▸ Running an agent that cannot phone home](sandboxes#running-an-agent-that-cannot-phone-home)
 is the page for it, including an honest list of what it does not contain.
 
+## Reaching an agent from your phone
+
+Claude Code and Codex can run in the background, so that you go on working with this
+machine from another device, also after a restart with nobody logged in. It is off
+until you turn it on.
+
+**Know what it opens up.** Anybody who is signed in to the same claude.ai or ChatGPT
+account can read and change everything your user can, from anywhere. Turn on two-factor
+sign-in for that account first.
+
+```nix
+programs.nixarchy.services.agent-remote = {
+  claude = {
+    enable = true;
+    directory = "/home/me/Work"; # where Claude Code works; there is no default
+  };
+  codex.enable = true;
+};
+```
+
+Turn on one or both, and rebuild. Then sign in, once:
+
+- **Claude Code**: run `claude auth login` with your claude.ai account. Then run `claude`
+  in the folder you named and accept it.
+- **Codex**: run `codex login` with your ChatGPT account. If Codex keeps the sign-in in the
+  desktop's keyring, it cannot be read before you log in: put
+  `cli_auth_credentials_store = "file"` in `~/.codex/config.toml` and sign in again.
+
+Start it, or restart the computer:
+
+```sh
+sudo systemctl start nixarchy-agent-claude nixarchy-agent-codex
+```
+
+An agent that does not start says why:
+
+```sh
+journalctl -u nixarchy-agent-claude -u nixarchy-agent-codex -b
+```
+
+What it cannot do:
+
+- It has no desktop: no windows, no keyring and none of your user services.
+- The service, and everything it starts, cannot use `sudo`, even if you need no password for
+  it. Rootless containers do not work in it either. To allow both, set
+  `systemd.services.nixarchy-agent-claude.serviceConfig.NoNewPrivileges = false`.
+- It asks the same permission questions as in a terminal. No option here skips them.
+
+To turn it off, remove the lines and rebuild. Nothing stays behind: this does not use
+lingering, unlike Omarchy's own service. If you want an agent that sees less than all
+your files, use a sandbox, as in the section above.
+
 ## Pointing your own AI at nixarchy
 
 Ask any assistant about nixarchy cold and it answers from what it absorbed

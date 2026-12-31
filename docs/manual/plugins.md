@@ -60,15 +60,25 @@ package, and set NixOS options through a form. Everything is written to the
 same files nixarchy's own commands write, then applied with one key. The
 rebuild asks for your password through the Omarchy dialog.
 
-![The package manager: across its tabs, then one app ticked and the line that writes](../img/features/pkg.gif)
+It opens on **Find**. Type what you want, and one list shows the apps, services,
+options and packages that match, with the ones nixarchy sets up for you first.
+A package that Nix marks as insecure or broken says why, and is added only when
+you press Return a second time.
 
-![The Services tab: podman ticked, the footer saying it was enabled in services.nix and is queued but never applied, and the key sheet opened and closed over it](../img/features/services.gif)
+Options and packages come from a search index that is built on your machine. If
+the footer says there is no index, press `↓` and then `r` to build it.
 
-![The package manager's Apps tab: curated apps and services, with what each one turns on](../img/plugins/pkg-apps.jpg)
+![Find: one search for google-chrome, with the recommended app first, then the options and the package](../img/plugins/pkg-panel.webp)
 
-![Searching nixpkgs for a package](../img/plugins/pkg-search.jpg)
+![The package manager: an app found and turned on from Find, then its other tabs](../img/features/pkg.gif)
 
-![Searching NixOS options, then setting one through a form](../img/plugins/pkg-options.jpg)
+![The Services tab: microvm ticked, the footer saying it was enabled in services.nix and counting it in the queue, and the key sheet opened and closed over it](../img/features/services.gif)
+
+![The Apps tab: curated apps by category, with the line each one writes beside the list](../img/plugins/pkg-apps.jpg)
+
+![The Selection tab, searching nixpkgs for a package](../img/plugins/pkg-search.jpg)
+
+![Searching NixOS options, with the type and default of the selected one](../img/plugins/pkg-options.jpg)
 
 ## Flatpak and Snap
 
@@ -227,6 +237,17 @@ twenty-seven templates — languages, web frontends and backends, Jupyter, machi
 projects for AWS, Azure, GCP and five more. It is **Nixarchy ▸ Dev environments**
 or **Super+Alt+E** wherever the [devenv service](per-project-environments) is
 on, and `nixarchy dev …` is the same tool in a terminal.
+
+**For coding agents.** Turn on **Add agent files** in the create form, or use
+`nixarchy-devenv new --agents`, and the project starts with an `AGENTS.md`, a
+`CLAUDE.md`, a devenv skill and an `.mcp.json` that names devenv's own MCP
+server. It is off unless you ask, and works with React, Node.js, TypeScript,
+Frontend web, Backend web, Python, Go and Rust.
+
+**Servers and local AI.** **s** starts and stops a project's processes,
+including ones that listen on a port. The **Local AI** template has its own
+Ollama: it takes the next free port beside a system-wide one, keeps its models
+in the project, and downloads none by itself.
 
 ![The Dev environments menu listing a directory bound with devenv --from, offering only revoke, entering its shell, then revoking it](../img/plugins/devenv-bound.gif)
 

@@ -470,7 +470,7 @@ actually show (`tests/demo/`).
 
 | | |
 |---|---|
-| ![The Packages panel: searching nixpkgs, adding a package, and applying without a terminal](docs/img/features/pkg.gif) | ![The Flatpak and Snap panel: pasting a Flathub link, reading the app's card, and queueing it](docs/img/features/flatsnap.gif) |
+| ![The Packages panel: an app found and turned on from Find, then its other tabs](docs/img/features/pkg.gif) | ![The Flatpak and Snap panel: pasting a Flathub link, reading the app's card, and queueing it](docs/img/features/flatsnap.gif) |
 | **Install ▸ Packages** — `Super+Alt+N` | **Install ▸ Flatpak & Snap** |
 | ![The Distrobox panel: creating an Arch box from a template and entering it](docs/img/features/boxes.gif) | ![The Herdr menu: agent sessions and what each one is doing](docs/img/features/herdr.gif) |
 | **Nixarchy ▸ Boxes** — `Super+Alt+D` | **Nixarchy ▸ Herdr** — `Super+Alt+H` |

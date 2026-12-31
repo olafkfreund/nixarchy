@@ -23,7 +23,7 @@ flake, with its menus rewired to Nix instead of pacman.
   <a href="video/nixarchy.mp4">A minute of nixarchy (video, 3.7 MB)</a>
 </video>
 
-![Search every package and NixOS option from one picker, with its type and docs](img/plugins/pkg-panel.webp)
+![Find in the package panel: one search for google-chrome, with the recommended app first, then the options and the package](img/plugins/pkg-panel.webp)
 
 ![The Ask menu: ten questions, each routed to the skill that answers it](img/desktop/menu-ask.webp)
 

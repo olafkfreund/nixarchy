@@ -3,6 +3,7 @@
   writeShellApplication,
   coreutils,
   gawk,
+  gnugrep,
   jq,
   nix,
   systemd,
@@ -12,6 +13,7 @@ writeShellApplication {
   runtimeInputs = [
     coreutils
     gawk
+    gnugrep
     jq
     nix
     systemd

@@ -810,7 +810,8 @@ nowhere but is matched by the filename glob.
 - **One writer.** Only `nixarchy-confirm.service` writes the state and changes the system. The commands leave a request and wait. Two writers can disagree
   after a crash, and nobody owns what is between them.
 - **`test`, not `switch`.** The boot entry and the profile stay on the old system until the confirmation, so a power cut needs no code to go back.
-  `prepare` writes the old entry first: the profile does not prove what boots.
+  `preparing` writes the old entry first, as the newest generation: the profile does not prove what boots, and the loader keeps entries
+  for the newest generations only.
 - **Each `switch-to-configuration` is a unit of its own.** A hang ends with its children, and with the lock on
   `/run/nixos/switch-to-configuration.lock`, which the next one does not wait for.
 - **`ExecStopPost` has the stop limit of its unit.** This repository sets 5 seconds for all, which cuts an undo off. Hence `TimeoutStopSec=2h`.

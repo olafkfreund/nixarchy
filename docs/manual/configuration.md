@@ -735,7 +735,7 @@ What it does not do:
 - It does not take back what a service did to its own data while the new system ran.
 - It does not prove that a new kernel boots. A kernel only changes at a restart.
 - It starts only from the system that boots by default. After a rollback from the boot menu, or a switch made with `test`, it is refused and says what to do.
-- It is refused when somebody set a default with `bootctl set-default`, because that one would boot, not the old system.
+- It is refused when somebody set a default with `bootctl set-default`, or when `boot.loader.grub.default` is not the first entry, because another system would boot, not the old one.
 - A one-time boot entry that you set by hand for the next start is not touched, and wins over the old system.
 - On an encrypted disk that asks for a password at the start, a restart waits for somebody at the keyboard.
 

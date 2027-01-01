@@ -24,6 +24,8 @@ pkgs.testers.runNixOSTest {
     config = {
       boot.loader.systemd-boot.enable = true;
       boot.loader.timeout = 0;
+      # So that an older generation has no entry.
+      boot.loader.systemd-boot.configurationLimit = 3;
       virtualisation = {
         useBootLoader = true;
         useEFIBoot = true;
@@ -247,6 +249,31 @@ pkgs.testers.runNixOSTest {
         machine.succeed("grep -x open /etc/which")
         reset()
 
+    with subtest("the service keeps what it needs, and everyone can read the state"):
+        machine.succeed("rm -rf /var/lib/nixarchy")
+        hold("preparing")
+        machine.succeed(f"systemd-run -p UMask=0077 nixarchy-confirm start {system('open')} 86400")
+        reached("preparing")
+        roots = machine.succeed(f"nix-store -q --roots {system('open')}")
+        assert "gcroots/nixarchy-confirm" in roots, f"only these keep it from garbage collection: {roots}"
+        release("preparing")
+        wait_state("waiting")
+        out = machine.succeed("su bob -c 'nixarchy-confirm status'")
+        assert json.loads(out)["state"] == "waiting", out
+        machine.succeed("nixarchy-confirm undo >&2")
+        is_back("asked")
+        machine.fail("test -e /nix/var/nix/gcroots/nixarchy-confirm")
+
+    with subtest("the system before is an old generation, without a boot entry"):
+        first = machine.succeed("readlink /nix/var/nix/profiles/system").strip().split("-")[1]
+        for name in ("open", "other", "closed", "fails"):
+            machine.succeed(f"nix-env -p /nix/var/nix/profiles/system --set {system(name)}")
+        machine.succeed(f"nix-env -p /nix/var/nix/profiles/system --switch-generation {first}")
+        start("open")
+        assert boot_default() == base
+        machine.succeed("nixarchy-confirm undo >&2")
+        is_back("asked")
+
     with subtest("--undo goes back at once"):
         login_works()
         client.succeed(f"{SSH} alice@machine try {system('open')} 10m >&2")
@@ -286,6 +313,19 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"{system('unchecked')}/bin/switch-to-configuration test >&2")
         wait_state("superseded")
         machine.succeed("grep -x unchecked /etc/which")
+        reset()
+
+    with subtest("somebody switches while it tries to go back"):
+        limit("pause", 20)
+        start("open")
+        machine.succeed("touch /run/cannot-go-back")
+        machine.succeed("systemd-run nixarchy-confirm undo")
+        machine.wait_until_succeeds("journalctl -b -u nixarchy-confirm.service | grep 'going back, try 1'", timeout=60)
+        machine.succeed(f"{system('unchecked')}/bin/switch-to-configuration test >&2")
+        machine.succeed("rm /run/cannot-go-back")
+        wait_state("superseded")
+        machine.succeed("grep -x unchecked /etc/which")
+        machine.succeed(f"rm {TEST}/pause")
         reset()
 
     with subtest("only who may switch may start, and a refusal leaves no trace"):
@@ -371,6 +411,8 @@ pkgs.testers.runNixOSTest {
             names = base if step == "confirming" else system("open")
             assert s["profile"] == names and s["running"] == machine.succeed(LINK).strip(), f"after {step}: {s}"
             machine.succeed(f"grep -x {boots} /etc/which")
+            out = machine.fail(f"nixarchy-confirm start {system('other')} 60 2>&1")
+            assert "Finish it first" in out, out
             s = json.loads(machine.succeed(f"nixarchy-confirm {answer}"))
             if answer == "undo":
                 assert s["state"] == "undone", s

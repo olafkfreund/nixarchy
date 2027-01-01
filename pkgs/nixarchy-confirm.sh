@@ -7,10 +7,14 @@
 profile=/nix/var/nix/profiles/system
 link=/run/current-system
 dir=/var/lib/nixarchy/confirm
+# Keeps the new system when the caller, and the link it built, are gone.
+root=/nix/var/nix/gcroots/nixarchy-confirm
 run=/run/nixarchy-confirm
 unit=nixarchy-confirm.service
 efi_default=/sys/firmware/efi/efivars/LoaderEntryDefault-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
 self=$(readlink -f "$0")
+# Everyone may read the state, whatever the caller's umask.
+umask 022
 
 id="" old="" new="" deadline=0 reason="" not_restored=""
 
@@ -57,6 +61,7 @@ put() {
   sync "$tmp"
   mv "$tmp" "$dir/state.json"
   sync "$dir"
+  case "$1" in confirmed | undone | refused | superseded) rm -f "$root" ;; esac
   say "$1${reason:+ ($reason)}"
   hold "$1"
 }
@@ -116,11 +121,17 @@ restore_units() {
   not_restored=${not_restored% }
 }
 
-undo() {
-  local try at rc back=""
-  reason=$1
+# Somebody switched past the check, to a system that is not ours to undo.
+elsewhere() {
+  local at
   at=$(current)
-  if [ "$at" != "$old" ] && [ "$at" != "$new" ]; then put superseded; return 0; fi
+  [ "$at" != "$old" ] && [ "$at" != "$new" ]
+}
+
+undo() {
+  local try rc back=""
+  reason=$1
+  if elsewhere; then put superseded; return 0; fi
   put undoing
   for try in 1 2 3; do
     rc=0
@@ -129,6 +140,7 @@ undo() {
     case "$rc" in 0 | 4) if [ "$(current)" = "$old" ]; then back=1; break; fi ;; esac
     say "going back, try $try: status $rc"
     sleep "$(limit pause 5)"
+    if elsewhere; then put superseded; return 0; fi
   done
   if [ -z "$back" ]; then
     # The boot entry names the old system: `prepare` made sure of it.
@@ -261,7 +273,12 @@ case "$cmd" in
     [[ $connection =~ ^[0-9A-Za-z.:%\ _-]{0,200}$ ]] || die "not an ssh connection: $connection"
     ! busy || die "another change already waits for its confirmation"
     id=$(cat /proc/sys/kernel/random/uuid)
+    # Its record is all that can finish an interrupted change, unless somebody moved on to another system.
+    if status | jq -e '.state == "interrupted" and (.running == .old or .running == .new)' >/dev/null; then
+      die "an earlier change was cut off. Finish it first: nixarchy-apply --confirm or --undo"
+    fi
     mkdir -p "$dir" "$run/$id"
+    ln -sfn "$new" "$root"
     chmod 0700 "$run"
     printf '%s' "$connection" >"$run/$id/connection"
     launch service "$id" "$new" "$seconds"
@@ -306,7 +323,12 @@ case "$cmd" in
       refuse "the running system is not the one that boots. Restart into that one, or keep this one with 'nixarchy rollback' or an ordinary apply"
     # It wins over the entry that `boot` writes, and is somebody's own choice.
     [ ! -e "$efi_default" ] || refuse "the boot loader has a default that somebody set; clear it with: bootctl set-default ''"
+    # As the newest generation: an older one may have no boot entry any more, and the loader then starts another.
+    set_profile "$old"
     switch "$old" boot || refuse "the boot entry of the running system could not be written"
+    if grep -qF "$old" /boot/grub/grub.cfg 2>/dev/null && ! grep -qE '^ *set default=0$' /boot/grub/grub.cfg; then
+      refuse "GRUB does not start its first entry by default (boot.loader.grub.default)"
+    fi
     running_units >"$run/$id/units"
     put activating
     rc=0
@@ -328,7 +350,7 @@ case "$cmd" in
   finish)
     load
     [ "$id" = "$1" ] || exit 1
-    if [ "$(current)" != "$old" ] && [ "$(current)" != "$new" ]; then
+    if elsewhere; then
       # Somebody moved on to a third system; its boot entry stays.
       reason=""
       put superseded

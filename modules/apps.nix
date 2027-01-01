@@ -4736,7 +4736,7 @@ in
                     "$how" env "$@"
                   }
                   if [ -n "$keep$undo" ]; then
-                    if [ -n "$keep" ] && [ -n "$undo" ] || [ -n "$yes$nopreview$detach$status$wantlog$release_home$homeplan$within" ] || [ "''${#expect[@]}" -gt 0 ]; then
+                    if [ -n "$keep" ] && [ -n "$undo" ] || [ -n "$yes$nopreview$detach$status$json$wantlog$follow$invocation$release_home$homeplan$within" ] || [ "''${#expect[@]}" -gt 0 ]; then
                       usage
                     fi
                     if [ -n "$undo" ]; then

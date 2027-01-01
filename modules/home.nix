@@ -461,6 +461,8 @@ let
       fi
     '';
 
+  codexMcpRefresh = lib.getExe (pkgs.callPackage ../pkgs/codex-mcp-refresh.nix { });
+
   # The same job for the two TOML files, where there is no jq.
   #
   # Appending a table rather than merging one, which is safe TOML precisely
@@ -469,7 +471,8 @@ let
   # header rather than on a marker comment of ours, because the thing that
   # must not be written twice is the table -- including when the user wrote
   # the first one themselves, in which case theirs is kept and nothing here
-  # touches it.
+  # touches it. `programs` is the exception: a command that is a store path to
+  # one of them is ours, and is moved to the current path (#2514).
   appendToml =
     {
       what,
@@ -477,6 +480,7 @@ let
       table,
       toml,
       canAppend ? null,
+      programs ? [ ],
     }:
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       conf="${file}"
@@ -494,7 +498,12 @@ let
             else
               "! ${canAppend}"
           }; then
-            echo "nixarchy: $conf already declares [${table}]; leaving it alone"
+            ${
+              if programs == [ ] then
+                ''echo "nixarchy: $conf already declares [${table}]; leaving it alone"''
+              else
+                ''run ${codexMcpRefresh} "$conf" ${table} ${toml} ${toString programs}''
+            }
           else
             {
               echo ""
@@ -2104,6 +2113,10 @@ in
         format = "toml";
         fileName = "nixarchy-mcp-codex.toml";
       };
+      programs = [
+        "mcp-nixarchy"
+        "mcp-nixos" # its old name
+      ];
     });
     home.activation.nixarchyMcpPi = lib.mkIf (mcpEnabled && piMcp) (mergeJson {
       what = "the NixOS MCP server";
@@ -2150,6 +2163,7 @@ in
         format = "toml";
         fileName = "nixarchy-ai-mirror-mcp-codex.toml";
       };
+      programs = [ "ai-mirror" ];
     });
     home.activation.nixarchyAiMirrorMcpPi = lib.mkIf (aiMirrorMcp && piMcp) (mergeJson {
       what = "ai-mirror's MCP server";

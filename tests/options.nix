@@ -1044,6 +1044,24 @@ let
       off = pkgs.lib.hasInfix "nixarchy-mcp-claude.json" (activationText mcpOffHome);
     };
 
+    # #2514: Codex's entry follows the store path, for the two servers written
+    # by store path and no other appendToml caller.
+    codexMcpRefreshed =
+      let
+        calls =
+          args: home: name:
+          builtins.match ".*/bin/nixarchy-codex-mcp-refresh \"[$]conf\" ${args}\n.*"
+            home.home.activation.${name}.data != null;
+      in
+      {
+        on =
+          calls "mcp_servers[.]nixos [^ ]+ mcp-nixarchy mcp-nixos" defaultHomeOn "nixarchyMcpCodex"
+          && calls "mcp_servers[.]ai-mirror [^ ]+ ai-mirror" aiMirrorMcpHome "nixarchyAiMirrorMcpCodex";
+        off =
+          calls "[^\n]*" piMcpNewPiHome "nixarchyVmMcpCodex"
+          || calls "[^\n]*" everyEditorHome "nixarchyNixdHelix";
+      };
+
     # A standalone home-manager user is the other off state, and it is not the
     # same one: there is no NixOS module to have set `mcp` either way, so the
     # blocks must be inert rather than disabled. That is the shape that breaks

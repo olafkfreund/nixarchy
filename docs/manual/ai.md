@@ -749,7 +749,8 @@ programs.nixarchy.services.agent-remote = {
 Turn on one or both, and rebuild. Then sign in, once:
 
 - **Claude Code**: run `claude auth login` with your claude.ai account. Then run `claude`
-  in the folder you named and accept it.
+  in the folder you named and accept it. Then run `claude remote-control` there, answer `y`
+  to its one-time question and press `ctrl+c`.
 - **Codex**: run `codex login` with your ChatGPT account. If Codex keeps the sign-in in the
   desktop's keyring, it cannot be read before you log in: put
   `cli_auth_credentials_store = "file"` in `~/.codex/config.toml` and sign in again.
@@ -759,6 +760,9 @@ Start it, or restart the computer:
 ```sh
 sudo systemctl start nixarchy-agent-claude nixarchy-agent-codex
 ```
+
+Codex also has to be paired with each other device, once, while the service runs:
+`codex remote-control pair` prints a code to enter there, and the code soon expires.
 
 An agent that does not start says why:
 

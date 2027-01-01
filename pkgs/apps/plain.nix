@@ -4,13 +4,15 @@
   fetchFromGitHub,
   cmake,
   ninja,
+  pkg-config,
   qt6,
+  fontconfig,
   nix-update,
   writeShellApplication,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "plain";
-  version = "0.4.3";
+  version = "0.5.0";
 
   src = fetchFromGitHub {
     # CMake reads the version from the source directory's name (plain-<version>).
@@ -18,21 +20,23 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "omacom";
     repo = "plain";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-o8H6K9kQIVI3QVHid1UZyE5xoilGyGiS4LTkhxt0Rog=";
+    hash = "sha256-5gpufGNqyfiae+5hMTHsz/+0nqkwhXUEp/3BmW4D2/0=";
   };
 
   nativeBuildInputs = [
     cmake
     ninja
+    pkg-config
     qt6.wrapQtAppsHook
   ];
 
-  # find_package(Qt6 Core Gui Qml Quick QuickControls2 DBus Network Test);
-  # qtwayland is the platform plugin.
+  # find_package(Qt6 Core Gui Qml Quick QuickControls2 DBus Network Test)
+  # and fontconfig, since 0.5. qtwayland is the platform plugin.
   buildInputs = [
     qt6.qtbase
     qt6.qtdeclarative
     qt6.qtwayland
+    fontconfig
   ];
 
   # Since 0.4 it builds with CMake, which has no install rules; the cmake hook

@@ -305,6 +305,10 @@ between `sleep.target` and that service records the mounts at the last moment be
 - **Starting `nixarchy-gvfs-sleep` by hand proves nothing.** It has `StopWhenUnneeded`, as NixOS's
   own `sleep-actions` does, so systemd stops it at once and the mount is back before a test can look.
 - **Read `/proc/1/mountinfo`, never the mount point**: touching the path can start gvfs.
+- **The wake must not use `systemctl --machine=<user>@`** (#2274). For a user that is a full PAM login: it starts a
+  second keyring daemon, which keeps the session open, and it starts the manager of somebody who has just logged out.
+  Their socket file is still there, because systemd cannot remove a frozen user's runtime directory. Edge's `greetd`
+  check saw it only now and then; this check puts a dead socket in place, so it sees it every time.
 - **What it cannot see:** the failed suspend upstream describes. It has not been reproduced here, so
   the check covers the mount, not the hang. Nor can it see an app that starts gvfs between
   `sleep.target` and the freeze, a moment later: that suspend behaves as it did before #2459.

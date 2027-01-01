@@ -1,71 +1,71 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="220" font-family="sans-serif" font-size="11"><rect width="100%" height="100%" fill="#1a1b26"/>
 <text x="44" y="20" fill="#c0caf5" font-size="14">Install check: median wait (incl. slot queue) and run, minutes</text>
 <text x="750" y="20" fill="#565f89" text-anchor="end">peak 18.2 min</text>
-<rect class="bar" x="45.0" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-01 wait: 0.0 min</title></rect>
-<rect class="bar" x="45.0" y="35.7" width="21.5" height="156.1" fill="#9ece6a"><title>2026-12-01 run: 18.0 min</title></rect>
-<text x="44.0" y="210" fill="#565f89">12-01</text>
-<rect class="bar" x="68.5" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-02 wait: 0.0 min</title></rect>
-<rect class="bar" x="68.5" y="34.3" width="21.5" height="157.4" fill="#9ece6a"><title>2026-12-02 run: 18.2 min</title></rect>
-<rect class="bar" x="92.1" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-03 wait: 0.0 min</title></rect>
-<rect class="bar" x="92.1" y="34.1" width="21.5" height="157.6" fill="#9ece6a"><title>2026-12-03 run: 18.2 min</title></rect>
-<rect class="bar" x="115.6" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-04 wait: 0.0 min</title></rect>
-<rect class="bar" x="115.6" y="37.6" width="21.5" height="154.1" fill="#9ece6a"><title>2026-12-04 run: 17.8 min</title></rect>
-<rect class="bar" x="139.1" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-05 wait: 0.0 min</title></rect>
-<rect class="bar" x="139.1" y="83.1" width="21.5" height="108.6" fill="#9ece6a"><title>2026-12-05 run: 12.5 min</title></rect>
-<rect class="bar" x="162.7" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-06 wait: 0.0 min</title></rect>
-<rect class="bar" x="162.7" y="84.5" width="21.5" height="107.2" fill="#9ece6a"><title>2026-12-06 run: 12.4 min</title></rect>
-<rect class="bar" x="186.2" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-07 wait: 0.0 min</title></rect>
-<rect class="bar" x="186.2" y="78.5" width="21.5" height="113.2" fill="#9ece6a"><title>2026-12-07 run: 13.1 min</title></rect>
-<rect class="bar" x="209.7" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-08 wait: 0.0 min</title></rect>
-<rect class="bar" x="209.7" y="40.2" width="21.5" height="151.5" fill="#9ece6a"><title>2026-12-08 run: 17.5 min</title></rect>
-<text x="208.7" y="210" fill="#565f89">12-08</text>
-<rect class="bar" x="233.3" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-09 wait: 0.0 min</title></rect>
-<rect class="bar" x="233.3" y="82.2" width="21.5" height="109.5" fill="#9ece6a"><title>2026-12-09 run: 12.6 min</title></rect>
-<rect class="bar" x="256.8" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-10 wait: 0.0 min</title></rect>
-<rect class="bar" x="256.8" y="79.1" width="21.5" height="112.7" fill="#9ece6a"><title>2026-12-10 run: 13.0 min</title></rect>
-<rect class="bar" x="280.3" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-11 wait: 0.0 min</title></rect>
-<rect class="bar" x="280.3" y="82.5" width="21.5" height="109.2" fill="#9ece6a"><title>2026-12-11 run: 12.6 min</title></rect>
-<rect class="bar" x="303.9" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-12 wait: 0.0 min</title></rect>
-<rect class="bar" x="303.9" y="81.9" width="21.5" height="109.8" fill="#9ece6a"><title>2026-12-12 run: 12.7 min</title></rect>
-<rect class="bar" x="327.4" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-13 wait: 0.0 min</title></rect>
-<rect class="bar" x="327.4" y="84.3" width="21.5" height="107.5" fill="#9ece6a"><title>2026-12-13 run: 12.4 min</title></rect>
-<rect class="bar" x="350.9" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-14 wait: 0.0 min</title></rect>
-<rect class="bar" x="350.9" y="85.8" width="21.5" height="105.9" fill="#9ece6a"><title>2026-12-14 run: 12.2 min</title></rect>
-<rect class="bar" x="374.5" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-15 wait: 0.0 min</title></rect>
-<rect class="bar" x="374.5" y="78.8" width="21.5" height="112.9" fill="#9ece6a"><title>2026-12-15 run: 13.0 min</title></rect>
-<text x="373.5" y="210" fill="#565f89">12-15</text>
-<rect class="bar" x="398.0" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-16 wait: 0.0 min</title></rect>
-<rect class="bar" x="398.0" y="72.0" width="21.5" height="119.7" fill="#9ece6a"><title>2026-12-16 run: 13.8 min</title></rect>
-<rect class="bar" x="421.5" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-17 wait: 0.0 min</title></rect>
-<rect class="bar" x="421.5" y="66.4" width="21.5" height="125.4" fill="#9ece6a"><title>2026-12-17 run: 14.5 min</title></rect>
-<rect class="bar" x="445.1" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-18 wait: 0.0 min</title></rect>
-<rect class="bar" x="445.1" y="71.7" width="21.5" height="120.0" fill="#9ece6a"><title>2026-12-18 run: 13.8 min</title></rect>
-<rect class="bar" x="468.6" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-19 wait: 0.0 min</title></rect>
-<rect class="bar" x="468.6" y="65.8" width="21.5" height="125.9" fill="#9ece6a"><title>2026-12-19 run: 14.5 min</title></rect>
-<rect class="bar" x="492.1" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-20 wait: 0.0 min</title></rect>
-<rect class="bar" x="492.1" y="70.7" width="21.5" height="121.0" fill="#9ece6a"><title>2026-12-20 run: 14.0 min</title></rect>
-<rect class="bar" x="515.7" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-21 wait: 0.0 min</title></rect>
-<rect class="bar" x="515.7" y="63.9" width="21.5" height="127.8" fill="#9ece6a"><title>2026-12-21 run: 14.8 min</title></rect>
-<rect class="bar" x="539.2" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-22 wait: 0.0 min</title></rect>
-<rect class="bar" x="539.2" y="55.6" width="21.5" height="136.1" fill="#9ece6a"><title>2026-12-22 run: 15.7 min</title></rect>
-<text x="538.2" y="210" fill="#565f89">12-22</text>
-<rect class="bar" x="562.7" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-23 wait: 0.0 min</title></rect>
-<rect class="bar" x="562.7" y="34.0" width="21.5" height="157.7" fill="#9ece6a"><title>2026-12-23 run: 18.2 min</title></rect>
-<rect class="bar" x="586.3" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-24 wait: 0.0 min</title></rect>
-<rect class="bar" x="586.3" y="37.1" width="21.5" height="154.6" fill="#9ece6a"><title>2026-12-24 run: 17.8 min</title></rect>
-<rect class="bar" x="609.8" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-25 wait: 0.0 min</title></rect>
-<rect class="bar" x="609.8" y="40.1" width="21.5" height="151.6" fill="#9ece6a"><title>2026-12-25 run: 17.5 min</title></rect>
-<rect class="bar" x="633.3" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-26 wait: 0.0 min</title></rect>
-<rect class="bar" x="633.3" y="83.2" width="21.5" height="108.5" fill="#9ece6a"><title>2026-12-26 run: 12.5 min</title></rect>
-<rect class="bar" x="656.9" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-27 wait: 0.0 min</title></rect>
-<rect class="bar" x="656.9" y="71.9" width="21.5" height="119.8" fill="#9ece6a"><title>2026-12-27 run: 13.8 min</title></rect>
-<rect class="bar" x="680.4" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-28 wait: 0.0 min</title></rect>
-<rect class="bar" x="680.4" y="77.0" width="21.5" height="114.7" fill="#9ece6a"><title>2026-12-28 run: 13.2 min</title></rect>
-<rect class="bar" x="703.9" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-29 wait: 0.0 min</title></rect>
-<rect class="bar" x="703.9" y="87.9" width="21.5" height="103.8" fill="#9ece6a"><title>2026-12-29 run: 12.0 min</title></rect>
-<text x="702.9" y="210" fill="#565f89">12-29</text>
-<rect class="bar" x="727.5" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-30 wait: 0.0 min</title></rect>
-<rect class="bar" x="727.5" y="45.9" width="21.5" height="145.8" fill="#9ece6a"><title>2026-12-30 run: 16.8 min</title></rect>
+<rect class="bar" x="45.0" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-02 wait: 0.0 min</title></rect>
+<rect class="bar" x="45.0" y="34.3" width="21.5" height="157.4" fill="#9ece6a"><title>2026-12-02 run: 18.2 min</title></rect>
+<text x="44.0" y="210" fill="#565f89">12-02</text>
+<rect class="bar" x="68.5" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-03 wait: 0.0 min</title></rect>
+<rect class="bar" x="68.5" y="34.1" width="21.5" height="157.6" fill="#9ece6a"><title>2026-12-03 run: 18.2 min</title></rect>
+<rect class="bar" x="92.1" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-04 wait: 0.0 min</title></rect>
+<rect class="bar" x="92.1" y="37.6" width="21.5" height="154.1" fill="#9ece6a"><title>2026-12-04 run: 17.8 min</title></rect>
+<rect class="bar" x="115.6" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-05 wait: 0.0 min</title></rect>
+<rect class="bar" x="115.6" y="83.1" width="21.5" height="108.6" fill="#9ece6a"><title>2026-12-05 run: 12.5 min</title></rect>
+<rect class="bar" x="139.1" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-06 wait: 0.0 min</title></rect>
+<rect class="bar" x="139.1" y="84.5" width="21.5" height="107.2" fill="#9ece6a"><title>2026-12-06 run: 12.4 min</title></rect>
+<rect class="bar" x="162.7" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-07 wait: 0.0 min</title></rect>
+<rect class="bar" x="162.7" y="78.5" width="21.5" height="113.2" fill="#9ece6a"><title>2026-12-07 run: 13.1 min</title></rect>
+<rect class="bar" x="186.2" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-08 wait: 0.0 min</title></rect>
+<rect class="bar" x="186.2" y="40.2" width="21.5" height="151.5" fill="#9ece6a"><title>2026-12-08 run: 17.5 min</title></rect>
+<rect class="bar" x="209.7" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-09 wait: 0.0 min</title></rect>
+<rect class="bar" x="209.7" y="82.2" width="21.5" height="109.5" fill="#9ece6a"><title>2026-12-09 run: 12.6 min</title></rect>
+<text x="208.7" y="210" fill="#565f89">12-09</text>
+<rect class="bar" x="233.3" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-10 wait: 0.0 min</title></rect>
+<rect class="bar" x="233.3" y="79.1" width="21.5" height="112.7" fill="#9ece6a"><title>2026-12-10 run: 13.0 min</title></rect>
+<rect class="bar" x="256.8" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-11 wait: 0.0 min</title></rect>
+<rect class="bar" x="256.8" y="82.5" width="21.5" height="109.2" fill="#9ece6a"><title>2026-12-11 run: 12.6 min</title></rect>
+<rect class="bar" x="280.3" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-12 wait: 0.0 min</title></rect>
+<rect class="bar" x="280.3" y="81.9" width="21.5" height="109.8" fill="#9ece6a"><title>2026-12-12 run: 12.7 min</title></rect>
+<rect class="bar" x="303.9" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-13 wait: 0.0 min</title></rect>
+<rect class="bar" x="303.9" y="84.3" width="21.5" height="107.5" fill="#9ece6a"><title>2026-12-13 run: 12.4 min</title></rect>
+<rect class="bar" x="327.4" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-14 wait: 0.0 min</title></rect>
+<rect class="bar" x="327.4" y="85.8" width="21.5" height="105.9" fill="#9ece6a"><title>2026-12-14 run: 12.2 min</title></rect>
+<rect class="bar" x="350.9" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-15 wait: 0.0 min</title></rect>
+<rect class="bar" x="350.9" y="78.8" width="21.5" height="112.9" fill="#9ece6a"><title>2026-12-15 run: 13.0 min</title></rect>
+<rect class="bar" x="374.5" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-16 wait: 0.0 min</title></rect>
+<rect class="bar" x="374.5" y="72.0" width="21.5" height="119.7" fill="#9ece6a"><title>2026-12-16 run: 13.8 min</title></rect>
+<text x="373.5" y="210" fill="#565f89">12-16</text>
+<rect class="bar" x="398.0" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-17 wait: 0.0 min</title></rect>
+<rect class="bar" x="398.0" y="66.4" width="21.5" height="125.4" fill="#9ece6a"><title>2026-12-17 run: 14.5 min</title></rect>
+<rect class="bar" x="421.5" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-18 wait: 0.0 min</title></rect>
+<rect class="bar" x="421.5" y="71.7" width="21.5" height="120.0" fill="#9ece6a"><title>2026-12-18 run: 13.8 min</title></rect>
+<rect class="bar" x="445.1" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-19 wait: 0.0 min</title></rect>
+<rect class="bar" x="445.1" y="65.8" width="21.5" height="125.9" fill="#9ece6a"><title>2026-12-19 run: 14.5 min</title></rect>
+<rect class="bar" x="468.6" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-20 wait: 0.0 min</title></rect>
+<rect class="bar" x="468.6" y="70.7" width="21.5" height="121.0" fill="#9ece6a"><title>2026-12-20 run: 14.0 min</title></rect>
+<rect class="bar" x="492.1" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-21 wait: 0.0 min</title></rect>
+<rect class="bar" x="492.1" y="63.9" width="21.5" height="127.8" fill="#9ece6a"><title>2026-12-21 run: 14.8 min</title></rect>
+<rect class="bar" x="515.7" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-22 wait: 0.0 min</title></rect>
+<rect class="bar" x="515.7" y="55.6" width="21.5" height="136.1" fill="#9ece6a"><title>2026-12-22 run: 15.7 min</title></rect>
+<rect class="bar" x="539.2" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-23 wait: 0.0 min</title></rect>
+<rect class="bar" x="539.2" y="34.0" width="21.5" height="157.7" fill="#9ece6a"><title>2026-12-23 run: 18.2 min</title></rect>
+<text x="538.2" y="210" fill="#565f89">12-23</text>
+<rect class="bar" x="562.7" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-24 wait: 0.0 min</title></rect>
+<rect class="bar" x="562.7" y="37.1" width="21.5" height="154.6" fill="#9ece6a"><title>2026-12-24 run: 17.8 min</title></rect>
+<rect class="bar" x="586.3" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-25 wait: 0.0 min</title></rect>
+<rect class="bar" x="586.3" y="40.1" width="21.5" height="151.6" fill="#9ece6a"><title>2026-12-25 run: 17.5 min</title></rect>
+<rect class="bar" x="609.8" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-26 wait: 0.0 min</title></rect>
+<rect class="bar" x="609.8" y="83.2" width="21.5" height="108.5" fill="#9ece6a"><title>2026-12-26 run: 12.5 min</title></rect>
+<rect class="bar" x="633.3" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-27 wait: 0.0 min</title></rect>
+<rect class="bar" x="633.3" y="71.9" width="21.5" height="119.8" fill="#9ece6a"><title>2026-12-27 run: 13.8 min</title></rect>
+<rect class="bar" x="656.9" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-28 wait: 0.0 min</title></rect>
+<rect class="bar" x="656.9" y="77.0" width="21.5" height="114.7" fill="#9ece6a"><title>2026-12-28 run: 13.2 min</title></rect>
+<rect class="bar" x="680.4" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-29 wait: 0.0 min</title></rect>
+<rect class="bar" x="680.4" y="87.9" width="21.5" height="103.8" fill="#9ece6a"><title>2026-12-29 run: 12.0 min</title></rect>
+<rect class="bar" x="703.9" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-30 wait: 0.0 min</title></rect>
+<rect class="bar" x="703.9" y="45.9" width="21.5" height="145.8" fill="#9ece6a"><title>2026-12-30 run: 16.8 min</title></rect>
+<text x="702.9" y="210" fill="#565f89">12-30</text>
+<rect class="bar" x="727.5" y="191.7" width="21.5" height="0.3" fill="#f7768e"><title>2026-12-31 wait: 0.0 min</title></rect>
+<rect class="bar" x="727.5" y="64.3" width="21.5" height="127.4" fill="#9ece6a"><title>2026-12-31 run: 14.7 min</title></rect>
 <rect x="44" y="212" width="8" height="8" fill="#f7768e"/><text x="56" y="220" fill="#a9b1d6">wait</text>
 <rect x="154" y="212" width="8" height="8" fill="#9ece6a"/><text x="166" y="220" fill="#a9b1d6">run</text>
 </svg>

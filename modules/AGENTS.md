@@ -86,6 +86,8 @@ any name-to-account lookup against all-digit names (#2219). Seeded files are
 the user's and are never overwritten. Stage what apply writes, where it wrote
 it (#720). Menu overrides go in the defaults tree, never the user's extension
 file (#210), and translations are merged into the tree (#2260).
+`--confirm-within` (#2513): only `nixarchy-confirm.service` writes its state or
+changes the system, and until `confirmed` the old system is the one that boots.
 [Reasoning](../docs/internals/modules/apps.md).
 
 ## The rebuild asks through polkit

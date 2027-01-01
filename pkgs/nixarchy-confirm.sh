@@ -1,0 +1,348 @@
+# Activates a system, and goes back to the one before unless somebody confirms in time (#2513).
+# Why each step is as it is: docs/internals/modules/apps.md#an-apply-that-undoes-itself-2513
+#
+# nixarchy-confirm.service is the only writer of the state and the only one that changes the system.
+# `start`, `confirm` and `undo` ask it; `service`, `finish` and `settle` are what it runs.
+
+profile=/nix/var/nix/profiles/system
+link=/run/current-system
+dir=/var/lib/nixarchy/confirm
+run=/run/nixarchy-confirm
+unit=nixarchy-confirm.service
+self=$(readlink -f "$0")
+
+id="" old="" new="" deadline=0 reason="" not_restored=""
+
+say() { echo "nixarchy-confirm: $*" >&2; }
+die() { say "$*"; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || die "this needs root"; }
+
+# Seconds since boot, time asleep included; a changed clock does not move it.
+now() { local up; read -r up _ </proc/uptime; echo "${up%%.*}"; }
+boot_id() { cat /proc/sys/kernel/random/boot_id; }
+current() { readlink -f "$link"; }
+
+# Is the service there, its ExecStopPost included?
+busy() {
+  case "$(systemctl show -P ActiveState "$unit" 2>/dev/null || true)" in
+    active | activating | reloading | deactivating) return 0 ;;
+  esac
+  return 1
+}
+
+# For the tests: a limit, or a step to stop at. Only root can write here.
+limit() { cat "$run/test/$1" 2>/dev/null || echo "$2"; }
+hold() {
+  while [ -e "$run/test/hold-$1" ]; do
+    : >"$run/test/reached-$1"
+    sleep 0.2
+  done
+}
+
+get() { jq -r --arg k "$1" '.[$k] // ""' "$dir/state.json" 2>/dev/null || true; }
+
+load() {
+  old=$(get old) new=$(get new) deadline=$(get deadline) reason=$(get reason) not_restored=$(get notRestored)
+  id=$(get id)
+}
+
+# One move, on the disk before the next step: a power cut finds this state or the one before.
+put() {
+  local tmp=$dir/.state.$$
+  jq -n --arg id "$id" --arg state "$1" --arg reason "$reason" --arg old "$old" --arg new "$new" \
+    --argjson deadline "${deadline:-0}" --arg boot "$(boot_id)" --arg nr "$not_restored" \
+    '{id: $id, state: $state, reason: $reason, old: $old, new: $new, deadline: $deadline, boot: $boot, notRestored: $nr}' >"$tmp"
+  chmod 0644 "$tmp"
+  sync "$tmp"
+  mv "$tmp" "$dir/state.json"
+  sync "$dir"
+  say "$1${reason:+ ($reason)}"
+  hold "$1"
+}
+
+stop_last() {
+  local last
+  last=$(cat "$run/$id/last" 2>/dev/null) || return 0
+  systemctl stop "$last" 2>/dev/null || true
+  systemctl reset-failed "$last" 2>/dev/null || true
+}
+
+# switch-to-configuration in a unit of its own, so that a hang ends with its children and its lock.
+switch() {
+  local n
+  stop_last
+  n=$(($(cat "$run/$id/n" 2>/dev/null || echo 0) + 1))
+  echo "$n" >"$run/$id/n"
+  echo "nixarchy-confirm-$id-$n.service" >"$run/$id/last"
+  systemd-run --quiet --wait --collect --unit="nixarchy-confirm-$id-$n.service" \
+    --property=Type=exec --property=KillMode=control-group --property=TimeoutStopSec=10s \
+    --property=RuntimeMaxSec="$(limit activation 15min)" --setenv=NIXARCHY_CONFIRM_ID="$id" \
+    -- "$1/bin/switch-to-configuration" "$2"
+}
+
+# What an undo starts again. Not what belongs to a login: its user may have left (#2274).
+running_units() {
+  systemctl list-units --state=active --type=service,socket,timer,path,mount --plain --no-legend --full |
+    while read -r name _; do
+      case "$name" in
+        nixarchy-confirm* | user@* | user-runtime-dir@* | run-* | sshd@*) ;;
+        *) echo "$name" ;;
+      esac
+    done | sort
+}
+
+jobs_done() {
+  local end left
+  end=$(($(now) + $(limit jobs 120)))
+  while [ "$(now)" -lt "$end" ]; do
+    left=$(systemctl list-jobs --no-legend --plain | awk -v me="$unit" '$2 != me' | wc -l)
+    [ "$left" -gt 0 ] || return 0
+    sleep 1
+  done
+}
+
+restore_units() {
+  local -a missing=()
+  mapfile -t missing < <(comm -23 "$run/$id/units" <(running_units))
+  [ "${#missing[@]}" -gt 0 ] || return 0
+  timeout 300 systemctl start -- "${missing[@]}" || true
+  not_restored=$(comm -23 "$run/$id/units" <(running_units) | tr '\n' ' ')
+  not_restored=${not_restored% }
+}
+
+undo() {
+  local try at
+  reason=$1
+  at=$(current)
+  if [ "$at" != "$old" ] && [ "$at" != "$new" ]; then put superseded; return 0; fi
+  put undoing
+  for try in 1 2 3; do
+    switch "$old" test || say "going back, try $try: status $?"
+    [ "$(current)" != "$old" ] || break
+    sleep "$(limit pause 5)"
+  done
+  if [ "$(current)" != "$old" ]; then
+    # The boot entry names the old system: `prepare` made sure of it.
+    say "cannot go back while running; restarting into $old"
+    nix-env --profile "$profile" --set "$old" || true
+    # Not through logind: a program that holds off a restart must not hold off this one.
+    systemctl start --no-block --job-mode=replace-irreversibly reboot.target
+    exit 0
+  fi
+  jobs_done
+  restore_units
+  nix-env --profile "$profile" --set "$old"
+  put undone
+}
+
+keep() {
+  local _
+  reason=""
+  put confirming
+  nix-env --profile "$profile" --set "$new"
+  hold profile
+  for _ in 1 2 3; do
+    if switch "$new" boot; then
+      hold boot-entry
+      put confirmed
+      return 0
+    fi
+    sleep "$(limit pause 5)"
+  done
+  reason="the boot entry could not be written"
+  put interrupted
+}
+
+refuse() { reason=$1; put refused; exit 0; }
+
+valid_system() {
+  [[ $1 =~ ^/nix/store/[^/]+$ ]] && [ "$(readlink -f "$1")" = "$1" ] && [ -x "$1/bin/switch-to-configuration" ]
+}
+
+# Prints the state as it is now. A state that nobody works on any more is not repeated.
+status() {
+  local state left=null
+  state=$(get state)
+  if [ -z "$state" ]; then
+    echo '{"state":"none","secondsLeft":null,"old":null,"new":null,"reason":null,"notRestored":[]}'
+    return 0
+  fi
+  load
+  case "$state" in
+    confirmed | undone | refused | superseded | interrupted) ;;
+    *)
+      if ! busy; then
+        # The service may have ended between the two questions.
+        state=$(get state) reason=$(get reason) not_restored=$(get notRestored)
+        case "$state" in
+          confirmed | undone | refused | superseded | interrupted) ;;
+          preparing | activating | waiting | undoing)
+            if [ "$(get boot)" != "$(boot_id)" ] && [ "$(current)" != "$new" ]; then
+              state=undone reason=restarted
+            else
+              state=interrupted reason=interrupted
+            fi
+            ;;
+          *) state=interrupted reason=interrupted ;;
+        esac
+      fi
+      ;;
+  esac
+  if [ "$state" = waiting ]; then
+    left=$((deadline - $(now)))
+    [ "$left" -ge 0 ] || left=0
+  fi
+  jq -cn --arg state "$state" --argjson left "$left" --arg old "$old" --arg new "$new" \
+    --arg reason "$reason" --arg nr "$not_restored" \
+    '{state: $state, secondsLeft: $left, old: $old, new: $new,
+      reason: (if $reason == "" then null else $reason end), notRestored: ($nr | split(" ") | map(select(. != "")))}'
+}
+
+state_now() { status | jq -r .state; }
+
+# $1: what the service runs; the rest are its arguments.
+launch() {
+  systemd-run --quiet --collect --unit="$unit" --description="A system change that waits for a confirmation" \
+    --property=Type=exec --property=Restart=no --property=TimeoutStopSec=2h --property=OOMScoreAdjust=-900 \
+    --property=ExecStopPost="$self settle $id" -- "$self" "$@"
+}
+
+# Waits for the service to get to $1 or to an end, and prints where it is.
+wait_for() {
+  local s
+  while :; do
+    s=$(state_now)
+    if [ "$(get id)" = "$id" ]; then
+      case "$s" in
+        "$1" | confirmed | undone | refused | superseded | interrupted) break ;;
+      esac
+    elif ! busy && [ "$(get id)" != "$id" ]; then
+      die "the service did not start; see: journalctl -u $unit"
+    fi
+    sleep 0.5
+  done
+  status
+}
+
+cmd=${1:-}
+[ $# -eq 0 ] || shift
+case "$cmd" in
+  status) status ;;
+
+  # Exit 0 while a change is under way.
+  busy) busy ;;
+
+  # The pre-switch check. Only while the service is there, so that it never stands in the way of a repair.
+  check)
+    busy || exit 0
+    [ -z "${NIXARCHY_CONFIRM_ID:-}" ] || [ "$NIXARCHY_CONFIRM_ID" != "$(get id)" ] || exit 0
+    say "a system change waits for its confirmation; nothing else may switch until then."
+    echo "  Keep it: nixarchy-apply --confirm    Go back: nixarchy-apply --undo" >&2
+    exit 1
+    ;;
+
+  start)
+    need_root
+    new=${1:-} seconds=${2:-} connection=${3:-}
+    valid_system "$new" || die "not a NixOS system in the store: $new"
+    [[ $seconds =~ ^[1-9][0-9]{0,5}$ ]] && [ "$seconds" -ge 30 ] && [ "$seconds" -le 86400 ] ||
+      die "the time limit must be from 30 seconds to 24 hours"
+    [[ $connection =~ ^[0-9A-Za-z.:%\ _-]{0,200}$ ]] || die "not an ssh connection: $connection"
+    ! busy || die "another change already waits for its confirmation"
+    id=$(cat /proc/sys/kernel/random/uuid)
+    mkdir -p "$dir" "$run/$id"
+    chmod 0700 "$run"
+    printf '%s' "$connection" >"$run/$id/connection"
+    launch service "$id" "$new" "$seconds"
+    wait_for waiting
+    ;;
+
+  confirm | undo)
+    need_root
+    connection=${1:-}
+    load
+    state=$(state_now)
+    case "$state" in
+      waiting)
+        if [ "$cmd" = confirm ] && [ -n "$connection" ] && [ "$connection" = "$(cat "$run/$id/connection" 2>/dev/null)" ]; then
+          die "this ssh connection is older than the change, so it does not prove that the machine can be reached. Open a new ssh login and confirm there."
+        fi
+        : >"$run/$id/$cmd"
+        ;;
+      interrupted)
+        [ "$cmd" = undo ] || [ "$(current)" = "$new" ] || die "the new system does not run any more; use --undo"
+        ! busy || die "the service still works on it; try again in a moment"
+        # /run is new after a restart.
+        mkdir -p "$run/$id"
+        chmod 0700 "$run"
+        launch finish "$id" "$cmd"
+        # Until it has taken over, the state still says interrupted.
+        while busy; do sleep 0.5; done
+        ;;
+      *) die "no change waits for a confirmation (state: $state)" ;;
+    esac
+    wait_for none
+    ;;
+
+  service)
+    id=$1 new=$2 seconds=$3
+    # Restarted by hand: its own state is there already, and it must not activate twice.
+    [ "$(get id)" != "$id" ] || exit 0
+    old=$(current)
+    put preparing
+    [ "$old" != "$new" ] || refuse "this system runs already"
+    [ "$old" = "$(readlink -f "$profile")" ] ||
+      refuse "the running system is not the one that boots. Restart into that one, or keep this one with 'nixarchy rollback' or an ordinary apply"
+    switch "$old" boot || refuse "the boot entry of the running system could not be written"
+    running_units >"$run/$id/units"
+    put activating
+    rc=0
+    switch "$new" test || rc=$?
+    [ "$rc" != 100 ] || refuse "the new system cannot take over while the old one runs; it needs a restart"
+    if [ "$rc" != 0 ] || [ "$(current)" != "$new" ]; then undo activation-failed; exit 0; fi
+    deadline=$(($(now) + seconds))
+    put waiting
+    while :; do
+      if [ "$(now)" -ge "$deadline" ]; then undo timeout; exit 0; fi
+      if [ -e "$run/$id/undo" ]; then undo asked; exit 0; fi
+      if [ "$(current)" != "$new" ]; then undo superseded; exit 0; fi
+      if [ -e "$run/$id/confirm" ]; then hold request; keep; exit 0; fi
+      sleep 1
+    done
+    ;;
+
+  # An interrupted change, brought to an end by hand.
+  finish)
+    load
+    [ "$id" = "$1" ] || exit 1
+    if [ "$2" = confirm ]; then
+      keep
+    else
+      touch "$run/$id/units"
+      nix-env --profile "$profile" --set "$old"
+      if ! switch "$old" boot; then
+        reason="the boot entry could not be written"
+        put interrupted
+        exit 0
+      fi
+      undo asked
+    fi
+    ;;
+
+  # ExecStopPost: whatever ended the service, a change that nobody confirmed ends here.
+  settle)
+    [ "$(systemctl is-system-running 2>/dev/null || true)" != stopping ] || exit 0
+    load
+    [ "$id" = "$1" ] || exit 0
+    case "$(get state)" in
+      preparing) stop_last; reason=interrupted; put refused ;;
+      activating | waiting | undoing) undo "${reason:-interrupted}" ;;
+      confirming) stop_last; reason=interrupted; put interrupted ;;
+    esac
+    ;;
+
+  *)
+    echo "usage: nixarchy-confirm start <system> <seconds> [<ssh connection>] | confirm [<ssh connection>] | undo | status | busy | check" >&2
+    exit 2
+    ;;
+esac

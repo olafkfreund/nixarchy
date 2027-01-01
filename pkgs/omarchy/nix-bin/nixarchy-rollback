@@ -81,6 +81,13 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
+# A change that waits for its confirmation goes first (#2513).
+if command -v nixarchy-confirm >/dev/null 2>&1 && nixarchy-confirm busy; then
+  red "A system change waits for its confirmation. Nothing was switched."
+  echo "  Keep it: nixarchy-apply --confirm    Go back: nixarchy-apply --undo"
+  exit 1
+fi
+
 generations=$(list_generations)
 count=$(printf '%s' "$generations" | jq 'length')
 if [ "$count" -lt 2 ]; then

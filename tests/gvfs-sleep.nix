@@ -72,7 +72,7 @@ pkgs.testers.runNixOSTest {
     # #2274: the wake opens no login session, and starts nothing for bob. Read both before judging either.
     machine.wait_until_succeeds(
         "systemctl show -p ActiveState --value nixarchy-gvfs-sleep.service | grep -x inactive", timeout=60)
-    machine.sleep(5)
+    machine.succeed("journalctl --sync")
     opened = since_cursor(new_session)
     bob = since_cursor("-o cat _PID=1 UNIT=user@1001.service")
     print(f"sessions opened by the wake: {opened!r}; bob's user manager: {bob!r}")

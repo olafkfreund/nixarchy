@@ -101,3 +101,5 @@ None yet.
 - codex-plan r1: 2 findings
 - codex-plan r1 F1 [blocker] O2 samples is-active and can miss a manager that started and ended => fixed (tests/gvfs-sleep.nix)
 - codex-plan r1 F2 [blocker] O1 counts lines naming one program instead of session starts => fixed (tests/gvfs-sleep.nix)
+- codex-diff r1: 1 finding
+- codex-diff r1 F1 [blocker] a bare sleep fails the sleep-reasons check => fixed (tests/gvfs-sleep.nix)

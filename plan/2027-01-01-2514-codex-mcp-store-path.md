@@ -99,9 +99,20 @@ Revert the commit. Entries already refreshed stay valid until the next update, a
 
 ## Deviations
 
-None yet.
+After the diff review the script does more than the design says, for the same two outcomes:
+
+- It replaces only the path inside the line, so indentation, a comment on the table header and CRLF endings are kept.
+- It leaves a read-only file alone, without an error.
+- It compares the file again before the rename. When Codex saved it meanwhile, that save stays and the next activation
+  moves the path.
 
 ## Evidence
+
+- 1: `nix build .#checks.x86_64-linux.codex-mcp-refresh` → passes
+- 1: `the same check with each of eight rules broken in turn` → fails at the fixture for that rule, eight of eight
+- 2: `nix eval of casesB.codexMcpRefreshed` → on=true off=false; on=false with main's home.nix, and with "mcp-nixos" dropped
+- O1: `the real nixarchyMcpCodex activation on a copy of the stale file, before the review fixes` → only the command line changed; a second run changed nothing
+- O2: `nix build .#checks.x86_64-linux.codex-mcp-refresh` → whole files compared with cmp
 
 ## Review triage
 
@@ -109,3 +120,8 @@ None yet.
 - codex r1 F1 [blocker] a user's own store-path pin is overwritten; require the nixarchy comment too => rejected: the entry that showed the bug has no comment, so the fix would miss it; O2 and the risks now say what is kept and how to pin
 - codex r1 F2 a lookalike in a multi-line string, and a missing final newline => rejected: the string case needs our exact header and path inside a string, now a listed risk; the newline half is accepted and has a fixture
 - codex r1 F3 check each caller, and that the VM and Helix callers do not change => fixed (tests/options.nix)
+- codex-diff r1: 4 findings
+- codex-diff r1 F1 [blocker] a save between the read and the rename is lost => fixed (pkgs/codex-mcp-refresh.nix)
+- codex-diff r1 F2 [blocker] a read-only config.toml makes activation fail => fixed (pkgs/codex-mcp-refresh.nix)
+- codex-diff r1 F3 a stale path in another TOML layout is missed => fixed (pkgs/codex-mcp-refresh.nix)
+- codex-diff r1 F4 the options case does not look at the program names => fixed (tests/options.nix)

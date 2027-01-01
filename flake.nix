@@ -2747,6 +2747,9 @@
           # back out of the three agent configs, and leaves one the user wrote
           # (#773). The real package against fixtures, both cases.
           ai-mirror-mcp-remove = import ./tests/ai-mirror-mcp-remove.nix { pkgs = pkgsFor.${system}; };
+          # Codex's entries for our MCP servers follow the store path, and the
+          # rest of the user's file stays as it was (#2514).
+          codex-mcp-refresh = import ./tests/codex-mcp-refresh.nix { pkgs = pkgsFor.${system}; };
           # Run mirror-vm against a fake guest to check batch references and
           # control release without booting a VM (#1580).
           mirror-vm = import ./tests/mirror-vm.nix { pkgs = pkgsFor.${system}; };

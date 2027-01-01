@@ -17,8 +17,10 @@
   preStop = ''
     for bus in /run/user/*/bus; do
       [ -S "$bus" ] || continue
-      uid=''${bus%/bus}
-      ${config.systemd.package}/bin/systemctl --user --machine="''${uid##*/}@" --no-block \
+      dir=''${bus%/bus}
+      # Not --machine: it opens a login session, and starts the manager of a logged-out user (#2274).
+      ${pkgs.util-linux}/bin/setpriv --reuid="''${dir##*/}" --regid="$(stat -c %g "$dir")" --clear-groups \
+        env XDG_RUNTIME_DIR="$dir" ${config.systemd.package}/bin/systemctl --user --no-block \
         try-restart gvfs-daemon.service || true
     done
   '';

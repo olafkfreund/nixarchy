@@ -198,14 +198,14 @@
     # Why: docs/internals/flake.md#the-package-manager-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-pkg = {
-      url = "github:olafkfreund/nixarchy-pkg/f2e9102a2434d094e9bc71b75680dd396bc56d1f";
+      url = "github:olafkfreund/nixarchy-pkg/d3e7ef1eb35c2b3fb878408d37a2af17f0ef691a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Why: docs/internals/flake.md#the-podman-panel-wherever-podman-is-on-766
     # The commit tagged v1.1.1, on master (that repo's default branch).
     nixarchy-podman = {
-      url = "github:olafkfreund/nixarchy-podman/d9f390258aa96369cc9b490532b3f6922160c11c";
+      url = "github:olafkfreund/nixarchy-podman/3d4f1ab5ce5df5bc2ea7aff90a7136ada3f5a730";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -252,7 +252,7 @@
     # No flake upstream, so nothing to follow; a commit on master, bumped the
     # way that page says.
     nixarchy-herdr = {
-      url = "github:olafkfreund/nixarchy-herdr/565715063568e8ef08126d0dc77dd00e1c2fe934";
+      url = "github:olafkfreund/nixarchy-herdr/ed5331c2493af35bbaa36ee1da40c7b99c822b41";
       flake = false;
     };
 
@@ -267,14 +267,14 @@
     # Why: docs/internals/flake.md#the-distrobox-panel-wherever-boxes-are-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-distrobox = {
-      url = "github:olafkfreund/nixarchy-distrobox/4fa3210e51f5a4ee18f2536e1528ecc9e16174e1";
+      url = "github:olafkfreund/nixarchy-distrobox/a331e2bf19006501b3f03339d74b5ddb4ceee6d2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Why: docs/internals/flake.md#the-dev-environments-panel-wherever-devenv-is-802
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-devenv = {
-      url = "github:olafkfreund/nixarchy-devenv/05bbf4927adadd8644fb47614881992fcc13bb17";
+      url = "github:olafkfreund/nixarchy-devenv/cbac7f528a59a109abfabc813711a030404b3aea";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

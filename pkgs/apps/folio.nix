@@ -6,6 +6,7 @@
   ninja,
   qt6,
   pkg-config,
+  libarchive,
   glib,
   zlib,
   nix-update,
@@ -42,6 +43,9 @@ stdenv.mkDerivation (finalAttrs: {
     zlib
   ];
 
+  # Folio starts bsdtar by name to extract and compress archives (#2504).
+  qtWrapperArgs = [ "--prefix PATH : ${lib.makeBinPath [ libarchive ]}" ];
+
   # Since 0.7, `cmake --install` puts everything where a package does: the
   # plugin path is compiled from CMAKE_INSTALL_FULL_DATADIR, and the D-Bus
   # services (the file chooser and FileManager1) name $out/bin/folio.
@@ -57,6 +61,10 @@ stdenv.mkDerivation (finalAttrs: {
     od -An -tx1 -v "$out/bin/.folio-wrapped" | tr -d ' \n' > binary.hex
     grep -qF "$want" binary.hex || {
       echo "folio: the binary does not name $out/share/folio/plugins" >&2
+      exit 1
+    }
+    [ -x "${lib.getBin libarchive}/bin/bsdtar" ] && grep -qaF "${lib.getBin libarchive}/bin" "$out/bin/folio" || {
+      echo "folio: bsdtar is missing from the wrapper PATH" >&2
       exit 1
     }
     runHook postInstallCheck

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2274
 tiers:
   1: "standard: a small change to a root service, checked by a VM test that gains two assertions"

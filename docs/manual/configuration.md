@@ -715,7 +715,8 @@ terminal, and when the machine restarts: until you confirm, the old system is th
 While a change waits, every other apply, update or rollback is refused.
 
 `nixarchy-apply --status --json` has the state under `confirm`:
-`{"state":"waiting","secondsLeft":212,"old":"/nix/store/…","new":"/nix/store/…","reason":null,"notRestored":[]}`.
+`{"id":"…","state":"waiting","secondsLeft":212,"old":"/nix/store/…","new":"/nix/store/…","running":"/nix/store/…","profile":"/nix/store/…","reason":null,"notRestored":[]}`.
+`running` is the system that runs now, and `profile` the one the system profile names.
 
 | `state` | meaning |
 |---|---|
@@ -734,6 +735,7 @@ What it does not do:
 - It does not take back what a service did to its own data while the new system ran.
 - It does not prove that a new kernel boots. A kernel only changes at a restart.
 - It starts only from the system that boots by default. After a rollback from the boot menu, or a switch made with `test`, it is refused and says what to do.
+- It is refused when somebody set a default with `bootctl set-default`, because that one would boot, not the old system.
 - A one-time boot entry that you set by hand for the next start is not touched, and wins over the old system.
 - On an encrypted disk that asks for a password at the start, a restart waits for somebody at the keyboard.
 

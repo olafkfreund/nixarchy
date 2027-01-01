@@ -180,14 +180,24 @@ pkgs.testers.runNixOSTest {
 
     def crash():
         machine.crash()
-        machine.start()
+        machine.start(allow_reboot=True)
         machine.wait_for_unit("multi-user.target")
+
+    def restarts(booted):
+        """Nobody here asks for the restart."""
+        machine.wait_for_console_text("Linux version")
+        machine.connected = False
+        machine.connect()
+        machine.wait_for_unit("multi-user.target")
+        assert machine.succeed("cat /proc/sys/kernel/random/boot_id").strip() != booted, "it did not restart"
 
     def reset():
         machine.succeed(f"nix-env -p /nix/var/nix/profiles/system --set {base} && {base}/bin/switch-to-configuration switch >&2")
         on_base()
 
-    start_all()
+    # The driver starts a machine that ends at its first reboot, unless told.
+    machine.start(allow_reboot=True)
+    client.start()
     machine.wait_for_unit("multi-user.target")
     machine.wait_for_unit("sshd.service")
     client.wait_for_unit("multi-user.target")
@@ -265,6 +275,11 @@ pkgs.testers.runNixOSTest {
         assert s["state"] == "refused" and "not the one that boots" in s["reason"], s
         machine.succeed("grep -x other /etc/which")
         reset()
+        machine.succeed("bootctl set-default nixos-generation-1.conf >&2")
+        s = json.loads(machine.succeed(f"nixarchy-confirm start {system('open')} 60"))
+        assert s["state"] == "refused" and "bootctl set-default" in s["reason"], s
+        machine.succeed('bootctl set-default "" >&2')
+        on_base()
 
     with subtest("a system without the check wins, and is left alone"):
         start("open")
@@ -352,6 +367,8 @@ pkgs.testers.runNixOSTest {
             crash()
             s = status()
             assert s["state"] == "interrupted", f"after {step}: {s}"
+            names = base if step == "confirming" else system("open")
+            assert s["profile"] == names and s["running"] == machine.succeed(LINK).strip(), f"after {step}: {s}"
             machine.succeed(f"grep -x {boots} /etc/which")
             s = json.loads(machine.succeed(f"nixarchy-confirm {answer}"))
             if answer == "undo":
@@ -362,16 +379,41 @@ pkgs.testers.runNixOSTest {
                 assert boot_default() == system("open")
                 reset()
 
+    with subtest("interrupted, and then somebody switched to a third system for good"):
+        hold("profile")
+        start("open")
+        machine.succeed("systemd-run nixarchy-confirm confirm")
+        reached("profile")
+        machine.succeed("systemctl kill --kill-whom=main -s KILL nixarchy-confirm.service")
+        machine.wait_until_fails("nixarchy-confirm busy", timeout=30)
+        release("profile")
+        other = system("other")
+        machine.succeed(f"nix-env -p /nix/var/nix/profiles/system --set {other} && {other}/bin/switch-to-configuration switch >&2")
+        assert json.loads(machine.succeed("nixarchy-confirm undo"))["state"] == "superseded"
+        assert boot_default() == other == machine.succeed(PROFILE).strip()
+        reset()
+
+    with subtest("a failed undo is not called done because the link never moved"):
+        limit("activation", "5s")
+        limit("pause", 1)
+        machine.succeed("touch /run/slow-stop")
+        hold("undoing")
+        machine.succeed(f"systemd-run nixarchy-confirm start {system('stops')} 86400")
+        reached("undoing")
+        assert machine.succeed(LINK).strip() == base
+        machine.succeed("touch /run/cannot-go-back")
+        booted = machine.succeed("cat /proc/sys/kernel/random/boot_id").strip()
+        release("undoing")
+        restarts(booted)
+        is_back("restarted")
+
     with subtest("when it cannot go back while running, it restarts into the old system"):
         limit("pause", 1)
         start("closed")
         machine.succeed("touch /run/cannot-go-back")
         booted = machine.succeed("cat /proc/sys/kernel/random/boot_id").strip()
         machine.execute("systemd-run nixarchy-confirm undo")
-        machine.connected = False
-        machine.connect()
-        machine.wait_for_unit("multi-user.target")
-        assert machine.succeed("cat /proc/sys/kernel/random/boot_id").strip() != booted, "it did not restart"
+        restarts(booted)
         is_back("restarted")
         login_works()
   '';

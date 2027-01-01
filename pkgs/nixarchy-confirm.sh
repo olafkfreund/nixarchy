@@ -9,6 +9,7 @@ link=/run/current-system
 dir=/var/lib/nixarchy/confirm
 run=/run/nixarchy-confirm
 unit=nixarchy-confirm.service
+efi_default=/sys/firmware/efi/efivars/LoaderEntryDefault-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
 self=$(readlink -f "$0")
 
 id="" old="" new="" deadline=0 reason="" not_restored=""
@@ -111,17 +112,20 @@ restore_units() {
 }
 
 undo() {
-  local try at
+  local try at rc back=""
   reason=$1
   at=$(current)
   if [ "$at" != "$old" ] && [ "$at" != "$new" ]; then put superseded; return 0; fi
   put undoing
   for try in 1 2 3; do
-    switch "$old" test || say "going back, try $try: status $?"
-    [ "$(current)" != "$old" ] || break
+    rc=0
+    switch "$old" test || rc=$?
+    # 4: it ran to its end, and a unit has failed. The link alone proves nothing: it may never have moved.
+    case "$rc" in 0 | 4) if [ "$(current)" = "$old" ]; then back=1; break; fi ;; esac
+    say "going back, try $try: status $rc"
     sleep "$(limit pause 5)"
   done
-  if [ "$(current)" != "$old" ]; then
+  if [ -z "$back" ]; then
     # The boot entry names the old system: `prepare` made sure of it.
     say "cannot go back while running; restarting into $old"
     nix-env --profile "$profile" --set "$old" || true
@@ -159,46 +163,42 @@ valid_system() {
   [[ $1 =~ ^/nix/store/[^/]+$ ]] && [ "$(readlink -f "$1")" = "$1" ] && [ -x "$1/bin/switch-to-configuration" ]
 }
 
+final() { case "$1" in confirmed | undone | refused | superseded | interrupted) return 0 ;; esac; return 1; }
+
 # Prints the state as it is now. A state that nobody works on any more is not repeated.
+# One read of the file for each answer, so that an id never goes with another change's state.
 status() {
-  local state left=null
-  state=$(get state)
-  if [ -z "$state" ]; then
-    echo '{"state":"none","secondsLeft":null,"old":null,"new":null,"reason":null,"notRestored":[]}'
-    return 0
+  local snap state left=null why
+  snap=$(cat "$dir/state.json" 2>/dev/null || echo '{}')
+  state=$(jq -r '.state // "none"' <<<"$snap")
+  if [ "$state" != none ] && ! final "$state" && ! busy; then
+    # The service may have ended between the two questions.
+    snap=$(cat "$dir/state.json")
+    state=$(jq -r .state <<<"$snap")
+    if ! final "$state"; then
+      why=interrupted
+      case "$state" in
+        preparing | activating | waiting | undoing)
+          if [ "$(jq -r .boot <<<"$snap")" != "$(boot_id)" ] && [ "$(current)" = "$(jq -r .old <<<"$snap")" ]; then
+            why=restarted
+          fi
+          ;;
+      esac
+      state=interrupted
+      [ "$why" != restarted ] || state=undone
+      snap=$(jq -c --arg r "$why" '.reason = $r' <<<"$snap")
+    fi
   fi
-  load
-  case "$state" in
-    confirmed | undone | refused | superseded | interrupted) ;;
-    *)
-      if ! busy; then
-        # The service may have ended between the two questions.
-        state=$(get state) reason=$(get reason) not_restored=$(get notRestored)
-        case "$state" in
-          confirmed | undone | refused | superseded | interrupted) ;;
-          preparing | activating | waiting | undoing)
-            if [ "$(get boot)" != "$(boot_id)" ] && [ "$(current)" != "$new" ]; then
-              state=undone reason=restarted
-            else
-              state=interrupted reason=interrupted
-            fi
-            ;;
-          *) state=interrupted reason=interrupted ;;
-        esac
-      fi
-      ;;
-  esac
   if [ "$state" = waiting ]; then
-    left=$((deadline - $(now)))
+    left=$(($(jq -r .deadline <<<"$snap") - $(now)))
     [ "$left" -ge 0 ] || left=0
   fi
-  jq -cn --arg state "$state" --argjson left "$left" --arg old "$old" --arg new "$new" \
-    --arg reason "$reason" --arg nr "$not_restored" \
-    '{state: $state, secondsLeft: $left, old: $old, new: $new,
-      reason: (if $reason == "" then null else $reason end), notRestored: ($nr | split(" ") | map(select(. != "")))}'
+  jq -c --arg state "$state" --argjson left "$left" --arg running "$(current)" --arg profile "$(readlink -f "$profile")" '
+    def text: if . == null or . == "" then null else . end;
+    {id: (.id | text), state: $state, secondsLeft: $left, old: (.old | text), new: (.new | text),
+     running: ($running | text), profile: ($profile | text), reason: (.reason | text),
+     notRestored: ((.notRestored // "") | split(" ") | map(select(. != "")))}' <<<"$snap"
 }
-
-state_now() { status | jq -r .state; }
 
 # $1: what the service runs; the rest are its arguments.
 launch() {
@@ -209,19 +209,22 @@ launch() {
 
 # Waits for the service to get to $1 or to an end, and prints where it is.
 wait_for() {
-  local s
+  local snap state gone=""
   while :; do
-    s=$(state_now)
-    if [ "$(get id)" = "$id" ]; then
-      case "$s" in
-        "$1" | confirmed | undone | refused | superseded | interrupted) break ;;
-      esac
-    elif ! busy && [ "$(get id)" != "$id" ]; then
+    snap=$(status)
+    state=$(jq -r .state <<<"$snap")
+    if [ "$(jq -r .id <<<"$snap")" = "$id" ]; then
+      if [ "$state" = "$1" ] || final "$state"; then break; fi
+    elif [ -n "$gone" ]; then
       die "the service did not start; see: journalctl -u $unit"
+    elif ! busy; then
+      # Once more: it may have written its state and ended since.
+      gone=1
+      continue
     fi
     sleep 0.5
   done
-  status
+  echo "$snap"
 }
 
 cmd=${1:-}
@@ -261,7 +264,7 @@ case "$cmd" in
     need_root
     connection=${1:-}
     load
-    state=$(state_now)
+    state=$(status | jq -r .state)
     case "$state" in
       waiting)
         if [ "$cmd" = confirm ] && [ -n "$connection" ] && [ "$connection" = "$(cat "$run/$id/connection" 2>/dev/null)" ]; then
@@ -293,6 +296,8 @@ case "$cmd" in
     [ "$old" != "$new" ] || refuse "this system runs already"
     [ "$old" = "$(readlink -f "$profile")" ] ||
       refuse "the running system is not the one that boots. Restart into that one, or keep this one with 'nixarchy rollback' or an ordinary apply"
+    # It wins over the entry that `boot` writes, and is somebody's own choice.
+    [ ! -e "$efi_default" ] || refuse "the boot loader has a default that somebody set; clear it with: bootctl set-default ''"
     switch "$old" boot || refuse "the boot entry of the running system could not be written"
     running_units >"$run/$id/units"
     put activating
@@ -315,7 +320,11 @@ case "$cmd" in
   finish)
     load
     [ "$id" = "$1" ] || exit 1
-    if [ "$2" = confirm ]; then
+    if [ "$(current)" != "$old" ] && [ "$(current)" != "$new" ]; then
+      # Somebody moved on to a third system; its boot entry stays.
+      reason=""
+      put superseded
+    elif [ "$2" = confirm ]; then
       keep
     else
       touch "$run/$id/units"

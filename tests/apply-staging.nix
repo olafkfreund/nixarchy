@@ -140,7 +140,7 @@ pkgs.runCommand "nixarchy-apply-staging"
 
     # ---- a change that goes back by itself (#2513) ------------------------
     # The undo itself is checks.apply-undo; here, what is said and refused.
-    for args in "--confirm --undo" "--confirm --yes" "--undo --detach --yes" "--confirm-within 5" "--confirm-within 5d --yes" "--status --confirm-within 5m"; do
+    for args in "--confirm --undo" "--confirm --yes" "--undo --detach --yes" "--confirm-within 5" "--confirm-within 5d --yes" "--yes --confirm-within=" "--status --confirm-within 5m"; do
       rm -f "$PWD/nh.calls"; rc=0
       NIXARCHY_FLAKE=$PWD/root $apply $args </dev/null >/dev/null 2>&1 || rc=$?
       if [ "$rc" -eq 2 ] && ! calls; then ok "refused: $args"; else bad "$args exited $rc (want 2)"; fi

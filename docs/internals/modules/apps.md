@@ -815,6 +815,6 @@ nowhere but is matched by the filename glob.
   `/run/nixos/switch-to-configuration.lock`, which the next one does not wait for.
 - **`ExecStopPost` has the stop limit of its unit.** This repository sets 5 seconds for all, which cuts an undo off. Hence `TimeoutStopSec=2h`.
 - **The link proves little.** Units stop before `/run/current-system` moves, and PID 1 goes on with a stop after the one who asked is dead. So an undo runs also
-  when the link is right, waits for PID 1's jobs, and starts what ran before.
+  when the link is right, counts only when that activation ran to its end (status 0 or 4), waits for PID 1's jobs, and starts what ran before.
 - **The pre-switch check is the incoming system's.** It refuses only while the service is there, so a state left behind never stands in the way of a repair.
 - **An open ssh connection proves nothing** about new ones: the firewall lets established connections through.

@@ -4690,7 +4690,7 @@ in
                       --confirm) keep=1 ;;
                       --undo) undo=1 ;;
                       --confirm-within) shift; within=''${1:?--confirm-within needs a time, such as 5m} ;;
-                      --confirm-within=*) within=''${1#--confirm-within=} ;;
+                      --confirm-within=*) within=''${1#--confirm-within=}; [ -n "$within" ] || usage ;;
                       --log) wantlog=1 ;;
                       --follow) follow=1 ;;
                       --invocation) shift; invocation=''${1:?--invocation needs an id}; asked=1 ;;

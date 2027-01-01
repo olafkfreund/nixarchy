@@ -64,7 +64,7 @@ let
       skip "Claude Code is not signed in with a claude.ai account. Run: claude auth login"
 
     # A trusted parent counts for Claude Code too, and then it never asks again.
-    jq -e --arg dir "$directory" '.projects as $p | $dir | split("/")
+    jq -e --arg dir "$(realpath -- "$directory")" '.projects as $p | $dir | split("/")
       | [range(2; length + 1) as $i | .[:$i] | join("/")] | any($p[.].hasTrustDialogAccepted == true)' \
       "$HOME/.claude.json" >/dev/null 2>&1 ||
       skip "Claude Code does not trust $directory yet. Run claude there once and accept the folder."

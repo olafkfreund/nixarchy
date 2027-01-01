@@ -173,10 +173,17 @@ in
 
     with subtest("the folder is not trusted, or not there"):
         refused("claude", "does not trust " + work)
+        # Trust in the place a link stands in is not trust in the folder it leads to.
+        machine.succeed(f"rmdir {shlex.quote(work)}; mkdir -p /srv/other; ln -s /srv/other {shlex.quote(work)}")
+        put("/srv/homes/alice/.claude.json", json.dumps({"projects": {"/srv/homes/alice": {"hasTrustDialogAccepted": True}}}))
+        refused("claude", "does not trust " + work)
+        put("/srv/homes/alice/.claude.json", json.dumps({"projects": {"/srv/other": {"hasTrustDialogAccepted": True}}}))
+        refused("claude", "never confirmed")
+        machine.succeed(f"rm {shlex.quote(work)}; mkdir {shlex.quote(work)}")
         # A trusted parent counts; the one-time question is still open.
         trusted = {"projects": {"/srv/homes/alice": {"hasTrustDialogAccepted": True}}}
         put("/srv/homes/alice/.claude.json", json.dumps(trusted))
-        refused("claude", "never confirmed")
+        refused("claude", f"never confirmed. In {work} run: claude remote-control, answer y")
         put("/srv/homes/alice/.claude.json", json.dumps(trusted | {"remoteDialogSeen": True}))
         machine.succeed(f"rmdir {shlex.quote(work)}")
         refused("claude", f"the folder {work} does not exist")

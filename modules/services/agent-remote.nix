@@ -63,9 +63,15 @@ let
       jq -e '.loggedIn == true and .authMethod == "claude.ai"' <<<"$status" >/dev/null 2>&1; } ||
       skip "Claude Code is not signed in with a claude.ai account. Run: claude auth login"
 
-    jq -e --arg dir "$directory" '.projects[$dir].hasTrustDialogAccepted == true' \
+    # A trusted parent counts for Claude Code too, and then it never asks again.
+    jq -e --arg dir "$directory" '.projects as $p | $dir | split("/")
+      | [range(2; length + 1) as $i | .[:$i] | join("/")] | any($p[.].hasTrustDialogAccepted == true)' \
       "$HOME/.claude.json" >/dev/null 2>&1 ||
       skip "Claude Code does not trust $directory yet. Run claude there once and accept the folder."
+
+    # Claude Code asks once, on a terminal, and exits 1 without one.
+    jq -e '.remoteDialogSeen == true' "$HOME/.claude.json" >/dev/null 2>&1 ||
+      skip "Remote Control was never confirmed. In $directory run: claude remote-control, answer y, then press ctrl+c."
   '';
 
   claudeStart = pkgs.writeShellApplication {
@@ -125,7 +131,8 @@ let
       ];
       # No sudo, not even where the user needs no password.
       NoNewPrivileges = lib.mkDefault true;
-      Restart = lib.mkDefault "on-failure";
+      # Claude Code ends by itself after about ten minutes without a network. A refused condition is not retried.
+      Restart = lib.mkDefault "always";
       RestartSec = lib.mkDefault "10s";
       RestartSteps = lib.mkDefault 5;
       RestartMaxDelaySec = lib.mkDefault "5min";
@@ -142,7 +149,8 @@ in
         Anybody signed in to the same claude.ai account can then read and change
         everything your user can, from anywhere. It runs as
         `programs.nixarchy.user`, without `sudo`, and starts only after you
-        signed in with `claude auth login` and accepted the folder in Claude Code
+        signed in with `claude auth login`, accepted the folder in Claude Code and
+        answered its one question about Remote Control
       '';
 
       directory = lib.mkOption {

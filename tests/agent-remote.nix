@@ -21,7 +21,7 @@ let
       sudo -n true 2>&1 && echo "sudo=ok" || echo "sudo=refused"
     } > /srv/seen/${name}-run 2>&1
     env > /srv/seen/${name}-run-env
-    [ ! -e /srv/fail ] || exit 3
+    [ ! -e /srv/fail ] || exit "$(cat /srv/fail)"
     exec sleep infinity
   '';
 
@@ -173,7 +173,11 @@ in
 
     with subtest("the folder is not trusted, or not there"):
         refused("claude", "does not trust " + work)
-        put("/srv/homes/alice/.claude.json", json.dumps({"projects": {work: {"hasTrustDialogAccepted": True}}}))
+        # A trusted parent counts; the one-time question is still open.
+        trusted = {"projects": {"/srv/homes/alice": {"hasTrustDialogAccepted": True}}}
+        put("/srv/homes/alice/.claude.json", json.dumps(trusted))
+        refused("claude", "never confirmed")
+        put("/srv/homes/alice/.claude.json", json.dumps(trusted | {"remoteDialogSeen": True}))
         machine.succeed(f"rmdir {shlex.quote(work)}")
         refused("claude", f"the folder {work} does not exist")
         machine.succeed(f"install -d -o alice {shlex.quote(work)}")
@@ -244,12 +248,14 @@ in
             assert status == 1, f"grep ended with {status}: {out}"
         machine.succeed("systemctl unset-environment " + " ".join(removed))
 
-    with subtest("a crash is retried, ever more slowly"):
+    with subtest("an agent that ends is started again, ever more slowly"):
         assert show("claude", "RestartUSec") == "10s"
         assert show("claude", "RestartSteps") == "5"
         assert show("claude", "RestartMaxDelayUSec") == "5min"
-        machine.succeed("touch /srv/fail; systemctl restart nixarchy-agent-claude")
-        machine.wait_until_succeeds("[ $(systemctl show -P NRestarts nixarchy-agent-claude) -ge 1 ]", timeout=60)
+        # 0: how Claude Code may end after a long time without a network.
+        for status in [3, 0]:
+            machine.succeed(f"echo {status} > /srv/fail; systemctl restart nixarchy-agent-claude")
+            machine.wait_until_succeeds("[ $(systemctl show -P NRestarts nixarchy-agent-claude) -ge 1 ]", timeout=60)
         machine.succeed("rm /srv/fail; systemctl restart nixarchy-agent-claude")
 
     with subtest("a login and a logout change nothing"):

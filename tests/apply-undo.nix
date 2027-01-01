@@ -230,10 +230,10 @@ pkgs.testers.runNixOSTest {
 
     with subtest("a confirmation over the connection that started it proves nothing"):
         login_works()
-        client.succeed(f"{SSH} -fNM -S /tmp/shared alice@machine")
-        out = client.succeed(f"{SSH} -S /tmp/shared alice@machine try {system('open')} 10m 2>&1")
+        client.succeed(f"{SSH} -fNM -S /tmp/ssh-mux alice@machine")
+        out = client.succeed(f"{SSH} -S /tmp/ssh-mux alice@machine try {system('open')} 10m 2>&1")
         assert "goes back by itself in 10m" in out, out
-        out = client.fail(f"{SSH} -S /tmp/shared alice@machine NH_ELEVATION_STRATEGY=sudo nixarchy-apply --confirm 2>&1")
+        out = client.fail(f"{SSH} -S /tmp/ssh-mux alice@machine NH_ELEVATION_STRATEGY=sudo nixarchy-apply --confirm 2>&1")
         assert "Open a new ssh login" in out, out
         assert status()["state"] == "waiting", status()
         machine.succeed("systemctl daemon-reexec")
@@ -320,7 +320,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("the service is killed while a switch holds the lock, and the undo is slow"):
         machine.succeed(f"systemd-run --unit=caller nixarchy-confirm start {system('hangs')} 86400")
-        machine.wait_until_succeeds("grep -x hangs /etc/which && systemctl is-active hangs.service | grep -x activating", timeout=60)
+        machine.wait_until_succeeds("grep -x hangs /etc/which && systemctl show -P ActiveState hangs.service | grep -x activating", timeout=60)
         machine.succeed("touch /run/slow-activation")
         machine.succeed("systemctl kill --kill-whom=main -s KILL nixarchy-confirm.service")
         wait_state("undone", timeout=240)
@@ -344,7 +344,8 @@ pkgs.testers.runNixOSTest {
 
     with subtest("restarted by hand, the service does not activate again"):
         start("open")
-        machine.succeed("systemctl restart nixarchy-confirm.service")
+        # A stop that the undo waits for, which waits for the undo, would end at the activation's limit.
+        machine.succeed("timeout 60 systemctl restart nixarchy-confirm.service")
         machine.wait_until_fails("nixarchy-confirm busy", timeout=60)
         is_back("interrupted")
 

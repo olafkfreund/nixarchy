@@ -201,8 +201,11 @@ status() {
 }
 
 # $1: what the service runs; the rest are its arguments.
+# No default dependencies: with After=basic.target, a stop of this unit holds back the start of that target,
+# which the undo in its ExecStopPost waits for.
 launch() {
   systemd-run --quiet --collect --unit="$unit" --description="A system change that waits for a confirmation" \
+    --property=DefaultDependencies=no --property=Conflicts=shutdown.target --property=Before=shutdown.target \
     --property=Type=exec --property=Restart=no --property=TimeoutStopSec=2h --property=OOMScoreAdjust=-900 \
     --property=ExecStopPost="$self settle $id" -- "$self" "$@"
 }

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 issue: 2514
 tiers:
   1: "standard: about 40 lines of new shell and awk that edit a user's file, with a fixture check"

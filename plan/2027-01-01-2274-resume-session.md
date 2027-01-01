@@ -96,6 +96,14 @@ None yet.
 
 ## Evidence
 
+- 1: efa7dde1
+- 1: `nix build .#checks.x86_64-linux.gvfs-sleep` → rc 0, "sessions opened by the wake: ''; bob's user manager: ''"
+- 1 red: `gvfs-sleep with the old module` → "the wake opened a login session: New session '5' of user 'bob' with class 'manager'", and systemd recorded "Starting User Manager for UID 1001"
+- 2: docs/internals/tests/vm-boot.md
+- O1: `nix build .#checks.x86_64-linux.gvfs-sleep` → rc 0, no session record
+- O2: `nix build .#checks.x86_64-linux.gvfs-sleep` → rc 0, no record for user@1001
+- O3: `nix build .#checks.x86_64-linux.gvfs-sleep` → rc 0, gvfs is mounted again after the wake
+
 ## Review triage
 
 - codex-plan r1: 2 findings

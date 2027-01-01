@@ -274,7 +274,7 @@
     # Why: docs/internals/flake.md#the-dev-environments-panel-wherever-devenv-is-802
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-devenv = {
-      url = "github:olafkfreund/nixarchy-devenv/cbac7f528a59a109abfabc813711a030404b3aea";
+      url = "github:olafkfreund/nixarchy-devenv/ed21f45553d072f036b562dea5c77715663353fa";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

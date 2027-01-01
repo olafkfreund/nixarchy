@@ -42,8 +42,7 @@ pkgs.testers.runNixOSTest {
     # bob logged out, but his socket file is still there, as after a logout just before the freeze.
     machine.succeed(
         "install -d -m 700 -o bob -g users /run/user/1001",
-        "${pkgs.python3}/bin/python3 -c "
-        "'import socket; socket.socket(socket.AF_UNIX).bind(\"/run/user/1001/bus\")'",
+        "${pkgs.python3}/bin/python3 -c 'import socket; socket.socket(socket.AF_UNIX).bind(\"/run/user/1001/bus\")'",
         "test -S /run/user/1001/bus")
     machine.fail("systemctl is-active user@1001.service")
 

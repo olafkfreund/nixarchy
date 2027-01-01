@@ -93,12 +93,21 @@ switch() {
 
 # What an undo starts again. Not what belongs to a login: its user may have left (#2274).
 running_units() {
-  systemctl list-units --state=active --type=service,socket,timer,path,mount --plain --no-legend --full |
+  # A unit that reloads at this moment runs too.
+  systemctl list-units --state=active,reloading,refreshing --type=service,socket,timer,path,mount --plain --no-legend --full |
     while read -r name _; do
       case "$name" in
         nixarchy-confirm* | user@* | user-runtime-dir@* | run-* | sshd@*) ;;
         *) echo "$name" ;;
       esac
+    done | sort
+}
+
+# Status 4 of a switch also tells of units that failed long ago, and of a user whose session just ended.
+failing_units() {
+  systemctl list-units --state=failed,auto-restart --plain --no-legend --full |
+    while read -r name _; do
+      case "$name" in nixarchy-confirm* | run-* | user@*) ;; *) echo "$name" ;; esac
     done | sort
 }
 
@@ -330,9 +339,14 @@ case "$cmd" in
       refuse "GRUB does not start its first entry by default (boot.loader.grub.default)"
     fi
     running_units >"$run/$id/units"
+    failing_units >"$run/$id/failed"
     put activating
     rc=0
     switch "$new" test || rc=$?
+    if [ "$rc" = 4 ]; then
+      broken=$(comm -13 "$run/$id/failed" <(failing_units) | tr '\n' ' ')
+      if [ -n "$broken" ]; then say "these units fail now: $broken"; else rc=0; fi
+    fi
     [ "$rc" != 100 ] || refuse "the new system cannot take over while the old one runs; it needs a restart"
     if [ "$rc" != 0 ] || [ "$(current)" != "$new" ]; then undo activation-failed; exit 0; fi
     deadline=$(($(now) + seconds))

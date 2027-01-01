@@ -38,6 +38,8 @@ pkgs.testers.runNixOSTest {
       users.users = {
         alice = {
           isNormalUser = true;
+          # Or a switch meets the end of a session, and has status 4.
+          linger = true;
           extraGroups = [ "wheel" ];
           openssh.authorizedKeys.keys = [ keys.snakeOilPublicKey ];
         };
@@ -70,10 +72,16 @@ pkgs.testers.runNixOSTest {
       # Only slow or broken when the test asks.
       system.activationScripts.slowly = "[ ! -e /run/slow-activation ] || ${pkgs.coreutils}/bin/sleep 8";
       system.preSwitchChecks.broken = ''[ "$2" != test ] || [ ! -e /run/cannot-go-back ]'';
+      # Stops after `first`, which is slow: PID 1 still holds its stop when the switch that asked is dead.
       systemd.services.answers = {
         wantedBy = [ "multi-user.target" ];
+        serviceConfig.ExecStart = "${pkgs.busybox}/bin/busybox httpd -f -p 8099 -h /etc";
+      };
+      systemd.services.first = {
+        wantedBy = [ "multi-user.target" ];
+        after = [ "answers.service" ];
         serviceConfig = {
-          ExecStart = "${pkgs.busybox}/bin/busybox httpd -f -p 8099 -h /etc";
+          ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
           ExecStop = "${pkgs.runtimeShell} -c '[ ! -e /run/slow-stop ] || ${pkgs.coreutils}/bin/sleep 20'";
           TimeoutStopSec = 60;
         };
@@ -98,6 +106,7 @@ pkgs.testers.runNixOSTest {
         stops.configuration = {
           imports = [ (marker "stops") ];
           systemd.services.answers.enable = false;
+          systemd.services.first.enable = false;
         };
         # Hangs while units start, so after it moved; deaf to SIGTERM.
         hangs.configuration = {
@@ -343,6 +352,15 @@ pkgs.testers.runNixOSTest {
     with subtest("a switch that fails is undone at once"):
         machine.succeed(f"nixarchy-confirm start {system('fails')} 86400 >&2")
         is_back("activation-failed")
+
+    with subtest("a unit that had failed before is not the new system's fault"):
+        machine.execute("systemd-run --wait --unit=old-trouble false")
+        machine.succeed("systemctl is-failed old-trouble.service")
+        start("open")
+        assert status()["state"] == "waiting", status()
+        machine.succeed("nixarchy-confirm undo >&2")
+        is_back("asked")
+        machine.succeed("systemctl reset-failed old-trouble.service")
 
     with subtest("a hang while units stop: what PID 1 still stops comes back too"):
         limit("activation", "5s")

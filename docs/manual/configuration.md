@@ -708,7 +708,7 @@ nixarchy-apply --confirm
 
 A confirmation from the login that started the change is refused. That connection can stay open when every new one is blocked, so it proves nothing.
 
-Without a confirmation in time, the machine goes back to the system it ran before. It does so too when the new system does not start cleanly, when you close the
+Without a confirmation in time, the machine goes back to the system it ran before. It does so too when a service fails that did not fail before, when you close the
 terminal, and when the machine restarts: until you confirm, the old system is the one that boots. If it cannot go back while it runs, it restarts into the old system.
 `nixarchy-apply --undo` goes back at once. The limit can be from 30 seconds to 24 hours, as `30s`, `5m` or `2h`.
 

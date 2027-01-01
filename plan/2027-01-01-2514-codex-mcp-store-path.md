@@ -29,7 +29,8 @@ same flaw. Claude, opencode and pi do not: `mergeJson` writes the current path a
 ## Proposed outcome
 
 - **O1.** Activation replaces an old store path of ours in those two tables with the current one.
-- **O2.** An entry the user wrote, and everything else in the file, stays byte for byte as it is.
+- **O2.** A command that is not a store path to our program, and everything else in the file, stays byte for byte as it
+  is.
 
 ## Design
 
@@ -48,32 +49,37 @@ dry-run and symlink branches come before it, so both keep writing nothing.
 
 Rejected:
 
+- Asking for the "added by nixarchy" comment as well: the entry that showed this bug has none, so it would stay broken.
 - Rewriting the whole table: it drops what the user added to it, such as a timeout or `enabled = false`.
 - Writing `/run/current-system/sw/bin/...`: the server is not installed there on every machine (nixos_config #4045).
 - A fix in nixos_config only: every nixarchy user with Codex has the bug.
 
-Risk: a user who chose an old version by its store path has it replaced. The path would stop working at the next garbage
-collection anyway, and a path outside the store is kept.
+Risks:
+
+- A user who chose an old version by its bare store path has it replaced. That path stops working at a garbage
+  collection anyway. To pin one, use a path outside the store, or put a comment after the command: both are kept.
+- A multi-line TOML string holding our exact table header and an old path of ours is changed too. Codex's file has no
+  such value, and a TOML writer would reformat the whole file.
 
 ## Done when
 
 | Outcome | Proven by | When |
 |---|---|---|
 | O1 an old store path of ours is replaced | `checks.codex-mcp-refresh`, and the options check finds the script in the activation | pre-merge |
-| O2 the rest of the file stays as it is | `checks.codex-mcp-refresh` compares whole files | pre-merge |
+| O2 the rest of the file stays as it is | `checks.codex-mcp-refresh` compares whole files, one of them without a final newline | pre-merge |
 
 ## Steps
 
 1. `pkgs/codex-mcp-refresh.nix`, `tests/codex-mcp-refresh.nix`, `flake.nix` (beside `ai-mirror-mcp-remove`): the script and
    its check. Fixtures: the old name, the current name at an old path, the same path in another table, a user's own
-   command, extra keys in our table, a file mode of 0600, a second run → verify by
+   command, extra keys in our table, a file mode of 0600, no final newline, a second run → verify by
    `nix build .#checks.x86_64-linux.codex-mcp-refresh`, and the same check red with the replacement removed.
    Deps: none
    Traps: in a Nix `''` string only `''${` escapes; `git add` new files before a build; prove the check fails (§1).
    Skills: none
 2. `modules/home.nix`: `appendToml` takes `programs` and calls the script; the two callers pass theirs.
-   `tests/options.nix`: the Codex activation names the script → verify by evaluating the Codex activation text, which
-   holds the call with the change and not without it.
+   `tests/options.nix`: a case that is on when both activations name the script with their own table and programs, and
+   off when the VM or Helix activation names it → verify by evaluating that case with the change and without it.
    Deps: 1
    Traps: `nixarchy-vm` and Helix also use `appendToml` and must not change.
    Skills: none
@@ -98,3 +104,8 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex r1: 3 findings
+- codex r1 F1 [blocker] a user's own store-path pin is overwritten; require the nixarchy comment too => rejected: the entry that showed the bug has no comment, so the fix would miss it; O2 and the risks now say what is kept and how to pin
+- codex r1 F2 a lookalike in a multi-line string, and a missing final newline => rejected: the string case needs our exact header and path inside a string, now a listed risk; the newline half is accepted and has a fixture
+- codex r1 F3 check each caller, and that the VM and Helix callers do not change => fixed (tests/options.nix)

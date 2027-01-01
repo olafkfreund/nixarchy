@@ -61,6 +61,11 @@ put() {
   hold "$1"
 }
 
+# nix-env leaves the new link in memory; a power cut would bring the old one back.
+set_profile() {
+  nix-env --profile "$profile" --set "$1" && sync "$(dirname "$profile")"
+}
+
 stop_last() {
   local last
   last=$(cat "$run/$id/last" 2>/dev/null) || return 0
@@ -128,14 +133,14 @@ undo() {
   if [ -z "$back" ]; then
     # The boot entry names the old system: `prepare` made sure of it.
     say "cannot go back while running; restarting into $old"
-    nix-env --profile "$profile" --set "$old" || true
+    set_profile "$old" || true
     # Not through logind: a program that holds off a restart must not hold off this one.
     systemctl start --no-block --job-mode=replace-irreversibly reboot.target
     exit 0
   fi
   jobs_done
   restore_units
-  nix-env --profile "$profile" --set "$old"
+  set_profile "$old"
   put undone
 }
 
@@ -143,7 +148,7 @@ keep() {
   local _
   reason=""
   put confirming
-  nix-env --profile "$profile" --set "$new"
+  set_profile "$new"
   hold profile
   for _ in 1 2 3; do
     if switch "$new" boot; then
@@ -331,7 +336,7 @@ case "$cmd" in
       keep
     else
       touch "$run/$id/units"
-      nix-env --profile "$profile" --set "$old"
+      set_profile "$old"
       if ! switch "$old" boot; then
         reason="the boot entry could not be written"
         put interrupted

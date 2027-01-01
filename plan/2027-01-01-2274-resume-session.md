@@ -60,8 +60,8 @@ Risk: on resume gvfs might not return if the call fails; O3's existing assertion
 
 | Outcome | Proven by | When |
 |---|---|---|
-| O1 no login session after a wake | `checks.gvfs-sleep`: no PAM login session in the journal after the freeze | pre-merge |
-| O2 no user manager for a logged-out user | `checks.gvfs-sleep`: `user@1001` stays inactive although its socket file exists | pre-merge |
+| O1 no login session after a wake | `checks.gvfs-sleep`: logind records no new session from before the freeze to after the hook has ended | pre-merge |
+| O2 no user manager for a logged-out user | `checks.gvfs-sleep`: systemd records no start of `user@1001` in that time, although its socket file exists | pre-merge |
 | O3 gvfs comes back | `checks.gvfs-sleep`: the mount returns | pre-merge |
 
 `checks.greetd` in the next edge run confirms it where it was found.
@@ -69,8 +69,9 @@ Risk: on resume gvfs might not return if the call fails; O3's existing assertion
 ## Steps
 
 1. `tests/gvfs-sleep.nix`: add a user `bob` (uid 1001, no linger) with a dead `/run/user/1001/bus` socket; after the
-   thaw and the mount's return, assert that no `systemd-stdio-bridge` ran and `user@1001.service` is not active. Run it
-   against the old module and see it fail. Then change `modules/gvfs-sleep.nix` as designed → verify by
+   thaw and the mount's return, read logind's session-start records and systemd's records for `user@1001.service` since a cursor taken before the
+   freeze, and assert that both are empty. Read both before judging either, so the run against the old module shows
+   each failure. Run it against the old module and see it fail. Then change `modules/gvfs-sleep.nix` as designed → verify by
    `nix build .#checks.x86_64-linux.gvfs-sleep`.
    Deps: none
    Traps: AGENTS.md §1 and §6 (a VM check: no busy runner, at most two); `''${` escapes in Nix strings.
@@ -96,3 +97,7 @@ None yet.
 ## Evidence
 
 ## Review triage
+
+- codex-plan r1: 2 findings
+- codex-plan r1 F1 [blocker] O2 samples is-active and can miss a manager that started and ended => fixed (tests/gvfs-sleep.nix)
+- codex-plan r1 F2 [blocker] O1 counts lines naming one program instead of session starts => fixed (tests/gvfs-sleep.nix)

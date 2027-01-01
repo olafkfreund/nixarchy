@@ -47,8 +47,14 @@ pkgs.testers.runNixOSTest {
         "test -S /run/user/1001/bus")
     machine.fail("systemctl is-active user@1001.service")
 
-    # This test's own --machine call above opened one.
-    bridges_before = int(machine.succeed("journalctl -b --no-pager | grep -cF systemd-stdio-bridge || true"))
+    def since_cursor(match):
+        return machine.succeed(f"journalctl -b --no-pager --after-cursor='{cursor}' {match}")
+
+    # logind records a session start; this test's own --machine call above opened one.
+    new_session = "-o cat MESSAGE_ID=8d45620c1a4348dbb17410da57c60c66"
+    seen_before = machine.succeed(f"journalctl -b --no-pager {new_session}")
+    assert "alice" in seen_before, f"the journal does not show session starts: {seen_before!r}"
+    cursor = machine.succeed("journalctl -n0 --show-cursor").split("-- cursor: ")[1].strip()
 
     # Freeze and thaw every process, without powering off.
     machine.succeed("echo freezer > /sys/power/pm_test")
@@ -63,10 +69,14 @@ pkgs.testers.runNixOSTest {
 
     machine.wait_until_succeeds(mounted, timeout=60)
 
-    # #2274: the wake opens no login session, and starts nothing for bob.
+    # #2274: the wake opens no login session, and starts nothing for bob. Read both before judging either.
+    machine.wait_until_succeeds(
+        "systemctl show -p ActiveState --value nixarchy-gvfs-sleep.service | grep -x inactive", timeout=60)
     machine.sleep(5)
-    bridges = machine.succeed("journalctl -b --no-pager | grep -F systemd-stdio-bridge || true")
-    assert len(bridges.splitlines()) == bridges_before, f"the wake opened a login session: {bridges}"
-    machine.fail("systemctl is-active user@1001.service")
+    opened = since_cursor(new_session)
+    bob = since_cursor("-o cat _PID=1 UNIT=user@1001.service")
+    print(f"sessions opened by the wake: {opened!r}; bob's user manager: {bob!r}")
+    assert "user" not in opened, f"the wake opened a login session: {opened}"
+    assert "tart" not in bob, f"the wake started a logged-out user's manager: {bob}"
   '';
 }

@@ -134,6 +134,12 @@ in
             exit 1
           fi
 
+          # A change that waits for its confirmation goes first (#2513).
+          if ${lib.getExe (pkgs.callPackage ../pkgs/nixarchy-confirm.nix { })} busy; then
+            note "auto-update: a system change waits for its confirmation; not rebuilding"
+            exit 1
+          fi
+
           ${lib.optionalString (!cfg.allowDirty) ''
             # The whole reason this is off by default. A dirty tree is somebody's
             # unfinished edit, and rebuilding it unattended deploys that edit.

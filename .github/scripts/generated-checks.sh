@@ -41,7 +41,7 @@ system=${NIXARCHY_SYSTEM:-x86_64-linux}
 # factory-reset is a nixosTest and needs /dev/kvm, as wifi-hwsim.
 # sshd-login is a nixosTest and needs /dev/kvm, as wifi-hwsim.
 # greeter-theme and greetd boot graphical VMs and need /dev/kvm.
-claimed="wifi-hwsim greeter-theme greetd update-launch-vm factory-reset remove-fingerprint-vm hibernate-resume gvfs-sleep agent-remote session-memory boot-hang-detect sshd-login keyboard-boot install free-space installer-refusal
+claimed="wifi-hwsim greeter-theme greetd update-launch-vm factory-reset remove-fingerprint-vm hibernate-resume gvfs-sleep agent-remote apply-undo session-memory boot-hang-detect sshd-login keyboard-boot install free-space installer-refusal
   install-encrypted install-iso-net install-stock-iso iso-budget microvm-boot microvm-dev-twin-boot microvm-work-slots
   box-boot box-template terminal-config-activation coexist coexistence dashboard-clock installer-ui
   installer-wizard integration microvm-template

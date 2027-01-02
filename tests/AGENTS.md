@@ -95,6 +95,7 @@ Read the page for a check before editing it. A new note goes on a page, plus a r
 | lock-order checks | read the kernel's table (#2261) | `shell-traps.md` |
 | `hardware-gates` | what no machine here runs (#2281) | `vm-boot.md` |
 | `gvfs-sleep` | a real freeze through `pm_test` (#2459) | `vm-boot.md` |
+| `apply-undo` | a real loader and real ssh; crashes at a held step (#2513) | `vm-boot.md` |
 | `agent-remote`, `agent-remote-flags` | stand-ins; never a real account (#2467) | `desktop.md` |
 | `session-memory` | the kernel kills the shell (#2462) | `vm-boot.md` |
 | `sops-evaluates`, evaluation checks | a store path is a build input | `evaluation.md` |

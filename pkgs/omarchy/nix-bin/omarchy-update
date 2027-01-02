@@ -62,6 +62,13 @@ if [ ! -d "$flake" ]; then
   exit 1
 fi
 
+# A change that waits for its confirmation goes first (#2513).
+if command -v nixarchy-confirm >/dev/null 2>&1 && nixarchy-confirm busy; then
+  red "A system change waits for its confirmation. Nothing was updated."
+  echo "  Keep it: nixarchy-apply --confirm    Go back: nixarchy-apply --undo"
+  exit 1
+fi
+
 # A checkout on a branch nobody chose to deploy is refused before anything is
 # offered or touched (#1037); ALLOW_BRANCH_DEPLOY=1 says it was chosen.
 nixarchy-branch-guard "$flake"

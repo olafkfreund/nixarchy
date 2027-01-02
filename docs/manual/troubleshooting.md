@@ -127,6 +127,9 @@ Roll back the generation, from the desktop or from the boot menu; see
 [system snapshots](system-snapshots.md). There is no `omarchy-snapshot` to
 restore here; the boot menu is the restore.
 
+Before a risky change on a machine you reach only over ssh, use
+[a change that goes back by itself](configuration.md#a-change-that-goes-back-by-itself).
+
 Upstream's last resort is `omarchy-reinstall`. **It exists here and cannot
 finish.** It calls `omarchy-reinstall-pkgs`, whose first real step is
 `sudo pacman -Suu`; the pacman shim refuses with a message and exits 1, and

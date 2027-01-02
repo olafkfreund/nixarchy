@@ -181,6 +181,11 @@ pkgs.testers.runNixOSTest {
         }.items():
             assert got == base, f"{what} is {got}, not the system from before, {base}"
 
+    def stops_slowly():
+        machine.succeed("systemctl start answers.service first.service")
+        machine.wait_until_succeeds("curl -sf localhost:8099/which", timeout=30)
+        machine.succeed("touch /run/slow-stop")
+
     def hold(step):
         machine.succeed(f"mkdir -p {TEST} && rm -f {TEST}/reached-{step} && touch {TEST}/hold-{step}")
 
@@ -373,9 +378,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("a hang while units stop: what PID 1 still stops comes back too"):
         limit("activation", "5s")
-        machine.succeed("systemctl start answers.service first.service")
-        machine.wait_until_succeeds("curl -sf localhost:8099/which", timeout=30)
-        machine.succeed("touch /run/slow-stop")
+        stops_slowly()
         machine.succeed(f"nixarchy-confirm start {system('stops')} 86400 >&2")
         machine.succeed("rm /run/slow-stop")
         is_back("activation-failed")
@@ -468,7 +471,7 @@ pkgs.testers.runNixOSTest {
     with subtest("a failed undo is not called done because the link never moved"):
         limit("activation", "5s")
         limit("pause", 1)
-        machine.succeed("touch /run/slow-stop")
+        stops_slowly()
         hold("undoing")
         machine.succeed(f"systemd-run nixarchy-confirm start {system('stops')} 86400")
         reached("undoing")

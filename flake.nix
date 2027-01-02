@@ -2293,6 +2293,11 @@
           gvfs-sleep = import ./tests/gvfs-sleep.nix {
             pkgs = pkgsFor.${system};
           };
+          # Why: tests/apply-undo.nix
+          apply-undo = import ./tests/apply-undo.nix {
+            inherit inputs;
+            pkgs = pkgsFor.${system};
+          };
           # Why: tests/session-memory.nix
           session-memory = import ./tests/session-memory.nix {
             inherit inputs;

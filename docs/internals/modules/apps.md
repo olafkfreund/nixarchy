@@ -800,3 +800,26 @@ installed anything to notice.
 
 Excludes the copy itself, which of course contains its own name
 nowhere but is matched by the filename glob.
+
+<a id="an-apply-that-undoes-itself-2513"></a>
+
+### An apply that undoes itself (#2513)
+
+`pkgs/nixarchy-confirm.sh`, `modules/confirm.nix`. What is easy to break:
+
+- **One writer.** Only `nixarchy-confirm.service` writes the state and changes the system. The commands leave a request and wait. Two writers can disagree
+  after a crash, and nobody owns what is between them.
+- **`test`, not `switch`.** The boot entry and the profile stay on the old system until the confirmation, so a power cut needs no code to go back.
+  `preparing` writes the old entry first, as the newest generation: the profile does not prove what boots, and the loader keeps entries
+  for the newest generations only.
+- **Each `switch-to-configuration` is a unit of its own.** A hang ends with its children, and with the lock on
+  `/run/nixos/switch-to-configuration.lock`, which the next one does not wait for.
+- **`ExecStopPost` has the stop limit of its unit.** This repository sets 5 seconds for all, which cuts an undo off. Hence `TimeoutStopSec=2h`.
+- **Status 4 of a switch is not news by itself.** A switch starts a unit that had failed before again, and counts it when it fails again. Only units that fail now and
+  did not before undo a change.
+- **The service has no default dependencies.** systemd puts a stop before a start of what the unit is ordered after. So while the service stops, `basic.target`
+  cannot start, and the switch in its `ExecStopPost` starts every active target and waits. That hung until its limit.
+- **The link proves little.** Units stop before `/run/current-system` moves, and PID 1 goes on with a stop after the one who asked is dead. So an undo runs also
+  when the link is right, counts only when that activation ran to its end (status 0 or 4), waits for PID 1's jobs, and starts what ran before.
+- **The pre-switch check is the incoming system's.** It refuses only while the service is there, so a state left behind never stands in the way of a repair.
+- **An open ssh connection proves nothing** about new ones: the firewall lets established connections through.

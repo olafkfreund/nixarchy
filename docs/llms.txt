@@ -60,6 +60,9 @@ Key facts an assistant should know before answering questions about nixarchy:
   `nixarchy-apply` copies the file into your flake as `nixarchy-apps.nix`, and
   a rebuild (`nh os switch <flake>`) is what installs. Your flake must contain
   `imports = [ ./nixarchy-apps.nix ];` for any of it to take effect.
+- `nixarchy-apply --yes --confirm-within 5m` goes back by itself unless
+  `nixarchy-apply --confirm` is run in time, over a new ssh login;
+  `--undo` goes back at once.
 - **Install ▸ Search** is one fuzzy picker over every nixpkgs package, every
   NixOS option and the app selection (~137k rows), indexed from the machine's
   own nixpkgs rather than search.nixos.org.

@@ -415,6 +415,9 @@ let
     # Offered by the Omarchy menu but with no nixpkgs equivalent:
     ${unavailableNote}'';
 
+  # Activates a system, and goes back unless somebody confirms it in time (#2513).
+  confirm = lib.getExe (pkgs.callPackage ../pkgs/nixarchy-confirm.nix { });
+
   homeTemplate = pkgs.writeText "nixarchy-home.nix" ''
     { pkgs, pkgsOther, ... }:
     {
@@ -4754,10 +4757,13 @@ in
                   # The two answers as flags, for a caller with no terminal (#765).
                   # Anything else exits 2: an unknown flag must never mean "switch".
                   yes="" nopreview="" detach="" status="" json="" wantlog="" follow="" invocation="" release_home="" homeplan=""
+                  within="" keep="" undo=""
                   expect=()
                   usage() {
                     echo "usage: nixarchy-apply [--yes] [--no-preview] [--detach]" >&2
                     echo "                      [--expect-sha256 <part>=<sha256>]..." >&2
+                    echo "                      [--confirm-within <n>s|<n>m|<n>h]" >&2
+                    echo "       nixarchy-apply --confirm | --undo" >&2
                     echo "       nixarchy-apply --release-home [--yes] [--no-preview]" >&2
                     echo "       nixarchy-apply --status [--json]" >&2
                     echo "       nixarchy-apply --home-plan [--json]" >&2
@@ -4786,6 +4792,10 @@ in
                       --status) status=1 ;;
                       --home-plan) homeplan=1 ;;
                       --json) json=1 ;;
+                      --confirm) keep=1 ;;
+                      --undo) undo=1 ;;
+                      --confirm-within) shift; within=''${1:?--confirm-within needs a time, such as 5m} ;;
+                      --confirm-within=*) within=''${1#--confirm-within=}; [ -n "$within" ] || usage ;;
                       --log) wantlog=1 ;;
                       --follow) follow=1 ;;
                       --invocation) shift; invocation=''${1:?--invocation needs an id}; asked=1 ;;
@@ -4814,6 +4824,61 @@ in
                     exit 2
                   fi
 
+                  # A change that goes back by itself (#2513). The service does the work;
+                  # this asks it, with the right to switch that nh would use.
+                  as_root() {
+                    local how="''${NH_ELEVATION_STRATEGY:-/run/wrappers/bin/pkexec}"
+                    if [ "$(id -u)" = 0 ] || [ "$how" = none ]; then
+                      "$@"
+                      return
+                    fi
+                    case "$how" in
+                      /*) ;;
+                      auto) how=/run/wrappers/bin/sudo ;;
+                      *) how=/run/wrappers/bin/$how ;;
+                    esac
+                    # `env`: the program the polkit rule of #765 knows.
+                    "$how" env "$@"
+                  }
+                  if [ -n "$keep$undo" ]; then
+                    if [ -n "$keep" ] && [ -n "$undo" ] || [ -n "$yes$nopreview$detach$status$json$wantlog$follow$invocation$release_home$homeplan$within" ] || [ "''${#expect[@]}" -gt 0 ]; then
+                      usage
+                    fi
+                    if [ -n "$undo" ]; then
+                      answer=$(as_root ${confirm} undo) || exit
+                      if [ "$(jq -r .state <<<"$answer")" != undone ]; then
+                        echo "nixarchy-apply: not undone: $answer" >&2
+                        exit 1
+                      fi
+                      echo "Went back: the system from before the change runs again."
+                      exit 0
+                    fi
+                    answer=$(as_root ${confirm} confirm "''${SSH_CONNECTION:-}") || exit
+                    if [ "$(jq -r .state <<<"$answer")" != confirmed ]; then
+                      echo "nixarchy-apply: not confirmed: $answer" >&2
+                      exit 1
+                    fi
+                    echo "Confirmed: this system stays, and boots from now on."
+                    PATH=/run/current-system/sw/bin:$PATH nixarchy-default-install --settle ||
+                      echo "A default you chose is still pending; the next 'nixarchy apply' tries again."
+                    exit 0
+                  fi
+                  seconds=""
+                  if [ -n "$within" ]; then
+                    if [ -n "$status$wantlog$release_home$homeplan" ]; then usage; fi
+                    [[ $within =~ ^([1-9][0-9]{0,4})([smh])$ ]] || usage
+                    seconds=''${BASH_REMATCH[1]}
+                    case "''${BASH_REMATCH[2]}" in
+                      m) seconds=$((seconds * 60)) ;;
+                      h) seconds=$((seconds * 3600)) ;;
+                    esac
+                    if [ "$seconds" -lt 30 ] || [ "$seconds" -gt 86400 ]; then
+                      echo "nixarchy-apply: --confirm-within takes from 30s to 24h" >&2
+                      exit 2
+                    fi
+                    # Set by --detach: inside its unit this login's variable is gone.
+                    connection=''${NIXARCHY_SSH_CONNECTION-''${SSH_CONNECTION:-}}
+                  fi
                   file="''${XDG_CONFIG_HOME:-$HOME/.config}/nixarchy/apps.nix"
                   flake="''${NIXARCHY_FLAKE:-${cfg.flake}}"
 
@@ -4885,9 +4950,9 @@ in
                       # `invocation` stays null-or-string.
                       jq -cn --arg state "$st" --arg result "$res" \
                         --argjson exit "$code" \
-                        --arg inv "$inv" \
+                        --arg inv "$inv" --argjson confirm "$(${confirm} status)" \
                         '{state: $state, result: $result, exit: $exit,
-                          invocation: (if $inv == "" then null else $inv end)}'
+                          invocation: (if $inv == "" then null else $inv end), confirm: $confirm}'
                     else
                       echo "$st''${inv:+ (invocation $inv)}"
                     fi
@@ -4941,6 +5006,11 @@ in
                   # so the unit refuses instead, where the panel can see it.
                   [ -n "$detach" ] || [ -n "$homeplan" ] || nixarchy-branch-guard "$flake"
 
+                  if [ -z "$homeplan" ] && ${confirm} busy; then
+                    echo "nixarchy-apply: a system change waits for its confirmation; nothing was copied or built." >&2
+                    echo "  Keep it: nixarchy-apply --confirm    Go back: nixarchy-apply --undo" >&2
+                    exit 5
+                  fi
                   if [ -n "$detach" ]; then
                     [ -n "$yes" ] || {
                       echo "nixarchy-apply: --detach needs --yes: a unit has no terminal to answer" >&2
@@ -4969,11 +5039,13 @@ in
                       -p RemainAfterExit=yes -p LogRateLimitIntervalSec=0 \
                       -p SyslogIdentifier=nixarchy-rebuild \
                       --setenv=NIXARCHY_FLAKE="$flake" \
+                      --setenv=NIXARCHY_SSH_CONNECTION="''${connection:-}" \
                       --setenv=ALLOW_BRANCH_DEPLOY="''${ALLOW_BRANCH_DEPLOY:-}" \
                       --setenv=XDG_CONFIG_HOME="''${XDG_CONFIG_HOME:-$HOME/.config}" \
                       --setenv=XDG_STATE_HOME="''${XDG_STATE_HOME:-$HOME/.local/state}" \
                       --setenv=NH_ELEVATION_STRATEGY="''${NH_ELEVATION_STRATEGY:-/run/wrappers/bin/pkexec}" \
                       -- "$(readlink -f "$0")" --yes --no-preview \
+                        ''${within:+"--confirm-within=$within"} \
                       ''${expect+"''${expect[@]/#/--expect-sha256=}"}
                     echo "Rebuilding in the background. Follow it with:"
                     echo "  journalctl --user -fu nixarchy-rebuild"
@@ -5137,6 +5209,12 @@ in
                     exit 1
                   }
 
+                  last=$(${confirm} status)
+                  if [ "$(jq -r .state <<<"$last")" = undone ]; then
+                    echo "NOTE: the last change was undone ($(jq -r .reason <<<"$last")). What you picked is still in the selection,"
+                    echo "  so this applies it again. Take it out first if it was the cause: nixarchy app remove"
+                    echo
+                  fi
                   echo "Enabled apps:"
                   grep -E "^[[:space:]]*[a-z0-9_-]+\.enable" "$file" || echo "  (none)"
                   echo
@@ -5595,6 +5673,26 @@ in
                       # nom draws with escape codes, unreadable in a journal or a pipe.
                       nomflag=""
                       [ -t 1 ] || nomflag=--no-nom
+                      if [ -n "$seconds" ]; then
+                        # The link keeps the result from garbage collection until it runs.
+                        built=$pinned/result
+                        nh os build ''${nomflag:+"$nomflag"} --out-link "$built" "$flake" || exit
+                        system=$(readlink -f "$built")
+                        if [ "$system" = "$(readlink -f /run/current-system)" ]; then
+                          echo "Nothing changed: this system runs already. There is nothing to confirm."
+                          exit 0
+                        fi
+                        answer=$(as_root ${confirm} start "$system" "$seconds" "$connection") || exit
+                        if [ "$(jq -r .state <<<"$answer")" != waiting ]; then
+                          echo "nixarchy-apply: the change did not stay: $answer" >&2
+                          exit 1
+                        fi
+                        echo
+                        echo "The new system runs. It goes back by itself in $within unless you confirm:"
+                        echo "  nixarchy-apply --confirm     keep it (over ssh: from a new login)"
+                        echo "  nixarchy-apply --undo        go back now"
+                        exit 0
+                      fi
                       nh os switch ''${nomflag:+"$nomflag"} "$flake" || rc=$?
                       if [ "$rc" -ne 0 ]; then
                         # The selection stays copied, so every later apply or update

@@ -495,6 +495,7 @@ in
     ./local-ai.nix
     ./fleet.nix
     ./auto-update.nix
+    ./confirm.nix
     (import ./services inputs)
     ./preview.nix
     (import ./greetd.nix omarchySessionLauncher)

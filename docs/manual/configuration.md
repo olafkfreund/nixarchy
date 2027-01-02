@@ -692,6 +692,55 @@ owner's selection; `--release-home` remains exempt. A damaged or unreadable
 `nixarchy-apps.nix` is reported as unreadable, and a seed that cannot be
 compared is an error rather than an edited file.
 
+## A change that goes back by itself
+
+Over ssh, a change to the firewall, the network or the login can lock you out. Give it a time limit:
+
+```bash
+nixarchy-apply --yes --confirm-within 5m
+```
+
+Nixarchy builds first, which does not use up the time. Then it switches, and waits for you. To keep the change, open a **new** ssh login and run:
+
+```bash
+nixarchy-apply --confirm
+```
+
+A confirmation from the login that started the change is refused. That connection can stay open when every new one is blocked, so it proves nothing.
+
+Without a confirmation in time, the machine goes back to the system it ran before. It does so too when a service fails that did not fail before, when you close the
+terminal, and when the machine restarts: until you confirm, the old system is the one that boots. If it cannot go back while it runs, it restarts into the old system.
+`nixarchy-apply --undo` goes back at once. The limit can be from 30 seconds to 24 hours, as `30s`, `5m` or `2h`.
+
+While a change waits, every other apply, update or rollback is refused.
+
+`nixarchy-apply --status --json` has the state under `confirm`:
+`{"id":"…","state":"waiting","secondsLeft":212,"old":"/nix/store/…","new":"/nix/store/…","running":"/nix/store/…","profile":"/nix/store/…","reason":null,"notRestored":[]}`.
+`running` is the system that runs now, and `profile` the one the system profile names.
+
+| `state` | meaning |
+|---|---|
+| `none` | no change was ever started this way |
+| `preparing`, `activating`, `confirming`, `undoing` | it works on it |
+| `waiting` | the new system runs; `secondsLeft` until it goes back |
+| `confirmed` | the new system stays, and boots |
+| `undone` | the old system is back; `notRestored` lists services that did not start again |
+| `refused` | nothing was changed; `reason` says why |
+| `superseded` | somebody switched to a third system, which was left alone |
+| `interrupted` | the work was cut off; `--confirm` or `--undo` finishes it |
+
+What it does not do:
+
+- It does not change your selection or your flake. After an undo, the next apply tries the same change again, and says so.
+- It does not take back what a service did to its own data while the new system ran.
+- It does not prove that a new kernel boots. A kernel only changes at a restart.
+- It starts only from the system that boots by default. After a rollback from the boot menu, or a switch made with `test`, it is refused and says what to do.
+- It is refused when somebody set a default with `bootctl set-default`, or when `boot.loader.grub.default` is not the first entry, because another system would boot, not the old one.
+- A one-time boot entry that you set by hand for the next start is not touched, and wins over the old system.
+- On an encrypted disk that asks for a password at the start, a restart waits for somebody at the keyboard.
+
+Over ssh, the change needs the same right as any switch. With sudo, put `NH_ELEVATION_STRATEGY=auto` before the command.
+
 ## Rebuilding refuses a branch you did not choose to deploy
 
 Installing an app from the menu, the bar's rebuild button, `omarchy update`

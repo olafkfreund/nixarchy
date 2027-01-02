@@ -313,6 +313,20 @@ between `sleep.target` and that service records the mounts at the last moment be
   the check covers the mount, not the hang. Nor can it see an app that starts gvfs between
   `sleep.target` and the freeze, a moment later: that suspend behaves as it did before #2459.
 
+<a id="apply-undo"></a>
+
+## apply-undo crashes a machine at a step it names (#2513)
+
+`checks.apply-undo` runs `nixarchy-apply --confirm-within` from one machine on another, over ssh, with systemd-boot on a disk that
+survives a crash. The systems it changes to are specialisations; `nh os build` is a stand-in, as the sandbox has no flake to build.
+
+- **A crash "during the confirmation" must be at a known step.** A file in `/run/nixarchy-confirm/test/`, which only root can make, holds the
+  program there. Without it, either outcome of a race looks right.
+- **The state file is not the proof.** What boots is read from `loader.conf` and by a restart, what runs from `/run/current-system`, and
+  reach by a new ssh login that fails first and works afterwards.
+- **The client is killed before the activation is let go**, so the new system cannot have come with its help.
+- **What it cannot see:** GRUB and limine, and a machine that hangs in the kernel.
+
 <a id="session-memory"></a>
 
 ## session-memory lets the kernel kill the shell (#2462)

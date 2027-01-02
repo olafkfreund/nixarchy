@@ -56,5 +56,16 @@ pkgs.runCommand "nixarchy-rollback-kernel"
     run_case module-only kernel-a modules-b kernel-a modules-a warn
     run_case unresolved kernel-a missing-modules kernel-a modules-a warn
     run_case identical kernel-a modules-a kernel-a modules-a quiet
+
+    # Refused before the menu while a change waits for its confirmation (#2513).
+    printf '%s\n' '#!/bin/sh' '[ "$1" = busy ]' > stubs/nixarchy-confirm
+    chmod +x stubs/nixarchy-confirm
+    : > "$root/identical/events"
+    rc=0
+    CASE_ROOT="$root/identical" PATH="$root/stubs:$PATH" bash "$root/identical/rollback" </dev/null > waits.out 2>&1 || rc=$?
+    [ "$rc" -eq 1 ] || fail "waiting change: rollback exited $rc, not 1"
+    [ ! -s "$root/identical/events" ] || fail "waiting change: rollback went on: $(cat "$root/identical/events")"
+    grep -qF "Nothing was switched" waits.out || fail "waiting change: not said"
+    echo "rollback while a change waits: refused"
     touch "$out"
   ''

@@ -131,6 +131,46 @@ pkgs.runCommand "nixarchy-apply-staging"
     else
       bad "--yes --no-preview did not switch (exit $rc, nh calls: $(cat "$PWD/nh.calls" 2>/dev/null))"
     fi
+    # Without --confirm-within nothing about the switch changes (#2513).
+    if [ "$(cat "$PWD/nh.calls" 2>/dev/null)" = "os switch --no-nom $PWD/root" ]; then
+      ok "a plain apply calls nh exactly as before"
+    else
+      bad "a plain apply called: nh $(cat "$PWD/nh.calls" 2>/dev/null)"
+    fi
+
+    # ---- a change that goes back by itself (#2513) ------------------------
+    # The undo itself is checks.apply-undo; here, what is said and refused.
+    for args in "--confirm --undo" "--confirm --yes" "--confirm --json" "--undo --follow" "--confirm --invocation x" "--undo --detach --yes" "--confirm-within 5" "--confirm-within 5d --yes" "--yes --confirm-within=" "--status --confirm-within 5m"; do
+      rm -f "$PWD/nh.calls"; rc=0
+      NIXARCHY_FLAKE=$PWD/root $apply $args </dev/null >/dev/null 2>&1 || rc=$?
+      if [ "$rc" -eq 2 ] && ! calls; then ok "refused: $args"; else bad "$args exited $rc (want 2)"; fi
+    done
+    rc=0
+    NIXARCHY_FLAKE=$PWD/root $apply --yes --confirm-within 5s </dev/null >/dev/null 2>&1 || rc=$?
+    if [ "$rc" -eq 2 ]; then ok "a limit under 30 seconds is refused"; else bad "a limit of 5 seconds exited $rc (want 2)"; fi
+
+    # As PID 1 would answer while the service waits.
+    systemctl() { case " $* " in *" nixarchy-confirm.service "*) echo active ;; esac; }
+    export -f systemctl
+    newflake "$PWD/waits"
+    rm -f "$PWD/nh.calls"; rc=0
+    NIXARCHY_FLAKE=$PWD/waits $apply --yes --no-preview </dev/null >"$PWD/waits.out" 2>&1 || rc=$?
+    if [ "$rc" -eq 5 ] && ! calls && [ ! -e "$PWD/waits/nixarchy-apps.nix" ] && grep -qF -- "--confirm" "$PWD/waits.out"; then
+      ok "an apply is refused while a change waits, before it writes"
+    else
+      bad "an apply while a change waits exited $rc (want 5): $(cat "$PWD/waits.out")"
+    fi
+    nixarchy-branch-guard() { :; }
+    nixarchy-confirm() { [ "$1" = busy ]; }
+    export -f nixarchy-branch-guard nixarchy-confirm
+    rm -f "$PWD/nh.calls"; rc=0
+    NIXARCHY_FLAKE=$PWD/waits USER=t bash ${../pkgs/omarchy/nix-bin/omarchy-update} </dev/null >"$PWD/update.out" 2>&1 || rc=$?
+    if [ "$rc" -eq 1 ] && ! calls && grep -qF "Nothing was updated" "$PWD/update.out"; then
+      ok "omarchy-update is refused while a change waits"
+    else
+      bad "omarchy-update while a change waits exited $rc: $(cat "$PWD/update.out")"
+    fi
+    unset -f systemctl nixarchy-branch-guard nixarchy-confirm
 
     rm -f "$PWD/nh.calls"; rc=0
     NIXARCHY_FLAKE=$PWD/root $apply </dev/null >/dev/null 2>&1 || rc=$?
@@ -219,6 +259,15 @@ pkgs.runCommand "nixarchy-apply-staging"
     fi
 
     fresh
+    SSH_CONNECTION="192.0.2.1 5 192.0.2.2 22" NIXARCHY_FLAKE=$PWD/root $apply --detach --yes --confirm-within 5m </dev/null >/dev/null 2>&1 || rc=$?
+    if [ "$rc" -eq 0 ] && grep -qF -- "--confirm-within=5m" "$sdcalls" &&
+       grep -qF -- "--setenv=NIXARCHY_SSH_CONNECTION=192.0.2.1 5 192.0.2.2 22" "$sdcalls"; then
+      ok "--detach keeps the limit and the ssh connection (#2513)"
+    else
+      bad "--detach dropped the limit or the connection (exit $rc): $(cat "$sdcalls" 2>/dev/null)"
+    fi
+
+    fresh
     NIXARCHY_FLAKE=$PWD/root $apply --yes --no-preview </dev/null >/dev/null 2>&1 || rc=$?
     if grep -q -- "--no-nom" "$PWD/nh.calls" 2>/dev/null; then
       ok "off a terminal, nh runs with --no-nom"
@@ -258,6 +307,12 @@ pkgs.runCommand "nixarchy-apply-staging"
       ok "systemd properties remain data and cannot run shell commands"
     else
       bad "systemd property executed shell syntax or changed status: $hostile_json"
+    fi
+    if [ "$(jq -c 'keys_unsorted' <<<"$hostile_json")" = '["state","result","exit","invocation","confirm"]' ] &&
+       [ "$(jq -r .confirm.state <<<"$hostile_json")" = none ]; then
+      ok "--status --json keeps its keys and adds confirm"
+    else
+      bad "the status contract changed: $hostile_json"
     fi
 
     # One field out of the JSON, by name. The panel reads it with JSON.parse;

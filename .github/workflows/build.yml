@@ -2146,6 +2146,7 @@ jobs:
               .#checks.x86_64-linux.hibernate-resume
               .#checks.x86_64-linux.gvfs-sleep
               .#checks.x86_64-linux.agent-remote
+              .#checks.x86_64-linux.apply-undo
               .#checks.x86_64-linux.session-memory
               .#checks.x86_64-linux.boot-hang-detect
               .#checks.x86_64-linux.factory-reset

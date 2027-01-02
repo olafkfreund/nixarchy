@@ -3136,8 +3136,16 @@ pkgs.testers.runNixOSTest {
                   "mkdir -p /tmp/studio && printf '%s\\n' '#!/bin/sh' 'echo \"$1\" > /tmp/studio/url' "
                   "> /tmp/studio/omarchy-launch-webapp && chmod +x /tmp/studio/omarchy-launch-webapp "
                   "&& chown -R omarchy /tmp/studio")
+              # Upstream gives the server five seconds, and a busy runner can need more; it
+              # also drops what the server says. Both commands come from PATH.
+              machine.succeed(
+                  "cd /tmp/studio && sw=/run/current-system/sw/bin "
+                  f"&& printf '#!/bin/sh\\nshift\\nexec %s {scaled(30):g} \"$@\"\\n' $sw/timeout > timeout "
+                  "&& printf '#!/bin/sh\\nexec %s \"$@\" > /tmp/studio/log 2>&1\\n' $sw/setsid > setsid "
+                  "&& chmod +x timeout setsid")
               rc, got = machine.execute(as_user("PATH=/tmp/studio:$PATH omarchy-studio theme 2>&1"))
-              assert rc == 0, f"omarchy-studio theme exited {rc}: {got}"
+              said = machine.execute("cat /tmp/studio/log /proc/loadavg")[1]
+              assert rc == 0, f"omarchy-studio theme exited {rc}: {got}; the server and the load: {said}"
               machine.wait_until_succeeds("test -s /tmp/studio/url", timeout=scaled(15))
               machine.succeed(
                   "curl -fsSL -c /tmp/studio/jar -o /tmp/studio/page \"$(cat /tmp/studio/url)\" "

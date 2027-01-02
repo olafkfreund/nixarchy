@@ -198,7 +198,7 @@
     # Why: docs/internals/flake.md#the-package-manager-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-pkg = {
-      url = "github:olafkfreund/nixarchy-pkg/d3e7ef1eb35c2b3fb878408d37a2af17f0ef691a";
+      url = "github:olafkfreund/nixarchy-pkg/df1da33e5ab4bcbf6440c48e1a0acf8687216178";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -267,7 +267,7 @@
     # Why: docs/internals/flake.md#the-distrobox-panel-wherever-boxes-are-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-distrobox = {
-      url = "github:olafkfreund/nixarchy-distrobox/a331e2bf19006501b3f03339d74b5ddb4ceee6d2";
+      url = "github:olafkfreund/nixarchy-distrobox/f5021059bcdca66d6f6260333238872af63e9dc5";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -288,7 +288,7 @@
     # Why: docs/internals/flake.md#the-microvms-panel-on-by-default-766
     # A commit on main (no tags); bump it the way that page says.
     nixarchy-microvm = {
-      url = "github:olafkfreund/nixarchy-microvm/bac853f357d6f33eb6d093e529bff55f921bd779";
+      url = "github:olafkfreund/nixarchy-microvm/b240bb30cc009e15a569a017679846bcdaa6649b";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

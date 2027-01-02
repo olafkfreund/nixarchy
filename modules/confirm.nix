@@ -12,7 +12,7 @@ let
 in
 {
   config = lib.mkIf config.programs.nixarchy.enable {
-    environment.systemPackages = [ confirm ];
+    environment.systemPackages = [ (lib.lowPrio confirm) ];
     system.preSwitchChecks.nixarchyConfirm = "${lib.getExe confirm} check";
   };
 }

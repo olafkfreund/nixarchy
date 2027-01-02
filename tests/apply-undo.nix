@@ -81,17 +81,16 @@ pkgs.testers.runNixOSTest {
         };
         script = "[ ! -e /run/trouble ]";
       };
-      # Stops after `first`, which is slow: PID 1 still holds its stop when the switch that asked is dead.
-      systemd.services.answers = {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig.ExecStart = "${pkgs.busybox}/bin/busybox httpd -f -p 8099 -h /etc";
-      };
+      # Started by hand, so no switch starts them again. `answers` stops after `first`, which is slow:
+      # it still runs, with its stop waiting in PID 1, when the switch that asked is dead.
+      systemd.services.answers.serviceConfig.ExecStart =
+        "${pkgs.busybox}/bin/busybox httpd -f -p 8099 -h /etc";
       systemd.services.first = {
-        wantedBy = [ "multi-user.target" ];
         after = [ "answers.service" ];
+        partOf = [ "answers.service" ];
         serviceConfig = {
           ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
-          ExecStop = "${pkgs.runtimeShell} -c '[ ! -e /run/slow-stop ] || ${pkgs.coreutils}/bin/sleep 20'";
+          ExecStop = "${pkgs.runtimeShell} -c '[ ! -e /run/slow-stop ] || ${pkgs.coreutils}/bin/sleep 40'";
           TimeoutStopSec = 60;
         };
       };
@@ -374,7 +373,9 @@ pkgs.testers.runNixOSTest {
 
     with subtest("a hang while units stop: what PID 1 still stops comes back too"):
         limit("activation", "5s")
-        machine.succeed("touch /run/slow-stop && curl -sf localhost:8099/which")
+        machine.succeed("systemctl start answers.service first.service")
+        machine.wait_until_succeeds("curl -sf localhost:8099/which", timeout=30)
+        machine.succeed("touch /run/slow-stop")
         machine.succeed(f"nixarchy-confirm start {system('stops')} 86400 >&2")
         machine.succeed("rm /run/slow-stop")
         is_back("activation-failed")

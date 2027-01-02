@@ -22,10 +22,14 @@ pkgs.testers.runNixOSTest {
     };
 
     config = {
-      boot.loader.systemd-boot.enable = true;
-      boot.loader.timeout = 0;
-      # So that an older generation has no entry.
-      boot.loader.systemd-boot.configurationLimit = 3;
+      boot.loader = {
+        timeout = 0;
+        systemd-boot = {
+          enable = true;
+          # So that an older generation has no entry.
+          configurationLimit = 3;
+        };
+      };
       virtualisation = {
         useBootLoader = true;
         useEFIBoot = true;
@@ -72,26 +76,27 @@ pkgs.testers.runNixOSTest {
       # Only slow or broken when the test asks.
       system.activationScripts.slowly = "[ ! -e /run/slow-activation ] || ${pkgs.coreutils}/bin/sleep 8";
       system.preSwitchChecks.broken = ''[ "$2" != test ] || [ ! -e /run/cannot-go-back ]'';
-      # Every switch starts it again, so one that is broken fails again in each.
-      systemd.services.old-trouble = {
-        wantedBy = [ "multi-user.target" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
+      systemd.services = {
+        # Every switch starts it again, so one that is broken fails again in each.
+        old-trouble = {
+          wantedBy = [ "multi-user.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+          };
+          script = "[ ! -e /run/trouble ]";
         };
-        script = "[ ! -e /run/trouble ]";
-      };
-      # Started by hand, so no switch starts them again. `answers` stops after `first`, which is slow:
-      # it still runs, with its stop waiting in PID 1, when the switch that asked is dead.
-      systemd.services.answers.serviceConfig.ExecStart =
-        "${pkgs.busybox}/bin/busybox httpd -f -p 8099 -h /etc";
-      systemd.services.first = {
-        after = [ "answers.service" ];
-        partOf = [ "answers.service" ];
-        serviceConfig = {
-          ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
-          ExecStop = "${pkgs.runtimeShell} -c '[ ! -e /run/slow-stop ] || ${pkgs.coreutils}/bin/sleep 40'";
-          TimeoutStopSec = 60;
+        # Started by hand, so no switch starts them again. `answers` stops after `first`, which is slow:
+        # it still runs, with its stop waiting in PID 1, when the switch that asked is dead.
+        answers.serviceConfig.ExecStart = "${pkgs.busybox}/bin/busybox httpd -f -p 8099 -h /etc";
+        first = {
+          after = [ "answers.service" ];
+          partOf = [ "answers.service" ];
+          serviceConfig = {
+            ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+            ExecStop = "${pkgs.runtimeShell} -c '[ ! -e /run/slow-stop ] || ${pkgs.coreutils}/bin/sleep 40'";
+            TimeoutStopSec = 60;
+          };
         };
       };
 

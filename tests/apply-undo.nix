@@ -72,6 +72,15 @@ pkgs.testers.runNixOSTest {
       # Only slow or broken when the test asks.
       system.activationScripts.slowly = "[ ! -e /run/slow-activation ] || ${pkgs.coreutils}/bin/sleep 8";
       system.preSwitchChecks.broken = ''[ "$2" != test ] || [ ! -e /run/cannot-go-back ]'';
+      # Every switch starts it again, so one that is broken fails again in each.
+      systemd.services.old-trouble = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = "[ ! -e /run/trouble ]";
+      };
       # Stops after `first`, which is slow: PID 1 still holds its stop when the switch that asked is dead.
       systemd.services.answers = {
         wantedBy = [ "multi-user.target" ];
@@ -354,13 +363,14 @@ pkgs.testers.runNixOSTest {
         is_back("activation-failed")
 
     with subtest("a unit that had failed before is not the new system's fault"):
-        machine.execute("systemd-run --wait --unit=old-trouble false")
-        machine.succeed("systemctl is-failed old-trouble.service")
+        machine.succeed("touch /run/trouble")
+        machine.fail("systemctl restart old-trouble.service")
         start("open")
         assert status()["state"] == "waiting", status()
         machine.succeed("nixarchy-confirm undo >&2")
         is_back("asked")
-        machine.succeed("systemctl reset-failed old-trouble.service")
+        machine.succeed("systemctl is-failed old-trouble.service")
+        machine.succeed("rm /run/trouble && systemctl restart old-trouble.service")
 
     with subtest("a hang while units stop: what PID 1 still stops comes back too"):
         limit("activation", "5s")

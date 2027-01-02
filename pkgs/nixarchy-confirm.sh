@@ -103,7 +103,7 @@ running_units() {
     done | sort
 }
 
-# Status 4 of a switch also tells of units that failed long ago, and of a user whose session just ended.
+# Status 4 of a switch also tells of units that failed before and fail again, and of a user whose session just ended.
 failing_units() {
   systemctl list-units --state=failed,auto-restart --plain --no-legend --full |
     while read -r name _; do
